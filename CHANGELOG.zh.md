@@ -9,7 +9,8 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 ### 新增
 
 - **PostgreSQL。** “服务”页面可从 PGDG 软件源安装所选主版本的 PostgreSQL，与 MariaDB 或 MySQL 并存。新建数据库时选择所在的服务器，之后不能更改。服务器只监听回环地址，使用 SCRAM 密码。备份用 `pg_dump` 和 `psql` 导出和恢复 PostgreSQL 数据库。
-- **用于 PostgreSQL 的 Adminer。** 网站“数据库”标签页中的 Adminer 按钮会打开 Adminer 6.3.2，并以仅能访问该数据库的临时角色登录；角色在 30 分钟后或退出时失效。Adminer 自带的登录表单已关闭。界面采用 Atlas 设计，带 Mini Panel 标志和浅色/深色切换。
+- **用于 PostgreSQL 的 Adminer。** 网站“数据库”标签页中的 Adminer 按钮会打开 Adminer 6.3.2，并以仅能访问该数据库的临时角色登录；角色在 30 分钟后或退出时失效。Adminer 自带的登录表单已关闭。界面采用 Mini Panel 主题（phpMyAdmin 也使用，同样可切换浅色/深色），带 Mini Panel 标志和浅色/深色切换。
+- **phpMyAdmin 采用 Mini Panel 主题。** phpMyAdmin 有了为面板设计的新界面（蓝色与墨色，橙色点缀，深色侧边树，扁平的表格与表单），右上角带浅色/深色切换，并在浏览器中记住选择。`mpn panel migrate` 会为已有服务器安装。
 - **每个网站独立的 Redis 和 Memcached。** “服务”页面安装程序；每个网站在“概览”标签页开启自己的服务器，以网站账户运行，使用只有该网站能打开的套接字，内存大小可选（16 到 2048 MB），计入后台服务的内存份额。
 - **卸载。** “设置”页面和 `mpn uninstall -mode backup|all` 会移除面板及其安装的所有内容。备份模式下先把每个网站备份到 `/root/mpn-backups-<时间>`，备份失败则在删除任何内容之前停止。
 

@@ -12,11 +12,15 @@ import (
 // was installed before one of them changed (as /pma/ did) gets the change without installing the browser again.
 func PMAFiles(panelPort int) map[string]string {
 	repl := strings.NewReplacer("@BACKEND@", PanelSocket, "@PANELPORT@", fmt.Sprint(panelPort))
-	return map[string]string{
+	files := map[string]string{
 		pmaDir + "/config.inc.php": pmaConfig(),
 		pmaDir + "/signon.php":     repl.Replace(pmaSignon),
 		pmaDir + "/logout.php":     repl.Replace(pmaLogout),
 	}
+	for path, content := range pmaThemeFiles() {
+		files[path] = content
+	}
+	return files
 }
 
 // PMAPHPService is the service of PHP-FPM that runs the browser; it is told to read the files again after they are replaced.

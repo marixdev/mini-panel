@@ -87,7 +87,7 @@ func TestAdminerPluginTradesTicketsAndLocksTheVisit(t *testing.T) {
 		t.Error("placeholders must be filled in")
 	}
 	css := f[adminerDir+"/adminer.css"]
-	for _, want := range []string{"/* Adminer design Atlas", "html[data-theme=\"dark\"]", "body.mpn-gate", "prefers-reduced-motion", ":focus-visible", ".theme-toggle"} {
+	for _, want := range []string{"/* Adminer theme \"Mini Panel\"", "html[data-theme=\"dark\"]", "body.mpn-gate", "prefers-reduced-motion", ":focus-visible", ".theme-toggle"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("skin lacks %q", want)
 		}

@@ -2,6 +2,7 @@ package installer
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -133,6 +134,9 @@ $cfg['CheckConfigurationPermissions'] = false;
 $cfg['PmaNoRelation_DisableWarning'] = true;
 $cfg['ExecTimeLimit'] = 300;
 $cfg['DefaultLang'] = 'vi';
+// The look of Mini Panel (themes/minipanel); every visitor gets it, since the person is already signed in to the panel.
+$cfg['ThemeDefault'] = 'minipanel';
+$cfg['ThemeManager'] = false;
 `
 }
 
@@ -338,6 +342,12 @@ func pmaStep(o Options) (Step, error) {
 		WriteFile(pmaDir+"/config.inc.php", pmaConfig(), 0o644),
 		WriteFile(pmaDir+"/signon.php", repl.Replace(pmaSignon), 0o644),
 		WriteFile(pmaDir+"/logout.php", repl.Replace(pmaLogout), 0o644),
+	)
+	themeFiles := pmaThemeFiles()
+	for _, p := range slices.Sorted(maps.Keys(themeFiles)) {
+		acts = append(acts, WriteFile(p, themeFiles[p], 0o644))
+	}
+	acts = append(acts,
 		WriteFile(distro.PHPPoolDir(pmaPHP)+"mpn-pma.conf", pmaPool(), 0o644),
 		Run(distro.PHPFPMBinary(pmaPHP), "-t"),
 		Run("systemctl", "enable", distro.PHPService(pmaPHP)),

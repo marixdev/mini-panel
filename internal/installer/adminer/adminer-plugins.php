@@ -7,7 +7,7 @@
 //   - without such a sign-in nothing of Adminer is shown, its own login form included: only a page that points back to the panel;
 //   - the visit stays on PostgreSQL at localhost, with that role and that one database;
 //   - signing out drops the role at the panel and goes back to the panel;
-//   - the look is the Atlas design (adminer.css) with the mark of Mini Panel, light or dark as the person picks, and Adminer asks
+//   - the look is the Mini Panel theme (adminer.css) with the mark of Mini Panel, light or dark as the person picks, and Adminer asks
 //     nothing of adminer.org.
 declare(strict_types=1);
 
@@ -170,7 +170,7 @@ class MpnPanel extends Adminer\Plugin {
         return "<a href='" . Adminer\h(mpn_panel_url()) . "' id='h1'><img src='" . MPN_LOGO . "' width='26' height='26' alt='' id='logo'>Mini Panel<span class='mpn-sub'> / Adminer</span></a>";
     }
 
-    // head adds the light and dark switch of the Atlas design (from its theme-switcher plugin): light unless the person picked dark,
+    // head adds the light and dark switch of the Mini Panel theme (from its theme-switcher plugin): light unless the person picked dark,
     // which this browser remembers. The button sits beside "Logout".
     function head($dark = null) {
         ?>

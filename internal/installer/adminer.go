@@ -16,7 +16,7 @@ import (
 // own PHP-FPM pool under its own account, on a port of its own, and reachable only by somebody signed in to the panel. It is opened the
 // way phpMyAdmin is (internal/web/adminer.go): the panel makes a temporary role for one database and a ticket for one minute; the plugin
 // file below trades the ticket for the role over the panel's socket and signs Adminer in with it. Adminer's own login form is off.
-// The look is the Atlas design (adminer.css below), light or dark as the person picks, with the mark of Mini Panel in place of Adminer's.
+// The look is the Mini Panel theme (adminer.css below), light or dark as the person picks, with the mark of Mini Panel in place of Adminer's.
 
 const (
 	adminerVersion = "6.3.2"
@@ -108,7 +108,7 @@ php_admin_value[session.gc_maxlifetime] = 1800
 //go:embed adminer/adminer-plugins.php
 var adminerPlugin string
 
-// adminerCSS is the Atlas design for Adminer, light and dark, with the page shown without a visit at the end.
+// adminerCSS is the Mini Panel theme for Adminer, light and dark, with the page shown without a visit at the end.
 //
 //go:embed adminer/adminer.css
 var adminerCSS string
