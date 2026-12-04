@@ -1,0 +1,60 @@
+/* Harbor Dark: the dark palette and overrides, applied when the page has data-theme="dark". */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0B1220;--surface:#131C2C;--ink:#E4E9F0;--primary:#6AA5F0;--accent:#F59A3A;
+  --side-bg:#070C16;--on-dark:#F3F5F8;
+  --shadow-rgb:0 0 0;
+  --accent-ink:color-mix(in srgb,var(--accent) 80%,var(--ink));
+  --bs-primary:#6AA5F0;--bs-primary-rgb:106,165,240;
+  --bs-body-color:var(--ink);--bs-body-bg:var(--bg);
+  --bs-secondary-bg:var(--hover);--bs-tertiary-bg:var(--hover);
+  --bs-emphasis-color:var(--ink);--bs-secondary-color:var(--muted);
+  --bs-border-color:var(--line);
+}
+html[data-theme="dark"] *,html[data-theme="dark"] *::before,html[data-theme="dark"] *::after{text-shadow:none!important}
+html[data-theme="dark"] #pma_navigation{border-right:1px solid var(--line)}
+html[data-theme="dark"] #pma_console_container,html[data-theme="dark"] #pma_console .toolbar{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] #pma_navigation_resizer{background:var(--line)!important}
+html[data-theme="dark"] .btn-primary,html[data-theme="dark"] input[type=submit].btn-primary,html[data-theme="dark"] input[type=submit]:not(.btn){background:color-mix(in srgb,var(--primary) 70%,var(--bg))!important;border-color:color-mix(in srgb,var(--primary) 70%,var(--bg))!important;color:var(--on-dark)!important}
+html[data-theme="dark"] .btn-primary:hover,html[data-theme="dark"] input[type=submit]:not(.btn):hover{background:color-mix(in srgb,var(--primary) 82%,var(--bg))!important}
+html[data-theme="dark"] .btn-secondary,html[data-theme="dark"] .btn-outline-secondary,html[data-theme="dark"] input[type=button],html[data-theme="dark"] input[type=reset],html[data-theme="dark"] button.btn-light{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line-strong)!important}
+html[data-theme="dark"] .btn-secondary:hover,html[data-theme="dark"] .btn-outline-secondary:hover,html[data-theme="dark"] input[type=button]:hover{background:var(--hover)!important}
+html[data-theme="dark"] input[type=text],html[data-theme="dark"] input[type=password],html[data-theme="dark"] input[type=number],html[data-theme="dark"] input[type=email],html[data-theme="dark"] input[type=search],html[data-theme="dark"] input[type=date],html[data-theme="dark"] input[type=datetime-local],html[data-theme="dark"] input[type=url],html[data-theme="dark"] select,html[data-theme="dark"] textarea,html[data-theme="dark"] .form-control,html[data-theme="dark"] .form-select{background-color:var(--bg)!important;color:var(--ink)!important;border-color:var(--line-strong)!important}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:var(--faint)!important}
+html[data-theme="dark"] select,html[data-theme="dark"] .form-select{background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239AA6B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important}
+html[data-theme="dark"] option{background:var(--surface);color:var(--ink)}
+html[data-theme="dark"] #page_content,html[data-theme="dark"] #maincontainer,html[data-theme="dark"] .container-fluid{color:var(--ink)}
+html[data-theme="dark"] #serverinfo,html[data-theme="dark"] #topmenucontainer,html[data-theme="dark"] #topmenu,html[data-theme="dark"] .navbar,html[data-theme="dark"] .nav-tabs,html[data-theme="dark"] .navigationbar,html[data-theme="dark"] #floating_menubar{background:var(--surface)!important;border-color:var(--line)!important;color:var(--ink)}
+html[data-theme="dark"] #serverinfo a,html[data-theme="dark"] #serverinfo .item,html[data-theme="dark"] #topmenu .nav-link,html[data-theme="dark"] #topmenu a{color:var(--muted)!important}
+html[data-theme="dark"] #topmenu .nav-link.active,html[data-theme="dark"] #topmenu a.tabactive{color:var(--ink)!important}
+html[data-theme="dark"] .card,html[data-theme="dark"] .card-header,html[data-theme="dark"] .card-body,html[data-theme="dark"] .card-footer,html[data-theme="dark"] fieldset,html[data-theme="dark"] .pma-fieldset,html[data-theme="dark"] .group,html[data-theme="dark"] .group h2,html[data-theme="dark"] .result_query,html[data-theme="dark"] .sqlOuter,html[data-theme="dark"] .tblFooters,html[data-theme="dark"] fieldset.tblFooters,html[data-theme="dark"] .card-footer.tblFooters{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .card-header,html[data-theme="dark"] .group h2,html[data-theme="dark"] legend{color:var(--ink)!important;background:var(--surface)!important}
+html[data-theme="dark"] .list-group-item{background:var(--surface);color:var(--ink);border-color:var(--line)}
+html[data-theme="dark"] table th,html[data-theme="dark"] table thead th,html[data-theme="dark"] table.pma_table th,html[data-theme="dark"] table.data th,html[data-theme="dark"] .table_results th,html[data-theme="dark"] #tablestructure th,html[data-theme="dark"] #structureTable th{background:var(--hover)!important;color:var(--muted)!important;border-color:var(--line)!important}
+html[data-theme="dark"] table td,html[data-theme="dark"] table.pma_table td,html[data-theme="dark"] table.data td,html[data-theme="dark"] .table_results td{border-color:var(--line)!important;color:var(--ink)}
+html[data-theme="dark"] table tr.odd,html[data-theme="dark"] table tr.even,html[data-theme="dark"] table tbody tr,html[data-theme="dark"] .table_results tbody tr{background:var(--surface)!important}
+html[data-theme="dark"] table tr:hover td,html[data-theme="dark"] .table_results tbody tr:hover td,html[data-theme="dark"] table tr.hover td{background:var(--hover)!important}
+html[data-theme="dark"] table tr.marked td,html[data-theme="dark"] .table_results tr.marked td{background:var(--primary-soft)!important;color:var(--ink)!important}
+html[data-theme="dark"] td.null,html[data-theme="dark"] .null{color:var(--faint)!important}
+html[data-theme="dark"] .alert-success,html[data-theme="dark"] div.success{background:color-mix(in srgb,#22C55E 10%,var(--surface))!important;color:color-mix(in srgb,#22C55E 55%,var(--ink))!important;border-color:color-mix(in srgb,#22C55E 25%,var(--surface))!important}
+html[data-theme="dark"] .alert-primary,html[data-theme="dark"] .alert-info,html[data-theme="dark"] div.notice{background:var(--primary-soft)!important;color:color-mix(in srgb,var(--primary) 60%,var(--ink))!important;border-color:color-mix(in srgb,var(--primary) 25%,var(--surface))!important}
+html[data-theme="dark"] .alert-warning,html[data-theme="dark"] div.warning{background:var(--accent-soft)!important;color:var(--accent-ink)!important;border-color:color-mix(in srgb,var(--accent) 30%,var(--surface))!important}
+html[data-theme="dark"] .alert-danger,html[data-theme="dark"] div.error{background:color-mix(in srgb,#F87171 10%,var(--surface))!important;color:color-mix(in srgb,#F87171 60%,var(--ink))!important;border-color:color-mix(in srgb,#F87171 25%,var(--surface))!important}
+html[data-theme="dark"] code,html[data-theme="dark"] pre,html[data-theme="dark"] .sql-highlight,html[data-theme="dark"] .syntax{color:var(--ink)}
+html[data-theme="dark"] .CodeMirror,html[data-theme="dark"] .CodeMirror-scroll{background:var(--bg)!important;color:var(--ink)!important}
+html[data-theme="dark"] .CodeMirror-cursor{border-left-color:var(--ink)!important}
+html[data-theme="dark"] .CodeMirror-selected{background:var(--primary-soft)!important}
+html[data-theme="dark"] .cm-s-default .cm-comment{color:var(--faint)!important}
+html[data-theme="dark"] .dropdown-menu,html[data-theme="dark"] .structure_actions_dropdown,html[data-theme="dark"] .drop_list ul,html[data-theme="dark"] .modal-content,html[data-theme="dark"] .ui-dialog,html[data-theme="dark"] .ui-widget-content{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .dropdown-item,html[data-theme="dark"] .drop_list li{color:var(--ink)!important}
+html[data-theme="dark"] .dropdown-item:hover,html[data-theme="dark"] .dropdown-item:focus,html[data-theme="dark"] .drop_list li:hover{background:var(--hover)!important}
+html[data-theme="dark"] .modal-header,html[data-theme="dark"] .modal-footer,html[data-theme="dark"] .ui-dialog-titlebar,html[data-theme="dark"] .ui-dialog-buttonpane,html[data-theme="dark"] .ui-widget-header{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .btn-close{filter:invert(1) grayscale(1) brightness(1.6)}
+html[data-theme="dark"] #pma_console .content,html[data-theme="dark"] #pma_console .toolbar,html[data-theme="dark"] #pma_console_options{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .ui-datepicker,html[data-theme="dark"] .ui-timepicker-div{background:var(--surface)!important;color:var(--ink)!important}
+html[data-theme="dark"] .icon:not([class*="ic_"]),html[data-theme="dark"] img.icon:not([class*="ic_"]){filter:brightness(1.15)}
+html[data-theme="dark"] #pma_navigation .throbber,html[data-theme="dark"] .ajax_notification img{filter:invert(1)}
+html[data-theme="dark"] body#loginform{background:var(--bg)!important}
+html[data-theme="dark"] body#loginform .card,html[data-theme="dark"] body#loginform .card-body,html[data-theme="dark"] body#loginform .card-header,html[data-theme="dark"] body#loginform fieldset,html[data-theme="dark"] body#loginform .pma-fieldset,html[data-theme="dark"] body#loginform .card-footer,html[data-theme="dark"] body#loginform .tblFooters,html[data-theme="dark"] body#loginform form,html[data-theme="dark"] body#loginform .item{background:transparent!important;border:0!important;box-shadow:none!important}
+html[data-theme="dark"] body#loginform input[type=submit],html[data-theme="dark"] body#loginform .btn,html[data-theme="dark"] body#loginform #input_go{background:#2F6FC4!important;border-color:#2F6FC4!important;color:var(--on-dark)!important}
+html[data-theme="dark"] body#loginform input[type=submit]:hover,html[data-theme="dark"] body#loginform #input_go:hover{background:#3A7DD6!important}

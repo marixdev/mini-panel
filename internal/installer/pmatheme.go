@@ -13,8 +13,17 @@ import (
 // PMAThemeDir is the folder of the theme inside the database browser.
 const PMAThemeDir = pmaDir + "/themes/minipanel"
 
-//go:embed pmatheme/minipanel.css
-var pmaThemeRules string
+//go:embed pmatheme/harbor.css
+var pmaHarborLight string
+
+//go:embed pmatheme/harbor-dark.css
+var pmaHarborDark string
+
+//go:embed pmatheme/mpn.css
+var pmaMpnRules string
+
+// pmaThemeRules are the rules after pmahomme's: Harbor (light), Harbor Dark (when the page has data-theme="dark") and the mark and switch of Mini Panel.
+var pmaThemeRules = pmaFontCSS + "\n" + pmaHarborLight + "\n" + pmaHarborDark + "\n" + pmaMpnRules
 
 //go:embed pmatheme/mpn-mark.svg
 var pmaThemeMark string
@@ -30,7 +39,7 @@ const pmaThemeJSON = `{
 `
 
 // pmaHeaderHook is config.header.inc.php, which phpMyAdmin prints inside its page header: the light and dark switch. The choice is kept in
-// the browser (localStorage "mpn-theme"); without one the system decides. The script sets data-theme on the page, which minipanel.css reads.
+// the browser (localStorage "mpn-theme"); without one the system decides. The script sets data-theme on the page, which harbor-dark.css and mpn.css read.
 const pmaHeaderHook = `<script>
 (function () {
   var d = document.documentElement, k = 'mpn-theme';
@@ -66,12 +75,16 @@ func pmaThemeCSS(rtl bool) string {
 
 // pmaThemeFiles are the files of the theme that mpn writes, by path.
 func pmaThemeFiles() map[string]string {
-	return map[string]string{
+	files := pmaFontFiles()
+	for p, c := range map[string]string{
 		pmaDir + "/config.header.inc.php":     pmaHeaderHook,
 		PMAThemeDir + "/theme.json":           pmaThemeJSON,
 		PMAThemeDir + "/css/theme.css":        pmaThemeCSS(false),
 		PMAThemeDir + "/css/theme.rtl.css":    pmaThemeCSS(true),
 		PMAThemeDir + "/css/mpn-mark.svg":     pmaThemeMark,
 		PMAThemeDir + "/jquery/jquery-ui.css": `@import url("../../pmahomme/jquery/jquery-ui.css");` + "\n",
+	} {
+		files[p] = c
 	}
+	return files
 }

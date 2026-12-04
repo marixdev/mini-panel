@@ -1,0 +1,15 @@
+/* Mini Panel: its mark in place of phpMyAdmin's logo, and the light and dark switch (see config.header.inc.php). */
+#pma_navigation #pmalogo::after { content: none; }
+#pma_navigation #pmalogo a::after { content: "Mini Panel"; color: var(--on-dark); }
+#pma_navigation #pmalogo img#imgpmalogo { display: none; }
+#pma_navigation #pmalogo a::before { content: ""; width: 30px; height: 30px; border-radius: 8px; background: #fff url("mpn-mark.svg") center / 22px no-repeat; flex: none; }
+#pma_navigation #pmalogo h1 { display: none; }
+
+.breadcrumb-navbar { padding-right: 110px; }
+.mpn-theme-toggle { position: fixed; top: 9px; right: 56px; z-index: 900; width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.mpn-theme-toggle:hover { color: var(--ink); background: var(--hover); }
+.mpn-theme-toggle svg { width: 17px; height: 17px; }
+.mpn-theme-toggle .mpn-sun { display: none; }
+html[data-theme="dark"] .mpn-theme-toggle .mpn-sun { display: block; }
+html[data-theme="dark"] .mpn-theme-toggle .mpn-moon { display: none; }
