@@ -4,6 +4,12 @@ Mọi thay đổi đáng kể của Mini Panel được ghi ở đây. Số phi�
 
 Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [tiếng Trung](CHANGELOG.zh.md).
 
+## [Unreleased]
+
+### Thêm
+
+- **Quét mã độc (YARA).** Mục mới ở trang Bảo mật duyệt các tệp PHP và JavaScript của mọi website để tìm dạng của webshell và cửa hậu (eval mã đã giải mã, lệnh lấy thẳng từ request, webshell đã biết, shell và đào tiền ảo trong Node.js). Khi bật sẽ cài `yara`, quét mỗi đêm với mức ưu tiên thấp nhất (một phần tư lõi, đĩa nhàn rỗi), bỏ qua `node_modules`, `vendor` và tệp trên 2 MB, chỉ đọc lại tệp mới hoặc đã đổi. Chỉ báo cáo: không xoá hay sửa gì, và có thể bỏ qua từng kết quả. `mpn scan status|enable|disable|run|ignore` làm được tương tự qua SSH.
+
 ## [1.2.7] - 2026-12-04
 
 ### Thêm mới

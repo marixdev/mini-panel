@@ -4,6 +4,12 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 
 本文译自 [CHANGELOG.md](CHANGELOG.md)（英文）。另有[越南语版](CHANGELOG.vi.md)。
 
+## [Unreleased]
+
+### 新增
+
+- **恶意代码扫描 (YARA)。** 安全页新增一栏，检查每个网站的 PHP 和 JavaScript 文件，查找 webshell 和后门的特征（对解码内容执行 eval、直接执行请求中的命令、已知 webshell、Node.js 中的 shell 与挖矿）。开启时会安装 `yara`，每晚以最低优先级扫描（四分之一个核心，空闲磁盘），跳过 `node_modules`、`vendor` 和超过 2 MB 的文件，只重新读取新增或已修改的文件。只报告：不会删除或修改任何内容，可逐条忽略。也可在 SSH 中使用 `mpn scan status|enable|disable|run|ignore`。
+
 ## [1.2.7] - 2026-12-04
 
 ### 新增

@@ -2,6 +2,7 @@ package ctl
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -50,5 +51,43 @@ func TestSecurityOperationsAreClassified(t *testing.T) {
 	}
 	if IsWrite("security.status") || !Known("security.status") {
 		t.Error("security.status only reads")
+	}
+}
+
+func TestScanArgv(t *testing.T) {
+	for _, c := range []struct {
+		r    Request
+		want []string
+	}{
+		{Request{Op: "scan.status"}, []string{"scan", "status", "-json"}},
+		{Request{Op: "scan.enable"}, []string{"scan", "enable", "-apply"}},
+		{Request{Op: "scan.disable"}, []string{"scan", "disable", "-apply"}},
+		{Request{Op: "scan.run", All: true}, []string{"scan", "run", "-all", "-apply"}},
+		{Request{Op: "scan.run", Site: "blog"}, []string{"scan", "run", "-site", "blog", "-apply"}},
+		{Request{Op: "scan.ignore", Site: "blog", ScanFile: "wp-content/a b.php"}, []string{"scan", "ignore", "-site", "blog", "-file", "wp-content/a b.php", "-apply"}},
+	} {
+		got, err := c.r.Argv()
+		if err != nil || strings.Join(got, "\x00") != strings.Join(c.want, "\x00") {
+			t.Errorf("%s: got %v, %v; want %v", c.r.Op, got, err, c.want)
+		}
+	}
+	for _, r := range []Request{
+		{Op: "scan.run", Site: "../x"},
+		{Op: "scan.run"},
+		{Op: "scan.ignore", Site: "blog", ScanFile: "../../etc/passwd"},
+		{Op: "scan.ignore", Site: "blog", ScanFile: "/etc/passwd"},
+		{Op: "scan.ignore", Site: "blog"},
+	} {
+		if _, err := r.Argv(); err == nil {
+			t.Errorf("%+v was accepted", r)
+		}
+	}
+	for _, op := range []string{"scan.enable", "scan.disable", "scan.run", "scan.ignore"} {
+		if !IsWrite(op) {
+			t.Errorf("%s must be a write operation", op)
+		}
+	}
+	if IsWrite("scan.status") {
+		t.Error("scan.status only reads")
 	}
 }

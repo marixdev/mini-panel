@@ -20,6 +20,7 @@ import (
 	"mpn/internal/cron"
 	"mpn/internal/dbadmin"
 	"mpn/internal/firewall"
+	"mpn/internal/malware"
 	"mpn/internal/notify"
 	"mpn/internal/panelssl"
 	"mpn/internal/security"
@@ -92,6 +93,7 @@ type Request struct {
 	SecMode   string   `json:"sec_mode,omitempty"`   // security.waf: off, detect or block
 	SecOn     bool     `json:"sec_on,omitempty"`     // security.f2b: fail2ban runs
 	SecIgnore []string `json:"sec_ignore,omitempty"` // security.f2b: addresses and networks that are never banned
+	ScanFile  string   `json:"scan_file,omitempty"`  // scan.ignore: the file, relative to the web root of the site
 	Jail      string   `json:"jail,omitempty"`       // security.unban
 	IP        string   `json:"ip,omitempty"`         // security.unban
 	// The copy of the backups off the server. The client secret of Google and the settings of a storage reach mpn on standard input only.
@@ -241,6 +243,7 @@ var writes = map[string]bool{
 	"firewall.enable": true, "firewall.disable": true, "firewall.add": true, "firewall.del": true,
 	"port.set": true, "port.finish": true, "port.cancel": true, // the ports of SSH, the panel, phpMyAdmin and the web mail
 	"security.waf": true, "security.f2b": true, "security.unban": true, // ModSecurity with the OWASP rules, and fail2ban
+	"scan.enable": true, "scan.disable": true, "scan.run": true, "scan.ignore": true, // the malware scan (YARA)
 	"security.cloudflare": true,                                                // the visitor's address from CF-Connecting-IP on Cloudflare's connections
 	"panel.ssl":           true, "panel.sslcustom": true, "panel.ssloff": true, // the certificate of the panel and of the database browser
 	"cloud.connect": true, "cloud.finish": true, "cloud.oauthstart": true, "cloud.oauthfinish": true, "cloud.disconnect": true, "cloud.enable": true, "cloud.sync": true, "cloud.fetch": true, // the copy of backups off the server
@@ -263,7 +266,7 @@ var writes = map[string]bool{
 	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.bglist": true, "firewall.status": true, "security.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
 
 // hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
 var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
@@ -582,6 +585,28 @@ func (r Request) Argv() ([]string, error) {
 		return []string{"security", "f2b", "-on=" + strconv.FormatBool(r.SecOn), "-ignore=" + strings.Join(list, ","), "-apply"}, nil
 	case "security.cloudflare":
 		return []string{"security", "cloudflare", "-on=" + strconv.FormatBool(r.SecOn), "-apply"}, nil
+	case "scan.status":
+		return []string{"scan", "status", "-json"}, nil
+	case "scan.enable":
+		return []string{"scan", "enable", "-apply"}, nil
+	case "scan.disable":
+		return []string{"scan", "disable", "-apply"}, nil
+	case "scan.run":
+		if r.All {
+			return []string{"scan", "run", "-all", "-apply"}, nil
+		}
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		return []string{"scan", "run", "-site", r.Site, "-apply"}, nil
+	case "scan.ignore":
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		if err := malware.ValidRel(r.ScanFile); err != nil {
+			return nil, err
+		}
+		return []string{"scan", "ignore", "-site", r.Site, "-file", r.ScanFile, "-apply"}, nil
 	case "security.unban":
 		if err := security.ValidJail(r.Jail); err != nil {
 			return nil, err

@@ -33,6 +33,7 @@ type secView struct {
 	Client       string    `json:"-"`
 	IgnoreText   string    `json:"-"`
 	PSSL         *pSSLView `json:"-"`
+	Scan         *scanView `json:"-"`
 }
 
 func (s *Server) securityPages(mux routeMux) {
@@ -41,6 +42,7 @@ func (s *Server) securityPages(mux routeMux) {
 	mux.HandleFunc("POST /security/f2b", s.auth(s.secF2B))
 	mux.HandleFunc("POST /security/unban", s.auth(s.secUnban))
 	mux.HandleFunc("POST /security/cloudflare", s.auth(s.secCloudflare))
+	s.scanPages(mux)
 	s.panelSSLRoutes(mux)
 }
 
@@ -50,6 +52,7 @@ func (s *Server) securityPage(w http.ResponseWriter, r *http.Request, ss webauth
 	v.Error = s.listText(T, ctl.Request{Op: "security.status"}, v)
 	v.IgnoreText = strings.Join(v.Ignore, "\n")
 	v.PSSL = s.loadPanelSSL(r)
+	v.Scan = s.loadScan(T)
 	s.show(w, 200, ss, view{Page: "security", Sec: v})
 }
 

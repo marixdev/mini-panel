@@ -164,6 +164,53 @@
   <p class="hint">{{T "sec.cf.hint"}}</p>
 </section>
 
+{{with $s.Scan}}
+<section class="card mt-4 p-6" id="scan">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+      <h2 class="h-section">{{T "scan.title"}}</h2>
+      <p class="mt-1 text-sm text-muted-foreground">{{T "scan.sub"}}</p>
+    </div>
+    <span>{{if and .On .Installed}}<span class="badge-teal">{{T "sec.f2b.on"}}</span>{{else}}<span class="badge-gray">{{T "sec.f2b.off"}}</span>{{end}}</span>
+  </div>
+  {{if .Error}}<p class="alert-error mt-4">{{.Error}}</p>{{end}}
+  <form method="post" action="/security/scan/on" class="mt-5 flex flex-wrap gap-2">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    {{if .On}}<button name="on" value="0" class="btn-secondary">{{T "scan.disable"}}</button>
+    {{else}}<button name="on" value="1" class="btn-primary">{{T "scan.enable"}}</button>{{end}}
+  </form>
+  {{if not .On}}<p class="hint">{{T "scan.pkg"}}</p>{{end}}
+  {{if and .On .Installed}}
+  {{if .Total}}<p class="alert-warn mt-4">{{T "scan.found" .Total}}</p>{{end}}
+  <div class="table-wrap mt-5">
+    <table class="tbl">
+      <thead><tr><th>{{T "scan.site"}}</th><th>{{T "scan.last"}}</th><th>{{T "scan.files"}}</th><th></th></tr></thead>
+      <tbody>
+      {{range $x := .Sites}}<tr>
+        <td class="align-top font-medium">{{.Site}}</td>
+        <td class="align-top">{{if .When}}{{.When}}{{else}}<span class="text-muted-foreground">{{T "scan.never"}}</span>{{end}}</td>
+        <td class="align-top tabular-nums">{{.Files}}</td>
+        <td class="align-top text-right"><form method="post" action="/security/scan/run"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="site" value="{{.Site}}"><button class="link text-sm">{{T "scan.run"}}</button></form></td>
+      </tr>
+      {{range .Findings}}<tr>
+        <td colspan="4" class="bg-muted/40">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0"><span class="badge-amber">{{T "scan.suspect"}}</span> <span class="font-mono text-[13px] break-all">{{.Path}}</span>
+              <ul class="mt-1 text-sm text-muted-foreground">{{range .Desc}}<li>{{.}}</li>{{end}}</ul></div>
+            <form method="post" action="/security/scan/ignore"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="site" value="{{$x.Site}}"><input type="hidden" name="file" value="{{.Path}}"><button class="link text-sm">{{T "scan.ignore"}}</button></form>
+          </div>
+        </td>
+      </tr>{{end}}
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  <form method="post" action="/security/scan/run" class="mt-4"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn-secondary">{{T "scan.runall"}}</button></form>
+  {{end}}
+  <p class="hint">{{T "scan.hint"}}</p>
+</section>
+{{end}}
+
 {{if $s.Jails}}
 <h2 class="h-section mt-8 mb-3">{{T "sec.jails"}}</h2>
 <div class="table-wrap">

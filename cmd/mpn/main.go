@@ -52,6 +52,8 @@ func main() {
 		runPort(os.Args[2:])
 	case "security":
 		runSecurity(os.Args[2:])
+	case "scan":
+		runScan(os.Args[2:])
 	case "panel":
 		runPanel(os.Args[2:])
 	case "cloud":

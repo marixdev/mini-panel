@@ -4,6 +4,12 @@ All notable changes to Mini Panel are recorded here. Version numbers follow [Sem
 
 Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
+## [Unreleased]
+
+### Added
+
+- **Malware scan (YARA).** A new section on the Security page looks through the PHP and JavaScript files of every website for the shapes of webshells and backdoors (eval of decoded payloads, commands taken from the request, known webshells, shells and miners in Node.js). It installs `yara` when turned on, scans every night at the lowest priority (a quarter of one core, idle disk), skips `node_modules`, `vendor` and files over 2 MB, and reads again only files that are new or changed. It only reports: nothing is deleted or changed, and a finding can be set aside. `mpn scan status|enable|disable|run|ignore` does the same from SSH.
+
 ## [1.2.7] - 2026-12-04
 
 ### Added

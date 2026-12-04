@@ -132,3 +132,47 @@ func TestKnownFailuresAreExplained(t *testing.T) {
 		t.Errorf("missing explanation:\n%s", body)
 	}
 }
+
+const scanStatusJSON = `{"installed":true,"on":true,"sites":[{"site":"blog","scanned":1767225600,"files":120,` +
+	`"findings":[{"path":"wp-content/up/x.php","rules":["php_known_webshell"],"desc":["Name or banner of a well known PHP webshell"]}]},` +
+	`{"site":"shop","scanned":0,"files":0,"findings":[]}]}`
+
+func TestTheSecurityPageListsMalwareFindings(t *testing.T) {
+	h, _, c, _ := setupWith(t, byOp(map[string]string{"security.status": secStatusJSON, "scan.status": scanStatusJSON}), nil)
+	body := do(h, "GET", "/security", nil, cookie(c)).Body.String()
+	for _, want := range []string{`id="scan"`, `action="/security/scan/run"`, `action="/security/scan/ignore"`, `name="file" value="wp-content/up/x.php"`,
+		`name="site" value="blog"`, "well known PHP webshell"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}
+
+func TestScanActionsCheckTheirInput(t *testing.T) {
+	h, f, c, tok := setupWith(t, byOp(map[string]string{"security.status": secStatusJSON, "scan.status": scanStatusJSON, "scan.run": "ok", "scan.ignore": "ok", "scan.enable": "ok", "scan.disable": "ok"}), nil)
+	followed(h, do(h, "POST", "/security/scan/run", url.Values{"csrf": {tok}, "site": {"blog"}}, cookie(c)), c)
+	if req, ok := lastOp(f, "scan.run"); !ok || req.Site != "blog" || req.All {
+		t.Fatalf("scan.run = %+v, %v", req, ok)
+	}
+	followed(h, do(h, "POST", "/security/scan/run", url.Values{"csrf": {tok}}, cookie(c)), c)
+	if req, _ := lastOp(f, "scan.run"); !req.All {
+		t.Fatalf("an empty site must scan all: %+v", req)
+	}
+	followed(h, do(h, "POST", "/security/scan/on", url.Values{"csrf": {tok}, "on": {"1"}}, cookie(c)), c)
+	if _, ok := lastOp(f, "scan.enable"); !ok {
+		t.Fatal("scan.enable was not sent")
+	}
+	n := len(f.reqs)
+	for _, form := range []url.Values{
+		{"csrf": {tok}, "site": {"../x"}, "file": {"a.php"}},
+		{"csrf": {tok}, "site": {"blog"}, "file": {"../../etc/passwd"}},
+		{"csrf": {tok}, "site": {"blog"}, "file": {""}},
+	} {
+		if w := do(h, "POST", "/security/scan/ignore", form, cookie(c)); w.Code != 400 {
+			t.Errorf("%v: code %d, want 400", form, w.Code)
+		}
+	}
+	if len(f.reqs) != n {
+		t.Error("a bad value reached the helper")
+	}
+}
