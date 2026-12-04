@@ -68,3 +68,6 @@ button.mpn-theme-toggle:hover { background: var(--hover) !important; color: var(
 body button.mpn-theme-toggle { top: 10px !important; right: 66px !important; width: 24px !important; height: 24px !important; background: none !important; border: 0 !important; box-shadow: none !important; }
 body button.mpn-theme-toggle:hover { background: var(--hover) !important; }
 html body button.mpn-theme-toggle, html body button.mpn-theme-toggle:hover, html body button.mpn-theme-toggle:focus { box-shadow: none !important; outline-offset: 2px; }
+/* Harbor's rule for every button has six :not() terms, so this one repeats the class to outweigh it. */
+html body button.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle { box-shadow: none !important; background: none !important; border: 0 !important; }
+html body button.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle.mpn-theme-toggle:hover { background: var(--hover) !important; }
