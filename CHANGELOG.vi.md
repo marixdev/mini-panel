@@ -6,17 +6,14 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ## [Unreleased]
 
-### Thêm
-
-- **Quét mã độc (YARA).** Mục mới ở trang Bảo mật duyệt các tệp PHP và JavaScript của mọi website để tìm dạng của webshell và cửa hậu (eval mã đã giải mã, lệnh lấy thẳng từ request, webshell đã biết, shell và đào tiền ảo trong Node.js). Khi bật sẽ cài `yara`, quét mỗi đêm với mức ưu tiên thấp nhất (một phần tư lõi, đĩa nhàn rỗi), bỏ qua `node_modules`, `vendor` và tệp trên 2 MB, chỉ đọc lại tệp mới hoặc đã đổi. Chỉ báo cáo: không xoá hay sửa gì, và có thể bỏ qua từng kết quả. `mpn scan status|enable|disable|run|ignore` làm được tương tự qua SSH.
-
-## [1.2.7] - 2026-12-04
+## [1.2.7] - 2026-12-05
 
 ### Thêm mới
 
+- **Quét mã độc (YARA).** Mục mới ở trang Bảo mật duyệt các tệp PHP và JavaScript của mọi website để tìm dạng của webshell và cửa hậu (eval mã đã giải mã, lệnh lấy thẳng từ request, webshell đã biết, shell và đào tiền ảo trong Node.js). Khi bật sẽ cài `yara`, quét mỗi đêm với mức ưu tiên thấp nhất (một phần tư lõi, đĩa nhàn rỗi), bỏ qua `node_modules`, `vendor` và tệp trên 2 MB, chỉ đọc lại tệp mới hoặc đã đổi. Chỉ báo cáo: không xoá hay sửa gì, và có thể bỏ qua từng kết quả. `mpn scan status|enable|disable|run|ignore` làm được tương tự qua SSH.
 - **PostgreSQL.** Trang Dịch vụ cài PostgreSQL từ kho PGDG theo phiên bản chính bạn chọn, chạy cạnh MariaDB hoặc MySQL. Khi tạo cơ sở dữ liệu, bạn chọn máy chủ chứa nó; sau đó không đổi được. Máy chủ chỉ nghe trên địa chỉ loopback và dùng mật khẩu SCRAM. Sao lưu và khôi phục cơ sở dữ liệu PostgreSQL bằng `pg_dump` và `psql`.
 - **Adminer cho PostgreSQL.** Nút Adminer ở tab Cơ sở dữ liệu của website mở Adminer 6.3.2, đăng nhập sẵn bằng một vai trò tạm chỉ cho cơ sở dữ liệu đó; vai trò hết hạn sau 30 phút hoặc khi đăng xuất. Form đăng nhập riêng của Adminer bị tắt. Giao diện là theme Mini Panel (phpMyAdmin cũng dùng, có nút chuyển sáng/tối) với logo Mini Panel và nút chuyển sáng/tối.
-- **phpMyAdmin với theme Mini Panel.** phpMyAdmin có giao diện mới dành riêng cho panel (xanh, mực và điểm nhấn cam, cây thư mục tối, bảng và form phẳng) cùng nút chuyển sáng/tối ở góc trên bên phải, ghi nhớ lựa chọn trong trình duyệt. `mpn panel migrate` cài giao diện này cho máy chủ đang dùng.
+- **phpMyAdmin với theme Harbor.** phpMyAdmin có giao diện mới dành riêng cho panel (Harbor: xanh, mực và điểm nhấn cam, cây thư mục tối, bảng và form phẳng, icon Lucide, phông Geist do chính panel phục vụ) cùng nút chuyển sáng/tối ở góc trên bên phải, ghi nhớ lựa chọn trong trình duyệt. phpMyAdmin không có nút gỡ: nó đi cùng máy chủ cơ sở dữ liệu. `mpn panel migrate` cài giao diện này cho máy chủ đang dùng và ghi lại theme cả khi panel đã là bản mới nhất.
 - **Redis và Memcached cho từng website.** Trang Dịch vụ cài chương trình; mỗi website tự bật máy chủ riêng ở tab Tổng quan, chạy bằng tài khoản của website trên socket chỉ website đó mở được, với dung lượng bộ nhớ bạn chọn (16 đến 2048 MB). Bộ nhớ này tính vào phần dành cho dịch vụ chạy nền.
 - **Gỡ cài đặt.** Trang Cài đặt và lệnh `mpn uninstall -mode backup|all` gỡ panel cùng mọi thứ nó đã cài. Ở chế độ sao lưu, mọi website được sao lưu vào `/root/mpn-backups-<thời gian>` trước; nếu sao lưu lỗi thì dừng lại trước khi xóa bất cứ thứ gì.
 

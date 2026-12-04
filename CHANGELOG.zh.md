@@ -6,17 +6,14 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 
 ## [Unreleased]
 
+## [1.2.7] - 2026-12-05
+
 ### 新增
 
 - **恶意代码扫描 (YARA)。** 安全页新增一栏，检查每个网站的 PHP 和 JavaScript 文件，查找 webshell 和后门的特征（对解码内容执行 eval、直接执行请求中的命令、已知 webshell、Node.js 中的 shell 与挖矿）。开启时会安装 `yara`，每晚以最低优先级扫描（四分之一个核心，空闲磁盘），跳过 `node_modules`、`vendor` 和超过 2 MB 的文件，只重新读取新增或已修改的文件。只报告：不会删除或修改任何内容，可逐条忽略。也可在 SSH 中使用 `mpn scan status|enable|disable|run|ignore`。
-
-## [1.2.7] - 2026-12-04
-
-### 新增
-
 - **PostgreSQL。** “服务”页面可从 PGDG 软件源安装所选主版本的 PostgreSQL，与 MariaDB 或 MySQL 并存。新建数据库时选择所在的服务器，之后不能更改。服务器只监听回环地址，使用 SCRAM 密码。备份用 `pg_dump` 和 `psql` 导出和恢复 PostgreSQL 数据库。
 - **用于 PostgreSQL 的 Adminer。** 网站“数据库”标签页中的 Adminer 按钮会打开 Adminer 6.3.2，并以仅能访问该数据库的临时角色登录；角色在 30 分钟后或退出时失效。Adminer 自带的登录表单已关闭。界面采用 Mini Panel 主题（phpMyAdmin 也使用，同样可切换浅色/深色），带 Mini Panel 标志和浅色/深色切换。
-- **phpMyAdmin 采用 Mini Panel 主题。** phpMyAdmin 有了为面板设计的新界面（蓝色与墨色，橙色点缀，深色侧边树，扁平的表格与表单），右上角带浅色/深色切换，并在浏览器中记住选择。`mpn panel migrate` 会为已有服务器安装。
+- **phpMyAdmin 采用 Harbor 主题。** phpMyAdmin 有了为面板设计的新界面（Harbor：蓝色与墨色，橙色点缀，深色侧边树，扁平的表格与表单，Lucide 图标，由面板自身提供的 Geist 字体），右上角带浅色/深色切换，并在浏览器中记住选择。phpMyAdmin 没有移除按钮：它随数据库服务器一起移除。`mpn panel migrate` 会为已有服务器安装，面板已是最新时也会重新写入主题。
 - **每个网站独立的 Redis 和 Memcached。** “服务”页面安装程序；每个网站在“概览”标签页开启自己的服务器，以网站账户运行，使用只有该网站能打开的套接字，内存大小可选（16 到 2048 MB），计入后台服务的内存份额。
 - **卸载。** “设置”页面和 `mpn uninstall -mode backup|all` 会移除面板及其安装的所有内容。备份模式下先把每个网站备份到 `/root/mpn-backups-<时间>`，备份失败则在删除任何内容之前停止。
 
