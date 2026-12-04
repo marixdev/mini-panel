@@ -48,6 +48,10 @@ func init() {
 		"act.svc.restart":        "重启 %s",
 		"act.svc.reload":         "重新加载 %s",
 		"act.svc.install":        "安装 %s",
+		"svc.group.cache":        "缓存",
+		"svc.group.cache.d":      "Redis 和 Memcached。每个网站在其“概览”标签页开启自己的服务器，只有该网站可以连接。",
+		"svc.cache.where":        "在每个网站的“概览”标签页开启",
+		"svc.needs.postgres":     "需要 PostgreSQL",
 	} {
 		zh[k] = v
 	}

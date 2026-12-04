@@ -111,6 +111,7 @@ var accessRules = map[string]rule{
 	"POST /sites/{name}/settings":                onPath(webauth.RoleManage),
 	"POST /sites/{name}/speed":                   onPath(webauth.RoleManage),
 	"POST /sites/{name}/webmail":                 onPath(webauth.RoleManage),
+	"POST /sites/{name}/cache":                   onPath(webauth.RoleManage),
 
 	// Mail of one website (manage).
 	"POST /sites/{name}/email/domain/add":    onPath(webauth.RoleManage),
@@ -155,14 +156,15 @@ var accessRules = map[string]rule{
 	"POST /sites/{name}/ssl/redirect":    onPath(webauth.RoleFull),
 
 	// Databases: the database name must belong to the website that is checked (dbadmin.OwnedBy).
-	"POST /databases/add":    onPost(webauth.RoleManage, "site"),
-	"GET /databases/passwd":  onDB(webauth.RoleManage, "query"),
-	"POST /databases/passwd": onDB(webauth.RoleManage, "post"),
-	"GET /databases/remove":  onDB(webauth.RoleManage, "query"),
-	"POST /databases/remove": onDB(webauth.RoleManage, "post"),
-	"GET /databases/remote":  onDB(webauth.RoleFull, "query"),
-	"POST /databases/remote": onDB(webauth.RoleFull, "post"),
-	"POST /databases/pma":    pmaRule, // the administrator, or a delegated user with the browser flag and manage on the owning website
+	"POST /databases/add":     onPost(webauth.RoleManage, "site"),
+	"GET /databases/passwd":   onDB(webauth.RoleManage, "query"),
+	"POST /databases/passwd":  onDB(webauth.RoleManage, "post"),
+	"GET /databases/remove":   onDB(webauth.RoleManage, "query"),
+	"POST /databases/remove":  onDB(webauth.RoleManage, "post"),
+	"GET /databases/remote":   onDB(webauth.RoleFull, "query"),
+	"POST /databases/remote":  onDB(webauth.RoleFull, "post"),
+	"POST /databases/pma":     pmaRule, // the administrator, or a delegated user with the browser flag and manage on the owning website
+	"POST /databases/adminer": pmaRule, // the same for Adminer
 
 	// Backups: create and keep are manage, restore is full, prune is server-wide.
 	"POST /backups/create":  onPost(webauth.RoleManage, "site"),
@@ -196,6 +198,8 @@ var accessRules = map[string]rule{
 	"GET /update":                          adminOnly,
 	"POST /update/check":                   adminOnly,
 	"POST /update":                         adminOnly,
+	"GET /uninstall":                       adminOnly,
+	"POST /uninstall":                      adminOnly,
 	"POST /settings/update/check":          adminOnly,
 	"POST /settings/update":                adminOnly,
 	"GET /monitor":                         adminOnly,
@@ -262,6 +266,8 @@ var publicRoutes = map[string]bool{
 	"GET /_pma/auth":            true,
 	"GET /_pma/ticket":          true,
 	"GET /_pma/end":             true,
+	"GET /_adminer/ticket":      true,
+	"GET /_adminer/end":         true,
 	"GET /static/editor/{file}": true,
 }
 

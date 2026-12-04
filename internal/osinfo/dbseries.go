@@ -43,13 +43,23 @@ func (t Target) key() string {
 	return t.ID + "-" + t.Version
 }
 
-// Series returns the series offered for an engine ("mariadb" or "mysql") on this release, oldest first.
+// postgresSeries are the major versions of PostgreSQL offered from the PGDG repositories (apt.postgresql.org and
+// download.postgresql.org). Both are published for every release mpn supports (checked 2026-12-04: bookworm-pgdg, trixie-pgdg,
+// jammy-pgdg, noble-pgdg, resolute-pgdg, and rhel-9 and rhel-10 for yum).
+var postgresSeries = []string{"17", "18"}
+
+// Series returns the series offered for an engine ("mariadb", "mysql" or "postgresql") on this release, oldest first.
 func (t Target) Series(engine string) []string {
 	switch engine {
 	case "mariadb":
 		return slices.Clone(mariadbSeries[t.key()])
 	case "mysql":
 		return slices.Clone(mysqlSeries[t.key()])
+	case "postgresql":
+		if _, ok := mariadbSeries[t.key()]; !ok { // not a release mpn supports
+			return nil
+		}
+		return slices.Clone(postgresSeries)
 	}
 	return nil
 }
@@ -65,6 +75,8 @@ func DefaultSeries(engine string) string {
 		return "11.8"
 	case "mysql":
 		return "8.4"
+	case "postgresql":
+		return "18"
 	}
 	return ""
 }

@@ -95,6 +95,22 @@ func (p Profile) DBConf(engine string) (string, error) {
 	return b.String(), nil
 }
 
+// PGConf renders the settings of PostgreSQL for this machine, for a file in its conf.d. The server listens on the loopback addresses
+// only; the passwords are stored as SCRAM. Memory follows the same share of the RAM as the InnoDB buffer pool of DBConf, because on a
+// small machine both servers may run beside the websites.
+func (p Profile) PGConf() string {
+	var b strings.Builder
+	b.WriteString("# Written by mpn. Changes are overwritten when PostgreSQL is installed again.\n")
+	b.WriteString("listen_addresses = 'localhost'\n")
+	b.WriteString("password_encryption = 'scram-sha-256'\n")
+	fmt.Fprintf(&b, "max_connections = %d\n", min(p.MaxConnections, 200))
+	fmt.Fprintf(&b, "shared_buffers = %dMB\n", p.BufferPoolMB)
+	fmt.Fprintf(&b, "effective_cache_size = %dMB\n", p.BufferPoolMB*4)
+	fmt.Fprintf(&b, "maintenance_work_mem = %dMB\n", clamp(p.BufferPoolMB/2, 32, 512))
+	fmt.Fprintf(&b, "work_mem = %dMB\n", clamp(p.BufferPoolMB/32, 2, 32))
+	return b.String()
+}
+
 // LegacyAuthConf returns the MySQL settings appended when PHP older than 7.4 is installed, for one series. Those
 // clients cannot read the "caching_sha2_password" default that MySQL 8 announces in its handshake, so the older plugin
 // is made the default. The older plugin is weaker, which is why it is not on by default.

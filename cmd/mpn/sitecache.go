@@ -1,0 +1,122 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"strings"
+
+	"mpn/internal/installer"
+	"mpn/internal/monitor"
+	"mpn/internal/site"
+	"mpn/internal/store"
+)
+
+// A website's own Redis or Memcached (installer/cache.go).
+
+// siteCacheRow is one line of "mpn site cache -name X -json": a kind of cache, whether the program is on the machine, and whether the
+// website runs it.
+type siteCacheRow struct {
+	Kind      string `json:"kind"`
+	Installed bool   `json:"installed"` // the program is on the machine (Services page)
+	On        bool   `json:"on"`
+	MemoryMB  int    `json:"memory_mb,omitempty"`
+	State     string `json:"state,omitempty"` // what systemd says of the website's unit
+	Socket    string `json:"socket,omitempty"`
+}
+
+func siteCache(args []string) {
+	fs := flag.NewFlagSet("site cache", flag.ExitOnError)
+	db := fs.String("db", defaultDB, "mpn database path")
+	name := fs.String("name", "", "site name")
+	kind := fs.String("kind", "", "redis or memcached; without it the caches of the site are listed")
+	mem := fs.Int("memory", installer.CacheDefaultMB, fmt.Sprintf("memory of the cache in MB (%d to %d)", installer.CacheMinMB, installer.CacheMaxMB))
+	off := fs.Bool("off", false, "turn the cache off instead")
+	asJSON := fs.Bool("json", false, "list: print JSON")
+	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only describe it")
+	_ = fs.Parse(args)
+	st := openStore(*db)
+	defer st.Close()
+	s, err := st.GetSite(*name)
+	fail(err)
+	if *kind == "" {
+		rows, err := siteCacheRows(st, s)
+		fail(err)
+		if *asJSON {
+			printJSON(rows)
+			return
+		}
+		for _, r := range rows {
+			fmt.Printf("%-10s installed=%v on=%v memory=%dMB %s\n", r.Kind, r.Installed, r.On, r.MemoryMB, r.Socket)
+		}
+		return
+	}
+	if !installer.ValidCacheKind(*kind) {
+		fail(fmt.Errorf("-kind must be redis or memcached"))
+	}
+	if *off {
+		plan, err := installer.CacheOffPlan(*kind, s.Name)
+		fail(err)
+		if !*apply {
+			fmt.Print(plan)
+			return
+		}
+		requireLinuxRoot()
+		fail(runPlanQuiet(plan))
+		fail(st.DeleteSiteCache(s.Name, *kind))
+		fmt.Printf("%s of %q is off\n", *kind, s.Name)
+		return
+	}
+	fail(installer.ValidCacheMB(*mem))
+	t, err := thisTarget()
+	if err != nil && *apply {
+		fail(err)
+	}
+	plan, err := installer.CacheOnPlan(*kind, s, *mem, t)
+	fail(err)
+	if !*apply {
+		fmt.Print(plan)
+		return
+	}
+	requireLinuxRoot()
+	if !alreadyInstalled(*kind) {
+		fail(fmt.Errorf("%s is not installed on this machine: install it on the Services page first", *kind))
+	}
+	fail(st.SetSiteCache(s.Name, *kind, *mem))
+	if err := runPlanQuiet(plan); err != nil {
+		fail(err)
+	}
+	fmt.Printf("%s of %q runs with %d MB on %s\n", *kind, s.Name, *mem, installer.CacheSocket(*kind, s.Name))
+}
+
+func siteCacheRows(st *store.Store, s site.Site) ([]siteCacheRow, error) {
+	list, err := st.ListSiteCaches(s.Name)
+	if err != nil {
+		return nil, err
+	}
+	rows := []siteCacheRow{}
+	for _, k := range []string{installer.CacheRedis, installer.CacheMemcached} {
+		r := siteCacheRow{Kind: k, Installed: alreadyInstalled(k)}
+		for _, c := range list {
+			if c.Kind == k {
+				r.On, r.MemoryMB, r.Socket = true, c.MemoryMB, installer.CacheSocket(k, s.Name)
+				if _, state := monitor.SystemdState(installer.CacheUnitName(k, s.Name)); state != "" {
+					r.State = strings.TrimSpace(state)
+				}
+			}
+		}
+		rows = append(rows, r)
+	}
+	return rows, nil
+}
+
+// siteCachesOffActions stop and remove the caches of a website that is being removed.
+func siteCachesOffActions(st *store.Store, siteName string) installer.Plan {
+	var plan installer.Plan
+	list, _ := st.ListSiteCaches(siteName)
+	for _, c := range list {
+		if p, err := installer.CacheOffPlan(c.Kind, siteName); err == nil {
+			plan = append(plan, p...)
+		}
+	}
+	return plan
+}

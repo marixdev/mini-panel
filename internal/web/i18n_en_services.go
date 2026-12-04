@@ -48,6 +48,10 @@ func init() {
 		"act.svc.restart":        "Restart %s",
 		"act.svc.reload":         "Reload %s",
 		"act.svc.install":        "Install %s",
+		"svc.group.cache":        "Caches",
+		"svc.group.cache.d":      "Redis and Memcached. Each website turns on its own server on its Overview tab, and only that website can connect to it.",
+		"svc.cache.where":        "Turn on per website on its Overview tab",
+		"svc.needs.postgres":     "Requires PostgreSQL",
 	} {
 		en[k] = v
 	}

@@ -6,7 +6,9 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 
+	"mpn/internal/dbadmin"
 	"mpn/internal/installer"
 	"mpn/internal/monitor"
 	"mpn/internal/osinfo"
@@ -40,6 +42,8 @@ func servicesProbe() services.Probe {
 			b, err := os.ReadFile(p)
 			return string(b), err
 		},
+		Caches:  siteCaches(),
+		PGSites: pgSites(),
 		Series: func(engine string) []string {
 			t, err := thisTarget()
 			if err != nil {
@@ -99,6 +103,12 @@ func alreadyInstalled(key string) bool {
 		return fileExists(installer.PMAVersionFile)
 	case key == "fail2ban":
 		return unitOf("fail2ban") != ""
+	case key == services.Postgres:
+		return postgresInstalled()
+	case key == services.Adminer:
+		return fileExists(installer.AdminerVersionFile)
+	case key == services.Redis || key == services.Memcached:
+		return slices.ContainsFunc(installer.CacheBinaries(key), fileExists)
 	}
 	return false
 }
@@ -145,6 +155,19 @@ func installPlan(key, series string) (installer.Plan, error) {
 			engine = "mysql"
 		}
 		return installer.PMAPlan(installer.Options{Target: t, Engine: engine, PanelPort: l.Panel[0], PHPVersions: site.InstalledPHP()})
+	case services.Postgres:
+		return installer.PostgresPlan(installer.Options{Target: t, Profile: hostProfile(), PGSeries: series, PHPVersions: site.InstalledPHP()})
+	case services.Adminer:
+		l := lockedPorts()
+		if len(l.Panel) == 0 {
+			return nil, fmt.Errorf("Adminer needs the web panel, which is not installed on this machine")
+		}
+		if !postgresInstalled() {
+			return nil, fmt.Errorf("Adminer needs PostgreSQL, and it is not installed on this machine")
+		}
+		return installer.AdminerPlan(installer.Options{Target: t, Profile: hostProfile(), PanelPort: panelPortOf(), PHPVersions: site.InstalledPHP()})
+	case services.Redis, services.Memcached:
+		return installer.CachePlan(key, t, site.InstalledPHP())
 	}
 	return nil, fmt.Errorf("the panel cannot install %q", key)
 }
@@ -178,6 +201,64 @@ func withDatabaseBrowser() {
 	fmt.Println("phpmyadmin is installed")
 }
 
+// withAdminer installs Adminer right after PostgreSQL, as withDatabaseBrowser does phpMyAdmin after MariaDB or MySQL. PostgreSQL
+// works already, so a failure is reported but does not fail the install.
+func withAdminer() {
+	if len(lockedPorts().Panel) == 0 || fileExists(installer.AdminerVersionFile) {
+		return
+	}
+	plan, err := installPlan(services.Adminer, "")
+	if err == nil {
+		err = runPlanQuiet(plan)
+	}
+	if err == nil {
+		err = pmaFront()
+	}
+	if err != nil {
+		fmt.Printf("warning: PostgreSQL works, but Adminer could not be installed: %v\ninstall it again from the Services page\n", err)
+		return
+	}
+	fmt.Println("adminer is installed")
+}
+
+// pgSites are the websites with a database on PostgreSQL, each once; nil when the store cannot be read.
+func pgSites() []string {
+	st, err := store.Open(defaultDB)
+	if err != nil {
+		return nil
+	}
+	defer st.Close()
+	list, err := st.ListDatabases("")
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, d := range list {
+		if d.Engine == dbadmin.EnginePostgres && !slices.Contains(out, d.Site) {
+			out = append(out, d.Site)
+		}
+	}
+	return out
+}
+
+// siteCaches are the websites that run their own Redis or Memcached, by kind; nil when the store cannot be read.
+func siteCaches() map[string][]string {
+	st, err := store.Open(defaultDB)
+	if err != nil {
+		return nil
+	}
+	defer st.Close()
+	list, err := st.ListSiteCaches("")
+	if err != nil {
+		return nil
+	}
+	out := map[string][]string{}
+	for _, c := range list {
+		out[c.Kind] = append(out[c.Kind], c.Site)
+	}
+	return out
+}
+
 // runServices lists what the panel manages, does start/stop/restart/reload on a service, and installs what can be added after the first
 // install. The keys come from a fixed list (internal/services).
 func runServices(args []string) {
@@ -188,7 +269,7 @@ func runServices(args []string) {
 	fs := flag.NewFlagSet("services "+sub, flag.ExitOnError)
 	asJSON := fs.Bool("json", false, "status: print JSON")
 	key := fs.String("key", "", "the service")
-	series := fs.String("series", "", "install of mariadb or mysql: the version, such as 11.8 or 8.4; empty means the default")
+	series := fs.String("series", "", "install of mariadb, mysql or postgresql: the version, such as 11.8, 8.4 or 18; empty means the default")
 	action := fs.String("action", "", "control: start, stop, restart or reload")
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
@@ -222,9 +303,13 @@ func runServices(args []string) {
 			fail(fmt.Errorf("%s is already installed", *key))
 		}
 		if *series != "" {
-			fail(services.ValidSeries(*series))
-			if *key != "mariadb" && *key != "mysql" {
-				fail(fmt.Errorf("-series applies only to mariadb and mysql"))
+			switch *key {
+			case "mariadb", "mysql":
+				fail(services.ValidSeries(*series))
+			case services.Postgres:
+				fail(services.ValidPGSeries(*series))
+			default:
+				fail(fmt.Errorf("-series applies only to mariadb, mysql and postgresql"))
 			}
 		}
 		plan, err := installPlan(*key, *series)
@@ -235,12 +320,15 @@ func runServices(args []string) {
 		}
 		requireLinuxRoot()
 		fail(runPlanQuiet(plan))
-		if *key == services.PhpMyAdmin {
-			fail(pmaFront())
+		if *key == services.PhpMyAdmin || *key == services.Adminer {
+			fail(pmaFront()) // the server block of the panel's name is written again, with /_adminer/ closed
 		}
 		fmt.Printf("%s is installed\n", *key)
 		if *key == "mariadb" || *key == "mysql" {
 			withDatabaseBrowser()
+		}
+		if *key == services.Postgres {
+			withAdminer()
 		}
 	case "remove":
 		fail(services.ValidRemove(*key))
@@ -255,7 +343,7 @@ func runServices(args []string) {
 		}
 		requireLinuxRoot()
 		fail(runPlanQuiet(plan))
-		if *key == services.PhpMyAdmin {
+		if *key == services.PhpMyAdmin || *key == services.Postgres {
 			fail(pmaFront()) // the /pma/ address of a panel with a name goes too
 		}
 		fmt.Printf("%s is removed\n", *key)
@@ -276,6 +364,9 @@ func removePlan(key string) (installer.Plan, error) {
 		if kind == services.GroupNode {
 			return installer.NodeRemovePlan(v, sites)
 		}
+		if v == "8.3" && fileExists(installer.AdminerVersionFile) {
+			return nil, fmt.Errorf("Adminer runs on PHP 8.3; remove Adminer first")
+		}
 		return installer.PHPRemovePlan(v, sites, fileExists(installer.PMAVersionFile))
 	}
 	switch key {
@@ -291,6 +382,18 @@ func removePlan(key string) (installer.Plan, error) {
 			return nil, fmt.Errorf("fail2ban is not installed on this machine")
 		}
 		return installer.Fail2banRemovePlan(), nil
+	case services.Postgres:
+		if users := pgSites(); len(users) > 0 {
+			return nil, fmt.Errorf("the websites %s have databases on PostgreSQL; remove those databases first", strings.Join(users, ", "))
+		}
+		v := services.PGVersionOf(unitOf(services.Postgres))
+		return installer.PostgresRemovePlan(v, fileExists(installer.AdminerVersionFile))
+	case services.Redis, services.Memcached:
+		t, err := thisTarget()
+		if err != nil {
+			return nil, err
+		}
+		return installer.CacheRemovePlan(key, t, siteCaches()[key])
 	}
 	return nil, fmt.Errorf("the panel does not remove %q", key)
 }

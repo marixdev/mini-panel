@@ -211,6 +211,34 @@
 </form>{{end}}
 {{end}}
 
+{{define "cachecard"}}
+{{if and .Caches (call .Can "manage")}}<section class="card mt-4 p-6" aria-labelledby="cache-h">
+  <h2 id="cache-h" class="h-section">{{T "cache.title"}}</h2>
+  <p class="mt-1 text-sm text-muted-foreground">{{T "cache.sub"}}</p>
+  <div class="mt-4 divide-y divide-border">
+  {{range .Caches}}
+    <form method="post" action="/sites/{{$.Site.Name}}/cache" class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="kind" value="{{.Kind}}">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2"><span class="font-medium">{{.Label}}</span>
+          {{if .On}}{{if eq .State "active"}}<span class="badge-teal">{{T "cache.on"}}</span>{{else if eq .State "failed"}}<span class="badge-rose">{{T "svc.state.failed"}}</span>{{else}}<span class="badge-gray">{{T "svc.state.stopped"}}</span>{{end}}{{else}}<span class="badge-gray">{{T "cache.off"}}</span>{{end}}</div>
+        {{if .On}}<p class="mt-1 break-all font-mono text-xs text-muted-foreground">{{.Socket}}</p>{{end}}
+        {{if not .Installed}}<p class="mt-1 text-xs text-muted-foreground">{{T "cache.needs"}} <a class="link" href="/services">{{T "nav.services"}}</a></p>{{end}}
+      </div>
+      {{if .Installed}}<div class="flex shrink-0 items-center gap-2">
+        <label class="sr-only" for="cache-mb-{{.Kind}}">{{T "cache.memory"}} {{.Label}}</label>
+        <input id="cache-mb-{{.Kind}}" name="memory" type="number" min="16" max="2048" step="16" value="{{.Memory}}" class="field !mt-0 w-24 font-mono text-sm" aria-describedby="cache-mb-hint">
+        <span class="text-sm text-muted-foreground">MB</span>
+        {{if .On}}<button class="btn-secondary px-3 py-1.5" name="on" value="1">{{T "cache.btn.save"}}</button><button class="btn-sm text-rose-700 dark:text-rose-400" name="on" value="0">{{T "cache.btn.off"}}</button>
+        {{else}}<button class="btn-primary px-3 py-1.5" name="on" value="1">{{T "cache.btn.on"}}</button>{{end}}
+      </div>{{end}}
+    </form>
+  {{end}}
+  </div>
+  <p id="cache-mb-hint" class="hint">{{T "cache.hint"}}</p>
+</section>{{end}}
+{{end}}
+
 {{define "webmailcard"}}
 {{if call .Can "manage"}}<form method="post" action="/sites/{{.Site.Name}}/webmail" class="card mt-4 p-6">
   <input type="hidden" name="csrf" value="{{.CSRF}}">

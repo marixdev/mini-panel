@@ -87,7 +87,9 @@ func lockedPorts() firewall.Locked {
 			l.Panel = append(l.Panel, n)
 		}
 	}
-	if matches, _ := filepath.Glob("/etc/nginx/conf.d/*mpn*pma*.conf"); len(matches) > 0 {
+	pma, _ := filepath.Glob("/etc/nginx/conf.d/*mpn*pma*.conf")
+	adminer, _ := filepath.Glob("/etc/nginx/conf.d/*mpn*adminer*.conf")
+	if matches := append(pma, adminer...); len(matches) > 0 {
 		for _, f := range matches {
 			if b, err := os.ReadFile(f); err == nil {
 				for _, m := range listenSSLRe.FindAllStringSubmatch(string(b), -1) {

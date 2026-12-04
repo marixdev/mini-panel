@@ -128,8 +128,16 @@ type Request struct {
 	SvcAction string `json:"svc_action,omitempty"`
 	// services.install of mariadb or mysql: the version to install, such as "11.8"; empty means the default of the engine.
 	DBSeries string `json:"db_series,omitempty"`
+	// db.add: the server to make the database on, "mysql" (or empty) or "postgresql".
+	Engine string `json:"engine,omitempty"`
+	// site.cache: a website's own Redis or Memcached, on (Enable) with CacheMB of memory, or off.
+	CacheKind string `json:"cache_kind,omitempty"`
+	CacheMB   int    `json:"cache_mb,omitempty"`
 	// panel.update: the release to install, such as "1.2.1"; empty means the latest.
 	Version string `json:"version,omitempty"`
+	// panel.uninstall: "backup" or "all", and the name of the machine the person typed (mpn uninstall checks it again).
+	UninstallMode string `json:"uninstall_mode,omitempty"`
+	Hostname      string `json:"hostname,omitempty"`
 	// mail.cfadd: the API token of Cloudflare, made for the zone of MailDomain. It reaches mpn on standard input only and is not stored.
 	// site.ssl: the same, for a certificate proved through DNS; it is kept for the renewals.
 	CFToken string `json:"cf_token,omitempty"`
@@ -245,14 +253,20 @@ var writes = map[string]bool{
 	"wp.run":      true, // an action of the WordPress manager
 	"db.add":      true, "db.passwd": true, "db.remove": true, "db.remote": true, "db.settings": true,
 	"db.pma": true, "db.pmadrop": true, "db.pmaclean": true, // the temporary users of the database browser
+	"db.adminer": true, "db.adminerdrop": true, // the temporary roles of Adminer
+	"site.cache":    true, // a website's own Redis or Memcached
 	"backup.create": true, "backup.restore": true, "backup.prune": true, "backup.keep": true, "backup.local": true,
 	"services.control": true, "services.install": true, "services.remove": true, "site.webmail": true,
 	"notify.test": true, "notify.off": true, "notify.hub": true, "notify.chat": true, "notify.rules": true, "notify.noderules": true, // the Telegram alerts
 	"notify.pair": true, "notify.noderemove": true, "notify.agent": true,
-	"panel.update": true, // replaces the program with a signed release (mpn update), in the background
+	"panel.update":    true, // replaces the program with a signed release (mpn update), in the background
+	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.bglist": true, "firewall.status": true, "security.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.bglist": true, "firewall.status": true, "security.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+
+// hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
+var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
 
 var versionRe = regexp.MustCompile(`^\d{1,4}\.\d{1,4}\.\d{1,4}$`)
 
@@ -353,6 +367,14 @@ func (r Request) Argv() ([]string, error) {
 		return []string{"services", "status", "-json"}, nil
 	case "panel.updatecheck":
 		return []string{"update", "-check"}, nil
+	case "panel.uninstall":
+		if r.UninstallMode != "backup" && r.UninstallMode != "all" {
+			return nil, fmt.Errorf("invalid uninstall mode %q", r.UninstallMode)
+		}
+		if !hostnameRe.MatchString(r.Hostname) {
+			return nil, fmt.Errorf("invalid host name %q", r.Hostname)
+		}
+		return []string{"uninstall", "-mode=" + r.UninstallMode, "-confirm=" + r.Hostname, "-apply", "-detach"}, nil
 	case "panel.update":
 		// Only a release number goes through; which release and whether it is genuine is decided by mpn update itself.
 		if r.Version == "" {
@@ -378,11 +400,17 @@ func (r Request) Argv() ([]string, error) {
 		}
 		args := []string{"services", "install", "-key=" + r.SvcKey, "-apply"}
 		if r.DBSeries != "" {
-			if r.SvcKey != "mariadb" && r.SvcKey != "mysql" {
+			switch r.SvcKey {
+			case "mariadb", "mysql":
+				if err := services.ValidSeries(r.DBSeries); err != nil {
+					return nil, err
+				}
+			case services.Postgres:
+				if err := services.ValidPGSeries(r.DBSeries); err != nil {
+					return nil, err
+				}
+			default:
 				return nil, fmt.Errorf("only a database server has a version to choose")
-			}
-			if err := services.ValidSeries(r.DBSeries); err != nil {
-				return nil, err
 			}
 			args = append(args, "-series="+r.DBSeries)
 		}
@@ -679,6 +707,13 @@ func (r Request) Argv() ([]string, error) {
 			return nil, err
 		}
 		a := []string{"db", "add", "-site", r.Site}
+		switch r.Engine {
+		case "", dbadmin.EngineMySQL:
+		case dbadmin.EnginePostgres:
+			a = append(a, "-engine", dbadmin.EnginePostgres)
+		default:
+			return nil, fmt.Errorf("invalid database engine %q", r.Engine)
+		}
 		if r.Name != "" {
 			if err := ownedDB(r.Name, r.Site); err != nil {
 				return nil, err
@@ -696,6 +731,35 @@ func (r Request) Argv() ([]string, error) {
 			return nil, err
 		}
 		return []string{"db", "pma", "-name", r.Name, "-apply"}, nil
+	case "db.adminer":
+		if err := requireDB(r.Name); err != nil {
+			return nil, err
+		}
+		return []string{"db", "adminer", "-name", r.Name, "-apply"}, nil
+	case "db.adminerdrop":
+		if !dbadmin.ValidTempName(r.User) {
+			return nil, fmt.Errorf("invalid temporary role %q", r.User)
+		}
+		return []string{"db", "adminerdrop", "-user", r.User, "-apply"}, nil
+	case "site.cacheinfo":
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		return []string{"site", "cache", "-name", r.Site, "-json"}, nil
+	case "site.cache":
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		if r.CacheKind != "redis" && r.CacheKind != "memcached" {
+			return nil, fmt.Errorf("invalid cache %q", r.CacheKind)
+		}
+		if !r.Enable {
+			return []string{"site", "cache", "-name", r.Site, "-kind=" + r.CacheKind, "-off", "-apply"}, nil
+		}
+		if r.CacheMB < 16 || r.CacheMB > 2048 {
+			return nil, fmt.Errorf("the memory of a cache must be between 16 and 2048 MB")
+		}
+		return []string{"site", "cache", "-name", r.Site, "-kind=" + r.CacheKind, "-memory=" + strconv.Itoa(r.CacheMB), "-apply"}, nil
 	case "db.settingsinfo":
 		return []string{"db", "settings"}, nil
 	case "db.settings":

@@ -44,9 +44,22 @@ func checkSeries(t osinfo.Target, engine, series string) error {
 	if t.HasSeries(engine, series) {
 		return nil
 	}
-	name := map[string]string{"mariadb": "MariaDB", "mysql": "MySQL"}[engine]
+	name := map[string]string{"mariadb": "MariaDB", "mysql": "MySQL", "postgresql": "PostgreSQL"}[engine]
 	return fmt.Errorf("%s %s is not offered on %s %s; choose one of: %s",
 		name, series, t.ID, t.Version, strings.Join(t.Series(engine), ", "))
+}
+
+// PostgresKeyFPR is the fingerprint of the key that signs apt.postgresql.org (ACCC4CF8, checked 2026-12-04).
+const PostgresKeyFPR = "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8"
+
+// Postgres returns the PGDG repository. One suite holds every major version, so the series only has to be one the release offers.
+// The key is ASCII-armored; the installer keeps it only when it holds PostgresKeyFPR.
+func Postgres(t osinfo.Target, series string) (Source, error) {
+	if err := checkSeries(t, "postgresql", series); err != nil {
+		return Source{}, err
+	}
+	return build("pgdg", "https://www.postgresql.org/media/keys/ACCC4CF8.asc", "/usr/share/keyrings/pgdg.asc",
+		"https://apt.postgresql.org/pub/repos/apt", t.Codename+"-pgdg", "main"), nil
 }
 
 // mysqlComponent maps a series to its component in the Oracle repository.

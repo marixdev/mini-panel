@@ -274,6 +274,7 @@ func (s *Server) settingsPages(mux routeMux) {
 	mux.HandleFunc("POST /settings/update/check", s.auth(s.updateCheck))
 	mux.HandleFunc("POST /settings/update", s.auth(s.updateStart))
 	mux.HandleFunc("POST /login/2fa", s.loginSecondStep)
+	s.uninstallRoutes(mux)
 }
 
 func (s *Server) sessionToken(r *http.Request) string {

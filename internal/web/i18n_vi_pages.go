@@ -156,6 +156,15 @@ func init() {
 		"err.nohelper":                    "Tiến trình quản trị chưa được cấu hình.",
 		"err.helper":                      "Không liên lạc được với tiến trình quản trị: %s",
 		"err.badanswer":                   "Không hiểu câu trả lời của tiến trình quản trị.",
+		"db.col.server":                   "Máy chủ",
+		"db.engine":                       "Máy chủ cơ sở dữ liệu",
+		"db.engine.hint":                  "PostgreSQL mở bằng Adminer, MariaDB/MySQL mở bằng phpMyAdmin. Không đổi được sau khi tạo.",
+		"db.err.engine":                   "Máy chủ cơ sở dữ liệu không hợp lệ.",
+		"adminer.title":                   "Mở Adminer",
+		"adminer.open":                    "Adminer",
+		"adminer.opening":                 "Đang mở Adminer cho cơ sở dữ liệu %s…",
+		"adminer.link":                    "Mở Adminer",
+		"adminer.note":                    "Lần đăng nhập này dùng một vai trò tạm chỉ truy cập được cơ sở dữ liệu %s. Vai trò hết hạn sau 30 phút hoặc khi bạn đăng xuất khỏi Adminer. Mật khẩu của cơ sở dữ liệu không đổi và không được lưu.",
 	} {
 		vi[k] = v
 	}

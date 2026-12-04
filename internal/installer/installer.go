@@ -103,6 +103,8 @@ type Options struct {
 	PMAPort       int      // port of the database browser; the one after the panel's when 0
 	PanelHosts    []string // names the panel is reached by; IP addresses are always accepted
 	PMA           bool     // install the database browser (phpMyAdmin) on the port after the panel's; needs Panel and Engine
+	PGSeries      string   // PostgresPlan: the major version of PostgreSQL, "17" or "18"; empty means 18
+	AdminerPort   int      // AdminerPlan: the port of Adminer; the third after the panel's when 0
 }
 
 // Build returns the plan. It fails on an unknown engine or MySQL series.

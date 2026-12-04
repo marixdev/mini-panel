@@ -177,6 +177,10 @@ func PHPPackages(v string, exts []string) []string {
 			e = "common"
 		case "zip":
 			e = "pecl-zip"
+		case "redis":
+			e = "pecl-redis6" // Remi's name for phpredis 6 (php-pecl-redis5 for older PHP is not offered by mpn on EL)
+		case "memcached":
+			e = "pecl-memcached"
 		}
 		p := "php" + short(v) + "-php-" + e
 		if !slices.Contains(out, p) {

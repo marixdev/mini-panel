@@ -200,6 +200,18 @@
       padding-right: 2rem;
     }
   }
+  /* From a tablet up the row wraps instead of scrolling, so no link is hidden past the edge; below xl the links are a little
+     tighter, so one row is enough more often. */
+  @media (width >= 48rem) {
+    .app-nav {
+      @apply flex-wrap overflow-visible;
+    }
+  }
+  @media (48rem <= width < 80rem) {
+    .app-nav .nav-link {
+      @apply gap-1.5 px-2;
+    }
+  }
   /* A link of the main menu. The page the person is on is underlined in the green of the mark and set in the text colour, so it
      reads as the current place and not only as a colour. */
   .nav-link {
@@ -293,9 +305,15 @@
     @apply border-border bg-card text-card-foreground rounded-lg border;
   }
 
-  /* The notice of a new release, at the lower right corner of every page; on a phone it spans the width above the bottom edge. */
+  /* The footer. From a tablet up it stays at the bottom of the screen while the page scrolls, as the header stays at the top. */
+  .app-footer {
+    @apply border-border bg-background/90 supports-[backdrop-filter]:bg-background/75 text-muted-foreground z-30 mt-auto border-t text-xs backdrop-blur-lg sm:sticky sm:bottom-0;
+  }
+
+  /* The notice of a new release, at the lower right corner of every page above the footer; on a phone it spans the width above the
+     bottom edge. */
   .up-float {
-    @apply border-border bg-card text-card-foreground fixed inset-x-4 bottom-4 z-40 flex items-stretch rounded-xl border shadow-lg sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-80;
+    @apply border-border bg-card text-card-foreground fixed inset-x-4 bottom-4 z-40 flex items-stretch rounded-xl border shadow-lg sm:inset-x-auto sm:right-6 sm:bottom-16 sm:w-80;
   }
   .up-float[hidden] {
     display: none;

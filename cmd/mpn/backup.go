@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -106,21 +107,23 @@ func backupSeal(args []string) {
 	name := fs.String("site", "", "site")
 	stamp := fs.String("stamp", "", "name of the backup")
 	htdocs := fs.Bool("htdocs", false, "files.tar.gz holds the whole htdocs")
-	var dbs multiFlag
+	var dbs, pgdbs multiFlag
 	fs.Var(&dbs, "dbname", "a database in the backup (repeat)")
+	fs.Var(&pgdbs, "pgdbname", "a PostgreSQL database in the backup (repeat)")
 	_ = fs.Parse(args)
 	requireLinuxRoot()
 	if !site.ValidName(*name) || !backup.ValidStamp(*stamp) || *dir != backup.Dir(*name, *stamp) {
 		fail(errors.New("backup seal: the folder must be the backup of -site at -stamp"))
 	}
-	for _, d := range dbs {
+	for _, d := range append(append([]string{}, dbs...), pgdbs...) {
 		if !dbadmin.ValidName(d) || !dbadmin.OwnedBy(d, *name) {
 			fail(fmt.Errorf("backup seal: %q is not a database of %q", d, *name))
 		}
 	}
 	key, err := backup.LoadKey(backup.KeyFile)
 	fail(err)
-	fail(backup.Seal(*dir, backup.Manifest{Site: *name, Stamp: *stamp, Files: true, Htdocs: *htdocs, DBs: dbs}, key))
+	all := append(append([]string{}, dbs...), pgdbs...)
+	fail(backup.Seal(*dir, backup.Manifest{Site: *name, Stamp: *stamp, Files: true, Htdocs: *htdocs, DBs: all, PGDBs: pgdbs}, key))
 }
 
 // multiFlag is a flag that may be given more than once.
@@ -163,11 +166,9 @@ func backupCreate(args []string) {
 			report(s, err)
 			continue
 		}
-		var names []string
-		for _, d := range dbs {
-			names = append(names, d.Name)
-		}
+		names, pgNames := splitByEngine(dbs)
 		dump := "/usr/bin/mysqldump" // only shown in a dry run
+		pg := backup.PG{Dump: "/usr/lib/postgresql/18/bin/pg_dump", DBs: pgNames}
 		if *apply && len(names) > 0 {
 			requireLinuxRoot()
 			if dump, err = dbadmin.DetectDump(); err != nil {
@@ -175,7 +176,14 @@ func backupCreate(args []string) {
 				continue
 			}
 		}
-		plan, err := backup.CreatePlan(s, stamp, names, dump)
+		if *apply && len(pgNames) > 0 {
+			requireLinuxRoot()
+			if pg.Dump, err = pgDump(); err != nil {
+				report(s, err)
+				continue
+			}
+		}
+		plan, err := backup.CreatePlan(s, stamp, append(names, pgNames...), dump, pg)
 		if err != nil {
 			report(s, err)
 			continue
@@ -304,12 +312,26 @@ func backupRestore(args []string) {
 		}
 	}
 	client := "/usr/bin/mysql" // only shown in a dry run
-	if *apply && len(dbs) > 0 {
+	pg := backup.PG{Psql: "/usr/lib/postgresql/18/bin/psql"}
+	var needMy, needPG bool
+	for _, d := range dbs {
+		if slices.Contains(m.PGDBs, d) {
+			needPG = true
+		} else {
+			needMy = true
+		}
+	}
+	if *apply && needMy {
 		requireLinuxRoot()
 		client, err = dbadmin.Detect()
 		fail(err)
 	}
-	plan, err := backup.RestorePlan(s, m, *files, dbs, client)
+	if *apply && needPG {
+		requireLinuxRoot()
+		pg.Psql, err = pgPsql()
+		fail(err)
+	}
+	plan, err := backup.RestorePlan(s, m, *files, dbs, client, pg)
 	fail(err)
 	if !*apply {
 		fmt.Print(plan)

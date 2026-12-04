@@ -59,6 +59,12 @@ type Server struct {
 	PMAPort int
 	PMAKey  []byte
 	tickets pmaTickets
+	// AdminerPort and AdminerKey are the same for Adminer, the web tool of PostgreSQL.
+	AdminerPort    int
+	AdminerKey     []byte
+	adminerTickets pmaTickets
+	adminerExpires sync.Map     // temporary role -> the moment it expires, from the open until the trade
+	pgSeen         atomic.Value // pgSeen: whether PostgreSQL was installed when last asked
 	// MaxUpload is the largest file the file manager takes in one upload; 1 GiB when 0.
 	MaxUpload int64
 	// FMRoot finds the home directory the file manager works in; the SFTP session's start directory when nil.
@@ -133,6 +139,8 @@ func (s *Server) routes(mux routeMux) {
 	s.servicesPages(mux)
 	s.dbSettingsPages(mux)
 	s.pmaRoutes(mux)
+	s.adminerRoutes(mux)
+	s.cacheRoutes(mux)
 	s.backupPages(mux)
 	s.sitePagesOfOne(mux)
 	s.terminalPages(mux)
@@ -366,6 +374,10 @@ type view struct {
 	PMA                                         bool      // the database browser is installed: show its button
 	Over                                        *overview // the overview tab of a site: its state and its settings
 	PMALink, PMAName                            string    // where the interstitial page leads, and the database it opens
+	PMATool                                     string    // the tool that page opens: "" for phpMyAdmin, "Adminer"
+	Adminer                                     bool      // Adminer is installed: show its button for PostgreSQL databases
+	PostgresOn                                  bool      // PostgreSQL is installed: offer it when a database is added
+	Caches                                      []cacheRow
 	EditMtime                                   int64
 	CRLF, Cut                                   bool
 	Notice                                      *result

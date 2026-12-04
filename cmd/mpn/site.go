@@ -94,6 +94,8 @@ func runSite(args []string) {
 		siteRenew(args[1:])
 	case "mkroot":
 		siteMkroot(args[1:])
+	case "cache":
+		siteCache(args[1:])
 	default:
 		siteUsage()
 	}

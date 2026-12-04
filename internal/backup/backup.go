@@ -48,6 +48,7 @@ type Manifest struct {
 	Files  bool
 	Htdocs bool
 	DBs    []string
+	PGDBs  []string          // the databases of DBs that are on PostgreSQL (pg_dump), the others are on MariaDB or MySQL
 	Sums   map[string]string // file name to SHA-256, in hex
 	Signed bool              // the mac line was there and is right for this server's key (set by ParseManifest)
 }
@@ -66,6 +67,9 @@ func (m Manifest) body() string {
 	}
 	for _, d := range m.DBs {
 		fmt.Fprintf(&b, "db=%s\n", d)
+	}
+	for _, d := range m.PGDBs {
+		fmt.Fprintf(&b, "pgdb=%s\n", d)
 	}
 	names := make([]string, 0, len(m.Sums))
 	for n := range m.Sums {
@@ -142,6 +146,11 @@ func ParseManifest(text string, key ...[]byte) (Manifest, error) {
 				return Manifest{}, fmt.Errorf("manifest has an invalid database name %q", v)
 			}
 			m.DBs = append(m.DBs, v)
+		case "pgdb":
+			if !dbadmin.ValidName(v) {
+				return Manifest{}, fmt.Errorf("manifest has an invalid database name %q", v)
+			}
+			m.PGDBs = append(m.PGDBs, v)
 		case "sum":
 			n, h, ok := strings.Cut(v, ":")
 			if !ok || !sumRe.MatchString(h) || (n != "files.tar.gz" && !(strings.HasSuffix(n, ".sql.gz") && dbadmin.ValidName(strings.TrimSuffix(n, ".sql.gz")))) {
@@ -159,6 +168,11 @@ func ParseManifest(text string, key ...[]byte) (Manifest, error) {
 	}
 	if m.Site == "" || m.Stamp == "" {
 		return Manifest{}, fmt.Errorf("manifest lacks a site or a stamp")
+	}
+	for _, d := range m.PGDBs {
+		if !contains(m.DBs, d) {
+			return Manifest{}, fmt.Errorf("manifest names %q as a PostgreSQL database but not as a database", d)
+		}
 	}
 	return m, nil
 }
@@ -201,20 +215,44 @@ func checkDBs(siteName string, dbs []string) error {
 	return nil
 }
 
-// CreatePlan saves the web root and the given databases. dump is the path of mariadb-dump or mysqldump.
+// PG is how the PostgreSQL databases of a backup are dumped and restored: the paths of pg_dump and psql, and the names of the databases
+// that live there.
+type PG struct {
+	Dump, Psql string
+	DBs        []string
+}
+
+// CreatePlan saves the web root and the given databases. dump is the path of mariadb-dump or mysqldump; the databases named in pg.DBs
+// are dumped with pg_dump instead.
 //
 // The archive is made by the site's own user, not by root: root reading a directory the user controls could be tricked
 // with a symlink into copying a file the user cannot read, and the user could then get it back with a restore.
 // tar's exit status 1 means only that a file changed while it was read, which is normal on a live site. An empty or
 // cut-off archive (for instance when runuser itself fails, which also exits 1) is caught by gzip -t.
-func CreatePlan(s site.Site, stamp string, dbs []string, dump string) (installer.Plan, error) {
+func CreatePlan(s site.Site, stamp string, dbs []string, dump string, pgs ...PG) (installer.Plan, error) {
+	var pg PG
+	if len(pgs) > 0 {
+		pg = pgs[0]
+	}
+	if len(pg.DBs) > 0 && !site.SafePath(pg.Dump) {
+		return nil, fmt.Errorf("invalid dump program %q", pg.Dump)
+	}
+	if err := checkDBs(s.Name, pg.DBs); err != nil {
+		return nil, err
+	}
+	var mysqlDBs []string
+	for _, d := range dbs {
+		if !contains(pg.DBs, d) {
+			mysqlDBs = append(mysqlDBs, d)
+		}
+	}
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
 	if !ValidStamp(stamp) {
 		return nil, fmt.Errorf("invalid backup stamp %q", stamp)
 	}
-	if len(dbs) > 0 && !site.SafePath(dump) {
+	if len(mysqlDBs) > 0 && !site.SafePath(dump) {
 		return nil, fmt.Errorf("invalid dump program %q", dump)
 	}
 	if err := checkDBs(s.Name, dbs); err != nil {
@@ -231,22 +269,34 @@ func CreatePlan(s site.Site, stamp string, dbs []string, dump string) (installer
 			`[ -d %[2]s ] || { echo 'site root %[2]s does not exist' >&2; exit 1; }; umask 077; runuser -u %[1]s -- tar -C %[2]s -czf - . > %[3]s; rc=$?; [ "$rc" -le 1 ] && gzip -t %[3]s || { echo 'archiving the site files failed' >&2; exit 1; }`,
 			s.User, filesRoot(s), files))}},
 	}
-	for _, d := range dbs {
+	for _, d := range mysqlDBs {
 		sql := fmt.Sprintf("%s/%s.sql", dir, d)
 		plan = append(plan, installer.Step{Name: "database " + d, Actions: []installer.Action{installer.Run("sh", "-c", fmt.Sprintf(
 			`umask 077; %[1]s --single-transaction --routines --events --triggers --default-character-set=utf8mb4 %[2]s > %[3]s || { rm -f %[3]s; echo 'dump of %[2]s failed' >&2; exit 1; }; gzip -f %[3]s`,
 			dump, d, sql))}})
 	}
+	// PostgreSQL: pg_dump runs as the postgres account and writes to its standard output, which root keeps; --clean and --if-exists make a
+	// dump that replaces the objects it holds, and --no-owner lets the restore give them to the database's own role.
+	for _, d := range pg.DBs {
+		sql := fmt.Sprintf("%s/%s.sql", dir, d)
+		plan = append(plan, installer.Step{Name: "database " + d + " (PostgreSQL)", Actions: []installer.Action{installer.Run("sh", "-c", fmt.Sprintf(
+			`umask 077; cd /; runuser -u postgres -- %[1]s --clean --if-exists --no-owner --no-privileges --encoding=UTF8 %[2]s > %[3]s || { rm -f %[3]s; echo 'dump of %[2]s failed' >&2; exit 1; }; gzip -f %[3]s`,
+			pg.Dump, d, sql))}})
+	}
 	_, below := s.RootSub()
-	m := Manifest{Site: s.Name, Stamp: stamp, Files: true, Htdocs: below && s.Root != site.HtdocsOf(s.User), DBs: dbs}
+	all := append(append([]string{}, mysqlDBs...), pg.DBs...)
+	m := Manifest{Site: s.Name, Stamp: stamp, Files: true, Htdocs: below && s.Root != site.HtdocsOf(s.User), DBs: all, PGDBs: pg.DBs}
 	// The MANIFEST is written by "mpn backup seal", which reads the files to sum them and signs the result with KeyFile; it is the
 	// last step, so a backup cut off before it has no MANIFEST and counts as unfinished.
 	args := []string{"backup", "seal", "-dir", dir, "-site", s.Name, "-stamp", stamp}
 	if m.Htdocs {
 		args = append(args, "-htdocs")
 	}
-	for _, d := range dbs {
+	for _, d := range mysqlDBs {
 		args = append(args, "-dbname", d)
+	}
+	for _, d := range pg.DBs {
+		args = append(args, "-pgdbname", d)
 	}
 	return append(plan, installer.Step{Name: "manifest", Actions: []installer.Action{
 		installer.Run(append([]string{"/usr/local/bin/mpn"}, args...)...),
@@ -340,7 +390,11 @@ func restoreRoot(s site.Site, m Manifest) string {
 // Files are extracted by the site's user, so the archive can only write where that user could write anyway. Files
 // that exist now but are not in the backup stay. Each dump drops and re-creates its own tables; the database itself
 // must already exist, and tables created since the backup stay. client is the path of the mariadb or mysql program.
-func RestorePlan(s site.Site, m Manifest, files bool, dbs []string, client string) (installer.Plan, error) {
+func RestorePlan(s site.Site, m Manifest, files bool, dbs []string, client string, pgs ...PG) (installer.Plan, error) {
+	var pg PG
+	if len(pgs) > 0 {
+		pg = pgs[0]
+	}
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
@@ -356,8 +410,19 @@ func RestorePlan(s site.Site, m Manifest, files bool, dbs []string, client strin
 	if _, below := s.RootSub(); files && m.Htdocs && !below {
 		return nil, fmt.Errorf("backup %s holds the folder htdocs, but the web root of site %q is now outside it (%s)", m.Stamp, s.Name, s.Root)
 	}
-	if len(dbs) > 0 && !site.SafePath(client) {
+	var mysqlDBs, pgDBs []string
+	for _, d := range dbs {
+		if contains(m.PGDBs, d) {
+			pgDBs = append(pgDBs, d)
+		} else {
+			mysqlDBs = append(mysqlDBs, d)
+		}
+	}
+	if len(mysqlDBs) > 0 && !site.SafePath(client) {
 		return nil, fmt.Errorf("invalid database client %q", client)
+	}
+	if len(pgDBs) > 0 && !site.SafePath(pg.Psql) {
+		return nil, fmt.Errorf("invalid PostgreSQL client %q", pg.Psql)
 	}
 	if err := checkDBs(s.Name, dbs); err != nil {
 		return nil, err
@@ -375,10 +440,16 @@ func RestorePlan(s site.Site, m Manifest, files bool, dbs []string, client strin
 			`[ -d %[2]s ] || { echo 'site root %[2]s does not exist; apply the site first' >&2; exit 1; }; gzip -t %[3]s && runuser -u %[1]s -- tar -C %[2]s -xzpf - < %[3]s`,
 			s.User, restoreRoot(s, m), f))}})
 	}
-	for _, d := range dbs {
+	for _, d := range mysqlDBs {
 		f := fmt.Sprintf("%s/%s.sql.gz", dir, d)
 		plan = append(plan, installer.Step{Name: "database " + d, Actions: []installer.Action{installer.Run("sh", "-c", fmt.Sprintf(
 			`gzip -t %[2]s && gzip -dc %[2]s | %[1]s --default-character-set=utf8mb4 %[3]s`, client, f, d))}})
+	}
+	// The dump is read as the database's own role (SET ROLE), so what it makes belongs to that role, as the objects of the site did.
+	for _, d := range pgDBs {
+		f := fmt.Sprintf("%s/%s.sql.gz", dir, d)
+		plan = append(plan, installer.Step{Name: "database " + d + " (PostgreSQL)", Actions: []installer.Action{installer.Run("sh", "-c", fmt.Sprintf(
+			`gzip -t %[2]s && { echo 'SET ROLE "%[3]s";'; gzip -dc %[2]s; } | (cd / && runuser -u postgres -- %[1]s -X -q -v ON_ERROR_STOP=1 -d %[3]s)`, pg.Psql, f, d))}})
 	}
 	if len(plan) == 0 {
 		return nil, fmt.Errorf("nothing to restore: choose the files, a database, or both")

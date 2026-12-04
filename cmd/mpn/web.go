@@ -76,7 +76,21 @@ func webServe(args []string) {
 	sshAddr := fs.String("ssh", "auto", `SSH server of this machine, used to log in as a site's account with the panel's key; "auto" asks the root helper for the port sshd listens on`)
 	pmaPort := fs.Int("pma-port", 0, "port of the database browser (phpMyAdmin) on this machine; 0 when it is not installed")
 	pmaKeyFile := fs.String("pma-key", "/etc/mpn/pma/secret", "file with the key that the sign-on page of the database browser proves itself with")
+	adminerPort := fs.Int("adminer-port", 0, "port of Adminer, the web tool of PostgreSQL, on this machine; 0 when it is not installed")
+	adminerKeyFile := fs.String("adminer-key", installer.AdminerKeyFile, "file with the key that the plugin of Adminer proves itself with")
 	_ = fs.Parse(args)
+	var adminerKey []byte
+	if *adminerPort != 0 {
+		if *adminerPort < 1024 || *adminerPort > 65535 {
+			fail(fmt.Errorf("-adminer-port %d must be between 1024 and 65535", *adminerPort))
+		}
+		b, err := os.ReadFile(*adminerKeyFile)
+		fail(err)
+		adminerKey = []byte(strings.TrimSpace(string(b)))
+		if len(adminerKey) < 32 {
+			fail(fmt.Errorf("%s: the key must be at least 32 characters", *adminerKeyFile))
+		}
+	}
 	var pmaKey []byte
 	if *pmaPort != 0 {
 		if *pmaPort < 1024 || *pmaPort > 65535 {
@@ -162,6 +176,8 @@ func webServe(args []string) {
 		HostsFile:    panelssl.HostsFile,
 		PMAPort:      *pmaPort,
 		PMAKey:       pmaKey,
+		AdminerPort:  *adminerPort,
+		AdminerKey:   adminerKey,
 		Secure:       *secure,
 		TrustProxy:   *trustProxy,
 		Dialer:       sshDialer,

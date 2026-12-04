@@ -48,6 +48,20 @@ func init() {
 		"site.dbs.add":      "为此网站添加数据库",
 		"site.bk.create":    "立即备份此网站",
 		"err.nosite":        "未找到该网站。",
+		"cache.title":       "Redis 和 Memcached",
+		"cache.sub":         "网站自己的缓存服务器，以网站账户运行，使用只有该网站能打开的套接字。数据只保存在内存中。",
+		"cache.on":          "运行中",
+		"cache.off":         "关闭",
+		"cache.needs":       "服务器上尚未安装。请在此页面安装：",
+		"cache.memory":      "内存",
+		"cache.btn.on":      "开启",
+		"cache.btn.save":    "保存",
+		"cache.btn.off":     "关闭",
+		"cache.hint":        "16 到 2048 MB。此内存计入后台服务的份额。满时最少使用的键先被删除。",
+		"cache.err.kind":    "未知的缓存类型。",
+		"cache.err.memory":  "内存必须在 16 到 2048 MB 之间。",
+		"act.cache.on":      "开启 %s（网站 %s）",
+		"act.cache.off":     "关闭 %s（网站 %s）",
 	} {
 		zh[k] = v
 	}

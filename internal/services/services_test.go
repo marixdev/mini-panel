@@ -74,7 +74,7 @@ func TestOnlyTheListedServicesAndActionsAreAccepted(t *testing.T) {
 	bad := [][2]string{
 		{"nginx", Stop},                  // stopping nginx would cut the panel off
 		{"mpn-web", Stop}, {"ssh", Stop}, // not in the list at all
-		{"redis", Start}, {"memcached", Start}, // not something mpn installs or manages
+		{"redis", Start}, {"memcached", Start}, // each website runs its own; the program itself has no unit to control here
 		{"opendkim", Reload},   // OpenDKIM has no reload here
 		{"php-9.9", Restart},   // not a PHP version the panel knows
 		{"php-8.4; id", Start}, // a key is never used as a command
@@ -94,7 +94,12 @@ func TestOnlyWhatTheInstallerSupportsCanBeInstalled(t *testing.T) {
 			t.Errorf("%s: %v", k, err)
 		}
 	}
-	for _, k := range []string{"redis", "memcached", "nginx", "postfix", "php-5.4", "php-9.0", "node-16", "node-22; id", "", "php-"} {
+	for _, k := range []string{"redis", "memcached", "postgresql", "adminer"} {
+		if err := ValidInstall(k); err != nil {
+			t.Errorf("%s: %v", k, err)
+		}
+	}
+	for _, k := range []string{"mongodb", "postgres", "nginx", "postfix", "php-5.4", "php-9.0", "node-16", "node-22; id", "", "php-"} {
 		if ValidInstall(k) == nil {
 			t.Errorf("%q must be refused", k)
 		}
@@ -149,8 +154,8 @@ func TestStatusShowsWhatIsInstalledAndWhatCouldBe(t *testing.T) {
 	if it, _ := byKey(items, "node-20"); it.Installed || !it.Installable {
 		t.Errorf("node 20: %+v", it)
 	}
-	if _, ok := byKey(items, "redis"); ok {
-		t.Error("redis is not something mpn manages")
+	if it, ok := byKey(items, "redis"); !ok || it.Installed || !it.Installable || it.Group != GroupCache || len(it.Actions) != 0 {
+		t.Errorf("redis is offered as a program, with no start or stop of its own: %+v", it)
 	}
 }
 
@@ -219,5 +224,71 @@ func TestTwoNamesOfOneDatabaseAreFoundInOrder(t *testing.T) {
 	p := probe(map[string]string{"mysql.service": "active"}, nil)
 	if it, _ := byKey(Status(p), "database"); it.Unit != "mysql.service" {
 		t.Errorf("%+v", it)
+	}
+}
+
+func TestPostgresIsOfferedBesideMariaDBWithAVersionToChoose(t *testing.T) {
+	p := probe(map[string]string{"mariadb.service": "active"}, map[string]string{"/etc/nginx/conf.d/01-mpn-panel.conf": ""})
+	p.Series = func(e string) []string {
+		if e == Postgres {
+			return []string{"17", "18"}
+		}
+		return nil
+	}
+	items := Status(p)
+	it, ok := byKey(items, Postgres)
+	if !ok || !it.Installable || it.Installed || it.DefaultSeries != "18" || len(it.Series) != 2 {
+		t.Fatalf("postgresql: %+v", it)
+	}
+	if a, _ := byKey(items, Adminer); a.Installable || a.Needs != "postgres" {
+		t.Errorf("Adminer waits for PostgreSQL: %+v", a)
+	}
+	on := Status(probe(map[string]string{"postgresql@17-main.service": "active"}, map[string]string{"/etc/nginx/conf.d/01-mpn-panel.conf": ""}))
+	if it, _ := byKey(on, Postgres); !it.Installed || it.Label != "PostgreSQL 17" || it.Installable {
+		t.Errorf("installed postgresql: %+v", it)
+	}
+	if a, _ := byKey(on, Adminer); !a.Installable {
+		t.Errorf("Adminer can be installed once PostgreSQL is there: %+v", a)
+	}
+	for _, v := range []string{"17", "18"} {
+		if ValidPGSeries(v) != nil {
+			t.Errorf("%s must be accepted", v)
+		}
+	}
+	for _, v := range []string{"16", "18.1", "", "18; id"} {
+		if ValidPGSeries(v) == nil {
+			t.Errorf("%q must be refused", v)
+		}
+	}
+}
+
+func TestACacheInUseByAWebsiteCannotBeRemoved(t *testing.T) {
+	p := probe(nil, map[string]string{"/usr/bin/redis-server": ""})
+	p.Caches = map[string][]string{Redis: {"blog"}}
+	it, _ := byKey(Status(p), Redis)
+	if !it.Installed || !it.Removable || len(it.UsedBy) != 1 || it.UsedBy[0] != "blog" {
+		t.Errorf("%+v", it)
+	}
+}
+
+func TestAdminerGoesWithPostgreSQL(t *testing.T) {
+	files := map[string]string{"/etc/nginx/conf.d/01-mpn-panel.conf": "", "/usr/share/mpn/adminer/.mpn-version": "6.3.2"}
+	p := probe(map[string]string{"postgresql@18-main.service": "active", "php8.3-fpm.service": "active"}, files)
+	items := Status(p)
+	if a, _ := byKey(items, Adminer); !a.Installed || a.Removable {
+		t.Errorf("Adminer has no button of its own: %+v", a)
+	}
+	if ValidRemove(Adminer) == nil {
+		t.Error("Adminer must not be removed alone")
+	}
+	if pg, _ := byKey(items, Postgres); !pg.Removable || len(pg.UsedBy) != 0 {
+		t.Errorf("PostgreSQL without databases can be removed: %+v", pg)
+	}
+	if php, _ := byKey(items, PHPKey("8.3")); len(php.UsedBy) != 1 || php.UsedBy[0] != "Adminer" {
+		t.Errorf("PHP 8.3 runs Adminer: %+v", php)
+	}
+	p.PGSites = []string{"blog"}
+	if pg, _ := byKey(Status(p), Postgres); len(pg.UsedBy) != 1 {
+		t.Errorf("a website with a PostgreSQL database keeps the server: %+v", pg)
 	}
 }

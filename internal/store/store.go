@@ -174,6 +174,16 @@ CREATE TABLE notify_chats (
     created_at INTEGER NOT NULL
 );
 CREATE INDEX bg_services_site ON bg_services(site_id);`,
+	// The server a database lives on: MariaDB/MySQL (the records made before there was a choice) or PostgreSQL.
+	`ALTER TABLE databases ADD COLUMN engine TEXT NOT NULL DEFAULT 'mysql';`,
+	// A website's own Redis or Memcached: one small server per site, on a socket only that site's account can open.
+	`CREATE TABLE site_caches (
+    site_id    INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('redis','memcached')),
+    memory_mb  INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (site_id, kind)
+);`,
 }
 
 // noForeignKeys, at the start of a migration, runs it with foreign key enforcement off and checks them again afterwards.

@@ -19,7 +19,7 @@ func TestDatabasesBelongToSites(t *testing.T) {
 		}
 	}
 	got, err := s.ListDatabases("blog")
-	if err != nil || !reflect.DeepEqual(got, []Database{{"blog", "blog"}, {"blog_stats", "blog"}}) {
+	if err != nil || !reflect.DeepEqual(got, []Database{{"blog", "blog", "mysql"}, {"blog_stats", "blog", "mysql"}}) {
 		t.Errorf("blog: %+v err=%v", got, err)
 	}
 	all, _ := s.ListDatabases("")
@@ -77,5 +77,53 @@ func TestSiteWithDatabasesCannotBeDeleted(t *testing.T) {
 	}
 	if err := s.DeleteSite("blog"); err != nil {
 		t.Errorf("once the databases are gone the site can go: %v", err)
+	}
+}
+
+func TestDatabasesRememberTheirServer(t *testing.T) {
+	s, _ := open(t)
+	if err := s.AddSite(phpSite("blog", "blog.example.com")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddDatabaseOn("blog", "blog_pg", "postgresql"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddDatabaseOn("blog", "blog_x", "oracle"); err == nil {
+		t.Error("an unknown engine must be refused")
+	}
+	if d, err := s.GetDatabase("blog_pg"); err != nil || d.Engine != "postgresql" {
+		t.Errorf("%+v %v", d, err)
+	}
+	if err := s.AddDatabaseOn("blog", "blog_pg", "mysql"); !errors.Is(err, ErrExists) {
+		t.Errorf("a name is unique across servers: %v", err)
+	}
+}
+
+func TestSiteCaches(t *testing.T) {
+	s, _ := open(t)
+	if err := s.AddSite(phpSite("blog", "blog.example.com")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSiteCache("blog", "redis", 64); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSiteCache("blog", "redis", 128); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSiteCache("nosuch", "redis", 64); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown site: %v", err)
+	}
+	if err := s.SetSiteCache("blog", "mongo", 64); err == nil {
+		t.Error("unknown kind must be refused")
+	}
+	got, _ := s.ListSiteCaches("blog")
+	if len(got) != 1 || got[0].MemoryMB != 128 || got[0].Kind != "redis" {
+		t.Errorf("%+v", got)
+	}
+	if err := s.DeleteSiteCache("blog", "redis"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.ListSiteCaches(""); len(got) != 0 {
+		t.Errorf("%+v", got)
 	}
 }

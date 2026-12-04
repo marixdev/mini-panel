@@ -48,6 +48,20 @@ func init() {
 		"site.dbs.add":      "Add database for this website",
 		"site.bk.create":    "Back up this website now",
 		"err.nosite":        "Website not found.",
+		"cache.title":       "Redis and Memcached",
+		"cache.sub":         "The website's own cache server, run as the website's account on a socket only this website can open. Data is kept in memory only.",
+		"cache.on":          "Running",
+		"cache.off":         "Off",
+		"cache.needs":       "Not installed on the server. Install it on the",
+		"cache.memory":      "Memory",
+		"cache.btn.on":      "Turn on",
+		"cache.btn.save":    "Save",
+		"cache.btn.off":     "Turn off",
+		"cache.hint":        "16 to 2048 MB. This memory counts against the share for background services. When it is full, the least-used keys go first.",
+		"cache.err.kind":    "Unknown cache.",
+		"cache.err.memory":  "Memory must be between 16 and 2048 MB.",
+		"act.cache.on":      "Turn on %s for %s",
+		"act.cache.off":     "Turn off %s of %s",
 	} {
 		en[k] = v
 	}

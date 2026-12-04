@@ -4,6 +4,20 @@ All notable changes to Mini Panel are recorded here. Version numbers follow [Sem
 
 Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
+## [1.2.7] - 2026-12-04
+
+### Added
+
+- **PostgreSQL.** The Services page installs PostgreSQL from the PGDG repositories in the major version you choose, beside MariaDB or MySQL. A new database says which server it lives on; this cannot be changed later. The server listens on the loopback addresses only and takes SCRAM passwords. Backups dump and restore PostgreSQL databases with `pg_dump` and `psql`.
+- **Adminer for PostgreSQL.** The Adminer button on a website's Databases tab opens Adminer 6.3.2 signed in with a temporary role for that one database, which expires after 30 minutes or at sign-out. Adminer's own login form is off. It uses the Atlas design with the Mini Panel mark and a light and dark switch.
+- **Redis and Memcached per website.** The Services page installs the programs; each website turns on its own server on its Overview tab, run as the website's account on a socket only that website can open, with the memory you choose (16 to 2048 MB). The memory counts against the share of background services.
+- **Uninstall.** Settings and `mpn uninstall -mode backup|all` remove the panel and everything it installed. In backup mode every website is backed up to `/root/mpn-backups-<time>` first, and a failed backup stops the uninstall before anything is deleted.
+
+### Changed
+
+- From a tablet up, the main menu wraps to a second row instead of hiding links past the right edge.
+- From a tablet up, the footer stays at the bottom of the screen while the page scrolls, as the header stays at the top. The new-release notice sits above it.
+
 ## [1.2.6] - 2026-12-01
 
 ### Added

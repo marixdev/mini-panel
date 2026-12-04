@@ -48,6 +48,10 @@ func init() {
 		"act.svc.restart":        "Khởi động lại %s",
 		"act.svc.reload":         "Nạp lại %s",
 		"act.svc.install":        "Cài đặt %s",
+		"svc.group.cache":        "Bộ nhớ đệm",
+		"svc.group.cache.d":      "Redis và Memcached. Mỗi website bật máy chủ riêng của mình ở thẻ Tổng quan, chỉ website đó kết nối được.",
+		"svc.cache.where":        "Bật cho từng website ở thẻ Tổng quan",
+		"svc.needs.postgres":     "Cần PostgreSQL",
 	} {
 		vi[k] = v
 	}

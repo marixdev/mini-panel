@@ -185,6 +185,7 @@ func panelLocations() string {
     }
     # What the database browser and nginx ask of the panel on this machine is not for anybody on the Internet.
     location ^~ /_pma/ { return 404; }
+    location ^~ /_adminer/ { return 404; }
     # An upload is passed on as it arrives instead of being stored by nginx first, and may be large; the panel stops it at its own limit.
     location ~ ^/sites/[^/]+/files/upload$ {
         client_max_body_size %[1]dm;

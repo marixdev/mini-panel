@@ -156,6 +156,15 @@ func init() {
 		"err.nohelper":                    "管理辅助程序尚未配置。",
 		"err.helper":                      "无法连接管理辅助程序：%s",
 		"err.badanswer":                   "管理辅助程序返回的内容无效。",
+		"db.col.server":                   "服务器",
+		"db.engine":                       "数据库服务器",
+		"db.engine.hint":                  "PostgreSQL 数据库用 Adminer 打开，MariaDB/MySQL 数据库用 phpMyAdmin 打开。创建后不能更改。",
+		"db.err.engine":                   "数据库服务器无效。",
+		"adminer.title":                   "打开 Adminer",
+		"adminer.open":                    "Adminer",
+		"adminer.opening":                 "正在为数据库 %s 打开 Adminer…",
+		"adminer.link":                    "打开 Adminer",
+		"adminer.note":                    "此次登录使用一个仅能访问数据库 %s 的临时角色。它在 30 分钟后或您退出 Adminer 时失效。数据库密码不变，也不会被保存。",
 	} {
 		zh[k] = v
 	}

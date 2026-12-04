@@ -147,6 +147,7 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		}
 		s.loadSSH(&v, r, row)
 		v.Apps, v.Locales = appOptions(), apps.Locales
+		v.Caches, _ = s.loadCaches(T, row.Name) // a helper from before the caches shows no card
 	case "ssl":
 		v.SSL = s.loadSSLText(T, row, v.ServerIP)
 	case "vhost":
@@ -164,6 +165,8 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	case "databases":
 		v.DBBase = dbadmin.BaseName(row.Name)
 		v.PMA = s.pmaOn()
+		v.Adminer = s.adminerOn()
+		v.PostgresOn = s.postgresOn()
 		v.Error = s.listText(T, ctl.Request{Op: "db.list", Site: row.Name}, &v.DBs)
 	case "backups":
 		v.Error = s.listText(T, ctl.Request{Op: "backup.list", Site: row.Name}, &v.Backups)

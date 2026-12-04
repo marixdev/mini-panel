@@ -96,6 +96,7 @@ type check struct {
 
 type confirm struct {
 	Checks                                 []check // boxes the user can untick, such as what to restore
+	Radios                                 []check // one choice of several, all with the same Name
 	Back                                   string  // where the cancel link goes; the site list when empty
 	Title, Warning, Action, Expect, Button string
 	Hidden                                 map[string]string

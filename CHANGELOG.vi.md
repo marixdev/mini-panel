@@ -4,6 +4,20 @@ Mọi thay đổi đáng kể của Mini Panel được ghi ở đây. Số phi�
 
 Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [tiếng Trung](CHANGELOG.zh.md).
 
+## [1.2.7] - 2026-12-04
+
+### Thêm mới
+
+- **PostgreSQL.** Trang Dịch vụ cài PostgreSQL từ kho PGDG theo phiên bản chính bạn chọn, chạy cạnh MariaDB hoặc MySQL. Khi tạo cơ sở dữ liệu, bạn chọn máy chủ chứa nó; sau đó không đổi được. Máy chủ chỉ nghe trên địa chỉ loopback và dùng mật khẩu SCRAM. Sao lưu và khôi phục cơ sở dữ liệu PostgreSQL bằng `pg_dump` và `psql`.
+- **Adminer cho PostgreSQL.** Nút Adminer ở tab Cơ sở dữ liệu của website mở Adminer 6.3.2, đăng nhập sẵn bằng một vai trò tạm chỉ cho cơ sở dữ liệu đó; vai trò hết hạn sau 30 phút hoặc khi đăng xuất. Form đăng nhập riêng của Adminer bị tắt. Giao diện là bản thiết kế Atlas với logo Mini Panel và nút chuyển sáng/tối.
+- **Redis và Memcached cho từng website.** Trang Dịch vụ cài chương trình; mỗi website tự bật máy chủ riêng ở tab Tổng quan, chạy bằng tài khoản của website trên socket chỉ website đó mở được, với dung lượng bộ nhớ bạn chọn (16 đến 2048 MB). Bộ nhớ này tính vào phần dành cho dịch vụ chạy nền.
+- **Gỡ cài đặt.** Trang Cài đặt và lệnh `mpn uninstall -mode backup|all` gỡ panel cùng mọi thứ nó đã cài. Ở chế độ sao lưu, mọi website được sao lưu vào `/root/mpn-backups-<thời gian>` trước; nếu sao lưu lỗi thì dừng lại trước khi xóa bất cứ thứ gì.
+
+### Thay đổi
+
+- Từ màn hình tablet trở lên, menu chính xuống dòng thay vì giấu các mục ở mép phải.
+- Từ màn hình tablet trở lên, chân trang luôn hiện ở đáy màn hình khi cuộn, giống thanh trên cùng. Thông báo bản mới nằm phía trên nó.
+
 ## [1.2.6] - 2026-12-01
 
 ### Thêm mới

@@ -57,6 +57,12 @@
   {{end}}
 </section>
 
+<section class="card mt-6 p-6" aria-labelledby="un-h">
+  <h2 id="un-h" class="h-section">{{T "un.title"}}</h2>
+  <p class="hint">{{T "un.sub"}}</p>
+  <a class="btn-danger mt-4 inline-flex" href="/uninstall">{{T "un.open"}}</a>
+</section>
+
 {{if and $u $u.Latest}}
 <section class="card mt-6 p-6" aria-labelledby="cl-h" data-changelog>
   <h2 id="cl-h" class="h-section">{{T "up.cl.title"}}</h2>

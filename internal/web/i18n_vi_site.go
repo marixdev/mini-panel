@@ -48,6 +48,20 @@ func init() {
 		"site.dbs.add":      "Thêm cơ sở dữ liệu cho website này",
 		"site.bk.create":    "Sao lưu website này ngay",
 		"err.nosite":        "Không có website này.",
+		"cache.title":       "Redis và Memcached",
+		"cache.sub":         "Máy chủ đệm riêng của website, chạy bằng tài khoản của website trên một socket chỉ website này mở được. Dữ liệu chỉ nằm trong bộ nhớ.",
+		"cache.on":          "Đang chạy",
+		"cache.off":         "Tắt",
+		"cache.needs":       "Chưa cài trên máy chủ. Cài ở trang",
+		"cache.memory":      "Bộ nhớ",
+		"cache.btn.on":      "Bật",
+		"cache.btn.save":    "Lưu",
+		"cache.btn.off":     "Tắt",
+		"cache.hint":        "Từ 16 đến 2048 MB. Bộ nhớ này tính vào phần dành cho dịch vụ nền. Khi đầy, các khóa ít dùng nhất bị xóa trước.",
+		"cache.err.kind":    "Loại bộ nhớ đệm không hợp lệ.",
+		"cache.err.memory":  "Bộ nhớ phải từ 16 đến 2048 MB.",
+		"act.cache.on":      "Bật %s cho %s",
+		"act.cache.off":     "Tắt %s của %s",
 	} {
 		vi[k] = v
 	}

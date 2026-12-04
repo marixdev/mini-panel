@@ -22,6 +22,7 @@
 {{template "sshcard" .}}
 {{template "speedcard" .}}
 {{template "webmailcard" .}}
+{{template "cachecard" .}}
 {{template "deletecard" .}}
 {{else if eq .Tab "ssl"}}{{template "ssltab" .}}
 {{else if eq .Tab "vhost"}}{{template "vhosttab" .}}
@@ -37,11 +38,12 @@
 {{if .DBs}}
 <div class="table-wrap">
   <table class="tbl">
-    <thead><tr><th>{{T "db.col.name"}}</th><th></th></tr></thead>
+    <thead><tr><th>{{T "db.col.name"}}</th><th class="hidden sm:table-cell">{{T "db.col.server"}}</th><th></th></tr></thead>
     <tbody>
     {{range .DBs}}<tr>
       <td class="font-mono text-[13px] font-medium">{{.Name}}</td>
-      <td><div class="flex items-center justify-end gap-4">{{if and $.PMA (call $.Can "manage")}}<form method="post" action="/databases/pma" target="_blank" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}"><button class="btn-sm">{{T "pma.open"}}</button></form>{{end}}{{if call $.Can "full"}}<a class="btn-sm" href="/databases/remote?name={{.Name}}&amp;site={{$.Site.Name}}">{{T "db.remote"}}</a>{{end}}{{if call $.Can "manage"}}<a class="btn-sm" href="/databases/passwd?name={{.Name}}&amp;back=/sites/{{$.Site.Name}}/databases">{{T "db.passwd"}}</a><a class="link-danger text-sm" href="/databases/remove?name={{.Name}}&amp;back=/sites/{{$.Site.Name}}/databases">{{T "db.remove"}}</a>{{end}}</div></td>
+      <td class="hidden sm:table-cell">{{if .Postgres}}<span class="badge-teal">PostgreSQL</span>{{else}}<span class="badge-gray">MariaDB / MySQL</span>{{end}}</td>
+      <td><div class="flex items-center justify-end gap-4">{{if .Postgres}}{{if and $.Adminer (call $.Can "manage")}}<form method="post" action="/databases/adminer" target="_blank" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}"><button class="btn-sm">{{T "adminer.open"}}</button></form>{{end}}{{else}}{{if and $.PMA (call $.Can "manage")}}<form method="post" action="/databases/pma" target="_blank" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}"><button class="btn-sm">{{T "pma.open"}}</button></form>{{end}}{{end}}{{if and (not .Postgres) (call $.Can "full")}}<a class="btn-sm" href="/databases/remote?name={{.Name}}&amp;site={{$.Site.Name}}">{{T "db.remote"}}</a>{{end}}{{if call $.Can "manage"}}<a class="btn-sm" href="/databases/passwd?name={{.Name}}&amp;back=/sites/{{$.Site.Name}}/databases">{{T "db.passwd"}}</a><a class="link-danger text-sm" href="/databases/remove?name={{.Name}}&amp;back=/sites/{{$.Site.Name}}/databases">{{T "db.remove"}}</a>{{end}}</div></td>
     </tr>{{end}}
     </tbody>
   </table>
@@ -60,6 +62,14 @@
       <button class="btn-primary shrink-0">{{T "db.add"}}</button>
     </div>
     <p class="hint">{{T "db.name.hint2" .DBBase}}</p>
+    {{if .PostgresOn}}<fieldset class="mt-4">
+      <legend class="label">{{T "db.engine"}}</legend>
+      <div class="mt-1 flex flex-wrap gap-4 text-sm">
+        <label class="inline-flex items-center gap-2"><input type="radio" name="engine" value="mysql" checked> MariaDB / MySQL</label>
+        <label class="inline-flex items-center gap-2"><input type="radio" name="engine" value="postgresql"> PostgreSQL</label>
+      </div>
+      <p class="hint">{{T "db.engine.hint"}}</p>
+    </fieldset>{{end}}
   </form>
   <p class="alert-warn mt-5">{{T "db.note"}}</p>
 </section>{{end}}

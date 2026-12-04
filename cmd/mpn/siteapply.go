@@ -40,13 +40,14 @@ func siteRemove(args []string) {
 		fmt.Println("# dry run: nothing was changed. With -apply the site is removed and then its database record is deleted.")
 		return
 	}
+	// The website's own Redis and Memcached run as its account, so they stop before the account goes.
+	if caches := siteCachesOffActions(st, s.Name); len(caches) > 0 {
+		fail(runPlanQuiet(caches))
+	}
 	runApply(plan)
-	if len(dbNames) > 0 {
-		adm := dbAdmin()
-		for _, n := range dbNames {
-			fail(adm.Drop(n))
-			fail(st.DeleteDatabase(n))
-		}
+	for _, d := range dbs {
+		fail(adminFor(d.Engine).Drop(d.Name))
+		fail(st.DeleteDatabase(d.Name))
 	}
 	fail(st.DeleteSite(*name))
 	fmt.Printf("site %q removed\n", *name)

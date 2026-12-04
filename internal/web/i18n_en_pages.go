@@ -156,6 +156,15 @@ func init() {
 		"err.nohelper":                    "The administration helper has not been configured.",
 		"err.helper":                      "Cannot contact the administration helper: %s",
 		"err.badanswer":                   "Invalid response from the administration helper.",
+		"db.col.server":                   "Server",
+		"db.engine":                       "Database server",
+		"db.engine.hint":                  "PostgreSQL databases open in Adminer, MariaDB/MySQL ones in phpMyAdmin. This cannot be changed later.",
+		"db.err.engine":                   "Invalid database server.",
+		"adminer.title":                   "Open Adminer",
+		"adminer.open":                    "Adminer",
+		"adminer.opening":                 "Opening Adminer for database %s…",
+		"adminer.link":                    "Open Adminer",
+		"adminer.note":                    "This sign-in uses a temporary role with access only to database %s. It expires after 30 minutes or when you sign out of Adminer. The database password is unchanged and is never stored.",
 	} {
 		en[k] = v
 	}
