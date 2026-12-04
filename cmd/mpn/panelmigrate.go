@@ -32,6 +32,11 @@ func panelMigrate(st *store.Store, apply bool) {
 	fail(err)
 	sock, _ := os.ReadFile(installer.SocketFile)
 	if migrated, ok := installer.MigrateWebUnit(string(unit)); ok && migrated == string(unit) && string(sock) == installer.SocketUnit() && panelConfOnSocket() && installer.SELinuxUpToDate() {
+		// The files of the database browser (its theme among them) can differ even when the panel is already on its socket: a release that
+		// changes them must reach a machine that was set up by an earlier one.
+		if apply {
+			fail(syncFront(st))
+		}
 		fmt.Println("the panel already listens on its socket; nothing to do")
 		return
 	}

@@ -292,3 +292,14 @@ func TestAdminerGoesWithPostgreSQL(t *testing.T) {
 		t.Errorf("a website with a PostgreSQL database keeps the server: %+v", pg)
 	}
 }
+
+func TestPhpMyAdminHasNoRemoveButton(t *testing.T) {
+	if ValidRemove(PhpMyAdmin) == nil {
+		t.Error("phpMyAdmin goes with the database server and is not removed alone")
+	}
+	files := map[string]string{"/etc/nginx/conf.d/01-mpn-panel.conf": "", installer.PMAVersionFile: "5.2.3"}
+	items := Status(probe(map[string]string{"mariadb.service": "active"}, files))
+	if it, _ := byKey(items, PhpMyAdmin); !it.Installed || it.Removable {
+		t.Errorf("phpMyAdmin must show no remove button: %+v", it)
+	}
+}

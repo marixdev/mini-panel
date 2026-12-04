@@ -77,8 +77,8 @@ h3 { font-size: 1rem; font-weight: 600; }
 #pma_navigation #navipanellinks { display: flex; justify-content: flex-start; gap: 2px; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--mp-side-line); }
 #pma_navigation #navipanellinks a { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; }
 #pma_navigation #navipanellinks a:hover { background: var(--mp-side-hover); }
-#pma_navigation #navipanellinks img, #pma_navigation_tree img, #pma_navigation .icon { filter: brightness(0) invert(0.78); }
-#pma_navigation #navipanellinks a:hover img { filter: brightness(0) invert(1); }
+#pma_navigation img.icon { background-color: rgba(255, 255, 255, 0.92); border-radius: 4px; box-sizing: content-box; padding: 1px; margin: 1px 3px 1px 0; }
+#pma_navigation #navipanellinks a:hover img.icon { background-color: #fff; }
 
 #pma_navigation_tree { color: var(--mp-side-text); margin-left: 6px; }
 #pma_navigation_tree li { min-height: 28px; border-radius: 6px; }
@@ -156,7 +156,7 @@ li.fast_filter .searchClauseClear { color: var(--mp-side-faint); }
 .data td, td.data { font-variant-numeric: tabular-nums; }
 .table .null, span.null, .null { color: var(--mp-faint); font-style: italic; font-family: var(--mp-mono); font-size: 12px; }
 .table-responsive-md, .table-responsive { border-radius: 10px; }
-table.table:not(.table-borderless) { border: 1px solid var(--mp-line); border-radius: 10px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+table.table:not(.table-borderless) { border: 1px solid var(--mp-line); border-radius: 10px; border-collapse: separate; border-spacing: 0; overflow: clip; }
 table.table:not(.table-borderless) > :not(caption) > * > * { border-bottom-width: 1px; }
 table.table:not(.table-borderless) > tbody > tr:last-child > * { border-bottom: 0; }
 .sticky_columns { background: var(--mp-bg); }
@@ -293,11 +293,38 @@ html[data-theme="dark"] code, html[data-theme="dark"] pre { color: var(--mp-ink)
 html[data-theme="dark"] #page_content img.icon, html[data-theme="dark"] .navbar-nav img.icon { filter: brightness(1.25) saturate(0.9); }
 
 /* The light and dark switch (see config.header.inc.php). */
-.breadcrumb-navbar { padding-right: 64px; }
-.mpn-theme-toggle { position: fixed; top: 9px; right: 16px; z-index: 900; width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center;
+.breadcrumb-navbar { padding-right: 110px; }
+.mpn-theme-toggle { position: fixed; top: 9px; right: 56px; z-index: 900; width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center;
   border: 1px solid var(--mp-line-strong); border-radius: 8px; background: var(--mp-surface); color: var(--mp-muted); cursor: pointer; }
 .mpn-theme-toggle:hover { color: var(--mp-ink); background: var(--mp-hover); }
 .mpn-theme-toggle svg { width: 17px; height: 17px; }
 .mpn-theme-toggle .mpn-sun { display: none; }
 html[data-theme="dark"] .mpn-theme-toggle .mpn-sun { display: block; }
 html[data-theme="dark"] .mpn-theme-toggle .mpn-moon { display: none; }
+
+/* ---- pieces of pmahomme that paint a fixed grey or a gradient, so they follow the theme ------------------------------------- */
+
+table.navigation, .sqlOuter, .cList, .cList .lDiv, .drop_button, .pma_sql_import_status, div.button, .order_by, .edit_area, .CodeMirror-gutter-filler, .CodeMirror-scrollbar-filler,
+#pma_recent_list, #pma_favorite_list, .sticky_columns, .navigation_separator, h2 {
+  background-image: none; }
+table.navigation { background-color: var(--mp-hover); border: 1px solid var(--mp-line); border-radius: 8px; color: var(--mp-ink); }
+.sqlOuter, .edit_area { background-color: var(--mp-hover); color: var(--mp-ink); }
+.cList { background-color: var(--mp-surface); color: var(--mp-ink); border: 1px solid var(--mp-line-strong); }
+.drop_button, div.button, .pma_sql_import_status { background-color: var(--mp-surface); color: var(--mp-ink); border: 1px solid var(--mp-line-strong); border-radius: 6px; }
+div.button.active, .order_by.active { background-color: var(--mp-primary-soft); }
+#pma_recent_list, #pma_favorite_list { background-color: var(--mp-side-hover); color: var(--mp-side-text); }
+.navbar-nav .nav-link, a.nav-link { background-color: transparent; }
+h2 { background-color: transparent; border: 0; }
+html[data-theme="dark"] .CodeMirror-gutter-filler, html[data-theme="dark"] .CodeMirror-scrollbar-filler { background: var(--mp-hover); }
+html[data-theme="dark"] .sql-highlight .cm-keyword, html[data-theme="dark"] .cm-keyword { color: #7fb0ff; }
+html[data-theme="dark"] .sql-highlight .cm-number, html[data-theme="dark"] .cm-number { color: #f0a04b; }
+html[data-theme="dark"] .sql-highlight .cm-string, html[data-theme="dark"] .cm-string { color: #9ad59a; }
+html[data-theme="dark"] .sql-highlight .cm-comment, html[data-theme="dark"] .cm-comment { color: var(--mp-faint); }
+html[data-theme="dark"] #pma_navigation_tree li.fast_filter input, html[data-theme="dark"] .navigation input[type=text] { background-color: #0e1626; }
+html[data-theme="dark"] a { color: var(--mp-primary); }
+html[data-theme="dark"] #pma_navigation a { color: var(--mp-side-text); }
+html[data-theme="dark"] label, html[data-theme="dark"] .navigation, html[data-theme="dark"] .navigation td { color: var(--mp-ink); }
+.sqlOuter, .sqlOuter pre, .edit_area { background: var(--mp-hover) !important; color: var(--mp-ink) !important; }
+.drop_button, button.drop_button, #pma_navigation .drop_button { background: var(--mp-surface) !important; color: var(--mp-ink) !important; }
+legend, .pma-fieldset legend, fieldset legend, .card-header, .navigation, h2, h3 { text-shadow: none !important; }
+html[data-theme="dark"] .sqlOuter code, html[data-theme="dark"] .sqlOuter .sql { color: var(--mp-ink); }

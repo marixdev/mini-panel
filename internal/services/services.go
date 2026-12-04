@@ -144,12 +144,13 @@ func ValidInstall(key string) error {
 	return fmt.Errorf("the panel cannot install %q", key)
 }
 
-// ValidRemove reports whether key is something the panel removes: a PHP or Node.js version, phpMyAdmin, fail2ban, Redis, Memcached or
-// PostgreSQL (with Adminer, which has no button of its own: it goes with the server it is for). MariaDB, MySQL and the mail programs
+// ValidRemove reports whether key is something the panel removes: a PHP or Node.js version, fail2ban, Redis, Memcached or
+// PostgreSQL (with Adminer, which has no button of its own: it goes with the server it is for). phpMyAdmin has none either: it is
+// part of the database server, and goes with it. MariaDB, MySQL and the mail programs
 // are never removed from the panel.
 func ValidRemove(key string) error {
 	switch key {
-	case PhpMyAdmin, "fail2ban", Redis, Memcached, Postgres:
+	case "fail2ban", Redis, Memcached, Postgres:
 		return nil
 	}
 	if _, ok := phpVersion(key); ok {
