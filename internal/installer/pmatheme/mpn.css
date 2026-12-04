@@ -53,3 +53,12 @@ html[data-theme="dark"] #name-panel span, html[data-theme="dark"] div.button spa
 
 /* Dark: the name of a row (a th in the body of a table) is a cell like the others, not a second header. */
 html[data-theme="dark"] table tbody th, html[data-theme="dark"] table.data tbody th { background: transparent !important; color: var(--ink) !important; font-weight: 500; }
+
+/* The light and dark switch: Harbor's rule for every button adds padding and a minimum height, which squeezed the icon out of the middle. */
+button.mpn-theme-toggle, body button.mpn-theme-toggle { box-sizing: border-box !important; width: 34px !important; height: 34px !important; min-height: 0 !important; padding: 0 !important;
+  display: inline-flex !important; align-items: center; justify-content: center; line-height: 1; border-radius: 8px !important; }
+button.mpn-theme-toggle svg { display: block; width: 17px; height: 17px; flex: none; }
+button.mpn-theme-toggle .mpn-sun { display: none; }
+html[data-theme="dark"] button.mpn-theme-toggle .mpn-sun { display: block; }
+html[data-theme="dark"] button.mpn-theme-toggle .mpn-moon { display: none; }
+button.mpn-theme-toggle { top: 5px !important; right: 70px !important; }
