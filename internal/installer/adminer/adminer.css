@@ -166,6 +166,7 @@ mark { background: #fde68a; color: inherit; border-radius: 2px; }
 #menu a:hover { color: #fff; text-decoration: none; }
 
 #menu h1 {
+	white-space: nowrap;
 	display: flex;
 	align-items: baseline;
 	gap: 8px;
@@ -182,7 +183,8 @@ mark { background: #fde68a; color: inherit; border-radius: 2px; }
 	color: #fff;
 	flex: none;
 }
-#h1, #h1:visited { color: #fff !important; font-style: normal; display: inline-flex; align-items: center; gap: 10px; }
+#h1, #h1:visited { color: #fff !important; font-style: normal; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-width: 0; }
+#h1 span { font-size: 13px; font-weight: 500; }
 #h1:hover { text-decoration: none; }
 #logo {
 	width: 26px;
@@ -334,7 +336,7 @@ mark { background: #fde68a; color: inherit; border-radius: 2px; }
 	gap: 6px;
 	height: var(--topbar-h);
 	margin: 0 -32px;
-	padding: 0 220px 0 32px;
+	padding: 0 330px 0 32px;
 	box-sizing: border-box;
 	background: color-mix(in srgb, var(--surface) 88%, transparent);
 	backdrop-filter: saturate(1.4) blur(8px);
@@ -365,7 +367,7 @@ mark { background: #fde68a; color: inherit; border-radius: 2px; }
 	background: var(--surface-2) var(--ico-search-url) 12px center / 15px no-repeat;
 	font-size: 13px;
 }
-#jump input[type="search"]:focus { background-color: var(--surface); width: 300px; }
+#jump input[type="search"]:focus { background-color: var(--surface); width: 260px; }
 #jump-list {
 	margin-top: 6px;
 	padding: 6px;
@@ -396,6 +398,15 @@ mark { background: #fde68a; color: inherit; border-radius: 2px; }
 	font-size: 13px;
 }
 .logout span[title] { font-weight: 500; color: var(--text); }
+/* The top bar has the room it has: the search box gives way first, then the user name, so nothing lies over anything else. */
+@media not all and (max-width: 800px) {
+	#jump input[type="search"] { width: clamp(120px, 20vw, 240px); }
+	#jump input[type="search"]:focus { width: clamp(160px, 24vw, 260px); }
+}
+@media (max-width: 1450px) and (min-width: 801px) {
+	.logout span[title] { display: none; }
+	#breadcrumb { padding-right: 190px; }
+}
 #donation { font-size: 12px; opacity: .55; filter: grayscale(1); text-decoration: none; }
 #donation:hover { opacity: 1; filter: none; }
 .rtl .logout { left: 24px; right: auto; }
@@ -682,6 +693,10 @@ i, td i { color: var(--muted); }
 .error { color: var(--danger); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 30%, transparent); --ico: var(--ico-alert); }
 .message { color: var(--success); background: var(--success-soft); border-color: color-mix(in srgb, var(--success) 30%, transparent); --ico: var(--ico-check); }
 .error b, .error pre code, .message table { background: var(--surface); color: var(--text); }
+/* In the side menu "#menu p" would take the room the icon needs; the box keeps its own padding and sits inside the menu. */
+#menu p.message, #menu p.error { margin: 14px 16px; padding: 12px 14px 12px 42px; border: 1px solid; border-radius: var(--radius); }
+#menu p.message { border-color: color-mix(in srgb, var(--success) 30%, transparent); }
+#menu p.error { border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
 td .error { padding: 2px 6px; margin: 0; border: 0; }
 td .error::before { display: none; }
 .message a, .error a { font-weight: 600; }
