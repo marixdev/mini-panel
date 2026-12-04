@@ -34,7 +34,6 @@ func init() {
 		"svc.pma.where":          "Open from the website's Databases tab",
 		"svc.needs.panel":        "Install the panel first",
 		"svc.needs.database":     "Requires a database server",
-		"svc.needs.legacyauth":   "MySQL 8 sign-in requires server configuration during installation",
 		"svc.hint":               "Reload reads configuration without disconnecting clients. Restart stops and starts the service. Panel, SSH and firewall are excluded to preserve access. Installation may take a few minutes; keep this page open.",
 		"svc.stop.title":         "Stop %s",
 		"svc.stop.warn":          "Websites using this service will not work correctly until you start it again.",
@@ -52,6 +51,7 @@ func init() {
 		"svc.group.cache.d":      "Redis and Memcached. Each website turns on its own server on its Overview tab, and only that website can connect to it.",
 		"svc.cache.where":        "Turn on per website on its Overview tab",
 		"svc.needs.postgres":     "Requires PostgreSQL",
+		"svc.note.legacyauth":    "MySQL 8 lets PHP 7.3 and older sign in only with the old password plugin. Installing one of those versions turns it on and restarts MySQL, so websites lose their database connection for a few seconds. Database users made before that keep the stronger login: set their password again on the Databases tab of the website before moving it to old PHP.",
 	} {
 		en[k] = v
 	}

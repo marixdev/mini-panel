@@ -56,7 +56,8 @@ func dbAdmin() dbadmin.Admin {
 	requireLinuxRoot()
 	client, err := dbadmin.Detect()
 	fail(err)
-	return dbadmin.Admin{R: dbadmin.ExecRunner{Client: client}}
+	// With the old password plugin of MySQL on, a password that is set again also moves the user to it, so PHP older than 7.4 can use it.
+	return dbadmin.Admin{R: dbadmin.ExecRunner{Client: client}, Native: mysqlLegacyAuthOn()}
 }
 
 func dbAdd(args []string) {

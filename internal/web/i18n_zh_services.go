@@ -34,7 +34,6 @@ func init() {
 		"svc.pma.where":          "从网站的“数据库”标签页打开",
 		"svc.needs.panel":        "需先安装面板",
 		"svc.needs.database":     "需要数据库服务器",
-		"svc.needs.legacyauth":   "若安装时未对服务器进行相应设置，则无法登录 MySQL 8",
 		"svc.hint":               "“重新加载”会重新读取配置，不断开现有连接。“重启”会先停止再启动服务。面板、SSH 和防火墙不在此列表中，以免你失去访问权限。安装可能需要几分钟，请保持本页面打开。",
 		"svc.stop.title":         "停止 %s",
 		"svc.stop.warn":          "在你重新启动此服务之前，使用该服务的网站将无法正常工作。",
@@ -52,6 +51,7 @@ func init() {
 		"svc.group.cache.d":      "Redis 和 Memcached。每个网站在其“概览”标签页开启自己的服务器，只有该网站可以连接。",
 		"svc.cache.where":        "在每个网站的“概览”标签页开启",
 		"svc.needs.postgres":     "需要 PostgreSQL",
+		"svc.note.legacyauth":    "MySQL 8 仅允许 PHP 7.3 及更早版本通过旧密码插件登录。安装这些版本时会开启该插件并重启 MySQL，网站会断开数据库连接几秒钟。在此之前创建的数据库用户仍使用新的登录方式：在把网站切换到旧版 PHP 之前，请在网站的“数据库”标签页重新设置这些用户的密码。",
 	} {
 		zh[k] = v
 	}

@@ -15,6 +15,7 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ### Thay đổi
 
+- Cài được PHP 7.3 trở xuống trên máy chạy MySQL 8. Khi cài, panel bật plugin mật khẩu cũ của MySQL (trong `99-mpn_legacy.cnf`) và khởi động lại MySQL; nếu MySQL không chạy được với plugin này thì file bị gỡ và MySQL được khởi động lại như cũ. User cơ sở dữ liệu tạo trước đó vẫn dùng kiểu đăng nhập mới: đặt lại mật khẩu ở tab Cơ sở dữ liệu (hoặc `mpn db passwd`) để chuyển chúng sang plugin cũ. Trang Dịch vụ có ghi chú này phía trên danh sách PHP.
 - Từ màn hình tablet trở lên, menu chính xuống dòng thay vì giấu các mục ở mép phải.
 - Từ màn hình tablet trở lên, chân trang luôn hiện ở đáy màn hình khi cuộn, giống thanh trên cùng. Thông báo bản mới nằm phía trên nó.
 

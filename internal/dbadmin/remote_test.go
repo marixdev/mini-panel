@@ -49,7 +49,7 @@ func (f *hostFake) Run(sql string) (string, error) {
 func TestRemoteUsersCopyTheLocalPasswordAndOnlyChangeWhatDiffers(t *testing.T) {
 	f := &hostFake{hosts: []string{"198.51.100.0/255.255.255.0", "203.0.113.5"},
 		shown: "CREATE USER `blog`@`localhost` IDENTIFIED BY PASSWORD '*ABCDEF0123'"}
-	a := Admin{f}
+	a := Admin{R: f}
 	if hs, _ := a.Hosts("blog"); strings.Join(hs, " ") != "198.51.100.0/24 203.0.113.5" {
 		t.Fatalf("hosts are read back as typed: %v", hs)
 	}
@@ -70,7 +70,7 @@ func TestRemoteUsersCopyTheLocalPasswordAndOnlyChangeWhatDiffers(t *testing.T) {
 
 func TestANetworkIsWrittenWithItsMaskAndMySQLIsAskedForHex(t *testing.T) {
 	f := &hostFake{shown: "CREATE USER 'shop'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS 0x24412430 REQUIRE NONE"}
-	if err := (Admin{f}).SetHosts("shop", []string{"203.0.113.0/24"}, true); err != nil {
+	if err := (Admin{R: f}).SetHosts("shop", []string{"203.0.113.0/24"}, true); err != nil {
 		t.Fatal(err)
 	}
 	all := strings.Join(f.sqls, "")
@@ -82,10 +82,10 @@ func TestANetworkIsWrittenWithItsMaskAndMySQLIsAskedForHex(t *testing.T) {
 
 func TestBadInputNeverReachesTheServer(t *testing.T) {
 	f := &hostFake{}
-	if err := (Admin{f}).SetHosts("blog", []string{"1.2.3.4'; DROP DATABASE mysql; --"}, false); err == nil {
+	if err := (Admin{R: f}).SetHosts("blog", []string{"1.2.3.4'; DROP DATABASE mysql; --"}, false); err == nil {
 		t.Error("a host that is not an address must be refused")
 	}
-	if err := (Admin{f}).SetHosts("blog", []string{"203.0.113.9/24"}, false); err == nil {
+	if err := (Admin{R: f}).SetHosts("blog", []string{"203.0.113.9/24"}, false); err == nil {
 		t.Error("only the normalized form is taken")
 	}
 	if len(f.sqls) != 0 {
@@ -98,10 +98,10 @@ func TestBadInputNeverReachesTheServer(t *testing.T) {
 
 func TestPasswordAndDropReachTheRemoteUsers(t *testing.T) {
 	f := &hostFake{hosts: []string{"203.0.113.5"}}
-	if err := (Admin{f}).SetPassword("blog", "Pw123456789xyz"); err != nil {
+	if err := (Admin{R: f}).SetPassword("blog", "Pw123456789xyz"); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Admin{f}).Drop("blog"); err != nil {
+	if err := (Admin{R: f}).Drop("blog"); err != nil {
 		t.Fatal(err)
 	}
 	all := strings.Join(f.sqls, "")

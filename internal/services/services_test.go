@@ -187,16 +187,16 @@ func TestADatabaseServerIsOfferedOnlyWhenThereIsNone(t *testing.T) {
 	}
 }
 
-func TestOldPHPIsNotOfferedOnMySQL8(t *testing.T) {
+func TestOldPHPOnMySQL8SaysItTurnsOnTheOldLogin(t *testing.T) {
 	items := Status(probe(map[string]string{"mysql.service": "active"}, nil))
-	if it, _ := byKey(items, "php-7.3"); it.Installable || it.Needs != "legacyauth" {
-		t.Errorf("php 7.3 cannot sign in to MySQL 8: %+v", it)
+	if it, _ := byKey(items, "php-7.3"); !it.Installable || it.Note != "legacyauth" {
+		t.Errorf("php 7.3 is offered, with the note that MySQL gets the old password plugin: %+v", it)
 	}
-	if it, _ := byKey(items, "php-7.4"); !it.Installable {
-		t.Errorf("php 7.4 can: %+v", it)
+	if it, _ := byKey(items, "php-7.4"); !it.Installable || it.Note != "" {
+		t.Errorf("php 7.4 signs in as it is: %+v", it)
 	}
 	maria := Status(probe(map[string]string{"mariadb.service": "active"}, nil))
-	if it, _ := byKey(maria, "php-7.3"); !it.Installable {
+	if it, _ := byKey(maria, "php-7.3"); !it.Installable || it.Note != "" {
 		t.Errorf("MariaDB has no such limit: %+v", it)
 	}
 }

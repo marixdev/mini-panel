@@ -61,3 +61,26 @@ func TestHasPHPBefore74(t *testing.T) {
 		t.Error("no PHP versions means no legacy login")
 	}
 }
+
+func TestOldPHPAddedLaterTurnsOnTheOldLoginInAFileOfItsOwn(t *testing.T) {
+	p, err := LegacyAuthPlan("8.4")
+	if err != nil || len(p) != 1 || p[0].Name != LegacyAuthStep || len(p[0].Actions) != 2 {
+		t.Fatalf("%v %+v", err, p)
+	}
+	w, run := p[0].Actions[0], strings.Join(p[0].Actions[1].Args, " ")
+	if w.Path != "/etc/mysql/conf.d/99-mpn_legacy.cnf" || !strings.Contains(w.Content, "[mysqld]\nmysql_native_password = ON\nauthentication_policy = mysql_native_password\n") {
+		t.Errorf("file: %s\n%s", w.Path, w.Content)
+	}
+	// A server that does not start with the file gets it taken away and is started again.
+	for _, want := range []string{"systemctl restart mysql", "mysqladmin ping", "rm -f /etc/mysql/conf.d/99-mpn_legacy.cnf"} {
+		if !strings.Contains(run, want) {
+			t.Errorf("restart lacks %q: %s", want, run)
+		}
+	}
+	if p, err := LegacyAuthPlan("8.0"); err != nil || !strings.Contains(p[0].Actions[0].Content, "default_authentication_plugin = mysql_native_password") {
+		t.Errorf("8.0: %v %+v", err, p)
+	}
+	if _, err := LegacyAuthPlan("11.8"); err == nil {
+		t.Error("MariaDB has no such plugin to turn on")
+	}
+}

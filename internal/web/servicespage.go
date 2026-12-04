@@ -12,6 +12,8 @@ import (
 type svcGroup struct {
 	Key   string
 	Items []services.Item
+	// LegacyAuth says a version of the group can still be installed that turns on the old password plugin of MySQL.
+	LegacyAuth bool
 }
 
 // svcView is what the Services page draws.
@@ -42,6 +44,7 @@ func (s *Server) servicesPage(w http.ResponseWriter, r *http.Request, ss webauth
 		for _, it := range items {
 			if it.Group == g {
 				grp.Items = append(grp.Items, it)
+				grp.LegacyAuth = grp.LegacyAuth || (it.Installable && it.Note == "legacyauth")
 			}
 		}
 		if len(grp.Items) > 0 {

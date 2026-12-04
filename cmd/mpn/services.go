@@ -4,11 +4,14 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/monitor"
 	"mpn/internal/osinfo"
@@ -133,7 +136,20 @@ func installPlan(key, series string) (installer.Plan, error) {
 			return installer.NodePlan(v)
 		}
 		if db := unitOf("database"); v < "7.4" && (db == "mysql.service" || db == "mysqld.service") {
-			return nil, fmt.Errorf("PHP %s cannot sign in to MySQL 8 unless the server was set up for it when it was installed", v)
+			// PHP before 7.4 signs in to MySQL 8 only with the old password plugin. It is turned on here when it is not on yet.
+			php, err := installer.PHPPlan(installer.Options{Target: t, Profile: hostProfile(), PHPVersions: []string{v}})
+			if err != nil || mysqlLegacyAuthOn() {
+				return php, err
+			}
+			series, err := mysqlSeries()
+			if err != nil {
+				return nil, err
+			}
+			legacy, err := installer.LegacyAuthPlan(series)
+			if err != nil {
+				return nil, err
+			}
+			return append(legacy, php...), nil
 		}
 		return installer.PHPPlan(installer.Options{Target: t, Profile: hostProfile(), PHPVersions: []string{v}})
 	}
@@ -319,11 +335,15 @@ func runServices(args []string) {
 			return
 		}
 		requireLinuxRoot()
+		legacy := plan[0].Name == installer.LegacyAuthStep
 		fail(runPlanQuiet(plan))
 		if *key == services.PhpMyAdmin || *key == services.Adminer {
 			fail(pmaFront()) // the server block of the panel's name is written again, with /_adminer/ closed
 		}
 		fmt.Printf("%s is installed\n", *key)
+		if legacy {
+			fmt.Println(installer.LegacyAuthNote)
+		}
 		if *key == "mariadb" || *key == "mysql" {
 			withDatabaseBrowser()
 		}
@@ -396,4 +416,28 @@ func removePlan(key string) (installer.Plan, error) {
 		return installer.CacheRemovePlan(key, t, siteCaches()[key])
 	}
 	return nil, fmt.Errorf("the panel does not remove %q", key)
+}
+
+// mysqlSeries is the series of the MySQL that runs here ("8.0" or "8.4"), from what mysqld says of itself.
+func mysqlSeries() (string, error) {
+	out, err := exec.Command("mysqld", "--version").Output()
+	if err != nil {
+		return "", fmt.Errorf("cannot tell the version of MySQL: %v", err)
+	}
+	m := regexp.MustCompile(`Ver ([0-9]+\.[0-9]+)\.`).FindSubmatch(out)
+	if m == nil {
+		return "", fmt.Errorf("cannot tell the version of MySQL from %q", strings.TrimSpace(string(out)))
+	}
+	return string(m[1]), nil
+}
+
+// mysqlLegacyAuthOn reports whether MySQL lets PHP older than 7.4 sign in: it was installed with old PHP already there (the lines are in
+// the tuning), or the plugin was turned on when old PHP was added later.
+func mysqlLegacyAuthOn() bool {
+	for _, f := range []string{distro.DBConfFile("mysql"), installer.LegacyAuthFile()} {
+		if b, err := os.ReadFile(f); err == nil && strings.Contains(string(b), "mysql_native_password") {
+			return true
+		}
+	}
+	return false
 }

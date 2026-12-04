@@ -15,6 +15,7 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ### Changed
 
+- PHP 7.3 and older can be installed on a machine with MySQL 8. The install turns on the old password plugin of MySQL (in `99-mpn_legacy.cnf`) and restarts MySQL; if MySQL does not start with it, the file is taken away and MySQL is started again. Database users made before that keep the stronger login: set their password again on the Databases tab (or `mpn db passwd`), which moves them to the old plugin. The Services page says so above the PHP versions.
 - From a tablet up, the main menu wraps to a second row instead of hiding links past the right edge.
 - From a tablet up, the footer stays at the bottom of the screen while the page scrolls, as the header stays at the top. The new-release notice sits above it.
 

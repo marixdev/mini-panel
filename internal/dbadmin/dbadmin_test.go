@@ -95,7 +95,7 @@ func TestGrantEscapesUnderscores(t *testing.T) {
 
 func TestCreate(t *testing.T) {
 	f := &fake{}
-	if err := (Admin{f}).Create("my_blog", "Pw123456789x"); err != nil {
+	if err := (Admin{R: f}).Create("my_blog", "Pw123456789x"); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.sqls) != 2 || !strings.Contains(f.last(), "CREATE USER 'my_blog'@'localhost' IDENTIFIED BY 'Pw123456789x'") {
@@ -105,7 +105,7 @@ func TestCreate(t *testing.T) {
 
 func TestCreateRefusesBadInputBeforeTouchingTheServer(t *testing.T) {
 	f := &fake{}
-	a := Admin{f}
+	a := Admin{R: f}
 	if err := a.Create("x`; DROP DATABASE mysql; --", "Pw123456789x"); err == nil {
 		t.Error("an unsafe name must be refused")
 	}
@@ -119,7 +119,7 @@ func TestCreateRefusesBadInputBeforeTouchingTheServer(t *testing.T) {
 
 func TestCreateNeverTakesOverAnExistingDatabase(t *testing.T) {
 	f := &fake{inUse: "1"}
-	err := Admin{f}.Create("mysql", "Pw123456789x")
+	err := Admin{R: f}.Create("mysql", "Pw123456789x")
 	if err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("err=%v", err)
 	}
@@ -130,7 +130,7 @@ func TestCreateNeverTakesOverAnExistingDatabase(t *testing.T) {
 
 func TestCreateCleansUpAndHidesThePasswordOnFailure(t *testing.T) {
 	f := &fake{failOn: "GRANT"}
-	err := Admin{f}.Create("blog", "SecretPw123456")
+	err := Admin{R: f}.Create("blog", "SecretPw123456")
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -144,30 +144,40 @@ func TestCreateCleansUpAndHidesThePasswordOnFailure(t *testing.T) {
 
 func TestSetPassword(t *testing.T) {
 	f := &fake{inUse: "2"}
-	if err := (Admin{f}).SetPassword("blog", "NewPassword12345"); err != nil {
+	if err := (Admin{R: f}).SetPassword("blog", "NewPassword12345"); err != nil {
 		t.Fatal(err)
 	}
 	if f.last() != "ALTER USER 'blog'@'localhost' IDENTIFIED BY 'NewPassword12345';\n" {
 		t.Errorf("sql=%q", f.last())
 	}
 	gone := &fake{}
-	if err := (Admin{gone}).SetPassword("nothere", "NewPassword12345"); err == nil || len(gone.sqls) != 1 {
+	if err := (Admin{R: gone}).SetPassword("nothere", "NewPassword12345"); err == nil || len(gone.sqls) != 1 {
 		t.Errorf("a missing user must be reported without an ALTER, sqls=%q err=%v", gone.sqls, err)
 	}
-	if err := (Admin{&fake{inUse: "2"}}).SetPassword("blog", "weak"); err == nil {
+	if err := (Admin{R: &fake{inUse: "2"}}).SetPassword("blog", "weak"); err == nil {
 		t.Error("a weak password must be refused")
 	}
 }
 
 func TestDrop(t *testing.T) {
 	f := &fake{}
-	if err := (Admin{f}).Drop("my_blog"); err != nil {
+	if err := (Admin{R: f}).Drop("my_blog"); err != nil {
 		t.Fatal(err)
 	}
 	if f.last() != "DROP DATABASE IF EXISTS `my_blog`;\nDROP USER IF EXISTS 'my_blog'@'localhost';\n" {
 		t.Errorf("sql=%q", f.last())
 	}
-	if err := (Admin{f}).Drop("a;b"); err == nil {
+	if err := (Admin{R: f}).Drop("a;b"); err == nil {
 		t.Error("an unsafe name must be refused")
+	}
+}
+
+func TestAPasswordSetWithTheOldPluginOnMovesTheUserToIt(t *testing.T) {
+	f := &fake{inUse: "2"}
+	if err := (Admin{R: f, Native: true}).SetPassword("blog", "NewPassword12345"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(f.last(), "ALTER USER 'blog'@'localhost' IDENTIFIED WITH mysql_native_password BY 'NewPassword12345';\n") {
+		t.Errorf("PHP older than 7.4 cannot use a user that keeps the stronger plugin: %q", f.last())
 	}
 }

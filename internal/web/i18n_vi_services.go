@@ -34,7 +34,6 @@ func init() {
 		"svc.pma.where":          "Mở từ thẻ Cơ sở dữ liệu của website",
 		"svc.needs.panel":        "Cần cài panel trước",
 		"svc.needs.database":     "Cần có máy chủ cơ sở dữ liệu",
-		"svc.needs.legacyauth":   "Không đăng nhập được MySQL 8 nếu máy chủ chưa được thiết lập từ lúc cài",
 		"svc.hint":               "Nạp lại đọc lại cấu hình mà không ngắt kết nối đang có. Khởi động lại dừng rồi chạy lại. Panel, SSH và tường lửa không nằm trong danh sách này vì dừng chúng sẽ làm bạn mất quyền truy cập. Cài đặt có thể mất vài phút, đừng đóng trang.",
 		"svc.stop.title":         "Dừng %s",
 		"svc.stop.warn":          "Các website đang dùng dịch vụ này sẽ không hoạt động đúng cho đến khi bạn khởi động nó lại.",
@@ -52,6 +51,7 @@ func init() {
 		"svc.group.cache.d":      "Redis và Memcached. Mỗi website bật máy chủ riêng của mình ở thẻ Tổng quan, chỉ website đó kết nối được.",
 		"svc.cache.where":        "Bật cho từng website ở thẻ Tổng quan",
 		"svc.needs.postgres":     "Cần PostgreSQL",
+		"svc.note.legacyauth":    "MySQL 8 chỉ cho PHP 7.3 trở xuống đăng nhập bằng plugin mật khẩu cũ. Cài một trong các phiên bản này sẽ bật plugin đó và khởi động lại MySQL, nên các website mất kết nối cơ sở dữ liệu vài giây. User cơ sở dữ liệu tạo trước đó vẫn dùng kiểu đăng nhập mới: hãy đặt lại mật khẩu của chúng ở tab Cơ sở dữ liệu của website trước khi chuyển website sang PHP cũ.",
 	} {
 		vi[k] = v
 	}

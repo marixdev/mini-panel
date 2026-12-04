@@ -84,8 +84,17 @@ func createSQL(name, pw string) string {
 		"GRANT ALL PRIVILEGES ON `%[3]s`.* TO '%[1]s'@'localhost';\n", name, pw, escapeGrantDB(name))
 }
 
-func passwordSQL(name, pw string) string {
-	return fmt.Sprintf("ALTER USER '%s'@'localhost' IDENTIFIED BY '%s';\n", name, pw)
+func passwordSQL(name, pw string, native bool) string {
+	return alterSQL(name, "localhost", pw, native)
+}
+
+// alterSQL sets the password of one user. With native the user also gets the old password plugin of MySQL.
+func alterSQL(name, host, pw string, native bool) string {
+	with := ""
+	if native {
+		with = "WITH mysql_native_password "
+	}
+	return fmt.Sprintf("ALTER USER '%s'@'%s' IDENTIFIED %sBY '%s';\n", name, host, with, pw)
 }
 
 func dropSQL(name string) string {
@@ -137,7 +146,12 @@ func DetectDump() (string, error) {
 	return "", errors.New("no mariadb-dump or mysqldump found; install a database engine first (mpn plan -engine ...)")
 }
 
-type Admin struct{ R Runner }
+// Admin runs the SQL of the panel on MariaDB or MySQL. Native is set on a MySQL whose old password plugin is on (for PHP older than
+// 7.4): a password set then also moves the user to that plugin, since MySQL keeps the plugin a user was made with otherwise.
+type Admin struct {
+	R      Runner
+	Native bool
+}
 
 // redact keeps a password out of an error message; some server errors quote the text near the problem.
 func redact(err error, pw string) error {
@@ -202,10 +216,10 @@ func (a Admin) SetPassword(name, password string) error {
 	if err != nil {
 		return err
 	}
-	sql := passwordSQL(name, password)
+	sql := passwordSQL(name, password, a.Native)
 	for _, h := range hosts {
 		if hostCharsRe.MatchString(h) {
-			sql += fmt.Sprintf("ALTER USER '%s'@'%s' IDENTIFIED BY '%s';\n", name, userHost(h), password)
+			sql += alterSQL(name, userHost(h), password, a.Native)
 		}
 	}
 	_, err = a.R.Run(sql)

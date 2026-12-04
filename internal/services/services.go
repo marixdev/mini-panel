@@ -195,7 +195,8 @@ type Item struct {
 	Actions     []string `json:"actions,omitempty"`
 	Installable bool     `json:"installable"`
 	Version     string   `json:"version,omitempty"`
-	Needs       string   `json:"needs,omitempty"` // what is missing for an install: "panel", "database" or "legacyauth"
+	Needs       string   `json:"needs,omitempty"` // what is missing for an install: "panel" or "database"
+	Note        string   `json:"note,omitempty"`  // what an install also changes: "legacyauth" (MySQL gets the old password plugin)
 	Link        string   `json:"link,omitempty"`  // the page that sets this program up
 	// Removable says the row has a button to remove it; UsedBy are the websites that keep it (the button is then off).
 	Removable bool     `json:"removable,omitempty"`
@@ -299,12 +300,12 @@ func Status(p Probe) []Item {
 		it := Item{Key: PHPKey(v), Label: "PHP-FPM " + v, Group: GroupPHP}
 		if id, st := p.State(phpUnit(v)); id != "" {
 			it.Installed, it.Unit, it.State, it.Active, it.Actions = true, id, st, st == "active", phpActions
-		} else if v < "7.4" && (dbID == "mysql.service" || dbID == "mysqld.service") {
-			// PHP before 7.4 cannot sign in to MySQL 8 unless the server is set up for the old password plugin, which the installer
-			// does only together with the database. Adding that later is not done from here.
-			it.Needs = "legacyauth"
 		} else {
 			it.Installable = true
+			if v < "7.4" && (dbID == "mysql.service" || dbID == "mysqld.service") {
+				// PHP before 7.4 signs in to MySQL 8 only with the old password plugin; the install turns it on when it is off.
+				it.Note = "legacyauth"
+			}
 		}
 		out = append(out, it)
 	}

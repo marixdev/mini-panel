@@ -84,3 +84,27 @@ func TestADatabaseInstallWithoutAVersionUsesTheDefault(t *testing.T) {
 	}
 	t.Error("the install did not reach the helper")
 }
+
+func TestOldPHPOnMySQLIsOfferedWithOneNoteAboveTheList(t *testing.T) {
+	status := `[
+ {"key":"database","label":"MySQL","group":"database","installed":true,"unit":"mysql.service","state":"active","active":true},
+ {"key":"php-7.4","label":"PHP-FPM 7.4","group":"php","installable":true},
+ {"key":"php-7.3","label":"PHP-FPM 7.3","group":"php","installable":true,"note":"legacyauth"},
+ {"key":"php-5.6","label":"PHP-FPM 5.6","group":"php","installable":true,"note":"legacyauth"}
+]`
+	h, _, c, _ := setup(t, byOp(map[string]string{"services.status": status}))
+	page := do(h, "GET", "/services", nil, cookie(c)).Body.String()
+	for _, k := range []string{"php-7.4", "php-7.3", "php-5.6"} {
+		if !strings.Contains(page, `action="/services/`+k+`/install"`) {
+			t.Errorf("%s has no install button", k)
+		}
+	}
+	if n := strings.Count(page, `role="note"`); n != 1 {
+		t.Errorf("the note about the old password plugin is shown %d times, want once", n)
+	}
+	maria := `[{"key":"php-7.3","label":"PHP-FPM 7.3","group":"php","installable":true}]`
+	h2, _, c2, _ := setup(t, byOp(map[string]string{"services.status": maria}))
+	if strings.Contains(do(h2, "GET", "/services", nil, cookie(c2)).Body.String(), `role="note"`) {
+		t.Error("no note without MySQL")
+	}
+}
