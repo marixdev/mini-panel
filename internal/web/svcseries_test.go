@@ -71,6 +71,35 @@ func TestTheChosenVersionReachesTheHelperAndAWrongOneDoesNot(t *testing.T) {
 	}
 }
 
+func TestPostgreSQLInstallTakesAMajorVersion(t *testing.T) {
+	h, f, c, csrf := setupWith(t, byOp(map[string]string{"services.install": "ok"}), nil)
+	r := do(h, "POST", "/services/postgresql/install", url.Values{"csrf": {csrf}, "series": {"17"}}, cookie(c))
+	if r.Code != 303 {
+		t.Fatalf("install of PostgreSQL 17: %d", r.Code)
+	}
+	var got ctl.Request
+	for _, q := range f.reqs {
+		if q.Op == "services.install" {
+			got = q
+		}
+	}
+	if got.SvcKey != "postgresql" || got.DBSeries != "17" {
+		t.Errorf("the helper got %+v", got)
+	}
+	n := len(f.reqs)
+	for _, bad := range []string{"17; id", "../17", "11.8", ""} {
+		if bad == "" {
+			continue
+		}
+		do(h, "POST", "/services/postgresql/install", url.Values{"csrf": {csrf}, "series": {bad}}, cookie(c))
+	}
+	for _, q := range f.reqs[n:] {
+		if q.Op == "services.install" {
+			t.Errorf("a wrong version reached the helper: %+v", q)
+		}
+	}
+}
+
 func TestADatabaseInstallWithoutAVersionUsesTheDefault(t *testing.T) {
 	h, f, c, csrf := setupWith(t, byOp(map[string]string{"services.install": "ok"}), nil)
 	do(h, "POST", "/services/mysql/install", url.Values{"csrf": {csrf}}, cookie(c))

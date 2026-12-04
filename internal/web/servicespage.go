@@ -88,7 +88,15 @@ func (s *Server) serviceAct(w http.ResponseWriter, r *http.Request, ss webauth.S
 		req, title = ctl.Request{Op: "services.install", SvcKey: key}, T("act.svc.install", key)
 		if series := r.PostFormValue("series"); series != "" {
 			// Only a database server has a version to choose. The helper checks the shape again and the plan checks the release offers it.
-			if (key != "mariadb" && key != "mysql") || services.ValidSeries(series) != nil {
+			// MariaDB and MySQL versions look like 11.8; PostgreSQL's are a major number such as 17.
+			ok := false
+			switch key {
+			case "mariadb", "mysql":
+				ok = services.ValidSeries(series) == nil
+			case services.Postgres:
+				ok = services.ValidPGSeries(series) == nil
+			}
+			if !ok {
 				s.refuseTo(w, ss, "/services", T("err.nothing"), T("svc.err.series"))
 				return
 			}

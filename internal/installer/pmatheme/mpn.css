@@ -13,3 +13,43 @@
 .mpn-theme-toggle .mpn-sun { display: none; }
 html[data-theme="dark"] .mpn-theme-toggle .mpn-sun { display: block; }
 html[data-theme="dark"] .mpn-theme-toggle .mpn-moon { display: none; }
+
+/* pmahomme lifts a card's title over its border (position, top, width); the card here is a plain header with a line under it, wherever it is. */
+.card-header, #maincontainer .card-header, .card > .card-header { position: static !important; top: auto !important; width: auto !important; max-width: none !important; margin: 0 !important; border-radius: 0 !important; }
+.card > .card-header + .card-body, #maincontainer .card > .card-header + .card-body { padding-top: 14px !important; }
+
+/* The pills (Multi-table query, Query by example, Manage your settings): readable text on every state. */
+.nav-pills .nav-link { background: var(--surface) !important; color: var(--primary) !important; border: 1px solid var(--line-strong) !important; border-radius: 999px !important; font-weight: 500; }
+.nav-pills .nav-link:hover { background: var(--hover) !important; color: var(--primary) !important; border-radius: 999px !important; }
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link { background: var(--primary) !important; border-color: var(--primary) !important; color: var(--on-dark) !important; background-image: none !important; }
+
+/* The offer to import settings kept in the browser; the panel keeps none, so it only gets in the way. */
+#prefs_autoload { display: none !important; }
+
+/* SQL highlight that reads on white. */
+.cm-number { color: #b45309; }
+html[data-theme="dark"] .cm-number { color: #f0a04b; }
+
+/* Number colour on white (Harbor sets the orange with !important). */
+.cm-s-default .cm-number, .cm-s-pma .cm-number { color: #b45309 !important; }
+html[data-theme="dark"] .cm-s-default .cm-number, html[data-theme="dark"] .cm-s-pma .cm-number { color: var(--accent) !important; }
+
+/* Dark: the blue of a filled button is deeper, so its light text reads (the id rules of the light theme would otherwise win). */
+html[data-theme="dark"] .btn-primary, html[data-theme="dark"] input.btn-primary, html[data-theme="dark"] input[type=submit].btn-primary,
+html[data-theme="dark"] #input_go, html[data-theme="dark"] #buttonGo, html[data-theme="dark"] input[type=submit][name=submit_num_fields],
+html[data-theme="dark"] .nav-pills .nav-link.active, html[data-theme="dark"] .nav-pills .show > .nav-link {
+  background: color-mix(in srgb, var(--primary) 58%, var(--bg)) !important; border-color: color-mix(in srgb, var(--primary) 58%, var(--bg)) !important; color: #fff !important; }
+html[data-theme="dark"] .btn-primary:hover, html[data-theme="dark"] #input_go:hover, html[data-theme="dark"] #buttonGo:hover {
+  background: color-mix(in srgb, var(--primary) 70%, var(--bg)) !important; }
+html[data-theme="dark"] .nav-pills .nav-link { background: var(--surface) !important; color: var(--primary) !important; }
+
+/* Dark: text and small panels that pmahomme paints with a fixed colour. */
+html[data-theme="dark"] label, html[data-theme="dark"] .localStorage-supported, html[data-theme="dark"] .localStorage-unsupported { color: var(--ink) !important; }
+html[data-theme="dark"] .localStorage-supported { color: var(--muted) !important; }
+html[data-theme="dark"] div.button, html[data-theme="dark"] .order_by, html[data-theme="dark"] .sort_exec, html[data-theme="dark"] .order_asc,
+html[data-theme="dark"] #page_name, html[data-theme="dark"] #saved_state, html[data-theme="dark"] .designer_header, html[data-theme="dark"] #name-panel,
+html[data-theme="dark"] .toolbar, html[data-theme="dark"] #pma_console .toolbar { background-color: var(--surface) !important; background-image: none !important; color: var(--ink) !important; }
+html[data-theme="dark"] #name-panel span, html[data-theme="dark"] div.button span { color: var(--ink) !important; }
+
+/* Dark: the name of a row (a th in the body of a table) is a cell like the others, not a second header. */
+html[data-theme="dark"] table tbody th, html[data-theme="dark"] table.data tbody th { background: transparent !important; color: var(--ink) !important; font-weight: 500; }
