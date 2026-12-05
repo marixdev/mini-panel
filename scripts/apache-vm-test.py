@@ -71,20 +71,20 @@ def main():
  # Header spoofing from a public request must not reach the backend as trusted IP/scheme.
  status,body=request('/',headers=('-H','X-Real-IP: 198.51.100.7','-H','X-Forwarded-Proto: https'))
  d=json.loads(body);check('front overwrites spoofed IP and scheme',status==200 and d['remote']=='127.0.0.1' and d['https']!='on' and not d['front'])
- for target in ['/run/php/bravo.sock','/run/mpn-apache-front/bravo.sock','/run/mpn-apache-front/alpha.sock']:
+ for target in ['/run/php/bravo.apache.sock','/run/mpn-apache-front/bravo.sock','/run/mpn-apache-front/alpha.sock']:
   r=run('runuser','-u','alpha','--','python3','-c','import socket; s=socket.socket(socket.AF_UNIX);s.connect('+repr(target)+')',check=False)
   check('site user cannot open protected socket '+target,r.returncode!=0)
  pids=[]
  for name in ['alpha','bravo']:
   pid=run('systemctl','show','--value','-p','MainPID','mpn-apache-'+name+'.service').stdout.strip();pids.append(pid)
   uid=run('ps','-o','user=','-p',pid).stdout.strip();check('Apache non-root UID '+name,uid==name)
-  check('FPM socket private '+name,oct(P('/run/php/'+name+'.sock').stat().st_mode&0o777)=='0o600')
+  check('FPM socket private '+name,oct(P('/run/php/'+name+'.apache.sock').stat().st_mode&0o777)=='0o600')
  ns=[os.readlink('/proc/'+pid+'/ns/net') for pid in pids]
  check('distinct private networks',len(set(ns+[os.readlink('/proc/1/ns/net')]))==3)
  check('no host backend listener',':8081' not in run('ss','-ltn').stdout)
  (b/'victim.php').write_text('<?php echo "BRAVO-PRIVATE-EXECUTION";')
  (a/'cross.php').write_text('<?php echo "ALPHA";')
- with (a/'.htaccess').open('a') as f:f.write('RewriteRule ^cross.php$ - [H=proxy:unix:/run/php/bravo.sock|fcgi://localhost/]\n')
+ with (a/'.htaccess').open('a') as f:f.write('RewriteRule ^cross.php$ - [H=proxy:unix:/run/php/bravo.apache.sock|fcgi://localhost/]\n')
  status,body=request('/cross.php');check('rewrite handler cannot invoke other FPM pool','BRAVO-PRIVATE-EXECUTION' not in body and status>=400)
  os.symlink('/home/bravo/htdocs/victim.php',a/'outside.php')
  status,body=request('/outside.php');check('cross-home symlink denied','BRAVO-PRIVATE-EXECUTION' not in body and status>=400)

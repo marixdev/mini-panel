@@ -15,7 +15,7 @@ func TestApacheHasPrivatePHPAndIsReadyBeforeFrontSwitch(t *testing.T) {
 		t.Fatal(e)
 	}
 	text := p.String()
-	for _, want := range []string{"listen.owner = demo", "listen.mode = 0600", "apache2-bin", "mpn-apache-demo.service", "mpn-apache-front-demo.socket"} {
+	for _, want := range []string{"listen.owner = demo", "listen.mode = 0600", "listen = /run/php/demo.apache.sock", "proxy:unix:/run/php/demo.apache.sock", "apache2-bin", "mpn-apache-demo.service", "mpn-apache-front-demo.socket"} {
 		// Plan.String hides file content; inspect writes too.
 		found := strings.Contains(text, want)
 		for _, step := range p {

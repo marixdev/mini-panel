@@ -11,7 +11,11 @@ import (
 
 // PHPPool renders the pool with backend-specific socket permissions.
 func PHPPool(s site.Site, o Options) string {
-	text := o.Profile.PHPPoolWith(s.Name, s.User, PHPSocket(s.Name), s.PHPPoolLines(o.Profile.PHPMemoryLimitMB), s.RequestSeconds())
+	socket := PHPSocket(s.Name)
+	if s.Apache() {
+		socket = site.ApachePHPSocket(s.Name)
+	}
+	text := o.Profile.PHPPoolWith(s.Name, s.User, socket, s.PHPPoolLines(o.Profile.PHPMemoryLimitMB), s.RequestSeconds())
 	if s.Apache() {
 		text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = "+s.User, 1)
 		text = strings.Replace(text, "listen.group = "+distro.WebUser(), "listen.group = "+s.User+"\nlisten.mode = 0600", 1)
@@ -38,17 +42,28 @@ func apacheStep(s site.Site) (installer.Step, error) {
 		installer.WriteFile("/etc/systemd/system/"+apache.Front(s)+".service", apache.ProxyService(s), 0o644),
 
 		installer.Run("systemctl", "daemon-reload"),
-		installer.Run("systemctl", "enable", apache.Unit(s), apache.Front(s)+".socket"),
 		installer.Run("systemctl", "restart", apache.Unit(s)),
 		installer.Run("systemctl", "restart", apache.Front(s)+".socket"),
 		installer.Run("systemctl", "is-active", "--quiet", apache.Unit(s)),
+		installer.Run("systemctl", "enable", apache.Unit(s), apache.Front(s)+".socket"),
 	}}, nil
 }
 
 func apacheStop(s site.Site) installer.Step {
 	return installer.Step{Name: "stop isolated Apache", Actions: []installer.Action{
-		installer.Run("systemctl", "disable", "--now", apache.Front(s)+".socket", apache.Unit(s)),
-		installer.Run("systemctl", "stop", apache.Front(s)+".service"),
+		installer.Run("systemctl", "daemon-reload"),
+		installer.Run("sh", "-ec", `
+for unit in "$1" "$2"; do
+	load_state=$(systemctl show --property=LoadState --value "$unit")
+	if [ "$load_state" != not-found ]; then
+		systemctl disable --now "$unit"
+	fi
+done
+load_state=$(systemctl show --property=LoadState --value "$3")
+if [ "$load_state" != not-found ]; then
+	systemctl stop "$3"
+fi
+`, "mpn-stop-apache", apache.Front(s)+".socket", apache.Unit(s), apache.Front(s)+".service"),
 	}}
 }
 

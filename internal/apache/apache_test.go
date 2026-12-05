@@ -39,3 +39,23 @@ func TestIsolatedBackendHasNoSharedCredentialOrHostListener(t *testing.T) {
 		t.Fatal("proxy does not join private network")
 	}
 }
+
+func TestServiceStartsWithSystemdJournalAndPHPDependency(t *testing.T) {
+	s := sample()
+	config, err := Config(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(config, "ErrorLog syslog:local6\n") {
+		t.Fatal("Apache needs a log destination it can open under systemd")
+	}
+	for _, want := range []string{
+		"After=php8.4-fpm.service\n",
+		"Wants=php8.4-fpm.service\n",
+		"ConditionPathExists=" + ConfigPath(s) + "\n",
+	} {
+		if !strings.Contains(Service(s), want) {
+			t.Errorf("missing service requirement %q", want)
+		}
+	}
+}

@@ -36,7 +36,7 @@ TraceEnable Off
 ProxyRequests Off
 KeepAlive Off
 Timeout %[2]d
-ErrorLog /proc/self/fd/2
+ErrorLog syslog:local6
 LogLevel warn
 TypesConfig /etc/mime.types
 DirectoryIndex index.php index.html index.htm
@@ -78,11 +78,11 @@ RemoteIPInternalProxy 127.0.0.1
         Require all denied
     </FilesMatch>
     <FilesMatch "\\.php$">
-        SetHandler "proxy:unix:/run/php/%[6]s.sock|fcgi://localhost/"
+        SetHandler "proxy:unix:%[6]s|fcgi://localhost/"
     </FilesMatch>
     ProxyFCGISetEnvIf "req('X-Forwarded-Proto') == 'https'" HTTPS on
 </VirtualHost>
-`, s.User, s.RequestSeconds(), s.Primary(), strings.Join(s.Hostnames, " "), s.Root, s.Name)
+`, s.User, s.RequestSeconds(), s.Primary(), strings.Join(s.Hostnames, " "), s.Root, site.ApachePHPSocket(s.Name))
 	return b.String(), nil
 }
 
@@ -92,8 +92,9 @@ RemoteIPInternalProxy 127.0.0.1
 func Service(s site.Site) string {
 	return fmt.Sprintf(`[Unit]
 Description=Mini Panel isolated Apache for %[1]s
-After=%[4]s
-Wants=%[4]s
+After=%[4]s.service
+Wants=%[4]s.service
+ConditionPathExists=%[3]s
 
 [Service]
 Type=simple

@@ -6,7 +6,7 @@ Nginx remains the default and the public TLS/ACME front end. Only PHP sites may 
 
 Each website has its own non-root Apache master/workers, running as the website account, inside a private network namespace. Apache listens on 127.0.0.1:8081 **inside that namespace**, not on the host. A socket-activated systemd-socket-proxyd joins that namespace and forwards the root-owned front socket `/run/mpn-apache-front/<site>.sock`. Only root and the nginx group can open that socket. There is no shared authentication header or shared Apache process between sites.
 
-Apache sees only its own home under `/home`, read-only. Its PHP-FPM pool runs separately as the website account and retains the application's normal networking and write access. The FPM socket in Apache mode is owned by the site account, mode 0600. Apache does not join the nginx group. These boundaries must be tested on every supported platform; .htaccess directive filtering alone is not a security sandbox.
+Apache sees only its own home under `/home`, read-only. Its PHP-FPM pool runs separately as the website account and retains the application's normal networking and write access. In Apache mode, PHP-FPM listens on `/run/php/<site>.apache.sock`, owned by the site account with mode 0600. The separate path lets PHP-FPM create a socket with the correct permissions when the backend changes. Apache does not join the nginx group. These boundaries must be tested on every supported platform; .htaccess directive filtering alone is not a security sandbox.
 
 ## Use
 

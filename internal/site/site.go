@@ -212,6 +212,10 @@ func ValidPHPBackend(v string) bool { return v == "" || v == "nginx" || v == "ap
 // ApacheSocket is root-owned and reachable only by the front-end web server.
 func ApacheSocket(name string) string { return "/run/mpn-apache-front/" + name + ".sock" }
 
+// ApachePHPSocket keeps PHP-FPM from inheriting the nginx socket's ownership and
+// permissions when it reloads after a backend change.
+func ApachePHPSocket(name string) string { return "/run/php/" + name + ".apache.sock" }
+
 // UsesSocket reports whether a node or python app listens on a Unix socket (AppSocket) instead of a TCP port: NodePort is 0. Sites
 // made from 1.2.0 on Debian and Ubuntu do; a socket cannot be reached by another account of the machine, a port on 127.0.0.1 can.
 func (s Site) UsesSocket() bool { return (s.Kind == Node || s.Kind == Python) && s.NodePort == 0 }
