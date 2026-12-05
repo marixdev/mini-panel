@@ -25,7 +25,7 @@ func Config(s site.Site) (string, error) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "ServerRoot /etc/mpn/apache\nServerName %s\nListen 127.0.0.1:8081\nPidFile /run/mpn-apache-%s/httpd.pid\nDefaultRuntimeDir /run/mpn-apache-%s\n", s.Primary(), s.Name, s.Name)
-	for _, m := range []string{"mpm_event", "unixd", "authz_core", "authz_host", "dir", "mime", "alias", "rewrite", "headers", "expires", "setenvif", "remoteip", "proxy", "proxy_fcgi"} {
+	for _, m := range []string{"mpm_event", "authz_core", "authz_host", "dir", "mime", "alias", "rewrite", "headers", "expires", "setenvif", "remoteip", "proxy", "proxy_fcgi"} {
 		fmt.Fprintf(&b, "LoadModule %s_module /usr/lib/apache2/modules/mod_%s.so\n", m, m)
 	}
 	fmt.Fprintf(&b, `User %[1]s
