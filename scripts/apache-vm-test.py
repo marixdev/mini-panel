@@ -17,6 +17,8 @@ def check(name,condition):
 def save():
  p=P('/var/www/html/apache-test-report.json');p.parent.mkdir(parents=True,exist_ok=True)
  p.write_text(json.dumps(report,indent=2));p.chmod(0o644)
+ if P('/usr/local/sbin/mpn-apache-send-report').exists():
+  subprocess.run(['/usr/local/sbin/mpn-apache-send-report'],timeout=30,check=False)
 def request(path='/',host='alpha.example.com',headers=()):
  r=run('curl','--silent','--show-error','--max-time','10','-H','Host: '+host,*headers,'-w','\n%{http_code}','http://127.0.0.1'+path)
  body,_,status=r.stdout.rpartition('\n');return int(status),body

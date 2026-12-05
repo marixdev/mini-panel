@@ -38,7 +38,7 @@ Every Apache service currently has MemoryHigh=64M, MemoryMax=128M, no swap, eigh
 
 Backend configuration is tested in the service before startup, with an internal health request before nginx changes. Changes are stored only after apply succeeds. The CLI attempts to reapply the previously stored runtime state when an Apache-related settings change fails; recovery errors are reported explicitly. Package installation is not rolled back. This is not a cross-process atomic transaction, and brief disruption during a backend change remains possible. Application .htaccess errors still need real requests and log inspection.
 
-Switching to Nginx or removing the site stops/disables that site's Apache units without touching another site's backend. Configurations are retained on a backend switch for diagnosis. Complete Mini Panel uninstall already stops its `mpn-*` units. Apache package dependencies are not automatically purged because they may be used independently.
+Switching to Nginx or removing the site stops/disables that site's Apache units without touching another site's backend. Configurations are retained on a backend switch for diagnosis; site removal deletes its generated Apache configuration and unit files. Complete Mini Panel uninstall already stops its `mpn-*` units. Apache package dependencies are not automatically purged because they may be used independently.
 
 Apache-created backups contain a signed `php_backend=apache` manifest entry. Old Mini Panel parsers reject this unknown entry. Current restore refuses to restore those files into a Nginx-only target: enable Apache first. This prevents silent loss of .htaccess protection. Older backups without the entry retain the existing restore behavior.
 

@@ -4,7 +4,7 @@ package web
 func init() {
 	for k, v := range map[string]string{
 		"ov.php.backend":      "PHP web server",
-		"ov.php.backend.hint": "Experimental on Debian/Ubuntu: Apache runs separately for this site to support a restricted .htaccess set. Adds services and memory usage; PHP-FPM and database memory are separate. Nginx remains the default.",
+		"ov.php.backend.hint": "Experimental on Debian/Ubuntu: Apache runs separately for this site to support a restricted .htaccess set. Adds services and memory usage; PHP-FPM and database memory are separate. Nginx remains the default. Switching back to Nginx ignores .htaccess; migrate rewrite and access rules first.",
 		"set.err.backend":     "Choose nginx or apache.",
 
 		"ov.status":                 "Status",

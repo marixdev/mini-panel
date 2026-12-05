@@ -150,6 +150,9 @@ func siteSet(args []string) {
 		fail(fmt.Errorf("python %s is not installed on this machine; install the package python%s (and python%s-venv) first", cur.PyVersion, cur.PyVersion, cur.PyVersion))
 	}
 
+	if old.Apache() && !cur.Apache() {
+		fmt.Println("# WARNING: nginx does not read .htaccess; migrate rewrite and access-control rules before switching.")
+	}
 	plan, err := provision.ChangePlan(old, cur, provision.Options{
 		Profile: tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1}),
 		TLS:     *r.tls, CertDir: *r.certDir, NodeMemMB: *r.nodeMem,

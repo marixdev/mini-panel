@@ -9,7 +9,8 @@ import (
 	"strings"
 )
 
-func phpPool(s site.Site, o Options) string {
+// PHPPool renders the pool with backend-specific socket permissions.
+func PHPPool(s site.Site, o Options) string {
 	text := o.Profile.PHPPoolWith(s.Name, s.User, PHPSocket(s.Name), s.PHPPoolLines(o.Profile.PHPMemoryLimitMB), s.RequestSeconds())
 	if s.Apache() {
 		text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = "+s.User, 1)
@@ -48,4 +49,13 @@ func apacheStop(s site.Site) installer.Step {
 		installer.Run("systemctl", "disable", "--now", apache.Front(s)+".socket", apache.Unit(s)),
 		installer.Run("systemctl", "stop", apache.Front(s)+".service"),
 	}}
+}
+
+func apacheRemove(s site.Site) installer.Step {
+	step := apacheStop(s)
+	step.Name = "remove isolated Apache"
+	step.Actions = append(step.Actions,
+		installer.Run("rm", "-f", apache.ConfigPath(s), "/etc/systemd/system/"+apache.Unit(s), "/etc/systemd/system/"+apache.Front(s)+".socket", "/etc/systemd/system/"+apache.Front(s)+".service"),
+		installer.Run("systemctl", "daemon-reload"))
+	return step
 }

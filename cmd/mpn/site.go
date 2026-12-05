@@ -263,7 +263,7 @@ func printArtifacts(s site.Site, r renderFlags) error {
 	switch s.Kind {
 	case site.PHP:
 		p := tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1})
-		fmt.Printf("# --- %s%s.conf\n%s", distro.PHPPoolDir(s.PHPVersion), s.Name, p.PHPPool(s.Name, s.User, provision.PHPSocket(s.Name)))
+		fmt.Printf("# --- %s%s.conf\n%s", distro.PHPPoolDir(s.PHPVersion), s.Name, provision.PHPPool(s, provision.Options{Profile: p}))
 	case site.Node:
 		u, err := unit.Node(s, *r.nodeMem)
 		if err != nil {

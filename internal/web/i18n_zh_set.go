@@ -4,7 +4,7 @@ package web
 func init() {
 	for k, v := range map[string]string{
 		"ov.php.backend":      "PHP Web 服务器",
-		"ov.php.backend.hint": "Debian/Ubuntu 实验功能：每个网站独立运行 Apache，支持受限的 .htaccess 指令。会增加服务和内存占用；不包含 PHP-FPM 和数据库内存。默认仍为 Nginx。",
+		"ov.php.backend.hint": "Debian/Ubuntu 实验功能：每个网站独立运行 Apache，支持受限的 .htaccess 指令。会增加服务和内存占用；不包含 PHP-FPM 和数据库内存。默认仍为 Nginx。 切换回 Nginx 将忽略 .htaccess；请先迁移重写和访问控制规则。",
 		"set.err.backend":     "请选择 nginx 或 apache。",
 
 		"ov.status":                 "状态",

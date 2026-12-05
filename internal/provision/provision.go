@@ -153,7 +153,7 @@ func RemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 		installer.ReloadNginx(),
 	}}}
 	if s.Apache() {
-		plan = append(plan, apacheStop(s))
+		plan = append(plan, apacheRemove(s))
 	}
 
 	// The scheduled jobs of the site stop with it; the rows in the database go when the site is deleted from the database.
@@ -215,7 +215,7 @@ func Plan(s site.Site, o Options) (installer.Plan, error) {
 		plan = append(plan, installer.Step{Name: "php-fpm pool", Actions: []installer.Action{
 			// The package's default pool would keep idle workers alive for no site.
 			installer.Run("sh", "-c", fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled", pool)),
-			installer.WriteFile(pool+s.Name+".conf", phpPool(s, o), 0o644),
+			installer.WriteFile(pool+s.Name+".conf", PHPPool(s, o), 0o644),
 			installer.Run(distro.PHPFPMBinary(v), "-t"),
 			installer.Run("systemctl", "enable", distro.PHPService(v)),
 			installer.Run("systemctl", "reload-or-restart", distro.PHPService(v)),
