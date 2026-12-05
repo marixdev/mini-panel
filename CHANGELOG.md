@@ -6,6 +6,18 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ## [Unreleased]
 
+## [1.2.8] - 2026-12-06
+
+### Added
+
+- **Apache hybrid for PHP websites.** Choose the PHP web server in each website's settings. Apache supports a restricted set of `.htaccess` rules and runs per site with its own PHP-FPM socket and private network namespace. Nginx still handles public requests, TLS and ACME. Apache hybrid supports Debian/Ubuntu and EL9/EL10, with SELinux Enforcing verified on AlmaLinux 9 and 10.
+- **Apache status in Services.** See each Apache website's backend and front socket status and open its settings from the list.
+
+### Fixed
+
+- The website overview checks the correct PHP-FPM socket for Apache and reports the state of the Apache service and front socket.
+- Backend switches use separate PHP-FPM sockets to keep permissions correct when switching between Apache and nginx. Backups record when the site requires Apache.
+
 ## [1.2.7] - 2026-12-05
 
 ### Added

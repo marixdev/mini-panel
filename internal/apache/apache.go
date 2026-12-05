@@ -14,6 +14,22 @@ func Unit(s site.Site) string       { return "mpn-apache-" + s.Name + ".service"
 func Front(s site.Site) string      { return "mpn-apache-front-" + s.Name }
 func ConfigPath(s site.Site) string { return "/etc/mpn-apache/" + s.Name + ".conf" }
 
+// Apache's listener exists only inside a site's private network namespace.
+func endpoint() string {
+	if distro.IsEL() {
+		// SELinux already labels 8443 as http_port_t.
+		return "127.0.0.1:8443"
+	}
+	return "127.0.0.1:8081"
+}
+
+func binary() string {
+	if distro.IsEL() {
+		return "/usr/sbin/httpd"
+	}
+	return "/usr/sbin/apache2"
+}
+
 // Config uses a closed module list, not the distro's conf-enabled directory.
 // Applications cannot load modules, select another account or change Listen.
 func Config(s site.Site) (string, error) {
@@ -24,9 +40,14 @@ func Config(s site.Site) (string, error) {
 		return "", fmt.Errorf("Apache requires a PHP site with backend apache")
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "ServerRoot /etc/mpn-apache\nServerName %s\nListen 127.0.0.1:8081\nPidFile /run/mpn-apache-%s/httpd.pid\nDefaultRuntimeDir /run/mpn-apache-%s\n", s.Primary(), s.Name, s.Name)
+	fmt.Fprintf(&b, "ServerRoot /etc/mpn-apache\nServerName %s\nListen %s\nPidFile /run/mpn-apache-%s/httpd.pid\nDefaultRuntimeDir /run/mpn-apache-%s\n", s.Primary(), endpoint(), s.Name, s.Name)
+	moduleDir := "/usr/lib/apache2/modules"
+	if distro.IsEL() {
+		moduleDir = "/usr/lib64/httpd/modules"
+		fmt.Fprintf(&b, "LoadModule unixd_module %s/mod_unixd.so\n", moduleDir)
+	}
 	for _, m := range []string{"mpm_event", "authz_core", "authz_host", "dir", "mime", "alias", "rewrite", "headers", "expires", "setenvif", "remoteip", "proxy", "proxy_fcgi"} {
-		fmt.Fprintf(&b, "LoadModule %s_module /usr/lib/apache2/modules/mod_%s.so\n", m, m)
+		fmt.Fprintf(&b, "LoadModule %s_module %s/mod_%s.so\n", m, moduleDir, m)
 	}
 	fmt.Fprintf(&b, `User %[1]s
 Group %[1]s
@@ -55,13 +76,13 @@ RemoteIPInternalProxy 127.0.0.1
     Options None
     Require all denied
 </Directory>
-<VirtualHost 127.0.0.1:8081>
+<VirtualHost %[7]s>
     ServerName default.invalid
     <Location />
         Require all denied
     </Location>
 </VirtualHost>
-<VirtualHost 127.0.0.1:8081>
+<VirtualHost %[7]s>
     ServerName %[3]s
     ServerAlias %[4]s
     DocumentRoot "%[5]s"
@@ -82,7 +103,7 @@ RemoteIPInternalProxy 127.0.0.1
     </FilesMatch>
     ProxyFCGISetEnvIf "req('X-Forwarded-Proto') == 'https'" HTTPS on
 </VirtualHost>
-`, s.User, s.RequestSeconds(), s.Primary(), strings.Join(s.Hostnames, " "), s.Root, site.ApachePHPSocket(s.Name))
+`, s.User, s.RequestSeconds(), s.Primary(), strings.Join(s.Hostnames, " "), s.Root, site.ApachePHPSocket(s.Name), endpoint())
 	return b.String(), nil
 }
 
@@ -102,9 +123,9 @@ User=%[2]s
 Group=%[2]s
 RuntimeDirectory=mpn-apache-%[1]s
 RuntimeDirectoryMode=0700
-ExecStartPre=/usr/sbin/apache2 -t -f %[3]s
-ExecStart=/usr/sbin/apache2 -f %[3]s -DFOREGROUND
-ExecStartPost=/usr/bin/curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 1 --max-time 2 -H Host:%[5]s http://127.0.0.1:8081/__mpn_apache_health
+ExecStartPre=%[6]s -t -f %[3]s
+ExecStart=%[6]s -f %[3]s -DFOREGROUND
+ExecStartPost=/usr/bin/curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 1 --max-time 2 -H Host:%[5]s http://%[7]s/__mpn_apache_health
 ExecReload=/bin/kill -USR1 $MAINPID
 Restart=on-failure
 RestartSec=2
@@ -130,7 +151,7 @@ UMask=0077
 
 [Install]
 WantedBy=multi-user.target
-`, s.Name, s.User, ConfigPath(s), distro.PHPService(s.PHPVersion), s.Primary())
+`, s.Name, s.User, ConfigPath(s), distro.PHPService(s.PHPVersion), s.Primary(), binary(), endpoint())
 }
 
 func Socket(s site.Site) string {
@@ -159,7 +180,7 @@ JoinsNamespaceOf=%[2]s
 PartOf=%[2]s
 
 [Service]
-ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:8081
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd %[4]s
 User=%[3]s
 Group=%[3]s
 PrivateNetwork=yes
@@ -171,5 +192,5 @@ CapabilityBoundingSet=
 RestrictAddressFamilies=AF_UNIX AF_INET
 MemoryMax=16M
 TasksMax=8
-`, s.Name, Unit(s), distro.WebUser())
+`, s.Name, Unit(s), distro.WebUser(), endpoint())
 }

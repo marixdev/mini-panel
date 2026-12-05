@@ -1,10 +1,10 @@
 # Isolated Apache hybrid (experimental)
 
-Nginx remains the default and the public TLS/ACME front end. Only PHP sites may opt into Apache. The initial implementation is limited to Debian/Ubuntu with systemd network namespaces and cgroup v2; RHEL-family activation is refused rather than weakening SELinux or isolation.
+Nginx remains the default and the public TLS/ACME front end. Only PHP sites may opt into Apache. Apache hybrid is available on Debian/Ubuntu and EL9/EL10 with systemd network namespaces and cgroup v2.
 
 ## Architecture
 
-Each website has its own non-root Apache master/workers, running as the website account, inside a private network namespace. Apache listens on 127.0.0.1:8081 **inside that namespace**, not on the host. A socket-activated systemd-socket-proxyd joins that namespace and forwards the root-owned front socket `/run/mpn-apache-front/<site>.sock`. Only root and the nginx group can open that socket. There is no shared authentication header or shared Apache process between sites.
+Each website has its own non-root Apache master/workers, running as the website account, inside a private network namespace. Apache listens on 127.0.0.1 inside that namespace, on port 8081 on Debian/Ubuntu and 8443 on EL9/EL10. A socket-activated systemd-socket-proxyd joins that namespace and forwards the root-owned front socket `/run/mpn-apache-front/<site>.sock`. Only root and the nginx group can open that socket. There is no shared authentication header or shared Apache process between sites.
 
 Apache sees only its own home under `/home`, read-only. Its PHP-FPM pool runs separately as the website account and retains the application's normal networking and write access. In Apache mode, PHP-FPM listens on `/run/php/<site>.apache.sock`, owned by the site account with mode 0600. The separate path lets PHP-FPM create a socket with the correct permissions when the backend changes. Apache does not join the nginx group. These boundaries must be tested on every supported platform; .htaccess directive filtering alone is not a security sandbox.
 
@@ -18,9 +18,11 @@ mpn site set -name example -php-backend apache -apply
 mpn site set -name example -php-backend nginx -apply
 ```
 
+The **Services → Apache hybrid** section shows the status of each site's Apache backend and its front socket, with a link to the site's settings.
+
 Creation via CLI also accepts `site add -php-backend apache`; `site apply` provisions the stored backend. Existing sites keep Nginx. A custom nginx vhost must be reset before opting into Apache, and custom vhosts are refused while Apache is selected. Switching back to Nginx does not translate `.htaccess`: first ensure equivalent nginx rules exist for the application and protected paths.
 
-Only `apache2-bin`, `apache2-data` and `media-types` are installed. The distro's apache2.service and its port 80 configuration are not installed or overwritten by this feature. Per-site units are named `mpn-apache-<site>.service`, `mpn-apache-front-<site>.socket` and `mpn-apache-front-<site>.service`. Apache diagnostics go to its systemd journal:
+Debian/Ubuntu uses `apache2-bin`, `apache2-data` and `media-types`. EL9/EL10 uses `httpd-core` and `mailcap`. Mini Panel starts its per-site units separately from the distro Apache service. On SELinux-enabled hosts, a dedicated policy domain allows nginx to connect to the per-site socket proxy. Per-site units are named `mpn-apache-<site>.service`, `mpn-apache-front-<site>.socket` and `mpn-apache-front-<site>.service`. Apache diagnostics go to its systemd journal:
 
 ```sh
 journalctl -u mpn-apache-example.service -n 100 --no-pager

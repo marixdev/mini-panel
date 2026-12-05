@@ -6,6 +6,18 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ## [Unreleased]
 
+## [1.2.8] - 2026-12-06
+
+### Thêm mới
+
+- **Apache hybrid cho website PHP.** Chọn máy chủ web trong phần cài đặt từng website. Apache hỗ trợ một số luật `.htaccess`, chạy riêng theo site với socket PHP-FPM và không gian mạng riêng. Nginx tiếp nhận request công khai, xử lý TLS và ACME. Hỗ trợ Debian/Ubuntu và EL9/EL10. Đã kiểm thử SELinux Enforcing trên AlmaLinux 9 và 10.
+- **Trạng thái Apache trong Dịch vụ.** Xem trạng thái Apache và socket nhận request của từng website, kèm liên kết tới cài đặt site.
+
+### Sửa lỗi
+
+- Tổng quan website kiểm tra đúng socket PHP-FPM và trạng thái Apache.
+- Apache và nginx dùng socket PHP-FPM riêng để giữ đúng quyền truy cập khi chuyển đổi. Bản sao lưu ghi nhận khi website cần Apache.
+
 ## [1.2.7] - 2026-12-05
 
 ### Thêm mới

@@ -3,6 +3,12 @@ package web
 // English text of the Services page.
 func init() {
 	for k, v := range map[string]string{
+		"svc.group.apache":      "Apache hybrid",
+		"svc.group.apache.d":    "Apache runs separately for each website. To turn it on or off, change the PHP web server in that website’s settings.",
+		"svc.apache.empty":      "No websites use Apache hybrid.",
+		"svc.state.unavailable": "Unavailable",
+		"svc.state.activating":  "Starting",
+
 		"nav.services":           "Services",
 		"page.services":          "Services",
 		"svc.title":              "Services",

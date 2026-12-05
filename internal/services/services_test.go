@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"mpn/internal/installer"
+	"mpn/internal/site"
 )
 
 func probe(units map[string]string, files map[string]string, node ...string) Probe {
@@ -301,5 +302,38 @@ func TestPhpMyAdminHasNoRemoveButton(t *testing.T) {
 	items := Status(probe(map[string]string{"mariadb.service": "active"}, files))
 	if it, _ := byKey(items, PhpMyAdmin); !it.Installed || it.Removable {
 		t.Errorf("phpMyAdmin must show no remove button: %+v", it)
+	}
+}
+
+func TestApacheServiceStatusRequiresTheSiteBackendAndFrontSocket(t *testing.T) {
+	for _, tc := range []struct {
+		name, engine, socket, want string
+	}{
+		{"running", "active", "active", "active"},
+		{"socket stopped", "active", "inactive", "inactive"},
+		{"backend failed", "failed", "active", "failed"},
+		{"socket failed", "active", "failed", "failed"},
+		{"missing socket", "active", "", "unavailable"},
+		{"starting", "activating", "active", "activating"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			units := map[string]string{"mpn-apache-demo.service": tc.engine}
+			if tc.socket != "" {
+				units["mpn-apache-front-demo.socket"] = tc.socket
+			}
+			p := probe(units, nil)
+			p.Sites = []site.Site{
+				{Name: "demo", Kind: site.PHP, PHPBackend: "apache"},
+				{Name: "legacy", Kind: site.PHP},
+			}
+			items := Status(p)
+			got, found := byKey(items, "mpn-apache-demo.service")
+			if !found || got.Group != GroupApache || got.State != tc.want || got.Active != (tc.want == "active") || got.Link != "/sites/demo" || len(got.Actions) != 0 {
+				t.Errorf("Apache service row: %+v", got)
+			}
+			if _, found := byKey(items, "mpn-apache-legacy.service"); found {
+				t.Error("a nginx website appeared in Apache services")
+			}
+		})
 	}
 }

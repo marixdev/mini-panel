@@ -1,6 +1,7 @@
 package apache
 
 import (
+	"mpn/internal/distro"
 	"mpn/internal/site"
 	"strings"
 	"testing"
@@ -57,5 +58,38 @@ func TestServiceStartsWithSystemdJournalAndPHPDependency(t *testing.T) {
 		if !strings.Contains(Service(s), want) {
 			t.Errorf("missing service requirement %q", want)
 		}
+	}
+}
+
+func TestELApacheUsesTheNativeBinaryAndPrivateSELinuxPort(t *testing.T) {
+	distro.SetForTest(distro.EL)
+	t.Cleanup(func() { distro.SetForTest(distro.Debian) })
+	s := sample()
+	config, err := Config(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Listen 127.0.0.1:8443",
+		"<VirtualHost 127.0.0.1:8443>",
+		"/usr/lib64/httpd/modules/mod_mpm_event.so",
+		"LoadModule unixd_module /usr/lib64/httpd/modules/mod_unixd.so",
+	} {
+		if !strings.Contains(config, want) {
+			t.Errorf("EL Apache config lacks %q", want)
+		}
+	}
+	for _, want := range []string{
+		"ExecStartPre=/usr/sbin/httpd -t",
+		"After=php84-php-fpm.service",
+		"PrivateNetwork=yes",
+		"http://127.0.0.1:8443/__mpn_apache_health",
+	} {
+		if !strings.Contains(Service(s), want) {
+			t.Errorf("EL Apache service lacks %q", want)
+		}
+	}
+	if !strings.Contains(ProxyService(s), "systemd-socket-proxyd 127.0.0.1:8443") {
+		t.Error("EL front proxy targets the wrong listener")
 	}
 }

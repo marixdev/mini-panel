@@ -3,6 +3,12 @@ package web
 // Simplified Chinese text of the Services page.
 func init() {
 	for k, v := range map[string]string{
+		"svc.group.apache":      "Apache hybrid",
+		"svc.group.apache.d":    "每个网站的 Apache 独立运行。请在网站设置中更改 PHP Web 服务器以启用或停用。",
+		"svc.apache.empty":      "没有网站使用 Apache hybrid。",
+		"svc.state.unavailable": "不可用",
+		"svc.state.activating":  "启动中",
+
 		"nav.services":           "服务",
 		"page.services":          "服务",
 		"svc.title":              "服务",

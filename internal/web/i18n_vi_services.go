@@ -3,6 +3,12 @@ package web
 // Vietnamese text of the Services page.
 func init() {
 	for k, v := range map[string]string{
+		"svc.group.apache":      "Apache hybrid",
+		"svc.group.apache.d":    "Apache chạy riêng cho từng website. Để bật hoặc tắt, đổi máy chủ web PHP trong phần cài đặt của website đó.",
+		"svc.apache.empty":      "Chưa có website nào dùng Apache hybrid.",
+		"svc.state.unavailable": "Không sẵn sàng",
+		"svc.state.activating":  "Đang khởi động",
+
 		"nav.services":           "Dịch vụ",
 		"page.services":          "Dịch vụ",
 		"svc.title":              "Dịch vụ",

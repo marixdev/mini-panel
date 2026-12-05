@@ -1,7 +1,6 @@
 package provision
 
 import (
-	"fmt"
 	"mpn/internal/apache"
 	"mpn/internal/distro"
 	"mpn/internal/installer"
@@ -24,29 +23,34 @@ func PHPPool(s site.Site, o Options) string {
 }
 
 func apacheStep(s site.Site) (installer.Step, error) {
-	if distro.IsEL() {
-		return installer.Step{}, fmt.Errorf("isolated Apache is experimental and currently supports Debian/Ubuntu only")
-	}
 	conf, err := apache.Config(s)
 	if err != nil {
 		return installer.Step{}, err
 	}
-	return installer.Step{Name: "isolated Apache", Actions: []installer.Action{
-		// apache2-bin/data do not install or start the distro's apache2.service.
-		installer.AptInstall("apache2-bin", "apache2-data", "media-types"),
+	packageInstall := installer.AptInstall("apache2-bin", "apache2-data", "media-types")
+	if distro.IsEL() {
+		packageInstall = installer.Run(distro.InstallCommand("httpd-core", "mailcap")...)
+	}
+	actions := []installer.Action{
+		packageInstall,
 		installer.Run("test", "-x", "/usr/lib/systemd/systemd-socket-proxyd"),
 		installer.Run("install", "-d", "-o", "root", "-g", "root", "-m", "0755", "/etc/mpn-apache"),
 		installer.WriteFile(apache.ConfigPath(s), conf, 0o644),
 		installer.WriteFile("/etc/systemd/system/"+apache.Unit(s), apache.Service(s), 0o644),
 		installer.WriteFile("/etc/systemd/system/"+apache.Front(s)+".socket", apache.Socket(s), 0o644),
 		installer.WriteFile("/etc/systemd/system/"+apache.Front(s)+".service", apache.ProxyService(s), 0o644),
-
+	}
+	if distro.IsEL() {
+		actions = append(actions, apacheSELinuxActions(s)...)
+	}
+	actions = append(actions,
 		installer.Run("systemctl", "daemon-reload"),
 		installer.Run("systemctl", "restart", apache.Unit(s)),
 		installer.Run("systemctl", "restart", apache.Front(s)+".socket"),
 		installer.Run("systemctl", "is-active", "--quiet", apache.Unit(s)),
 		installer.Run("systemctl", "enable", apache.Unit(s), apache.Front(s)+".socket"),
-	}}, nil
+	)
+	return installer.Step{Name: "isolated Apache", Actions: actions}, nil
 }
 
 func apacheStop(s site.Site) installer.Step {
@@ -71,7 +75,8 @@ func apacheRemove(s site.Site) installer.Step {
 	step := apacheStop(s)
 	step.Name = "remove isolated Apache"
 	step.Actions = append(step.Actions,
-		installer.Run("rm", "-f", apache.ConfigPath(s), "/etc/systemd/system/"+apache.Unit(s), "/etc/systemd/system/"+apache.Front(s)+".socket", "/etc/systemd/system/"+apache.Front(s)+".service"),
+		installer.Run("rm", "-f", apache.ConfigPath(s), "/etc/systemd/system/"+apache.Unit(s), "/etc/systemd/system/"+apache.Front(s)+".socket", "/etc/systemd/system/"+apache.Front(s)+".service",
+			"/etc/systemd/system/"+apache.Front(s)+".service.d/10-selinux.conf"),
 		installer.Run("systemctl", "daemon-reload"))
 	return step
 }

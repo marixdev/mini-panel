@@ -6,6 +6,18 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 
 ## [Unreleased]
 
+## [1.2.8] - 2026-12-06
+
+### 新增
+
+- **PHP 网站 Apache hybrid。** 可在各网站设置中选择 PHP Web 服务器。Apache 支持部分 `.htaccess` 规则，并为每个站点使用独立的 PHP-FPM 套接字和网络命名空间。Nginx 继续处理公网请求、TLS 和 ACME。支持 Debian/Ubuntu 及 EL9/EL10，已在 AlmaLinux 9 和 10 上验证 SELinux Enforcing。
+- **服务页显示 Apache 状态。** 查看各站点的 Apache 和前端套接字状态，并打开网站设置。
+
+### 修复
+
+- 网站概览检查正确的 PHP-FPM 套接字及 Apache 状态。
+- Apache 和 nginx 使用各自的 PHP-FPM 套接字，切换时保留正确权限。备份会记录网站是否需要 Apache。
+
 ## [1.2.7] - 2026-12-05
 
 ### 新增

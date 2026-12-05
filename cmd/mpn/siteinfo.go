@@ -104,15 +104,22 @@ func running(s site.Site) (bool, string) {
 	switch s.Kind {
 	case site.PHP:
 		svc := distro.PHPService(s.PHPVersion)
-		if _, err := os.Stat(provision.PHPSocket(s.Name)); err != nil {
-			return false, svc
+		socket := provision.PHPSocket(s.Name)
+		units := []string{svc}
+		if s.Apache() {
+			socket = site.ApachePHPSocket(s.Name)
+			units = append(units, apache.Unit(s), apache.Front(s)+".socket")
 		}
-		out, _ := sh(3*time.Second, "systemctl", "is-active", svc)
-		if out == "active" && s.Apache() {
-			a, _ := sh(3*time.Second, "systemctl", "is-active", apache.Unit(s))
-			return a == "active", svc + " + " + apache.Unit(s)
+		label := strings.Join(units, " + ")
+		if info, err := os.Stat(socket); err != nil || info.Mode()&os.ModeSocket == 0 {
+			return false, label
 		}
-		return out == "active", svc
+		for _, name := range units {
+			if out, _ := sh(3*time.Second, "systemctl", "is-active", name); out != "active" {
+				return false, label
+			}
+		}
+		return true, label
 	case site.Node, site.Python:
 		out, _ := sh(3*time.Second, "systemctl", "is-active", unit.Name(s))
 		return out == "active", unit.Name(s)
