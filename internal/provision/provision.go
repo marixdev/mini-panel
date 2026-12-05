@@ -98,12 +98,20 @@ func VhostPlan(s site.Site, certDir string) (installer.Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	return installer.Plan{{Name: "nginx vhost", Actions: []installer.Action{
+	var prefix installer.Plan
+	if s.Apache() {
+		step, e := apacheStep(s)
+		if e != nil {
+			return nil, e
+		}
+		prefix = append(prefix, step)
+	}
+	return append(prefix, installer.Step{Name: "nginx vhost", Actions: []installer.Action{
 		logDirAction(s),
 		installer.WriteFile("/etc/nginx/sites-enabled/"+s.Name+".conf", conf, 0o644),
 		installer.Run("nginx", "-t"),
 		installer.ReloadNginx(),
-	}}}, nil
+	}}), nil
 }
 
 // TLSPlan writes a site's certificate files and, when enable is set, switches its vhost to HTTPS.
@@ -144,6 +152,10 @@ func RemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 		installer.Run("nginx", "-t"),
 		installer.ReloadNginx(),
 	}}}
+	if s.Apache() {
+		plan = append(plan, apacheStop(s))
+	}
+
 	// The scheduled jobs of the site stop with it; the rows in the database go when the site is deleted from the database.
 	plan[0].Actions = append([]installer.Action{installer.Run("rm", "-f", "/etc/cron.d/mpn-"+s.Name)}, plan[0].Actions...)
 	// The background services stop with the site too: every unit of the site is disabled, stopped and deleted.
@@ -203,7 +215,7 @@ func Plan(s site.Site, o Options) (installer.Plan, error) {
 		plan = append(plan, installer.Step{Name: "php-fpm pool", Actions: []installer.Action{
 			// The package's default pool would keep idle workers alive for no site.
 			installer.Run("sh", "-c", fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled", pool)),
-			installer.WriteFile(pool+s.Name+".conf", o.Profile.PHPPoolWith(s.Name, s.User, PHPSocket(s.Name), s.PHPPoolLines(o.Profile.PHPMemoryLimitMB), s.RequestSeconds()), 0o644),
+			installer.WriteFile(pool+s.Name+".conf", phpPool(s, o), 0o644),
 			installer.Run(distro.PHPFPMBinary(v), "-t"),
 			installer.Run("systemctl", "enable", distro.PHPService(v)),
 			installer.Run("systemctl", "reload-or-restart", distro.PHPService(v)),
@@ -241,6 +253,14 @@ func Plan(s site.Site, o Options) (installer.Plan, error) {
 			installer.Run("systemctl", "enable", unit.Name(s)),
 			installer.Run("systemctl", "restart", unit.Name(s)),
 		}})
+	}
+
+	if s.Apache() {
+		step, err := apacheStep(s)
+		if err != nil {
+			return nil, err
+		}
+		plan = append(plan, step)
 	}
 
 	conf, err := vhost.Render(s, vhost.Options{TLS: o.TLS || s.TLS, CertDir: o.CertDir})
@@ -314,6 +334,10 @@ func ChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	if old.Apache() && !cur.Apache() {
+		next = append(next, apacheStop(old))
+	}
+
 	if old.Kind != site.PHP || cur.Kind != site.PHP || old.PHPVersion == cur.PHPVersion {
 		return next, nil
 	}

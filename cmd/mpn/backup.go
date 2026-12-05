@@ -103,6 +103,7 @@ func readManifest(siteName, stamp string) (backup.Manifest, error) {
 // of the plan and not meant to be run by hand.
 func backupSeal(args []string) {
 	fs := flag.NewFlagSet("backup seal", flag.ExitOnError)
+	backend := fs.String("php-backend", "", "required PHP backend of this backup")
 	dir := fs.String("dir", "", "folder of the backup")
 	name := fs.String("site", "", "site")
 	stamp := fs.String("stamp", "", "name of the backup")
@@ -112,6 +113,9 @@ func backupSeal(args []string) {
 	fs.Var(&pgdbs, "pgdbname", "a PostgreSQL database in the backup (repeat)")
 	_ = fs.Parse(args)
 	requireLinuxRoot()
+	if *backend != "" && *backend != "apache" {
+		fail(errors.New("invalid backup PHP backend"))
+	}
 	if !site.ValidName(*name) || !backup.ValidStamp(*stamp) || *dir != backup.Dir(*name, *stamp) {
 		fail(errors.New("backup seal: the folder must be the backup of -site at -stamp"))
 	}
@@ -123,7 +127,7 @@ func backupSeal(args []string) {
 	key, err := backup.LoadKey(backup.KeyFile)
 	fail(err)
 	all := append(append([]string{}, dbs...), pgdbs...)
-	fail(backup.Seal(*dir, backup.Manifest{Site: *name, Stamp: *stamp, Files: true, Htdocs: *htdocs, DBs: all, PGDBs: pgdbs}, key))
+	fail(backup.Seal(*dir, backup.Manifest{Site: *name, Stamp: *stamp, Files: true, Htdocs: *htdocs, DBs: all, PGDBs: pgdbs, PHPBackend: *backend}, key))
 }
 
 // multiFlag is a flag that may be given more than once.

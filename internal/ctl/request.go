@@ -33,25 +33,26 @@ import (
 )
 
 type Request struct {
-	Op        string   `json:"op"`
-	Site      string   `json:"site,omitempty"`
-	Name      string   `json:"name,omitempty"` // a database name
-	Kind      string   `json:"kind,omitempty"`
-	User      string   `json:"user,omitempty"`
-	Hosts     []string `json:"hosts,omitempty"`
-	PHP       string   `json:"php,omitempty"`
-	Node      string   `json:"node,omitempty"`
-	Python    string   `json:"python,omitempty"` // a python site's interpreter, such as 3.12
-	Entry     string   `json:"entry,omitempty"`
-	Upstream  string   `json:"upstream,omitempty"`
-	Purge     bool     `json:"purge,omitempty"`
-	Backup    string   `json:"backup,omitempty"` // a backup name, or "latest"
-	Files     bool     `json:"files,omitempty"`
-	All       bool     `json:"all,omitempty"`
-	Databases []string `json:"databases,omitempty"`
-	Keep      int      `json:"keep,omitempty"`
-	Enable    bool     `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
-	Password  string   `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
+	Op         string   `json:"op"`
+	Site       string   `json:"site,omitempty"`
+	Name       string   `json:"name,omitempty"` // a database name
+	Kind       string   `json:"kind,omitempty"`
+	User       string   `json:"user,omitempty"`
+	Hosts      []string `json:"hosts,omitempty"`
+	PHP        string   `json:"php,omitempty"`
+	PHPBackend string   `json:"php_backend,omitempty"`
+	Node       string   `json:"node,omitempty"`
+	Python     string   `json:"python,omitempty"` // a python site's interpreter, such as 3.12
+	Entry      string   `json:"entry,omitempty"`
+	Upstream   string   `json:"upstream,omitempty"`
+	Purge      bool     `json:"purge,omitempty"`
+	Backup     string   `json:"backup,omitempty"` // a backup name, or "latest"
+	Files      bool     `json:"files,omitempty"`
+	All        bool     `json:"all,omitempty"`
+	Databases  []string `json:"databases,omitempty"`
+	Keep       int      `json:"keep,omitempty"`
+	Enable     bool     `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
+	Password   string   `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
 	// site.set: the settings of a site. All of those that belong to its kind are sent every time, so what a form shows is what is stored.
 	RootSub string            `json:"root_sub,omitempty"` // web root below htdocs; empty is htdocs itself
 	Port    int               `json:"port,omitempty"`     // port of a node app
@@ -1012,6 +1013,12 @@ func (r Request) setSite() ([]string, error) {
 	}
 	switch site.Kind(r.Kind) {
 	case site.PHP:
+		if !site.ValidPHPBackend(r.PHPBackend) {
+			return nil, fmt.Errorf("invalid PHP backend")
+		}
+		if r.PHPBackend != "" {
+			a = append(a, "-php-backend", r.PHPBackend)
+		}
 		if !site.ValidPHPVersion(r.PHP) {
 			return nil, fmt.Errorf("php version %q is not offered", r.PHP)
 		}

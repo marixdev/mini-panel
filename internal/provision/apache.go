@@ -1,0 +1,51 @@
+package provision
+
+import (
+	"fmt"
+	"mpn/internal/apache"
+	"mpn/internal/distro"
+	"mpn/internal/installer"
+	"mpn/internal/site"
+	"strings"
+)
+
+func phpPool(s site.Site, o Options) string {
+	text := o.Profile.PHPPoolWith(s.Name, s.User, PHPSocket(s.Name), s.PHPPoolLines(o.Profile.PHPMemoryLimitMB), s.RequestSeconds())
+	if s.Apache() {
+		text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = "+s.User, 1)
+		text = strings.Replace(text, "listen.group = "+distro.WebUser(), "listen.group = "+s.User+"\nlisten.mode = 0600", 1)
+	}
+	return text
+}
+
+func apacheStep(s site.Site) (installer.Step, error) {
+	if distro.IsEL() {
+		return installer.Step{}, fmt.Errorf("isolated Apache is experimental and currently supports Debian/Ubuntu only")
+	}
+	conf, err := apache.Config(s)
+	if err != nil {
+		return installer.Step{}, err
+	}
+	return installer.Step{Name: "isolated Apache", Actions: []installer.Action{
+		// apache2-bin/data do not install or start the distro's apache2.service.
+		installer.AptInstall("apache2-bin", "apache2-data", "media-types"),
+		installer.Run("test", "-x", "/usr/lib/systemd/systemd-socket-proxyd"),
+		installer.WriteFile(apache.ConfigPath(s), conf, 0o644),
+		installer.WriteFile("/etc/systemd/system/"+apache.Unit(s), apache.Service(s), 0o644),
+		installer.WriteFile("/etc/systemd/system/"+apache.Front(s)+".socket", apache.Socket(s), 0o644),
+		installer.WriteFile("/etc/systemd/system/"+apache.Front(s)+".service", apache.ProxyService(s), 0o644),
+
+		installer.Run("systemctl", "daemon-reload"),
+		installer.Run("systemctl", "enable", apache.Unit(s), apache.Front(s)+".socket"),
+		installer.Run("systemctl", "restart", apache.Unit(s)),
+		installer.Run("systemctl", "restart", apache.Front(s)+".socket"),
+		installer.Run("systemctl", "is-active", "--quiet", apache.Unit(s)),
+	}}, nil
+}
+
+func apacheStop(s site.Site) installer.Step {
+	return installer.Step{Name: "stop isolated Apache", Actions: []installer.Action{
+		installer.Run("systemctl", "disable", "--now", apache.Front(s)+".socket", apache.Unit(s)),
+		installer.Run("systemctl", "stop", apache.Front(s)+".service"),
+	}}
+}

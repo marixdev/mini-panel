@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mpn/internal/apache"
 	"mpn/internal/backup"
 	"mpn/internal/distro"
 	"mpn/internal/provision"
@@ -39,6 +40,7 @@ type siteInfo struct {
 	DiskBytes     int64             `json:"disk_bytes"`
 	DiskCut       bool              `json:"disk_cut,omitempty"`
 	LastBackup    string            `json:"last_backup,omitempty"`
+	PHPBackend    string            `json:"php_backend"`
 	PHPVersion    string            `json:"php_version,omitempty"`
 	PHPValues     map[string]string `json:"php_values,omitempty"` // every setting with the value that runs
 	PHPSet        map[string]string `json:"php_set,omitempty"`    // the settings the site changed
@@ -106,6 +108,10 @@ func running(s site.Site) (bool, string) {
 			return false, svc
 		}
 		out, _ := sh(3*time.Second, "systemctl", "is-active", svc)
+		if out == "active" && s.Apache() {
+			a, _ := sh(3*time.Second, "systemctl", "is-active", apache.Unit(s))
+			return a == "active", svc + " + " + apache.Unit(s)
+		}
 		return out == "active", svc
 	case site.Node, site.Python:
 		out, _ := sh(3*time.Second, "systemctl", "is-active", unit.Name(s))
@@ -138,6 +144,7 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 	}
 	switch s.Kind {
 	case site.PHP:
+		in.PHPBackend = s.PHPBackend
 		in.PHPVersion, in.PHPSet, in.PHPMemory = s.PHPVersion, s.PHPIni, p.PHPMemoryLimitMB
 		in.PHPValues = map[string]string{}
 		for _, k := range site.PHPSettings("") {

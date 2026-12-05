@@ -123,6 +123,7 @@ func siteAdd(args []string) {
 	fs.StringVar(&s.Name, "name", "", "site name")
 	fs.StringVar(&s.User, "user", "", "system user (default: the site name)")
 	fs.StringVar(&s.Root, "root", "", "document root (default: /home/<user>/htdocs)")
+	fs.StringVar(&s.PHPBackend, "php-backend", "", "PHP backend: nginx (default) or isolated apache (experimental, Debian/Ubuntu)")
 	fs.StringVar(&s.PHPVersion, "php", "8.4", "PHP version, php sites only")
 	fs.StringVar(&s.NodeVersion, "node", "22", "Node.js major version, node sites only")
 	fs.StringVar(&s.PyVersion, "python", "", "Python 3 minor version such as 3.12, python sites only (default: the system's python3)")

@@ -55,6 +55,7 @@ type Site struct {
 	Root        string   // absolute document root
 	Hostnames   []string // the first one is the primary name
 	PHPVersion  string   // php only
+	PHPBackend  string   // php only: empty/nginx (default) or apache (isolated per-site service)
 	NodePort    int      // node and python: the port the app listens on (named for the first kind that used it); 0 is a Unix socket (UsesSocket)
 	NodeVersion string   // node only, a major version such as "22"
 	PyVersion   string   // python only, a minor version such as "3.12"
@@ -148,6 +149,12 @@ func (s Site) Validate() error {
 	for _, p := range s.validDomainFields() {
 		add("%s", p)
 	}
+	if s.PHPBackend != "" && (s.Kind != PHP || !ValidPHPBackend(s.PHPBackend)) {
+		add("PHP backend must be nginx or apache and belongs to PHP sites only")
+	}
+	if s.Apache() && s.CustomVhost != "" {
+		add("Apache hybrid requires the generated nginx vhost; reset the custom vhost first")
+	}
 	switch s.Kind {
 	case Static:
 	case PHP:
@@ -196,6 +203,14 @@ func (s Site) Validate() error {
 	}
 	return errors.Join(errs...)
 }
+
+// Apache reports whether this PHP site uses an isolated Apache backend.
+func (s Site) Apache() bool { return s.Kind == PHP && s.PHPBackend == "apache" }
+
+func ValidPHPBackend(v string) bool { return v == "" || v == "nginx" || v == "apache" }
+
+// ApacheSocket is root-owned and reachable only by the front-end web server.
+func ApacheSocket(name string) string { return "/run/mpn-apache-front/" + name + ".sock" }
 
 // UsesSocket reports whether a node or python app listens on a Unix socket (AppSocket) instead of a TCP port: NodePort is 0. Sites
 // made from 1.2.0 on Debian and Ubuntu do; a socket cannot be reached by another account of the machine, a port on 127.0.0.1 can.

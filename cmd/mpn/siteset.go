@@ -32,6 +32,7 @@ func siteSet(args []string) {
 	db := fs.String("db", defaultDB, "database path")
 	name := fs.String("name", "", "site name")
 	rootSub := fs.String("root-sub", "", "web root below htdocs, for example public; empty is htdocs itself")
+	backend := fs.String("php-backend", "", "nginx or apache (experimental isolated PHP backend)")
 	php := fs.String("php", "", "PHP version, php sites only")
 	var ini iniList
 	fs.Var(&ini, "ini", "PHP setting as name=value, repeat for several, php sites only")
@@ -68,7 +69,7 @@ func siteSet(args []string) {
 			fail(fmt.Errorf("-%s applies to %s sites only, and site %q is a %s site", flagName, strings.Join(names, " and "), cur.Name, cur.Kind))
 		}
 	}
-	for _, f := range []string{"php", "ini", "ini-reset"} {
+	for _, f := range []string{"php", "php-backend", "ini", "ini-reset"} {
 		onlyFor(f, site.PHP)
 	}
 	onlyFor("node", site.Node)
@@ -86,6 +87,10 @@ func siteSet(args []string) {
 			fail(fmt.Errorf("-root-sub %q: use folder names of letters, digits, '.', '_' and '-', separated by '/', none starting with a dot", *rootSub))
 		}
 		cur.Root = site.RootFor(cur.User, *rootSub)
+	}
+	if given["php-backend"] {
+		cur.PHPBackend = *backend
+		refuseCustomVhost(old, "changing the PHP backend")
 	}
 	if given["php"] {
 		cur.PHPVersion = *php
@@ -160,7 +165,20 @@ func siteSet(args []string) {
 		fmt.Println("# dry run: nothing was changed. With -apply the files are made and then the settings are stored.")
 		return
 	}
-	runApply(plan)
+	if err := runPlanQuiet(plan); err != nil {
+		if old.Apache() || cur.Apache() {
+			// File rollback alone cannot undo already restarted services. Re-apply the
+			// stored state, which remains authoritative until the change succeeds.
+			recovery, recoveryErr := provision.ChangePlan(cur, old, provision.Options{Profile: tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1}), TLS: old.TLS, CertDir: *r.certDir, NodeMemMB: *r.nodeMem})
+			if recoveryErr == nil {
+				recoveryErr = runPlanQuiet(recovery)
+			}
+			if recoveryErr != nil {
+				fail(fmt.Errorf("%w; runtime recovery failed: %v", err, recoveryErr))
+			}
+		}
+		fail(err)
+	}
 	fail(st.UpdateSite(cur))
 	fmt.Printf("settings of site %q stored\n", cur.Name)
 }

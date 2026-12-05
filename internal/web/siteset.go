@@ -29,6 +29,7 @@ type siteInfo struct {
 	DiskBytes     int64             `json:"disk_bytes"`
 	DiskCut       bool              `json:"disk_cut"`
 	LastBackup    string            `json:"last_backup"`
+	PHPBackend    string            `json:"php_backend"`
 	PHPVersion    string            `json:"php_version"`
 	PHPValues     map[string]string `json:"php_values"`
 	PHPSet        map[string]string `json:"php_set"`
@@ -142,6 +143,10 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 	}
 	switch kind {
 	case site.PHP:
+		req.PHPBackend = get("php_backend")
+		if !site.ValidPHPBackend(req.PHPBackend) {
+			return req, T("set.err.backend")
+		}
 		req.PHP = get("php")
 		if !site.ValidPHPVersion(req.PHP) || !slices.Contains(withCurrent(info.InstalledPHP, info.PHPVersion), req.PHP) {
 			return req, T("set.err.php", req.PHP)

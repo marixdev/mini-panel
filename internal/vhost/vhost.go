@@ -43,7 +43,7 @@ type data struct {
 
 // What a site serves. It appears once for HTTP and once for HTTPS when both serve it.
 // The 443 listener uses "ssl http2" because the separate "http2 on;" directive needs nginx 1.25.1 or newer.
-var tpl = template.Must(template.New("vhost").Parse(`{{define "body"}}
+var tpl = template.Must(template.New("vhost").Funcs(template.FuncMap{"apacheSocket": site.ApacheSocket}).Parse(`{{define "body"}}
     root {{.Site.Root}};
     access_log /var/log/mpn/sites/{{.Site.Name}}/access.log;
     error_log /var/log/mpn/sites/{{.Site.Name}}/error.log;
@@ -58,6 +58,18 @@ var tpl = template.Must(template.New("vhost").Parse(`{{define "body"}}
 {{- if eq .Site.Kind "static"}}
     index index.html;
     location / { try_files $uri $uri/ =404; }
+{{- else if .Site.Apache}}
+    client_max_body_size {{.BodyMax}};
+    location / {
+        proxy_pass http://unix:{{.Site.Name | apacheSocket}}:;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_read_timeout {{.Timeout}}s;
+    }
 {{- else if and (eq .Site.Kind "php") (eq .Site.App "phpbb")}}
     index index.php index.html index.htm;
     client_max_body_size {{.BodyMax}};
