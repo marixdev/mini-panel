@@ -31,6 +31,7 @@ func apacheStep(s site.Site) (installer.Step, error) {
 		// apache2-bin/data do not install or start the distro's apache2.service.
 		installer.AptInstall("apache2-bin", "apache2-data", "media-types"),
 		installer.Run("test", "-x", "/usr/lib/systemd/systemd-socket-proxyd"),
+		installer.Run("install", "-d", "-o", "root", "-g", "root", "-m", "0755", "/etc/mpn-apache"),
 		installer.WriteFile(apache.ConfigPath(s), conf, 0o644),
 		installer.WriteFile("/etc/systemd/system/"+apache.Unit(s), apache.Service(s), 0o644),
 		installer.WriteFile("/etc/systemd/system/"+apache.Front(s)+".socket", apache.Socket(s), 0o644),

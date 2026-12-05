@@ -54,6 +54,7 @@ def main():
    check('website and isolated backend survive reboot: '+name,True)
   report['status']='passed';report['after_reboot']=True;save();return
  if not P('/etc/mpn-apache-disposable').exists():raise RuntimeError('missing disposable VM marker')
+ os.chmod('/var/www/html',0o755)
  # Only our fixed fixture names on the marked disposable VM may be reset.
  for name in ['alpha','bravo','charlie','delta','echo']:
   mpn('site','remove','-name',name,'-purge','-apply',check=False)
@@ -87,6 +88,8 @@ def main():
  status,body=request('/cross.php');check('rewrite handler cannot invoke other FPM pool','BRAVO-PRIVATE-EXECUTION' not in body and status>=400)
  os.symlink('/home/bravo/htdocs/victim.php',a/'outside.php')
  status,body=request('/outside.php');check('cross-home symlink denied','BRAVO-PRIVATE-EXECUTION' not in body and status>=400)
+ run('systemctl','restart','php8.4-fpm')
+ check('PHP-FPM restart keeps Apache sites available',request('/')[0]==200 and request('/', 'bravo.example.com')[0]==200)
  report['memory']['two_sites_idle']={name:memory(name) for name in ['alpha','bravo']}
  def load(_):
   status,body=request('/');return status==200

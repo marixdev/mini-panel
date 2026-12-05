@@ -12,7 +12,7 @@ import (
 
 func Unit(s site.Site) string       { return "mpn-apache-" + s.Name + ".service" }
 func Front(s site.Site) string      { return "mpn-apache-front-" + s.Name }
-func ConfigPath(s site.Site) string { return "/etc/mpn/apache/" + s.Name + ".conf" }
+func ConfigPath(s site.Site) string { return "/etc/mpn-apache/" + s.Name + ".conf" }
 
 // Config uses a closed module list, not the distro's conf-enabled directory.
 // Applications cannot load modules, select another account or change Listen.
@@ -24,7 +24,7 @@ func Config(s site.Site) (string, error) {
 		return "", fmt.Errorf("Apache requires a PHP site with backend apache")
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "ServerRoot /etc/mpn/apache\nServerName %s\nListen 127.0.0.1:8081\nPidFile /run/mpn-apache-%s/httpd.pid\nDefaultRuntimeDir /run/mpn-apache-%s\n", s.Primary(), s.Name, s.Name)
+	fmt.Fprintf(&b, "ServerRoot /etc/mpn-apache\nServerName %s\nListen 127.0.0.1:8081\nPidFile /run/mpn-apache-%s/httpd.pid\nDefaultRuntimeDir /run/mpn-apache-%s\n", s.Primary(), s.Name, s.Name)
 	for _, m := range []string{"mpm_event", "authz_core", "authz_host", "dir", "mime", "alias", "rewrite", "headers", "expires", "setenvif", "remoteip", "proxy", "proxy_fcgi"} {
 		fmt.Fprintf(&b, "LoadModule %s_module /usr/lib/apache2/modules/mod_%s.so\n", m, m)
 	}
@@ -93,7 +93,7 @@ func Service(s site.Site) string {
 	return fmt.Sprintf(`[Unit]
 Description=Mini Panel isolated Apache for %[1]s
 After=%[4]s
-Requires=%[4]s
+Wants=%[4]s
 
 [Service]
 Type=simple
