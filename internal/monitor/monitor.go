@@ -246,7 +246,7 @@ func compactSamples(samples []Sample, detailedSince time.Time) []Sample {
 		n int64
 	}
 	old := make(map[int64]bucket)
-		var recent []Sample
+	var recent []Sample
 	for _, x := range samples {
 		if x.T >= detailedSince.Unix() {
 			recent = append(recent, x)
@@ -265,7 +265,9 @@ func compactSamples(samples []Sample, detailedSince time.Time) []Sample {
 		old[key] = b
 	}
 	keys := make([]int64, 0, len(old))
-	for key := range old { keys = append(keys, key) }
+	for key := range old {
+		keys = append(keys, key)
+	}
 	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
 	out := make([]Sample, 0, len(keys)+len(recent))
 	for _, key := range keys {
