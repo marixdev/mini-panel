@@ -34,6 +34,8 @@ Tùy chọn: `MPN_VERSION=1.0.2` để cài một bản cố định, `MPN_PANEL
 - **SSL:** Let's Encrypt có kiểm tra DNS trước và tự gia hạn, chứng chỉ riêng, tạo CSR. Panel cũng có chứng chỉ riêng cho chính nó.
 - **Cơ sở dữ liệu:** MariaDB hoặc MySQL, mỗi cơ sở dữ liệu một người dùng, phpMyAdmin đăng nhập bằng tài khoản tạm.
 - **Email** (mặc định tắt): Postfix, Dovecot, OpenDKIM. Tên miền, hộp thư và bí danh quản lý trong từng website, hiện sẵn bản ghi MX/SPF/DKIM/DMARC và có thể thêm thẳng vào Cloudflare. Web mail [mpn-mail](https://github.com/marixdev/mpn-mail) tự thoát khi không ai dùng.
+
+  Mở **Website → Email**. Form tạo hộp thư điền sẵn mật khẩu ngẫu nhiên và cho phép sửa. Để tạo tối đa 50 hộp thư một lần, tải lên tệp CSV UTF-8, Excel `.xlsx` hoặc TXT UTF-8 (tối đa 256 KiB). CSV và trang tính đầu tiên của Excel dùng các cột `address,password,quota_mb` theo thứ tự. TXT ghi một địa chỉ mỗi dòng. Dùng địa chỉ đầy đủ thuộc tên miền email của website hoặc tên hộp thư như `support`. Để trống mật khẩu để hệ thống tự sinh. Sao chép mật khẩu được tạo từ kết quả trước khi rời trang.
 - **Sao lưu:** hằng đêm, giữ 7 bản, khôi phục từ giao diện, chép ra ngoài máy chủ qua rclone: Google Drive, S3 (Cloudflare R2, AWS, Wasabi), Backblaze B2, SFTP, WebDAV hoặc FTP. MANIFEST của mỗi bản được ký bằng khoá riêng của máy.
 - **Bảo mật:** tường lửa nftables không khóa nhầm SSH và cổng panel, ModSecurity với OWASP CRS, fail2ban, xác thực hai bước (TOTP), địa chỉ thật của khách khi site đi qua Cloudflare.
 - **Giám sát:** CPU, bộ nhớ, tải, mạng, ổ đĩa và trạng thái dịch vụ trong 24 giờ.
