@@ -6,6 +6,8 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-07
+
 ### Sửa
 
 - Hướng dẫn DNS cho Email thêm IPv4 công cộng của máy chủ vào SPF của tên miền gửi khi chỉ có một địa chỉ, đồng thời đề xuất SPF cho tên HELO riêng.
@@ -14,6 +16,7 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 ### Thêm
 
 - Đổi giữa tiếng Việt, tiếng Anh và tiếng Trung giản thể ngay trên trang đăng nhập hoặc trong hộp thư Webmail.
+- Trang đăng nhập Webmail hiển thị bản quyền Mini Panel ở chân trang.
 
 ## [1.3.1] - 2026-12-06
 
