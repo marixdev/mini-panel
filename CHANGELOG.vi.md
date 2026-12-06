@@ -15,6 +15,7 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 - Sửa lỗi bật Webmail trên website Apache hybrid bằng cách chỉ nạp lại Nginx.
 - Form tạo hộp thư gợi ý mật khẩu mạnh. Hỗ trợ nhập tối đa 50 hộp thư mỗi lần từ CSV, Excel XLSX hoặc TXT.
 - Sửa bố cục tạo hộp thư trên điện thoại và bỏ đơn vị MB bị lặp ở nhãn dung lượng.
+- Deployment cho website tĩnh hỗ trợ thêm EL9 và EL10. Đã kiểm thử upload, phục vụ qua HTTPS, rollback và khởi động lại dịch vụ trên AlmaLinux 9 và 10 với SELinux Enforcing.
 
 ## [1.3.0] - 2026-12-06
 
