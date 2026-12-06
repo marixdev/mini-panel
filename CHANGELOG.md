@@ -16,8 +16,6 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 - **Chinese welcome page.** The redesigned welcome page now supports Simplified Chinese, including browser-language detection and the language switcher.
 
-### Changed
-
 - **New welcome page.** Every new website gets a redesigned welcome page in Vietnamese and English that shows the file serving it, the runtime version and next steps for that type of website.
 - **Node.js and Python websites get their welcome page as real code.** The start file is now a readable `.js`/`.cjs`/`.mjs` (ES module for `.mjs`) or `.py` server with the page inside it, instead of an HTML page packed into one line. This also fixes the literal `{{FILE}}` that showed on the old Node.js page.
 
