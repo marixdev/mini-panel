@@ -6,6 +6,15 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- Mail DNS guidance includes the server's single public IPv4 address in the sender domain's SPF record and provides an SPF record for a separate SMTP HELO name.
+- Webmail closes the composer after sending, keeps the draft if sending fails, and opens Sent and other folders at their own URLs.
+
+### Added
+
+- Choose Vietnamese, English or Simplified Chinese from the Webmail sign-in screen or mailbox.
+
 ## [1.3.1] - 2026-12-06
 
 ### Added

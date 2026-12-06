@@ -118,6 +118,14 @@ t=$(mktemp); trap 'rm -f "$t"' EXIT
 install -m 0755 -o root -g root "$t" "$dest"`
 }
 
+// WebmailUpgradePlan updates the pinned executable while keeping its configuration and sessions.
+func WebmailUpgradePlan() installer.Plan {
+	return installer.Plan{{Name: "update the web mail program", Actions: []installer.Action{
+		installer.Run("sh", "-c", binaryScript("")),
+		installer.Run("systemctl", "try-restart", "mpn-mail.service"),
+	}}}
+}
+
 // WebmailSocket is the socket systemd holds. It is on the loopback, so the program is never reachable from outside except through
 // nginx.
 func WebmailSocket() string {
