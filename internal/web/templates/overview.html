@@ -84,6 +84,12 @@
   {{if eq $o.Kind "php"}}
   <fieldset class="mt-8">
     <legend class="text-sm font-semibold">{{T "ov.php.title"}}</legend>
+    <label for="s-backend" class="label mt-3">{{T "ov.php.backend"}}</label>
+    <select id="s-backend" name="php_backend" class="field max-w-xs">
+      <option value="nginx"{{if ne $o.PHPBackend "apache"}} selected{{end}}>Nginx</option>
+      <option value="apache"{{if eq $o.PHPBackend "apache"}} selected{{end}}>Apache hybrid</option>
+    </select>
+    <p class="hint">{{T "ov.php.backend.hint"}}</p>
     <label for="s-php" class="label mt-3">{{T "ov.php.version"}}</label>
     <select id="s-php" name="php" class="field max-w-xs">{{range $v := $o.PHPVersions}}<option{{if eq $v $o.PHPVersion}} selected{{end}}>{{$v}}</option>{{end}}</select>
     <p class="hint">{{T "ov.php.notinstalled"}}</p>

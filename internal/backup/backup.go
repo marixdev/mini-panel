@@ -43,6 +43,8 @@ func Dir(name, stamp string) string { return SiteDir(name) + "/" + stamp }
 // the lines above it with the key of this server (KeyFile). A backup that comes back from off-site storage is used only when its
 // MAC is right, so whoever can write to the storage cannot hand the server a backup of their own.
 type Manifest struct {
+	PHPBackend string
+
 	Site   string
 	Stamp  string
 	Files  bool
@@ -59,6 +61,9 @@ const header = "mpn backup 1"
 func (m Manifest) body() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\nsite=%s\nstamp=%s\n", header, m.Site, m.Stamp)
+	if m.PHPBackend == "apache" {
+		b.WriteString("php_backend=apache\n")
+	}
 	if m.Files {
 		b.WriteString("files=files.tar.gz\n")
 	}
@@ -121,6 +126,11 @@ func ParseManifest(text string, key ...[]byte) (Manifest, error) {
 			return Manifest{}, fmt.Errorf("manifest line %q has no '='", l)
 		}
 		switch k {
+		case "php_backend":
+			if v != "apache" {
+				return Manifest{}, fmt.Errorf("invalid backup backend %q", v)
+			}
+			m.PHPBackend = v
 		case "site":
 			if !site.ValidName(v) {
 				return Manifest{}, fmt.Errorf("manifest has an invalid site name %q", v)
@@ -289,6 +299,9 @@ func CreatePlan(s site.Site, stamp string, dbs []string, dump string, pgs ...PG)
 	// The MANIFEST is written by "mpn backup seal", which reads the files to sum them and signs the result with KeyFile; it is the
 	// last step, so a backup cut off before it has no MANIFEST and counts as unfinished.
 	args := []string{"backup", "seal", "-dir", dir, "-site", s.Name, "-stamp", stamp}
+	if s.Apache() {
+		args = append(args, "-php-backend", "apache")
+	}
 	if m.Htdocs {
 		args = append(args, "-htdocs")
 	}
@@ -398,6 +411,10 @@ func RestorePlan(s site.Site, m Manifest, files bool, dbs []string, client strin
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
+	if files && m.PHPBackend == "apache" && !s.Apache() {
+		return nil, fmt.Errorf("this backup requires Apache hybrid; enable the site Apache backend before restoring its files")
+	}
+
 	if m.Site != s.Name {
 		return nil, fmt.Errorf("this backup is of site %q, not %q", m.Site, s.Name)
 	}

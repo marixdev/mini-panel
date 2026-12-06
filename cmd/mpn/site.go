@@ -123,6 +123,7 @@ func siteAdd(args []string) {
 	fs.StringVar(&s.Name, "name", "", "site name")
 	fs.StringVar(&s.User, "user", "", "system user (default: the site name)")
 	fs.StringVar(&s.Root, "root", "", "document root (default: /home/<user>/htdocs)")
+	fs.StringVar(&s.PHPBackend, "php-backend", "", "PHP backend: nginx (default) or isolated apache (experimental, Debian/Ubuntu, EL9/EL10)")
 	fs.StringVar(&s.PHPVersion, "php", "8.4", "PHP version, php sites only")
 	fs.StringVar(&s.NodeVersion, "node", "22", "Node.js major version, node sites only")
 	fs.StringVar(&s.PyVersion, "python", "", "Python 3 minor version such as 3.12, python sites only (default: the system's python3)")
@@ -262,7 +263,7 @@ func printArtifacts(s site.Site, r renderFlags) error {
 	switch s.Kind {
 	case site.PHP:
 		p := tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1})
-		fmt.Printf("# --- %s%s.conf\n%s", distro.PHPPoolDir(s.PHPVersion), s.Name, p.PHPPool(s.Name, s.User, provision.PHPSocket(s.Name)))
+		fmt.Printf("# --- %s%s.conf\n%s", distro.PHPPoolDir(s.PHPVersion), s.Name, provision.PHPPool(s, provision.Options{Profile: p}))
 	case site.Node:
 		u, err := unit.Node(s, *r.nodeMem)
 		if err != nil {

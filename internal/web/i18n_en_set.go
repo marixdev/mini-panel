@@ -3,6 +3,10 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ov.php.backend":      "PHP web server",
+		"ov.php.backend.hint": "Experimental on Debian/Ubuntu, EL9/EL10: Apache runs separately for this site to support a restricted .htaccess set. Adds services and memory usage; PHP-FPM and database memory are separate. Nginx remains the default. Switching back to Nginx ignores .htaccess; migrate rewrite and access rules first.",
+		"set.err.backend":     "Choose nginx or apache.",
+
 		"ov.status":                 "Status",
 		"ov.running":                "Running",
 		"ov.stopped":                "Stopped",

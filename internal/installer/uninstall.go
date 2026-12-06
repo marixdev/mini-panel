@@ -103,7 +103,7 @@ true`
 
 // filesOfMpn are the folders and files mpn writes, beside those of the packages it removes.
 var filesOfMpn = []string{
-	"/etc/mpn", "/var/lib/mpn", "/var/lib/mpn-web", pmaState, adminerState, "/var/lib/mpn-mail",
+	"/etc/mpn", "/etc/mpn-apache", "/var/lib/mpn", "/var/lib/mpn-web", pmaState, adminerState, "/var/lib/mpn-mail",
 	"/usr/share/mpn", "/usr/local/share/mpn", "/opt/node", "/opt/mpn", "/var/log/mpn", "/var/cache/ngx_pagespeed", "/var/vmail",
 	"/etc/systemd/journald.conf.d/mpn.conf", "/etc/ssh/sshd_config.d/10-mpn-panel.conf",
 	// What the programs leave behind after they are removed: settings, and the data of the database servers.

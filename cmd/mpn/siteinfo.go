@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mpn/internal/apache"
 	"mpn/internal/backup"
 	"mpn/internal/distro"
 	"mpn/internal/provision"
@@ -39,6 +40,7 @@ type siteInfo struct {
 	DiskBytes     int64             `json:"disk_bytes"`
 	DiskCut       bool              `json:"disk_cut,omitempty"`
 	LastBackup    string            `json:"last_backup,omitempty"`
+	PHPBackend    string            `json:"php_backend"`
 	PHPVersion    string            `json:"php_version,omitempty"`
 	PHPValues     map[string]string `json:"php_values,omitempty"` // every setting with the value that runs
 	PHPSet        map[string]string `json:"php_set,omitempty"`    // the settings the site changed
@@ -102,11 +104,22 @@ func running(s site.Site) (bool, string) {
 	switch s.Kind {
 	case site.PHP:
 		svc := distro.PHPService(s.PHPVersion)
-		if _, err := os.Stat(provision.PHPSocket(s.Name)); err != nil {
-			return false, svc
+		socket := provision.PHPSocket(s.Name)
+		units := []string{svc}
+		if s.Apache() {
+			socket = site.ApachePHPSocket(s.Name)
+			units = append(units, apache.Unit(s), apache.Front(s)+".socket")
 		}
-		out, _ := sh(3*time.Second, "systemctl", "is-active", svc)
-		return out == "active", svc
+		label := strings.Join(units, " + ")
+		if info, err := os.Stat(socket); err != nil || info.Mode()&os.ModeSocket == 0 {
+			return false, label
+		}
+		for _, name := range units {
+			if out, _ := sh(3*time.Second, "systemctl", "is-active", name); out != "active" {
+				return false, label
+			}
+		}
+		return true, label
 	case site.Node, site.Python:
 		out, _ := sh(3*time.Second, "systemctl", "is-active", unit.Name(s))
 		return out == "active", unit.Name(s)
@@ -138,6 +151,7 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 	}
 	switch s.Kind {
 	case site.PHP:
+		in.PHPBackend = s.PHPBackend
 		in.PHPVersion, in.PHPSet, in.PHPMemory = s.PHPVersion, s.PHPIni, p.PHPMemoryLimitMB
 		in.PHPValues = map[string]string{}
 		for _, k := range site.PHPSettings("") {

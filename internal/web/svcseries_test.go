@@ -137,3 +137,28 @@ func TestOldPHPOnMySQLIsOfferedWithOneNoteAboveTheList(t *testing.T) {
 		t.Error("no note without MySQL")
 	}
 }
+
+func TestServicesShowsApacheBackendsAndEmptyState(t *testing.T) {
+	for _, tc := range []struct {
+		name, status string
+		want         []string
+	}{
+		{"empty", "[]", []string{"Apache hybrid", "Chưa có website nào dùng Apache hybrid."}},
+		{"active", `[{"key":"mpn-apache-demo.service","label":"demo","group":"apache","installed":true,"unit":"mpn-apache-demo.service","state":"active","active":true,"link":"/sites/demo"}]`,
+			[]string{"Apache hybrid", "mpn-apache-demo.service", `href="/sites/demo"`, `class="badge-teal"`}},
+		{"unavailable", `[{"group":"apache","label":"demo","state":"unavailable","link":"/sites/demo"}]`, []string{"Không sẵn sàng", `href="/sites/demo"`}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, _, c, _ := setup(t, byOp(map[string]string{"services.status": tc.status}))
+			res := do(h, "GET", "/services", nil, cookie(c))
+			for _, want := range tc.want {
+				if res.Code != 200 || !strings.Contains(res.Body.String(), want) {
+					t.Errorf("GET /services = %d, missing %q", res.Code, want)
+				}
+			}
+			if strings.Contains(res.Body.String(), `action="/services/mpn-apache-`) {
+				t.Error("Apache unit actions must go through the website settings")
+			}
+		})
+	}
+}

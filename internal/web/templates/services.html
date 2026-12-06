@@ -11,7 +11,7 @@
   <h2 id="g-{{$g.Key}}" class="h-section">{{T (printf "svc.group.%s" $g.Key)}}</h2>
   <p class="hint mb-3">{{T (printf "svc.group.%s.d" $g.Key)}}</p>
   {{if $g.LegacyAuth}}<div role="note" class="alert-warn mb-3"><span>{{T "svc.note.legacyauth"}}</span></div>{{end}}
-  <div class="table-wrap">
+  {{if $g.Items}}<div class="table-wrap">
     <table class="tbl">
       <thead><tr><th>{{T "svc.col.name"}}</th><th class="hidden sm:table-cell sm:w-40">{{T "svc.col.state"}}</th><th class="text-right sm:w-56">{{T "svc.col.actions"}}</th></tr></thead>
       <tbody>
@@ -26,7 +26,9 @@
         <td class="hidden sm:table-cell">{{template "svcstate" .}}</td>
         <td>
           <div class="flex flex-wrap items-center justify-end gap-2">
-            {{if .Installed}}
+            {{if eq .Group "apache"}}
+              <a class="btn-sm" href="{{.Link}}">{{T "sites.manage"}}</a>
+            {{else if .Installed}}
               {{if or (eq .Key "phpmyadmin") (eq .Key "adminer")}}<span class="text-xs text-muted-foreground">{{T "svc.pma.where"}}</span>{{end}}
               {{if eq .Group "cache"}}<span class="text-xs text-muted-foreground">{{T "svc.cache.where"}}</span>{{end}}
               {{if and (eq .Group "database") .Unit}}<a class="btn-sm" href="/services/database/settings">{{T "dbset.btn"}}</a>{{end}}
@@ -62,7 +64,7 @@
       </tr>{{end}}
       </tbody>
     </table>
-  </div>
+  </div>{{else}}<p class="card p-4 text-sm text-muted-foreground">{{T "svc.apache.empty"}}</p>{{end}}
 </section>
 {{end}}
 <p class="hint">{{T "svc.hint"}}</p>
@@ -70,10 +72,12 @@
 
 {{/* Status badge of one service row. */}}
 {{define "svcstate"}}
-{{if not .Installed}}<span class="badge-gray">{{T "svc.state.none"}}</span>
+{{if eq .State "unavailable"}}<span class="badge-gray">{{T "svc.state.unavailable"}}</span>
+{{else if eq .State "activating"}}<span class="badge-gray">{{T "svc.state.activating"}}</span>
+{{else if eq .State "failed"}}<span class="badge-rose">{{T "svc.state.failed"}}</span>
+{{else if not .Installed}}<span class="badge-gray">{{T "svc.state.none"}}</span>
 {{else if not .Unit}}<span class="badge-teal">{{T "svc.state.installed"}}</span>
 {{else if .Active}}<span class="badge-teal">{{T "svc.state.active"}}</span>
-{{else if eq .State "failed"}}<span class="badge-rose">{{T "svc.state.failed"}}</span>
 {{else}}<span class="badge-gray">{{T "svc.state.stopped"}}</span>{{end}}
 {{end}}
 

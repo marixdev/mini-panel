@@ -3,6 +3,10 @@ package web
 // Vietnamese text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ov.php.backend":      "Máy chủ web PHP",
+		"ov.php.backend.hint": "Thử nghiệm trên Debian/Ubuntu, EL9/EL10: Apache chạy riêng cho website, hỗ trợ một số chỉ thị .htaccess. Tốn thêm dịch vụ và RAM; chưa bao gồm RAM PHP-FPM và database. Nginx vẫn là mặc định. Khi chuyển về Nginx, .htaccess sẽ không được đọc; cần chuyển các luật rewrite và chặn truy cập trước.",
+		"set.err.backend":     "Chọn nginx hoặc apache.",
+
 		"ov.status":                 "Trạng thái",
 		"ov.running":                "Đang chạy",
 		"ov.stopped":                "Không chạy",

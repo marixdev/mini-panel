@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"mpn/internal/apache"
 	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/monitor"
@@ -27,6 +28,7 @@ const (
 // The groups of the page, in the order it draws them.
 const (
 	GroupService  = "service"
+	GroupApache   = "apache"
 	GroupDatabase = "database"
 	GroupPHP      = "php"
 	GroupNode     = "node"
@@ -269,6 +271,29 @@ func Status(p Probe) []Item {
 		case d.Absent:
 			out = append(out, Item{Key: d.Key, Label: d.Label, Group: d.Group, Link: d.Link})
 		}
+	}
+	for _, website := range p.Sites {
+		if !website.Apache() || !site.ValidName(website.Name) {
+			continue
+		}
+		unit := apache.Unit(website)
+		engineID, engineState := p.State(unit)
+		socketID, socketState := p.State(apache.Front(website) + ".socket")
+		state := "inactive"
+		switch {
+		case engineState == "failed" || socketState == "failed":
+			state = "failed"
+		case engineID == "" || socketID == "" || engineState == "" || socketState == "":
+			state = "unavailable"
+		case engineState == "active" && socketState == "active":
+			state = "active"
+		case engineState == "activating" || socketState == "activating":
+			state = "activating"
+		}
+		out = append(out, Item{
+			Key: unit, Label: website.Name, Group: GroupApache, Installed: engineID != "",
+			Unit: unit, State: state, Active: state == "active", Link: "/sites/" + website.Name,
+		})
 	}
 	if dbID == "" { // the only time a database server is offered: with one on the machine there is nothing to choose
 		for _, e := range []struct{ key, label string }{{"mariadb", "MariaDB"}, {"mysql", "MySQL"}} {

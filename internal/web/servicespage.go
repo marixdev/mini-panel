@@ -22,8 +22,8 @@ type svcView struct {
 	Error  string
 }
 
-// svcOrder is the order of the blocks. A group with no rows is not drawn.
-var svcOrder = []string{services.GroupService, services.GroupDatabase, services.GroupPHP, services.GroupNode, services.GroupCache, services.GroupTool}
+// svcOrder is the order of the blocks. The Apache group also explains its empty state.
+var svcOrder = []string{services.GroupService, services.GroupApache, services.GroupDatabase, services.GroupPHP, services.GroupNode, services.GroupCache, services.GroupTool}
 
 func (s *Server) servicesPages(mux routeMux) {
 	mux.HandleFunc("GET /services", s.auth(s.servicesPage))
@@ -47,7 +47,7 @@ func (s *Server) servicesPage(w http.ResponseWriter, r *http.Request, ss webauth
 				grp.LegacyAuth = grp.LegacyAuth || (it.Installable && it.Note == "legacyauth")
 			}
 		}
-		if len(grp.Items) > 0 {
+		if len(grp.Items) > 0 || (g == services.GroupApache && v.Error == "") {
 			v.Groups = append(v.Groups, grp)
 		}
 	}
