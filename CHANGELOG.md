@@ -14,6 +14,7 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 - A PM2 tab for discovering and managing existing Node.js processes owned by the website account.
 - Fixed enabling per-site webmail on Apache hybrid sites by reloading only Nginx.
 - Mailbox creation suggests a strong password. Import up to 50 mailboxes at a time from CSV, Excel XLSX or plain-text address lists.
+- Fixed the mobile mailbox creation layout and removed the duplicated MB unit from the quota label.
 
 ## [1.3.0] - 2026-12-06
 
