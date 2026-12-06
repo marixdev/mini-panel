@@ -11,6 +11,10 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 - **Trang chào mới.** Mọi website mới có trang chào được thiết kế lại, song ngữ Việt/Anh, cho biết tệp đang phục vụ trang, phiên bản môi trường chạy và các bước tiếp theo theo đúng loại website.
 - **Website Node.js và Python có trang chào dưới dạng mã thật.** Tệp khởi động giờ là máy chủ `.js`/`.cjs`/`.mjs` (ES module với `.mjs`) hoặc `.py` dễ đọc, chứa trang bên trong, thay cho một trang HTML bị nén thành một dòng. Đồng thời sửa lỗi chữ `{{FILE}}` hiện nguyên trên trang Node.js cũ.
 
+### Sửa lỗi
+
+- **Cài đặt trên Ubuntu 26.04 với CPU đời cũ.** nginx.org biên dịch bản nginx cho Ubuntu 26.04 theo chuẩn x86-64-v3, nên trên VPS có CPU không hỗ trợ AVX2 quá trình cài dừng ở lỗi `nginx: CPU ISA level is lower than required`. Với CPU như vậy, trình cài đặt giờ dùng bản Ubuntu 24.04 của cùng nginx 1.30.7, chạy được trên mọi CPU x86-64 và nạp được các module PageSpeed và ModSecurity như cũ.
+
 ## [1.2.8] - 2026-12-06
 
 ### Thêm mới

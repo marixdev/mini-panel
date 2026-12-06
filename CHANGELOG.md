@@ -11,6 +11,10 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 - **New welcome page.** Every new website gets a redesigned welcome page in Vietnamese and English that shows the file serving it, the runtime version and next steps for that type of website.
 - **Node.js and Python websites get their welcome page as real code.** The start file is now a readable `.js`/`.cjs`/`.mjs` (ES module for `.mjs`) or `.py` server with the page inside it, instead of an HTML page packed into one line. This also fixes the literal `{{FILE}}` that showed on the old Node.js page.
 
+### Fixed
+
+- **Install on Ubuntu 26.04 with older CPUs.** nginx.org builds its Ubuntu 26.04 nginx for x86-64-v3, so on a VPS whose CPU has no AVX2 the install stopped at `nginx: CPU ISA level is lower than required`. On such a CPU the installer now uses the Ubuntu 24.04 build of the same nginx 1.30.7, which runs on any x86-64 CPU and loads the same PageSpeed and ModSecurity modules.
+
 ## [1.2.8] - 2026-12-06
 
 ### Added

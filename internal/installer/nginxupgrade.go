@@ -168,8 +168,8 @@ func nginxUpgradeScript(t osinfo.Target, old string, distroBuild bool, dir strin
 		unpin = "apt-mark unhold nginx >/dev/null"
 		// The new pin goes in before the install: the old one names the old version with a priority above 1000, and apt would keep it.
 		install = []string{"printf '%s' '" + newPrefs + "' > /etc/apt/preferences.d/99-mpn-nginx"}
-		newPkg := "nginx=" + NginxVersion + "-1~" + t.Codename
-		reinstallOld = apt + "--allow-downgrades nginx=" + old + "-1~" + t.Codename
+		newPkg := "nginx=" + NginxVersion + "-1~" + nginxOrgCodename(t)
+		reinstallOld = apt + "--allow-downgrades nginx=" + old + "-1~" + nginxOrgCodename(t)
 		if distroBuild {
 			install = append(install,
 				"sh -c "+shQuote(nginxOrgKeyScript),
