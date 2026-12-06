@@ -45,12 +45,12 @@ func ProcSource(name string) ([]byte, error) { return os.ReadFile("/proc/" + nam
 const (
 	// Interval is the time between samples; Keep is how long they are kept.
 	Interval = 30 * time.Second
-	Keep     = 24 * time.Hour
+	Keep     = 30 * 24 * time.Hour
 	// saveEvery is how often the samples are written to the file.
 	saveEvery = 5 * time.Minute
 )
 
-// Collector takes samples and keeps the last day of them.
+// Collector takes samples and keeps the last 30 days of them.
 type Collector struct {
 	src  Source
 	now  func() time.Time
@@ -237,6 +237,47 @@ type snapshot struct {
 	Samples []Sample `json:"samples"`
 }
 
+// compactSamples keeps the latest 24 hours at full 30-second resolution and
+// averages older samples into 5-minute buckets before writing the snapshot.
+// Empty buckets are omitted, so monitoring outages remain visible as gaps.
+func compactSamples(samples []Sample, detailedSince time.Time) []Sample {
+	type bucket struct {
+		s Sample
+		n int64
+	}
+	old := make(map[int64]bucket)
+	var recent []Sample
+	for _, x := range samples {
+		if x.T >= detailedSince.Unix() {
+			recent = append(recent, x)
+			continue
+		}
+		key := x.T / 300
+		b := old[key]
+		b.s.T += x.T
+		b.s.CPU += x.CPU
+		b.s.Load += x.Load
+		b.s.MemMB += x.MemMB
+		b.s.SwapMB += x.SwapMB
+		b.s.Rx += x.Rx
+		b.s.Tx += x.Tx
+		b.n++
+		old[key] = b
+	}
+	keys := make([]int64, 0, len(old))
+	for key := range old {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
+	out := make([]Sample, 0, len(keys)+len(recent))
+	for _, key := range keys {
+		b := old[key]
+		out = append(out, Sample{T: b.s.T / b.n, CPU: b.s.CPU / float64(b.n), Load: b.s.Load / float64(b.n), MemMB: b.s.MemMB / float64(b.n), SwapMB: b.s.SwapMB / float64(b.n), Rx: b.s.Rx / float64(b.n), Tx: b.s.Tx / float64(b.n)})
+	}
+	out = append(out, recent...)
+	return out
+}
+
 func (c *Collector) save() {
 	if c.file == "" {
 		return
@@ -246,7 +287,7 @@ func (c *Collector) save() {
 		c.mu.Unlock()
 		return
 	}
-	data, err := json.Marshal(snapshot{V: 1, Samples: c.ring})
+	data, err := json.Marshal(snapshot{V: 1, Samples: compactSamples(c.ring, c.now().Add(-24*time.Hour))})
 	c.dirty = false
 	c.mu.Unlock()
 	if err != nil {
