@@ -61,6 +61,8 @@ func init() {
 		"mail.domain.del":    "删除域名",
 		"mail.domain.delw":   "从面板中删除该域名及其所有邮箱和别名。",
 		"mail.purge":         "同时删除磁盘上已保存的邮件",
+		"mail.import":        "批量导入邮箱",
+		"mail.import.hint":   "CSV 或 XLSX 第一张工作表使用 address、password、quota_mb 三列。TXT 每行一个地址。密码留空会自动生成。最多 50 个邮箱。",
 		"mail.boxes":         "邮箱",
 		"mail.box.none":      "暂无邮箱。",
 		"mail.box.local":     "邮箱名称",

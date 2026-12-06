@@ -448,6 +448,8 @@ func (s *Server) render(w http.ResponseWriter, status int, v view) {
 // handler, which stops at its own limit, and the text of the editor may be as large as the largest file it opens.
 func bodyLimit(p string) int64 {
 	switch {
+	case strings.HasPrefix(p, "/sites/") && strings.HasSuffix(p, "/email/box/import"):
+		return 272 << 10
 	case strings.HasPrefix(p, "/sites/") && strings.HasSuffix(p, "/files/upload"):
 		return 0
 	case strings.HasPrefix(p, "/sites/") && strings.HasSuffix(p, "/files/save"):

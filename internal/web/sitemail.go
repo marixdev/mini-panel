@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
 	"strings"
 	"sync"
@@ -91,6 +92,7 @@ func (s *Server) siteMailPost(h func(http.ResponseWriter, *http.Request, webauth
 
 type siteMailDomain struct {
 	Name       string
+	Password   string
 	On         bool // set up on the mail server
 	Mailboxes  []mailBoxRow
 	Aliases    []mailAliasRow
@@ -138,6 +140,7 @@ func (s *Server) loadSiteMailText(T translator, row siteRow, hostHeader string) 
 		for _, md := range st.Domains {
 			if md.Name == name {
 				d.On, d.Records = true, md.Records
+				d.Password = rand.Text()
 			}
 		}
 		suffix := "@" + name

@@ -61,6 +61,8 @@ func init() {
 		"mail.domain.del":    "Delete domain",
 		"mail.domain.delw":   "Remove the domain, all its mailboxes and aliases from the panel.",
 		"mail.purge":         "Also delete stored messages from disk",
+		"mail.import":        "Import mailboxes",
+		"mail.import.hint":   "CSV or first XLSX worksheet: address, password, quota_mb. TXT: one address per line. Empty passwords are generated. Up to 50 mailboxes.",
 		"mail.boxes":         "Mailboxes",
 		"mail.box.none":      "No mailboxes yet.",
 		"mail.box.local":     "Mailbox name",

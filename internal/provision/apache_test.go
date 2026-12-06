@@ -41,3 +41,22 @@ func TestApacheHasPrivatePHPAndIsReadyBeforeFrontSwitch(t *testing.T) {
 		t.Fatal("backend stopped before front switch")
 	}
 }
+
+func TestWebmailRoutingDoesNotRestartApache(t *testing.T) {
+	s := base(site.PHP)
+	s.PHPVersion = "8.4"
+	s.PHPBackend = "apache"
+	s.TLS = true
+	s.Webmail = true
+	plan, err := NginxVhostPlan(s, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan) != 1 || strings.Contains(plan.String(), "systemctl restart") {
+		t.Fatal(plan)
+	}
+	config := fileWritten(plan, "/etc/nginx/sites-enabled/"+s.Name+".conf")
+	if !strings.Contains(config, "/webmail/") || !strings.Contains(config, site.ApacheSocket(s.Name)) {
+		t.Fatal("expected webmail and Apache routes in the same vhost")
+	}
+}

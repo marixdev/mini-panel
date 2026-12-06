@@ -86,6 +86,7 @@ func (s *Server) sitePagesOfOne(mux routeMux) {
 	for path, h := range map[string]func(http.ResponseWriter, *http.Request, webauth.Session){
 		"POST /sites/{name}/email/domain/add":    s.mailDomainAdd,
 		"POST /sites/{name}/email/domain/delete": s.mailDomainDel,
+		"POST /sites/{name}/email/box/import":    s.mailBoxImport,
 		"POST /sites/{name}/email/box/add":       s.mailBoxAdd,
 		"POST /sites/{name}/email/box/passwd":    s.mailBoxPasswd,
 		"POST /sites/{name}/email/box/quota":     s.mailBoxQuota,

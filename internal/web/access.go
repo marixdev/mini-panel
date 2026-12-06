@@ -120,6 +120,7 @@ var accessRules = map[string]rule{
 	// Mail of one website (manage).
 	"POST /sites/{name}/email/domain/add":    onPath(webauth.RoleManage),
 	"POST /sites/{name}/email/domain/delete": onPath(webauth.RoleManage),
+	"POST /sites/{name}/email/box/import":    onPath(webauth.RoleManage),
 	"POST /sites/{name}/email/box/add":       onPath(webauth.RoleManage),
 	"POST /sites/{name}/email/box/passwd":    onPath(webauth.RoleManage),
 	"POST /sites/{name}/email/box/quota":     onPath(webauth.RoleManage),

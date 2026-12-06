@@ -61,6 +61,8 @@ func init() {
 		"mail.domain.del":    "Xóa tên miền",
 		"mail.domain.delw":   "Xóa tên miền, mọi hộp thư và bí danh của nó khỏi panel.",
 		"mail.purge":         "Xóa luôn thư đã lưu trên đĩa",
+		"mail.import":        "Nhập tài khoản hàng loạt",
+		"mail.import.hint":   "CSV hoặc trang tính đầu tiên của XLSX có cột address, password, quota_mb. TXT mỗi dòng một địa chỉ. Bỏ trống mật khẩu để sinh tự động. Tối đa 50 tài khoản.",
 		"mail.boxes":         "Hộp thư",
 		"mail.box.none":      "Chưa có hộp thư nào.",
 		"mail.box.local":     "Tên hộp thư",

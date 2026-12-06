@@ -318,7 +318,7 @@ func siteWebmail(args []string) {
 		return
 	}
 	requireLinuxRoot()
-	plan, err := provision.VhostPlan(s, "")
+	plan, err := provision.NginxVhostPlan(s, "")
 	fail(err)
 	fail(runPlanQuiet(plan))
 	fail(st.SetDomain(s))

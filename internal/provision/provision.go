@@ -91,13 +91,6 @@ func CertDir(name string) string { return "/etc/mpn/certs/" + name }
 // VhostPlan writes the nginx configuration of a site again, with HTTPS if the site has it, and reloads nginx. A change of the
 // domain or of its redirects touches nothing else: not the account, the PHP pool or the service.
 func VhostPlan(s site.Site, certDir string) (installer.Plan, error) {
-	if certDir == "" {
-		certDir = CertDir(s.Name)
-	}
-	conf, err := vhost.Render(s, vhost.Options{TLS: s.TLS, CertDir: certDir})
-	if err != nil {
-		return nil, err
-	}
 	var prefix installer.Plan
 	if s.Apache() {
 		step, e := apacheStep(s)
@@ -106,12 +99,25 @@ func VhostPlan(s site.Site, certDir string) (installer.Plan, error) {
 		}
 		prefix = append(prefix, step)
 	}
-	return append(prefix, installer.Step{Name: "nginx vhost", Actions: []installer.Action{
+	plan, err := NginxVhostPlan(s, certDir)
+	return append(prefix, plan...), err
+}
+
+// NginxVhostPlan updates routing without restarting the site's application.
+func NginxVhostPlan(s site.Site, certDir string) (installer.Plan, error) {
+	if certDir == "" {
+		certDir = CertDir(s.Name)
+	}
+	conf, err := vhost.Render(s, vhost.Options{TLS: s.TLS, CertDir: certDir})
+	if err != nil {
+		return nil, err
+	}
+	return installer.Plan{{Name: "nginx vhost", Actions: []installer.Action{
 		logDirAction(s),
 		installer.WriteFile("/etc/nginx/sites-enabled/"+s.Name+".conf", conf, 0o644),
 		installer.Run("nginx", "-t"),
 		installer.ReloadNginx(),
-	}}), nil
+	}}}, nil
 }
 
 // TLSPlan writes a site's certificate files and, when enable is set, switches its vhost to HTTPS.
