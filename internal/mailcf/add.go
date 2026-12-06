@@ -56,5 +56,12 @@ func Add(ctx context.Context, c cfdns.Client, domain, host string, recs []mail.R
 	if err != nil {
 		return Report{}, err
 	}
-	return Report{Zone: zone.Name, Results: c.Apply(ctx, zone.ID, want)}, nil
+	// The HELO hostname may be managed in another zone.
+	inScope := want[:0]
+	for _, record := range want {
+		if inZone(record.Name, zone.Name) {
+			inScope = append(inScope, record)
+		}
+	}
+	return Report{Zone: zone.Name, Results: c.Apply(ctx, zone.ID, inScope)}, nil
 }

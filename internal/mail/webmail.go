@@ -34,9 +34,9 @@ const (
 // the checksum fixed here; a file that does not match is never installed. There is one file per CPU, and this program picks the one for
 // its own CPU, which is the machine's.
 const (
-	WebmailVersion       = "1.0.2"
-	webmailSHA256AMD64   = "22bcdaed0017ba626654591b9347de859ecd737eec827c40de8a6c13440ea5bd"
-	webmailSHA256ARM64   = "0fe47af6794b41faf762472dfcab2ac677af545346af485456a28d53c3490db7"
+	WebmailVersion       = "1.0.3"
+	webmailSHA256AMD64   = "8996e9cdba5a738f33b50b23d8eca4ad0ed794b501b51017cb2f0981b5ee264d"
+	webmailSHA256ARM64   = "87dec8176ddb98f01b967085fe278b20c123861cb920cf9d87b3d3a4962de07d"
 	webmailReleaseFolder = "https://github.com/marixdev/mpn-mail/releases/download/v" + WebmailVersion + "/"
 )
 
@@ -116,6 +116,14 @@ t=$(mktemp); trap 'rm -f "$t"' EXIT
 ` + get + `
 [ "$(sha256sum "$t" | cut -d' ' -f1)" = "$want" ] || { echo "webmail-checksum: the file does not match the expected checksum; not installed" >&2; exit 1; }
 install -m 0755 -o root -g root "$t" "$dest"`
+}
+
+// WebmailUpgradePlan updates the pinned executable while keeping its configuration and sessions.
+func WebmailUpgradePlan() installer.Plan {
+	return installer.Plan{{Name: "update the web mail program", Actions: []installer.Action{
+		installer.Run("sh", "-c", binaryScript("")),
+		installer.Run("systemctl", "try-restart", "mpn-mail.service"),
+	}}}
 }
 
 // WebmailSocket is the socket systemd holds. It is on the loopback, so the program is never reachable from outside except through
