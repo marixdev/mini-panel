@@ -6,6 +6,12 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
+### Sửa lỗi
+
+- Sửa lỗi Let’s Encrypt HTTP-01 trả 403 khi Nginx thiếu quyền đi qua thư mục dữ liệu của panel. Áp dụng cho website Nginx và Apache hybrid. Máy đã cài sẽ được sửa khi cấp hoặc gia hạn chứng chỉ lần tiếp theo.
+
 ## [1.2.9] - 2026-12-06
 
 ### Bổ sung

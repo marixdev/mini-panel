@@ -29,6 +29,8 @@ type Config struct {
 	Email      string // optional contact address
 	AccountKey string // file holding the account key; created on first use
 	WebRoot    string // directory nginx serves under /.well-known/acme-challenge/
+	// PrepareHTTP runs before requesting an HTTP-01 certificate, including renewals.
+	PrepareHTTP func() error
 	// DNS, when set, proves control with a TXT record (dns-01) in place of a file (http-01). It works whatever is in front of the
 	// web server, a proxy such as Cloudflare's included.
 	DNS DNSSolver
@@ -46,6 +48,11 @@ var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]{8,128}$`)
 func Issue(ctx context.Context, c Config, names []string) (chainPEM, keyPEM []byte, err error) {
 	if len(names) == 0 {
 		return nil, nil, errors.New("no host names given")
+	}
+	if c.DNS == nil && c.PrepareHTTP != nil {
+		if err := c.PrepareHTTP(); err != nil {
+			return nil, nil, fmt.Errorf("preparing HTTP-01 challenge directory: %w", err)
+		}
 	}
 	accountKey, err := loadOrCreateKey(c.AccountKey)
 	if err != nil {

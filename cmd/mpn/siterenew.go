@@ -16,9 +16,9 @@ import (
 
 func acmeConfig(email string, staging bool) acme.Config {
 	if staging {
-		return acme.Config{Directory: acme.Staging, Email: email, AccountKey: "/etc/mpn/acme/account-staging.key", WebRoot: "/var/lib/mpn/acme"}
+		return acme.Config{Directory: acme.Staging, Email: email, AccountKey: "/etc/mpn/acme/account-staging.key", WebRoot: acmeWebRoot, PrepareHTTP: prepareACMEWebRoot}
 	}
-	return acme.Config{Directory: acme.Production, Email: email, AccountKey: "/etc/mpn/acme/account.key", WebRoot: "/var/lib/mpn/acme"}
+	return acme.Config{Directory: acme.Production, Email: email, AccountKey: "/etc/mpn/acme/account.key", WebRoot: acmeWebRoot, PrepareHTTP: prepareACMEWebRoot}
 }
 
 // siteRenew renews the certificate of every HTTPS site that expires within -within days.

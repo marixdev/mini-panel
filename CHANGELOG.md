@@ -6,6 +6,12 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
+### Fixed
+
+- Fixed Let’s Encrypt HTTP-01 returning 403 when the Nginx worker could not traverse the panel state directory. This applies to Nginx and Apache hybrid websites and repairs affected installations on the next certificate request or renewal.
+
 ## [1.2.9] - 2026-12-06
 
 ### Added

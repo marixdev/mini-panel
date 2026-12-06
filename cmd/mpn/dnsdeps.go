@@ -79,6 +79,9 @@ func probeOurFile(ctx context.Context, ip net.IP, host string) bool {
 		return false
 	}
 	token := hex.EncodeToString(buf)
+	if err := prepareACMEWebRoot(); err != nil {
+		return false
+	}
 	dir := filepath.Join(acmeWebRoot, ".well-known", "acme-challenge")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false
