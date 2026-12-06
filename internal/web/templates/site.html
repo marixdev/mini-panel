@@ -27,6 +27,8 @@
 {{else if eq .Tab "ssl"}}{{template "ssltab" .}}
 {{else if eq .Tab "vhost"}}{{template "vhosttab" .}}
 {{else if eq .Tab "cron"}}{{template "crontab" .}}
+{{else if eq .Tab "pm2"}}{{template "pm2tab" .}}
+{{else if eq .Tab "deploy"}}{{template "deploytab" .}}
 {{else if eq .Tab "background"}}{{template "bgtab" .}}
 {{else if eq .Tab "logs"}}{{template "logstab" .}}
 {{else if eq .Tab "activity"}}{{template "activityrows" .}}

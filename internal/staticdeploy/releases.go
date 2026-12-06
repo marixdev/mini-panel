@@ -108,6 +108,8 @@ func (r *Releases) Rollback() (string, error) {
 	return previous, r.activate(previous, current)
 }
 
+func (r *Releases) Status() (string, string, error) { return r.state() }
+
 func (r *Releases) state() (current, previous string, err error) {
 	data, err := os.ReadFile(filepath.Join(r.dir, "active", "state"))
 	if os.IsNotExist(err) {

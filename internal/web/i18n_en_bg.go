@@ -3,6 +3,8 @@ package web
 // English text of the Background tab.
 func init() {
 	for k, v := range map[string]string{
+		"tab.pm2":              "PM2",
+		"tab.deploy":           "Deployment",
 		"tab.background":       "Background",
 		"bg.col.name":          "Name",
 		"bg.col.command":       "Command",

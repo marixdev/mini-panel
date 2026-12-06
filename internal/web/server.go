@@ -402,6 +402,8 @@ type view struct {
 	VH           *vhostView
 	Cron         *cronView
 	Bg           *bgView
+	PM2          *pm2View
+	Deploy       *deployView
 	Log          *logView
 	Svc          *svcView
 	CF           *cfView

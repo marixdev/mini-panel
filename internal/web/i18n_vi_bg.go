@@ -3,6 +3,8 @@ package web
 // Vietnamese text of the Background tab.
 func init() {
 	for k, v := range map[string]string{
+		"tab.pm2":              "PM2",
+		"tab.deploy":           "Triển khai",
 		"tab.background":       "Dịch vụ nền",
 		"bg.col.name":          "Tên",
 		"bg.col.command":       "Lệnh",

@@ -57,7 +57,12 @@ var tpl = template.Must(template.New("vhost").Funcs(template.FuncMap{"apacheSock
 {{- end}}
 {{- if eq .Site.Kind "static"}}
     index index.html;
-    location / { try_files $uri $uri/ =404; }
+    set $mpn_static_root {{.Site.Root}};
+    if (-d /var/lib/mpn-deploy/{{.Site.Name}}/active/root) {
+        set $mpn_static_root /var/lib/mpn-deploy/{{.Site.Name}}/active/root;
+    }
+    open_file_cache off;
+    location / { try_files $uri $uri/ =404; root $mpn_static_root; }
 {{- else if .Site.Apache}}
     client_max_body_size {{.BodyMax}};
     location / {
@@ -150,6 +155,9 @@ server {
 server {
 {{- template "ssl" .}}
     server_name {{.Names}};
+{{- if eq .Site.Kind "static"}}
+    include /etc/mpn/deploy-nginx/{{.Site.Name}}/*.conf;
+{{- end}}
     # Behind a proxy that reaches this machine over https (Cloudflare in "Full" mode), the renewal asks here.
     location /.well-known/acme-challenge/ { root /var/lib/mpn/acme; }
 {{- template "body" .}}

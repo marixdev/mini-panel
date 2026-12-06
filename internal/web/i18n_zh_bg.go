@@ -3,6 +3,8 @@ package web
 // Simplified Chinese text of the Background tab.
 func init() {
 	for k, v := range map[string]string{
+		"tab.pm2":              "PM2",
+		"tab.deploy":           "部署",
 		"tab.background":       "后台服务",
 		"bg.col.name":          "名称",
 		"bg.col.command":       "命令",

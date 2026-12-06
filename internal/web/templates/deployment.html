@@ -1,0 +1,35 @@
+{{define "pm2tab"}}
+<section class="card p-6 space-y-4">
+<h2 class="font-semibold">PM2</h2>
+<form method="get" class="space-y-3">
+<label class="block">PM2 executable<input required name="bin" value="{{.PM2.Bin}}" class="field" placeholder="/home/{{.Site.User}}/node_modules/.bin/pm2"></label>
+<label class="block">PM2_HOME<input name="home" value="{{.PM2.Home}}" class="field" placeholder="/home/{{.Site.User}}/.pm2"></label>
+<button class="btn-primary">List processes</button>
+</form>
+{{if .PM2.Error}}<p role="alert">{{.PM2.Error}}</p>{{end}}
+{{range .PM2.Processes}}
+<form method="post" class="flex flex-wrap items-center gap-2 border-t pt-3">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<input type="hidden" name="bin" value="{{$.PM2.Bin}}">
+<input type="hidden" name="home" value="{{$.PM2.Home}}">
+<input type="hidden" name="id" value="{{.ID}}">
+<span class="mr-auto">{{.Name}} · {{.Namespace}} · {{.Status}} · PID {{.PID}}</span>
+<button name="action" value="start" class="btn-sm">Start</button>
+<button name="action" value="stop" class="btn-sm">Stop</button>
+<button name="action" value="restart" class="btn-sm">Restart</button>
+</form>
+{{end}}
+</section>
+{{end}}
+{{define "deploytab"}}
+<section class="card p-6 space-y-4">
+<h2 class="font-semibold">{{T "tab.deploy"}}</h2>
+{{if .Deploy.Enabled}}<p><code>{{.Deploy.URL}}</code></p>{{end}}
+{{if .Deploy.Current}}<p>Current build <code>{{.Deploy.Current}}</code></p>{{end}}
+<form method="post" class="flex gap-2">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button class="btn-primary" name="action" value="enable">{{if .Deploy.Enabled}}Rotate deployment token{{else}}Enable deployment{{end}}</button>
+{{if .Deploy.Previous}}<button class="btn-sm" name="action" value="rollback">Rollback</button>{{end}}
+</form>
+</section>
+{{end}}

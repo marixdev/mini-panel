@@ -152,6 +152,25 @@ func RemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 		installer.Run("nginx", "-t"),
 		installer.ReloadNginx(),
 	}}}
+	if s.Kind == site.Static {
+		const cleanup = `name="$1"; unit="mpn-deploy-$name.service"; state="/var/lib/mpn-deploy/$name"
+if [ -f "/etc/systemd/system/$unit" ]; then
+    systemctl disable --now "$unit" || exit
+    rm -f "/etc/systemd/system/$unit" || exit
+    systemctl daemon-reload || exit
+fi
+rm -rf -- "/etc/mpn/deploy-nginx/$name" || exit
+if [ -d "$state" ]; then
+    rm -f -- "$state/deploy-token.sha256" || exit
+    if [ "$2" = true ]; then rm -rf -- "$state"; else
+        retired=$(mktemp -d "/var/lib/mpn-deploy/.retired-$name.XXXXXX") || exit
+        mv -- "$state" "$retired/build-state"
+    fi
+fi`
+		plan = append(plan, installer.Step{Name: "Retire static deployment", Actions: []installer.Action{
+			installer.Run("sh", "-c", cleanup, "mpn-deploy-retire", s.Name, fmt.Sprint(purge)),
+		}})
+	}
 	if s.Apache() {
 		plan = append(plan, apacheRemove(s))
 	}

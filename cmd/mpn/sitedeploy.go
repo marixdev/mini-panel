@@ -22,7 +22,8 @@ func siteDeploy(args []string) {
 	fs := flag.NewFlagSet("site deploy", flag.ExitOnError)
 	db := fs.String("db", defaultDB, "database path")
 	name := fs.String("name", "", "static website name")
-	action := fs.String("action", "serve", "serve, rotate-token or rollback")
+	action := fs.String("action", "info", "info, enable, serve, rotate-token or rollback")
+	socket := fs.String("socket", "", "deployment service Unix socket")
 	listen := fs.String("listen", "127.0.0.1:2671", "loopback address for the upload service")
 	_ = fs.Parse(args)
 	requireLinuxRoot()
@@ -40,7 +41,18 @@ func siteDeploy(args []string) {
 	fail(err)
 	tokenPath := filepath.Join(dir, "deploy-token.sha256")
 	switch *action {
-	case "rotate-token":
+	case "info":
+		current, previous, err := releases.Status()
+		fail(err)
+		_, err = os.Stat(tokenPath)
+		printJSON(struct {
+			Enabled                bool
+			URL, Current, Previous string
+		}{err == nil, "https://" + s.Primary() + "/.mpn-deploy", current, previous})
+	case "enable", "rotate-token":
+		if *action == "enable" {
+			enableDeploy(s, *db)
+		}
 		key := make([]byte, 32)
 		_, err := rand.Read(key)
 		fail(err)
@@ -59,11 +71,24 @@ func siteDeploy(args []string) {
 		fail(err)
 		fmt.Println(digest)
 	case "serve":
-		host, _, err := net.SplitHostPort(*listen)
-		fail(err)
-		if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-			fail(errors.New("deployment listener must use a loopback IP"))
+		var listener net.Listener
+		if *socket != "" {
+			if *socket != deploySocket(s) {
+				fail(errors.New("invalid deployment socket"))
+			}
+			listener, err = net.Listen("unix", *socket)
+			fail(err)
+			fail(os.Chmod(*socket, 0o660))
+		} else {
+			host, _, err := net.SplitHostPort(*listen)
+			fail(err)
+			if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+				fail(errors.New("deployment listener must use a loopback IP"))
+			}
+			listener, err = net.Listen("tcp", *listen)
+			fail(err)
 		}
+		defer listener.Close()
 		server := &http.Server{
 			Addr: *listen, ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout: 3 * time.Minute, WriteTimeout: 3 * time.Minute,
@@ -84,7 +109,7 @@ func siteDeploy(args []string) {
 		}
 		// Do not open an additional database connection for the lifetime of the listener.
 		_ = st.Close()
-		fail(server.ListenAndServe())
+		fail(server.Serve(listener))
 	default:
 		fail(errors.New("unsupported deployment action"))
 	}

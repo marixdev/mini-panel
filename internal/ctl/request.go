@@ -33,6 +33,10 @@ import (
 )
 
 type Request struct {
+	PM2Bin     string   `json:"pm2_bin,omitempty"`
+	PM2Home    string   `json:"pm2_home,omitempty"`
+	PM2Action  string   `json:"pm2_action,omitempty"`
+	PM2ID      int      `json:"pm2_id,omitempty"`
 	Op         string   `json:"op"`
 	Site       string   `json:"site,omitempty"`
 	Name       string   `json:"name,omitempty"` // a database name
@@ -240,7 +244,7 @@ var writes = map[string]bool{
 	"site.ssl": true, "site.sslcustom": true, "site.csr": true, "site.ssloff": true, "site.sslredirect": true, // where the certificate comes from
 	"site.vhostset": true, "site.vhostreset": true, "site.speed": true, // the nginx configuration of a site
 	"site.cronadd": true, "site.cronset": true, "site.crondel": true, // the scheduled jobs of a site
-	"site.bgadd": true, "site.bgset": true, "site.bgdel": true, "site.bgrestart": true, // the background services of a site
+	"site.pm2action": true, "site.deploysetup": true, "site.deployrollback": true, "site.bgadd": true, "site.bgset": true, "site.bgdel": true, "site.bgrestart": true, // the background services of a site
 	"firewall.enable": true, "firewall.disable": true, "firewall.add": true, "firewall.del": true,
 	"port.set": true, "port.finish": true, "port.cancel": true, // the ports of SSH, the panel, phpMyAdmin and the web mail
 	"security.waf": true, "security.f2b": true, "security.unban": true, // ModSecurity with the OWASP rules, and fail2ban
@@ -267,7 +271,7 @@ var writes = map[string]bool{
 	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
 
 // hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
 var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
@@ -344,6 +348,32 @@ func (r Request) Argv() ([]string, error) {
 		return []string{"site", "list", "-json"}, nil
 	case "site.add":
 		return r.addSite()
+	case "site.pm2list", "site.pm2action":
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		if !site.SafePath(r.PM2Bin) || (r.PM2Home != "" && !site.SafePath(r.PM2Home)) {
+			return nil, fmt.Errorf("invalid PM2 path")
+		}
+		args := []string{"site", "pm2", "-name=" + r.Site, "-bin=" + r.PM2Bin, "-home=" + r.PM2Home}
+		if r.Op == "site.pm2list" {
+			return args, nil
+		}
+		switch r.PM2Action {
+		case "start", "stop", "restart":
+		default:
+			return nil, fmt.Errorf("invalid PM2 action")
+		}
+		if r.PM2ID < 0 {
+			return nil, fmt.Errorf("invalid PM2 process ID")
+		}
+		return append(args, "-action="+r.PM2Action, "-id="+strconv.Itoa(r.PM2ID), "-apply"), nil
+	case "site.deploysetup", "site.deployrollback", "site.deployinfo":
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		action := map[string]string{"site.deploysetup": "enable", "site.deployrollback": "rollback", "site.deployinfo": "info"}[r.Op]
+		return []string{"site", "deploy", "-name=" + r.Site, "-action=" + action}, nil
 	case "site.info":
 		if err := requireSite(r.Site); err != nil {
 			return nil, err

@@ -29,6 +29,12 @@ func siteMenu(r siteRow) []siteTabGroup {
 	}
 	site = append(site, siteTabLink{"files", "/files"}, siteTabLink{"email", "/email"}, siteTabLink{"ssl", "/ssl"})
 	run := []siteTabLink{{"cron", "/cron"}}
+	switch r.Kind {
+	case "node":
+		run = append(run, siteTabLink{"pm2", "/pm2"})
+	case "static":
+		run = append(run, siteTabLink{"deploy", "/deploy"})
+	}
 	if bgRuntime(r.Kind) != "" { // static and proxy sites cannot run services, so they get no entry
 		run = append(run, siteTabLink{"background", "/background"})
 	}
@@ -91,6 +97,11 @@ func (s *Server) sitePagesOfOne(mux routeMux) {
 	} {
 		mux.HandleFunc(path, s.auth(s.siteMailPost(h)))
 	}
+	for _, tab := range []string{"pm2", "deploy"} {
+		mux.HandleFunc("GET /sites/{name}/"+tab, s.auth(func(w http.ResponseWriter, r *http.Request, ss webauth.Session) { s.siteTab(w, r, ss, tab) }))
+	}
+	mux.HandleFunc("POST /sites/{name}/pm2", s.auth(s.pm2Action))
+	mux.HandleFunc("POST /sites/{name}/deploy", s.auth(s.deployAction))
 	s.cloudRoutes(mux)
 	s.appRoutes(mux)
 	s.wpRoutes(mux)
@@ -139,6 +150,19 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	}
 	v := view{Page: "site", Site: row, Tab: tab, ServerIP: serverIP(r.Host)}
 	switch tab {
+	case "pm2":
+		if row.Kind != "node" {
+			http.NotFound(w, r)
+			return
+		}
+		v.PM2 = s.loadPM2(T, r, row)
+	case "deploy":
+		if row.Kind != "static" {
+			http.NotFound(w, r)
+			return
+		}
+		v.Deploy = &deployView{}
+		v.Error = s.listText(T, ctl.Request{Op: "site.deployinfo", Site: row.Name}, v.Deploy)
 	case "overview":
 		v.Dom = newDomainView(row)
 		var e string
