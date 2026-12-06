@@ -23,6 +23,15 @@ import (
 // publicIPv4 is the first address of a network card that is neither private nor in the range carriers use for shared addresses, or "".
 // A machine behind NAT has none, and then the address of the mail host is left for the person to add.
 func publicIPv4() string {
+	addresses := publicIPv4s()
+	if len(addresses) == 0 {
+		return ""
+	}
+	return addresses[0]
+}
+
+func publicIPv4s() []string {
+	var addresses []string
 	addrs, _ := net.InterfaceAddrs()
 	for _, a := range addrs {
 		n, ok := a.(*net.IPNet)
@@ -33,9 +42,9 @@ func publicIPv4() string {
 		if ip == nil || !ip.IsGlobalUnicast() || ip.IsPrivate() || (ip[0] == 100 && ip[1]&0xc0 == 64) {
 			continue
 		}
-		return ip.String()
+		addresses = append(addresses, ip.String())
 	}
-	return ""
+	return addresses
 }
 
 type cfDetectInfo struct {

@@ -131,12 +131,18 @@ func currentMail(st *store.Store) mailStatus {
 		}
 	}
 	doms, _ := st.MailDomains()
+	var senderIPv4 string
+	if len(doms) > 0 {
+		if ips := publicIPv4s(); len(ips) == 1 {
+			senderIPv4 = ips[0]
+		}
+	}
 	for _, d := range doms {
 		info := mailDomainInfo{Name: d.Name, HasKey: d.HasKey, Mailboxes: d.Mailboxes, Aliases: d.Aliases, Records: []mail.Record{}}
 		if d.HasKey && host != "" {
 			if key, err := st.MailDKIMKey(d.Name); err == nil {
 				if txt, err := mail.DKIMTextFromPrivate(key); err == nil {
-					info.Records = mail.Records(d.Name, host, mail.DefaultSelector, txt)
+					info.Records = mail.Records(d.Name, host, mail.DefaultSelector, txt, senderIPv4)
 				}
 			}
 		}

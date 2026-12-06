@@ -8,7 +8,7 @@ import (
 )
 
 func records() []mail.Record {
-	return mail.Records("example.com", "mail.example.com", "mpn", "v=DKIM1; k=rsa; p="+strings.Repeat("A", 392))
+	return mail.Records("example.com", "mail.example.com", "mpn", "v=DKIM1; k=rsa; p="+strings.Repeat("A", 392), "")
 }
 
 func TestTheRecordsOfTheMailServerBecomeRecordsOfCloudflare(t *testing.T) {

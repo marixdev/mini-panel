@@ -88,7 +88,7 @@ func TestDKIMKey(t *testing.T) {
 }
 
 func TestRecords(t *testing.T) {
-	r := Records("example.com", "mail.example.com", "mpn", "v=DKIM1; k=rsa; p=AAAA")
+	r := Records("example.com", "mail.example.com", "mpn", "v=DKIM1; k=rsa; p=AAAA", "")
 	want := map[string]string{
 		"MX example.com":                 "10 mail.example.com.",
 		"TXT example.com":                "v=spf1 mx -all",
@@ -105,5 +105,26 @@ func TestRecords(t *testing.T) {
 	}
 	if !strings.HasPrefix(got["TXT _dmarc.example.com"], "v=DMARC1;") {
 		t.Errorf("dmarc: %v", got)
+	}
+}
+
+func TestRecordsAuthorizeSenderAndHELO(t *testing.T) {
+	for _, tt := range []struct {
+		domain string
+		ip     string
+		count  int
+		want   string
+	}{
+		{"example.com", "192.0.2.10", 5, "v=spf1 mx ip4:192.0.2.10 -all"},
+		{"mail.example.com", "192.0.2.10", 4, "v=spf1 mx ip4:192.0.2.10 -all"},
+		{"example.com", "10.0.0.1", 4, "v=spf1 mx -all"},
+	} {
+		records := Records(tt.domain, "mail.example.com", "mpn", "dkim", tt.ip)
+		if len(records) != tt.count || records[1].Value != tt.want {
+			t.Fatalf("Records(%q, %q) = %+v", tt.domain, tt.ip, records)
+		}
+		if tt.count == 5 && (records[4].Name != "mail.example.com" || records[4].Value != "v=spf1 ip4:192.0.2.10 -all") {
+			t.Fatalf("incorrect HELO SPF: %+v", records[4])
+		}
 	}
 }

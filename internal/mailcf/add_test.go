@@ -70,7 +70,7 @@ func setup(t *testing.T, f *fakeCF) cfdns.Client {
 }
 
 func recs() []mail.Record {
-	return mail.Records("example.com", "mail.example.com", "mpn", "v=DKIM1; k=rsa; p="+strings.Repeat("B", 392))
+	return mail.Records("example.com", "mail.example.com", "mpn", "v=DKIM1; k=rsa; p="+strings.Repeat("B", 392), "")
 }
 
 func byStatus(rs []cfdns.Result) map[string]int {
@@ -154,7 +154,7 @@ func TestADomainThatIsNotAZoneOfTheAccountIsAnErrorWithoutTheToken(t *testing.T)
 
 func TestASubdomainFindsTheZoneOfItsParent(t *testing.T) {
 	f := &fakeCF{zone: "example.com"}
-	rep, err := Add(context.Background(), setup(t, f), "shop.example.com", "mail.example.com", mail.Records("shop.example.com", "mail.example.com", "mpn", "v=DKIM1; p=AAAA"), "")
+	rep, err := Add(context.Background(), setup(t, f), "shop.example.com", "mail.example.com", mail.Records("shop.example.com", "mail.example.com", "mpn", "v=DKIM1; p=AAAA", ""), "")
 	if err != nil || rep.Zone != "example.com" {
 		t.Fatalf("%+v %v", rep, err)
 	}

@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"strings"
 	"unicode"
@@ -207,11 +208,21 @@ type Record struct {
 // Records are the records mail needs for domain: where mail goes (MX), who may send it (SPF), the key that signs it (DKIM) and what a
 // receiver should do with mail that fails both (DMARC). host is the name of this machine as a mail server; it needs an address record
 // of its own and a reverse name, which the page explains because they are set where the address is rented, not at the domain.
-func Records(domain, host, selector, dkimTXT string) []Record {
-	return []Record{
+func Records(domain, host, selector, dkimTXT, senderIPv4 string) []Record {
+	spf := "v=spf1 mx -all"
+	ip, err := netip.ParseAddr(senderIPv4)
+	explicit := err == nil && ip.Is4() && ip.IsGlobalUnicast() && !ip.IsPrivate()
+	if explicit {
+		spf = "v=spf1 mx ip4:" + ip.String() + " -all"
+	}
+	records := []Record{
 		{Type: "MX", Name: domain, Value: "10 " + host + "."},
-		{Type: "TXT", Name: domain, Value: "v=spf1 mx -all", Note: "spf"},
+		{Type: "TXT", Name: domain, Value: spf, Note: "spf"},
 		{Type: "TXT", Name: selector + "._domainkey." + domain, Value: dkimTXT, Note: "dkim"},
 		{Type: "TXT", Name: "_dmarc." + domain, Value: "v=DMARC1; p=none; adkim=s; aspf=s; rua=mailto:postmaster@" + domain, Note: "dmarc"},
 	}
+	if explicit && !strings.EqualFold(domain, host) {
+		records = append(records, Record{Type: "TXT", Name: host, Value: "v=spf1 ip4:" + ip.String() + " -all", Note: "spf"})
+	}
+	return records
 }
