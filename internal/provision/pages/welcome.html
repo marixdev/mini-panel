@@ -29,7 +29,9 @@
     svg { display: block; flex: none; }
     code { font-family: var(--mono); font-size: 0.92em; }
 
-    html[lang="vi"] [data-l="en"], html[lang="en"] [data-l="vi"] { display: none !important; }
+    html[lang="vi"] [data-l="en"], html[lang="vi"] [data-l="zh"],
+    html[lang="en"] [data-l="vi"], html[lang="en"] [data-l="zh"],
+    html[lang="zh"] [data-l="vi"], html[lang="zh"] [data-l="en"] { display: none !important; }
 
     .wrap { width: min(100% - 40px, 1080px); margin: 0 auto; }
 
@@ -103,18 +105,20 @@
       <div class="lang" role="group" aria-label="Ngôn ngữ / Language">
         <button type="button" data-set-lang="vi" aria-pressed="true" lang="vi">VI</button>
         <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+        <button type="button" data-set-lang="zh" aria-pressed="false" lang="zh">中文</button>
       </div>
     </header>
 
     <main>
       <section class="hero" aria-labelledby="title">
         <div>
-          <p class="status rise"><span class="dot" aria-hidden="true"></span><span data-l="vi">Đang hoạt động</span><span data-l="en">Online</span></p>
-          <h1 id="title" class="rise"><span data-l="vi">Website của bạn đã sẵn sàng.</span><span data-l="en">Your website is ready.</span></h1>
+          <p class="status rise"><span class="dot" aria-hidden="true"></span><span data-l="vi">Đang hoạt động</span><span data-l="en">Online</span><span data-l="zh">运行正常</span></p>
+          <h1 id="title" class="rise"><span data-l="vi">Website của bạn đã sẵn sàng.</span><span data-l="en">Your website is ready.</span><span data-l="zh">您的网站已准备就绪。</span></h1>
           <span class="host rise" id="host">{{HOST}}</span>
           <p class="lead rise">
             <span data-l="vi">Tên miền đã trỏ đúng và máy chủ đang phục vụ trang này từ <code>[[.File]]</code>. Tải mã nguồn của bạn lên để thay thế nó.</span>
             <span data-l="en">The domain resolves and the server is answering with <code>[[.File]]</code>. Upload your code to replace it.</span>
+            <span data-l="zh">域名已正确解析，服务器正在通过 <code>[[.File]]</code> 提供此页面。上传您的网站代码即可替换此页面。</span>
           </p>
         </div>
 
@@ -132,7 +136,7 @@
 [[- if .Command]]
             <p><span class="prompt" aria-hidden="true">$</span><span>[[.Command]]</span></p>
 [[- else]]
-            <p class="muted"><span aria-hidden="true">#</span><span><span data-l="vi">phục vụ bởi</span><span data-l="en">served by</span> [[.Server]]</span></p>
+            <p class="muted"><span aria-hidden="true">#</span><span><span data-l="vi">phục vụ bởi</span><span data-l="en">served by</span><span data-l="zh">由以下服务提供</span> [[.Server]]</span></p>
 [[- end]]
             <p class="muted"><span aria-hidden="true">&rarr;</span><span>GET / &middot; 200 OK</span></p>
             <p class="ok"><span aria-hidden="true">&check;</span><span>{{RUNTIME}}</span></p>
@@ -141,37 +145,37 @@
       </section>
 
       <section class="next" aria-labelledby="next-title">
-        <h2 id="next-title"><span data-l="vi">Bước tiếp theo</span><span data-l="en">Next steps</span></h2>
+        <h2 id="next-title"><span data-l="vi">Bước tiếp theo</span><span data-l="en">Next steps</span><span data-l="zh">接下来</span></h2>
         <ol class="steps">
           <li>
-            <h3><span data-l="vi">Tải mã nguồn lên</span><span data-l="en">Upload your code</span></h3>
-            <p><span data-l="vi">Dùng tab Tệp trong panel hoặc SFTP để đưa mã nguồn vào thư mục <code>[[.Root]]/</code>.</span><span data-l="en">Use the Files tab in the panel or SFTP to put your code in <code>[[.Root]]/</code>.</span></p>
+            <h3><span data-l="vi">Tải mã nguồn lên</span><span data-l="en">Upload your code</span><span data-l="zh">上传网站代码</span></h3>
+            <p><span data-l="vi">Dùng tab Tệp trong panel hoặc SFTP để đưa mã nguồn vào thư mục <code>[[.Root]]/</code>.</span><span data-l="en">Use the Files tab in the panel or SFTP to put your code in <code>[[.Root]]/</code>.</span><span data-l="zh">使用面板中的“文件”选项卡或 SFTP，将网站代码上传到 <code>[[.Root]]/</code> 目录。</span></p>
           </li>
 [[- if eq .Kind "node"]]
           <li>
-            <h3><span data-l="vi">Cài thư viện</span><span data-l="en">Install dependencies</span></h3>
-            <p><span data-l="vi">Chạy <code>npm install</code> qua SSH, rồi thay <code>[[.File]]</code> bằng tệp khởi động của ứng dụng hoặc đổi tệp khởi động trong cài đặt website.</span><span data-l="en">Run <code>npm install</code> over SSH, then replace <code>[[.File]]</code> with your app&rsquo;s entry file or change the start file in the website settings.</span></p>
+            <h3><span data-l="vi">Cài thư viện</span><span data-l="en">Install dependencies</span><span data-l="zh">安装依赖</span></h3>
+            <p><span data-l="vi">Chạy <code>npm install</code> qua SSH, rồi thay <code>[[.File]]</code> bằng tệp khởi động của ứng dụng hoặc đổi tệp khởi động trong cài đặt website.</span><span data-l="en">Run <code>npm install</code> over SSH, then replace <code>[[.File]]</code> with your app&rsquo;s entry file or change the start file in the website settings.</span><span data-l="zh">通过 SSH 运行 <code>npm install</code>，然后将 <code>[[.File]]</code> 替换为应用入口文件，或在网站设置中更改启动文件。</span></p>
           </li>
 [[- else if eq .Kind "python"]]
           <li>
             <h3><span data-l="vi">Cài thư viện</span><span data-l="en">Install dependencies</span></h3>
-            <p><span data-l="vi">Chạy <code>~/venv/bin/pip install -r requirements.txt</code> qua SSH, rồi thay <code>[[.File]]</code> bằng ứng dụng của bạn hoặc đổi tệp khởi động.</span><span data-l="en">Run <code>~/venv/bin/pip install -r requirements.txt</code> over SSH, then replace <code>[[.File]]</code> with your app or change the start file.</span></p>
+            <p><span data-l="vi">Chạy <code>~/venv/bin/pip install -r requirements.txt</code> qua SSH, rồi thay <code>[[.File]]</code> bằng ứng dụng của bạn hoặc đổi tệp khởi động.</span><span data-l="en">Run <code>~/venv/bin/pip install -r requirements.txt</code> over SSH, then replace <code>[[.File]]</code> with your app or change the start file.</span><span data-l="zh">通过 SSH 运行 <code>~/venv/bin/pip install -r requirements.txt</code>，然后将 <code>[[.File]]</code> 替换为您的应用文件，或更改启动文件。</span></p>
           </li>
 [[- else]]
           <li>
-            <h3><span data-l="vi">Thay trang này</span><span data-l="en">Replace this page</span></h3>
-            <p><span data-l="vi">Ghi đè hoặc xóa <code>[[.File]]</code> khi website của bạn đã có trang chủ riêng.</span><span data-l="en">Overwrite or delete <code>[[.File]]</code> once your website has its own home page.</span></p>
+            <h3><span data-l="vi">Thay trang này</span><span data-l="en">Replace this page</span><span data-l="zh">替换此页面</span></h3>
+            <p><span data-l="vi">Ghi đè hoặc xóa <code>[[.File]]</code> khi website của bạn đã có trang chủ riêng.</span><span data-l="en">Overwrite or delete <code>[[.File]]</code> once your website has its own home page.</span><span data-l="zh">网站拥有自己的首页后，请覆盖或删除 <code>[[.File]]</code>。</span></p>
           </li>
 [[- end]]
 [[- if .App]]
           <li>
-            <h3><span data-l="vi">Khởi động lại dịch vụ</span><span data-l="en">Restart the service</span></h3>
-            <p><span data-l="vi">Ứng dụng phải lắng nghe ở cổng <code>PORT</code> hoặc socket <code>SOCKET</code> do Mini Panel cấp. Khởi động lại dịch vụ trong panel để áp dụng.</span><span data-l="en">Your app must listen on the <code>PORT</code> or <code>SOCKET</code> Mini Panel provides. Restart the service in the panel to apply changes.</span></p>
+            <h3><span data-l="vi">Khởi động lại dịch vụ</span><span data-l="en">Restart the service</span><span data-l="zh">重启服务</span></h3>
+            <p><span data-l="vi">Ứng dụng phải lắng nghe ở cổng <code>PORT</code> hoặc socket <code>SOCKET</code> do Mini Panel cấp. Khởi động lại dịch vụ trong panel để áp dụng.</span><span data-l="en">Your app must listen on the <code>PORT</code> or <code>SOCKET</code> Mini Panel provides. Restart the service in the panel to apply changes.</span><span data-l="zh">应用必须监听 Mini Panel 分配的 <code>PORT</code> 端口或 <code>SOCKET</code> 套接字。请在面板中重启服务以应用更改。</span></p>
           </li>
 [[- else]]
           <li>
-            <h3><span data-l="vi">Bật HTTPS</span><span data-l="en">Turn on HTTPS</span></h3>
-            <p><span data-l="vi">Cấp chứng chỉ SSL miễn phí trong tab SSL khi tên miền đã trỏ về máy chủ.</span><span data-l="en">Issue a free SSL certificate in the SSL tab once the domain points to this server.</span></p>
+            <h3><span data-l="vi">Bật HTTPS</span><span data-l="en">Turn on HTTPS</span><span data-l="zh">启用 HTTPS</span></h3>
+            <p><span data-l="vi">Cấp chứng chỉ SSL miễn phí trong tab SSL khi tên miền đã trỏ về máy chủ.</span><span data-l="en">Issue a free SSL certificate in the SSL tab once the domain points to this server.</span><span data-l="zh">域名解析到此服务器后，可在 SSL 选项卡中申请免费的 SSL 证书。</span></p>
           </li>
 [[- end]]
         </ol>
@@ -179,7 +183,7 @@
     </main>
 
     <footer>
-      <span><span data-l="vi">Được quản lý bởi Mini Panel</span><span data-l="en">Managed by Mini Panel</span></span>
+      <span><span data-l="vi">Được quản lý bởi Mini Panel</span><span data-l="en">Managed by Mini Panel</span><span data-l="zh">由 Mini Panel 管理</span></span>
       <code>{{RUNTIME}}</code>
     </footer>
   </div>
@@ -187,7 +191,7 @@
   <script>
     (function () {
       var root = document.documentElement;
-      var titles = { vi: "Website đã sẵn sàng | Mini Panel", en: "Your website is ready | Mini Panel" };
+      var titles = { vi: "Website đã sẵn sàng | Mini Panel", en: "Your website is ready | Mini Panel", zh: "您的网站已准备就绪 | Mini Panel" };
       var buttons = document.querySelectorAll("[data-set-lang]");
       function setLang(lang) {
         root.lang = lang;
@@ -200,7 +204,7 @@
         buttons[i].addEventListener("click", function () { setLang(this.getAttribute("data-set-lang")); });
       }
       var preferred = (navigator.language || "vi").toLowerCase();
-      setLang(preferred.indexOf("vi") === 0 ? "vi" : "en");
+      setLang(preferred.indexOf("vi") === 0 ? "vi" : preferred.indexOf("zh") === 0 ? "zh" : "en");
       var host = document.getElementById("host");
       if (host && !host.textContent) host.textContent = location.hostname;
     })();
