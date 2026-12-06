@@ -10,6 +10,7 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ### Sửa
 
+- Sửa lỗi màn soạn thư Webmail trên mobile không nhận thao tác, đồng bộ kích thước nút và làm gọn bộ chọn ngôn ngữ.
 - Hướng dẫn DNS cho Email thêm IPv4 công cộng của máy chủ vào SPF của tên miền gửi khi chỉ có một địa chỉ, đồng thời đề xuất SPF cho tên HELO riêng.
 - Webmail đóng trình soạn thư sau khi gửi thành công, giữ bản nháp khi lỗi và mở thư mục Đã gửi cùng các thư mục khác theo đúng đường dẫn.
 
