@@ -11,6 +11,10 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 - **全新欢迎页。** 每个新网站都会获得重新设计的越南语/英语欢迎页，显示提供页面的文件、运行时版本以及该类网站的后续步骤。
 - **Node.js 和 Python 网站的欢迎页改为真实代码。** 启动文件现在是可读的 `.js`/`.cjs`/`.mjs`（`.mjs` 使用 ES 模块）或 `.py` 服务器，页面内嵌其中，不再是压缩成一行的 HTML。同时修复了旧 Node.js 页面上显示原样 `{{FILE}}` 的问题。
 
+### 修复
+
+- **在较旧 CPU 的 Ubuntu 26.04 上安装。** nginx.org 的 Ubuntu 26.04 版 nginx 按 x86-64-v3 编译，因此在不支持 AVX2 的 VPS 上安装会因 `nginx: CPU ISA level is lower than required` 而中止。现在在这类 CPU 上，安装程序会改用同一 nginx 1.30.7 的 Ubuntu 24.04 构建，它可在任何 x86-64 CPU 上运行，并照常加载 PageSpeed 和 ModSecurity 模块。
+
 ## [1.2.8] - 2026-12-06
 
 ### 新增
