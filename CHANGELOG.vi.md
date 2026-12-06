@@ -16,8 +16,6 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 - **Trang chào tiếng Trung.** Trang Welcome được thiết kế lại nay hỗ trợ tiếng Trung giản thể, bao gồm tự nhận diện ngôn ngữ trình duyệt và lựa chọn ngôn ngữ.
 
-### Thay đổi
-
 - **Trang chào mới.** Mọi website mới có trang chào được thiết kế lại, song ngữ Việt/Anh, cho biết tệp đang phục vụ trang, phiên bản môi trường chạy và các bước tiếp theo theo đúng loại website.
 - **Website Node.js và Python có trang chào dưới dạng mã thật.** Tệp khởi động giờ là máy chủ `.js`/`.cjs`/`.mjs` (ES module với `.mjs`) hoặc `.py` dễ đọc, chứa trang bên trong, thay cho một trang HTML bị nén thành một dòng. Đồng thời sửa lỗi chữ `{{FILE}}` hiện nguyên trên trang Node.js cũ.
 
