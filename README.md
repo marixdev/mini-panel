@@ -34,6 +34,8 @@ Options: `MPN_VERSION=1.0.2` installs a fixed version, `MPN_PANEL_PORT=2610` cha
 - **SSL:** Let's Encrypt with a DNS check first and automatic renewal, custom certificates, CSR generation. The panel has its own certificate as well.
 - **Databases:** MariaDB or MySQL, one user per database, phpMyAdmin that signs in with a temporary account.
 - **Email** (off by default): Postfix, Dovecot, OpenDKIM. Domains, mailboxes and aliases are managed inside each website, with ready MX/SPF/DKIM/DMARC records that can be added straight to Cloudflare. The [mpn-mail](https://github.com/marixdev/mpn-mail) web mail exits when nobody uses it.
+
+  Open **Website → Email**. The new mailbox form starts with a generated password you can replace. To create up to 50 mailboxes at once, upload a UTF-8 CSV, an Excel `.xlsx` workbook, or a UTF-8 TXT file (maximum 256 KiB). CSV and the first worksheet in Excel use `address,password,quota_mb` in that order. TXT uses one address per line. Use full addresses for the website’s mail domain or local names such as `support`. Leave the password blank to generate one. Copy generated passwords from the result before leaving the page.
 - **Backups:** nightly, 7 kept, restore from the interface, copied off-site through rclone to Google Drive, S3 (Cloudflare R2, AWS, Wasabi), Backblaze B2, SFTP, WebDAV or FTP. Each MANIFEST is signed with the machine's own key.
 - **Security:** an nftables firewall that cannot lock out SSH or the panel port, ModSecurity with OWASP CRS, fail2ban, two-factor sign-in (TOTP), visitors' real addresses behind Cloudflare.
 - **Monitoring:** CPU, memory, load, network, disk and service status over 24 hours.
