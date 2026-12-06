@@ -6,6 +6,13 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-06
+
+### Thêm
+
+- Tab Triển khai cho website tĩnh dùng HTTPS trên Debian và Ubuntu. CI gửi gói ZIP có checksum bằng token riêng của website. Có thể quay lại bản trước.
+- Tab PM2 để tìm và quản lý tiến trình Node.js đang chạy bằng tài khoản website.
+
 ## [1.3.0] - 2026-12-06
 
 ### Sửa lỗi

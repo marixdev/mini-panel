@@ -6,6 +6,13 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-06
+
+### Added
+
+- A Deployment tab for static HTTPS sites on Debian and Ubuntu. Upload a verified ZIP from CI with a per-site token, switch live builds atomically, and roll back to the previous build.
+- A PM2 tab for discovering and managing existing Node.js processes owned by the website account.
+
 ## [1.3.0] - 2026-12-06
 
 ### Fixed
