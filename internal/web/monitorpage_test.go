@@ -122,7 +122,7 @@ func TestEveryChartCarriesItsDataInAnAttributeThatParses(t *testing.T) {
 
 func TestTheRangeIsChosenByTheAddressAndAnUnknownOneIsTheDefault(t *testing.T) {
 	h, _, c, _ := setupWith(t, byOp(nil), monitored)
-	for q, active := range map[string]string{"": "1 giờ", "?range=6h": "6 giờ", "?range=24h": "24 giờ", "?range=evil": "1 giờ", "?range=1h%22%3E": "1 giờ"} {
+	for q, active := range map[string]string{"": "1 giờ", "?range=6h": "6 giờ", "?range=24h": "24 giờ", "?range=7d": "7 ngày", "?range=30d": "30 ngày", "?range=evil": "1 giờ", "?range=1h%22%3E": "1 giờ"} {
 		body := do(h, "GET", "/monitor"+q, nil, cookie(c)).Body.String()
 		re := regexp.MustCompile(`aria-current="true">([^<]*)<`)
 		if got := re.FindStringSubmatch(body); got == nil || got[1] != active {
