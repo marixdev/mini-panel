@@ -96,13 +96,17 @@ func runSite(args []string) {
 		siteMkroot(args[1:])
 	case "cache":
 		siteCache(args[1:])
+	case "pm2":
+		sitePM2(args[1:])
+	case "deploy":
+		siteDeploy(args[1:])
 	default:
 		siteUsage()
 	}
 }
 
 func siteUsage() {
-	fmt.Fprintln(os.Stderr, "usage: mpn site <add|list|show|delete|apply|set|info|domain|vhost|remove|access|ssl|ssl-renew> [flags]   (add -h for the flags)")
+	fmt.Fprintln(os.Stderr, "usage: mpn site <add|list|show|delete|apply|set|info|domain|vhost|remove|access|ssl|ssl-renew|pm2|deploy> [flags]   (add -h for the flags)")
 	os.Exit(2)
 }
 
