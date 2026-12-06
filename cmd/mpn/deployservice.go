@@ -41,7 +41,8 @@ WantedBy=multi-user.target
 `, s.Name, distro.WebUser(), name, bin, db, s.Name, socket)
 	snippet := fmt.Sprintf(`location = /.mpn-deploy {
     client_max_body_size 64m;
-    proxy_request_buffering off;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
     proxy_read_timeout 190s;
     proxy_pass http://unix:%s:/;
 }
