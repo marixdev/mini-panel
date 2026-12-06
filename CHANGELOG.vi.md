@@ -6,6 +6,8 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ## [Unreleased]
 
+## [1.2.9] - 2026-12-06
+
 ### Thay đổi
 
 - **Trang chào mới.** Mọi website mới có trang chào được thiết kế lại, song ngữ Việt/Anh, cho biết tệp đang phục vụ trang, phiên bản môi trường chạy và các bước tiếp theo theo đúng loại website.
