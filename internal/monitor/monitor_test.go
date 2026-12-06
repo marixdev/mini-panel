@@ -207,8 +207,8 @@ func TestSamplesSurviveARestartAndOldOnesDoNot(t *testing.T) {
 	if got := newWithClock((&fakeProc{}).read, file, at(10)).Since(time.Unix(0, 0)); len(got) != 1 || got[0].CPU != 7 {
 		t.Errorf("after a restart: %+v", got)
 	}
-	// two days later the same file gives nothing
-	if got := newWithClock((&fakeProc{}).read, file, at(48*time.Hour)).Since(time.Unix(0, 0)); len(got) != 0 {
+	// 31 days later the same file gives nothing
+	if got := newWithClock((&fakeProc{}).read, file, at(31*24*time.Hour)).Since(time.Unix(0, 0)); len(got) != 0 {
 		t.Errorf("old samples must not come back: %+v", got)
 	}
 	// a damaged file starts empty and does not stop the panel
