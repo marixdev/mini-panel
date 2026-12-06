@@ -6,6 +6,8 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ## [Unreleased]
 
+## [1.2.9] - 2026-12-06
+
 ### Changed
 
 - **New welcome page.** Every new website gets a redesigned welcome page in Vietnamese and English that shows the file serving it, the runtime version and next steps for that type of website.
