@@ -8,6 +8,14 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ## [1.2.9] - 2026-12-06
 
+### Bổ sung
+
+- **Lịch sử giám sát máy chủ 30 ngày.** Biểu đồ giám sát có thêm các mốc 1 giờ, 6 giờ, 24 giờ, 7 ngày và 30 ngày. Dữ liệu được lấy mẫu mỗi 30 giây; 24 giờ gần nhất giữ nguyên độ chi tiết, dữ liệu cũ được gộp thành các giá trị trung bình theo khoảng 5 phút để hạn chế dung lượng lưu trữ.
+
+### Thay đổi
+
+- **Trang chào tiếng Trung.** Trang Welcome được thiết kế lại nay hỗ trợ tiếng Trung giản thể, bao gồm tự nhận diện ngôn ngữ trình duyệt và lựa chọn ngôn ngữ.
+
 ### Thay đổi
 
 - **Trang chào mới.** Mọi website mới có trang chào được thiết kế lại, song ngữ Việt/Anh, cho biết tệp đang phục vụ trang, phiên bản môi trường chạy và các bước tiếp theo theo đúng loại website.
