@@ -110,3 +110,11 @@ jobs:
         run: |
           python3 .github/scripts/telegram-release.py "${GITHUB_REF_NAME#v}" release-notes.md \
             "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+
+      - name: Post to Mini Panel forum
+        continue-on-error: true
+        env:
+          NODEBB_RELEASE_TOKEN: ${{ secrets.NODEBB_RELEASE_TOKEN }}
+        run: |
+          python3 .github/scripts/nodebb-release.py "${GITHUB_REF_NAME#v}" release-notes.md \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
