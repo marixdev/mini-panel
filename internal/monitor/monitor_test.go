@@ -128,20 +128,34 @@ func TestAnUnreadableSourceIsAnErrorAndAddsNothing(t *testing.T) {
 	}
 }
 
-func TestOnlyTheLastDayIsKeptAndSinceSelects(t *testing.T) {
+func TestOnlyTheLastThirtyDaysAreKeptAndSinceSelects(t *testing.T) {
 	c := New((&fakeProc{}).read, "")
 	base := int64(2_000_000)
-	hour := int64(time.Hour / time.Second)
-	for i, off := range []int64{0, 12 * hour, 25 * hour} {
+	day := int64(24 * time.Hour / time.Second)
+	for i, off := range []int64{0, 12 * day, 31 * day} {
 		c.Add(Sample{T: base + off, CPU: float64(i)})
 	}
 	got := c.Since(time.Unix(0, 0))
 	if len(got) != 2 || got[0].CPU != 1 {
 		t.Errorf("a sample more than a day older than the newest must go: %+v", got)
 	}
-	if got := c.Since(time.Unix(base+12*hour+1, 0)); len(got) != 1 || got[0].CPU != 2 {
+	if got := c.Since(time.Unix(base+12*day+1, 0)); len(got) != 1 || got[0].CPU != 2 {
 		t.Errorf("%+v", got)
 	}
+}
+
+func TestCompactSamplesKeepsRecentDetailAndAveragesOlderBuckets(t *testing.T) {
+	cut := time.Unix(10_000, 0)
+	in := []Sample{
+		{T: cut.Unix() - 600, CPU: 10, MemMB: 100},
+		{T: cut.Unix() - 300, CPU: 20, MemMB: 200},
+		{T: cut.Unix() - 290, CPU: 40, MemMB: 400},
+		{T: cut.Unix() + 10, CPU: 60, MemMB: 600},
+	}
+	got := compactSamples(in, cut)
+	if len(got) != 3 { t.Fatalf("got %d samples: %+v", len(got), got) }
+	if got[0].CPU != 10 || got[1].CPU != 30 || got[1].MemMB != 300 { t.Errorf("older buckets should be averaged: %+v", got) }
+	if got[2] != in[3] { t.Errorf("recent sample must stay detailed: %+v", got[2]) }
 }
 
 func TestDownsampleAveragesBucketsAndKeepsGaps(t *testing.T) {
