@@ -8,6 +8,14 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ## [1.2.9] - 2026-12-06
 
+### Added
+
+- **30-day server monitoring history.** The monitoring charts now offer 1 hour, 6 hours, 24 hours, 7 days and 30 days. Samples are collected every 30 seconds; the latest 24 hours keep full detail, while older history is stored as 5-minute averages to limit disk use.
+
+### Changed
+
+- **Chinese welcome page.** The redesigned welcome page now supports Simplified Chinese, including browser-language detection and the language switcher.
+
 ### Changed
 
 - **New welcome page.** Every new website gets a redesigned welcome page in Vietnamese and English that shows the file serving it, the runtime version and next steps for that type of website.
