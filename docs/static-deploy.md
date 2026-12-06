@@ -1,6 +1,6 @@
 # Deploy a static website from CI
 
-Open **Deployment** on a static website with a public HTTPS certificate and the generated Nginx configuration. On Debian or Ubuntu, enable uploads and copy the one-time deployment token to the CI secret store. Use the URL displayed on the tab as `DEPLOY_URL`, and the token as `DEPLOY_TOKEN`.
+Open **Deployment** on a static website with a public HTTPS certificate and the generated Nginx configuration. On Debian, Ubuntu, or Enterprise Linux 9/10, enable uploads and copy the one-time deployment token to the CI secret store. Use the URL displayed on the tab as `DEPLOY_URL`, and the token as `DEPLOY_TOKEN`.
 
 Run the following after building the project. The ZIP must have `index.html` at its root. Uploads are limited to 64 MiB compressed and 256 MiB extracted.
 

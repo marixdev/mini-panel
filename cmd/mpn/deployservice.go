@@ -14,8 +14,8 @@ func deploySocket(s site.Site) string { return "/run/mpn-deploy-" + s.Name + "/u
 
 func enableDeploy(s site.Site, db string) {
 	fail(s.Validate())
-	if !s.TLS || s.CustomVhost != "" || distro.IsEL() || !site.SafePath(db) {
-		fail(fmt.Errorf("deployment requires a managed HTTPS site on Debian or Ubuntu"))
+	if !s.TLS || s.CustomVhost != "" || !site.SafePath(db) {
+		fail(fmt.Errorf("deployment requires a managed HTTPS site"))
 	}
 	bin, err := os.Executable()
 	fail(err)
@@ -54,8 +54,13 @@ WantedBy=multi-user.target
 		installer.Run("install", "-d", "-m", "0755", conf),
 		installer.WriteFile(conf+"/upload.conf", snippet, 0o644),
 		installer.WriteFile("/etc/systemd/system/"+name+".service", unit, 0o644),
+	}}}
+	if distro.IsEL() {
+		plan[0].Actions = append(plan[0].Actions, deploySELinuxActions(name)...)
+	}
+	plan[0].Actions = append(plan[0].Actions,
 		installer.Run("systemctl", "daemon-reload"),
 		installer.Run("systemctl", "enable", "--now", name+".service"),
-	}}}
+	)
 	runApply(append(plan, vhost...))
 }
