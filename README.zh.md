@@ -34,6 +34,8 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 - **SSL：** Let's Encrypt（先检查 DNS，自动续期）、自定义证书、生成 CSR。面板本身也有独立的证书。
 - **数据库：** MariaDB 或 MySQL，每个数据库一个用户，phpMyAdmin 使用临时账户登录。
 - **邮件**（默认关闭）：Postfix、Dovecot、OpenDKIM。域名、邮箱和别名在各网站内管理，提供现成的 MX/SPF/DKIM/DMARC 记录，并可直接添加到 Cloudflare。网页邮件 [mpn-mail](https://github.com/marixdev/mpn-mail) 无人使用时自动退出。
+
+  打开 **网站 → 邮件**。新建邮箱表单会预填可修改的随机密码。每次可上传一个不超过 256 KiB 的 UTF-8 CSV、Excel `.xlsx` 或 UTF-8 TXT 文件，最多创建 50 个邮箱。CSV 和 Excel 的第一个工作表按 `address,password,quota_mb` 顺序填写。TXT 每行填写一个地址。可填写该网站邮件域名的完整地址，也可填写 `support` 等本地名称。密码留空时系统会自动生成。请在离开页面前复制结果中显示的密码。
 - **备份：** 每晚备份，保留 7 份，可在界面中恢复，可通过 rclone 复制到异地：Google Drive、S3（Cloudflare R2、AWS、Wasabi）、Backblaze B2、SFTP、WebDAV 或 FTP。每份备份的 MANIFEST 都用本机专属密钥签名。
 - **安全：** 不会误锁 SSH 和面板端口的 nftables 防火墙、带 OWASP CRS 的 ModSecurity、fail2ban、双因素认证（TOTP）、经 Cloudflare 代理时获取访客真实地址。
 - **监控：** 24 小时内的 CPU、内存、负载、网络、磁盘和服务状态。
