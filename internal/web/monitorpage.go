@@ -18,7 +18,7 @@ type monRange struct {
 	Active     bool
 }
 
-var monRanges = []monRange{{Key: "1h", Label: "mon.r.1h", D: time.Hour}, {Key: "6h", Label: "mon.r.6h", D: 6 * time.Hour}, {Key: "24h", Label: "mon.r.24h", D: 24 * time.Hour}}
+var monRanges = []monRange{{Key: "1h", Label: "mon.r.1h", D: time.Hour}, {Key: "6h", Label: "mon.r.6h", D: 6 * time.Hour}, {Key: "24h", Label: "mon.r.24h", D: 24 * time.Hour}, {Key: "7d", Label: "mon.r.7d", D: 7 * 24 * time.Hour}, {Key: "30d", Label: "mon.r.30d", D: 30 * 24 * time.Hour}}
 
 type monDisk struct {
 	Mount           string
