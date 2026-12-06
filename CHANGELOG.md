@@ -15,6 +15,7 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 - Fixed enabling per-site webmail on Apache hybrid sites by reloading only Nginx.
 - Mailbox creation suggests a strong password. Import up to 50 mailboxes at a time from CSV, Excel XLSX or plain-text address lists.
 - Fixed the mobile mailbox creation layout and removed the duplicated MB unit from the quota label.
+- Static Deployment also supports EL9 and EL10. Upload, HTTPS delivery, rollback, and service restart were verified on AlmaLinux 9 and 10 with SELinux Enforcing.
 
 ## [1.3.0] - 2026-12-06
 
