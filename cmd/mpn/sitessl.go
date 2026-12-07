@@ -88,6 +88,7 @@ func siteSSL(args []string) {
 	runApply(plan)
 	if !*staging {
 		fail(st.SetSSL(s.Name, site.SSLLetsEncrypt))
+		fail(syncFront(st))
 		fmt.Printf("site %q now serves SSL (Let's Encrypt%s)\n", s.Name, map[bool]string{true: ", proved through Cloudflare DNS", false: ""}[*viaCF])
 	}
 }
@@ -167,6 +168,7 @@ func siteSSLCustom(args []string) {
 	}})
 	runApply(plan)
 	fail(st.SetSSL(s.Name, site.SSLCustom))
+	fail(syncFront(st))
 	fmt.Printf("site %q now serves SSL (your certificate)\n", s.Name)
 }
 
@@ -216,6 +218,7 @@ func siteSSLOff(args []string) {
 	}
 	requireLinuxRoot()
 	fail(resetSSL(st, s))
+	fail(syncFront(st))
 	fmt.Printf("site %q now serves HTTP only\n", s.Name)
 }
 
@@ -257,6 +260,7 @@ func siteSSLRedirect(args []string) {
 	fail(err)
 	fail(runPlanQuiet(plan))
 	fail(st.SetDomain(s))
+	fail(syncFront(st))
 	fmt.Printf("site %q: http:// visitors are %s\n", s.Name, map[bool]string{true: "sent to SSL", false: "served as they are"}[*redirect])
 }
 
@@ -283,6 +287,7 @@ func siteSpeed(args []string) {
 	fail(err)
 	fail(runPlanQuiet(plan))
 	fail(st.SetDomain(s))
+	fail(syncFront(st))
 	fmt.Printf("site %q: speed is %s\n", s.Name, map[bool]string{true: "on", false: "off"}[*on])
 }
 
@@ -322,6 +327,7 @@ func siteWebmail(args []string) {
 	fail(err)
 	fail(runPlanQuiet(plan))
 	fail(st.SetDomain(s))
+	fail(syncFront(st))
 	fmt.Printf("site %q: the web mail is %s under /webmail/\n", s.Name, map[bool]string{true: "on", false: "off"}[*on])
 }
 

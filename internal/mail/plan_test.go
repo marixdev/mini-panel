@@ -223,7 +223,7 @@ func TestTheChallengeBlockServesOnlyTheChallenge(t *testing.T) {
 
 func TestOffKeepsTheData(t *testing.T) {
 	a := allArgs(OffPlan())
-	if strings.Contains(a, "rm ") || strings.Contains(a, MailRoot) {
+	if strings.Contains(a, MailRoot) || strings.Contains(a, VMailbox) || strings.Contains(a, UsersFile) || strings.Contains(a, DKIMDir) {
 		t.Errorf("turning mail off must not delete mailboxes:\n%s", a)
 	}
 }

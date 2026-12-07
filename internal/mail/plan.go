@@ -202,6 +202,11 @@ func SetupPlan(s State) (installer.Plan, error) {
 		installer.WriteFile(DKIMKeyTable, keyTable, 0o640),
 		installer.WriteFile(DKIMSigningTable, signTable, 0o640),
 	}
+	profiles, err := autoconfigFiles(s)
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, profiles...)
 	// OpenDKIM refuses a key that a group with more than one member can read ("key data is not secure"), so the key belongs to
 	// opendkim itself with mode 0600, and Postfix is never put in the opendkim group.
 	perms := []installer.Action{
@@ -303,6 +308,7 @@ func UpdatePlan(s State) (installer.Plan, error) {
 func OffPlan() installer.Plan {
 	return installer.Plan{{Name: "turn the mail servers off", Actions: []installer.Action{
 		installer.Run("sh", "-c", "systemctl disable --now postfix dovecot opendkim 2>/dev/null || true"),
+		installer.Run("sh", "-c", staleAutoconfigScript(nil)),
 	}}}
 }
 
