@@ -6,6 +6,17 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-07
+
+### Added
+
+- Offer 14 interface languages in Mini Panel and Webmail.
+- Add an HTTPS discovery endpoint for MPN Mail on Android and link to the latest Android APK from the Webmail section.
+
+### Updated
+
+- Bundle Webmail 1.0.6 with six additional interface languages.
+
 ## [1.3.2] - 2026-12-07
 
 ### Fixed

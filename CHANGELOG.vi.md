@@ -6,6 +6,17 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-07
+
+### Thêm
+
+- Hỗ trợ 14 ngôn ngữ giao diện trong Mini Panel và Webmail.
+- Thêm API HTTPS để MPN Mail trên Android tìm tên miền Webmail, cùng liên kết tải APK mới nhất trong mục Webmail.
+
+### Cập nhật
+
+- Tích hợp Webmail 1.0.6 với sáu ngôn ngữ giao diện mới.
+
 ## [1.3.2] - 2026-12-07
 
 ### Sửa
