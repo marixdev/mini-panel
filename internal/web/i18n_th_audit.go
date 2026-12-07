@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "บันทึกกิจกรรม",
+		"nav.activity":        "กิจกรรม",
+		"tab.activity":        "กิจกรรม",
+		"audit.title":         "บันทึกกิจกรรม",
+		"audit.sub":           "ใครทำอะไรในแผงควบคุม จาก IP แอดเดรสใด กับเว็บไซต์ใด ล่าสุดก่อน",
+		"audit.tab.title":     "กิจกรรมบนเว็บไซต์นี้",
+		"audit.tab.sub":       "สิ่งที่ทำกับเว็บไซต์นี้ผ่านแผงควบคุม: จาก IP แอดเดรสใด เมื่อใด และผลลัพธ์เป็นอย่างไร",
+		"audit.f.site":        "เว็บไซต์",
+		"audit.f.kind":        "ประเภท",
+		"audit.f.ip":          "IP แอดเดรส",
+		"audit.f.from":        "จาก",
+		"audit.f.to":          "ถึง",
+		"audit.f.all":         "ทั้งหมด",
+		"audit.f.show":        "กรอง",
+		"audit.csv":           "ส่งออก CSV",
+		"audit.count":         "มี %d รายการที่ตรงกับตัวกรอง",
+		"audit.col.time":      "เวลา",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "เว็บไซต์",
+		"audit.col.action":    "การดำเนินการ",
+		"audit.col.result":    "ผลลัพธ์",
+		"audit.ok":            "สำเร็จ",
+		"audit.fail":          "ล้มเหลว",
+		"audit.danger":        "สำคัญ",
+		"audit.system":        "ระบบ",
+		"audit.empty":         "ยังไม่มีรายการที่ตรงกับตัวกรอง",
+		"audit.pages":         "หน้า",
+		"audit.prev":          "ใหม่กว่า",
+		"audit.next":          "เก่ากว่า",
+		"audit.pageof":        "หน้า %d จาก %d",
+		"audit.err.filter":    "ค่าของตัวกรองบางค่าไม่ถูกต้องและถูกละเว้น",
+		"audit.hint":          "รายการจะถูกเก็บไว้ 90 วัน ไม่มีการบันทึกรหัสผ่าน คีย์ ใบรับรอง เนื้อหาไฟล์ และสิ่งที่พิมพ์ในเทอร์มินัล มีเพียงกระบวนการ root เท่านั้นที่เขียนบันทึก จึงไม่มีใครแก้ไขหรือลบผ่านแผงควบคุมได้ การส่งออก CSV มีสูงสุด 1000 รายการล่าสุดที่ตรงกับตัวกรอง",
+		"audit.kind.auth":     "การลงชื่อเข้าใช้และบัญชี",
+		"audit.kind.site":     "เว็บไซต์",
+		"audit.kind.files":    "ตัวจัดการไฟล์",
+		"audit.kind.terminal": "เทอร์มินัล",
+		"audit.kind.database": "ฐานข้อมูล",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "งานที่ตั้งเวลาไว้",
+		"audit.kind.backup":   "การสำรองข้อมูล",
+		"audit.kind.mail":     "อีเมล",
+		"audit.kind.security": "ความปลอดภัย",
+		"audit.kind.system":   "ระบบ",
+	} {
+		th[k] = v
+	}
+}

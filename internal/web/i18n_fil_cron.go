@@ -1,0 +1,52 @@
+package web
+
+// English text of the Cron tab.
+func init() {
+	for k, v := range map[string]string{
+		"tab.cron":         "Cron",
+		"cr.col.when":      "Iskedyul",
+		"cr.col.command":   "Command",
+		"cr.col.state":     "Status",
+		"cr.on":            "Tumatakbo",
+		"cr.off":           "Naka-pause",
+		"cr.pause":         "I-pause",
+		"cr.resume":        "Ituloy",
+		"cr.delete":        "Burahin",
+		"cr.empty":         "Wala pang naka-iskedyul na job",
+		"cr.empty.d":       "Magdagdag ng command na tatakbo ayon sa iskedyul, gaya ng araw-araw na email o paglilinis ng cache.",
+		"cr.add.title":     "Magdagdag ng naka-iskedyul na job",
+		"cr.add.sub":       "Tumatakbo ang mga command bilang website account na %s, nang walang root privileges at walang email notification.",
+		"cr.when":          "Patakbuhin",
+		"cr.custom":        "O maglagay ng custom na iskedyul",
+		"cr.custom.hint":   "Limang field na pinaghihiwalay ng espasyo: minuto oras araw buwan araw-ng-linggo. Papalitan nito ang napili sa kaliwa.",
+		"cr.command":       "Command",
+		"cr.command.hint":  "Tumatakbo gamit ang /bin/sh mula sa home directory ni %s. Itinatapon ang output; idagdag ang >> ~/cron.log 2>&1 para mapanatili ito.",
+		"cr.add.btn":       "Idagdag",
+		"cr.max":           "Maximum na %d job bawat website.",
+		"cr.p.minute":      "Bawat minuto",
+		"cr.p.5min":        "Bawat 5 minuto",
+		"cr.p.15min":       "Bawat 15 minuto",
+		"cr.p.hour":        "Bawat oras (minuto 0)",
+		"cr.p.day":         "Araw-araw nang 03:00",
+		"cr.p.week":        "Lingguhan, Linggo nang 03:00",
+		"cr.p.month":       "Buwanan, ika-1 araw nang 03:00",
+		"cr.d.hour":        "Bawat oras",
+		"cr.d.midnight":    "Araw-araw nang 00:00",
+		"cr.d.week":        "Lingguhan",
+		"cr.d.month":       "Buwanan",
+		"cr.d.year":        "Taunan",
+		"cr.d.everyminute": "Bawat minuto",
+		"cr.d.everyn":      "Bawat %d minuto",
+		"cr.d.hourly":      "Bawat oras sa minuto %d",
+		"cr.d.daily":       "Araw-araw nang %02d:%02d",
+		"act.cron.add":     "Magdagdag ng naka-iskedyul na job para sa website na %s",
+		"act.cron.toggle":  "I-toggle ang naka-iskedyul na job para sa website na %s",
+		"act.cron.del":     "Burahin ang naka-iskedyul na job para sa website na %s",
+		"cr.fail":          "Hindi nakumpleto ang aksyon",
+		"cr.err.schedule":  "Di-wastong iskedyul: %s.",
+		"cr.err.command":   "Di-wastong command: %s.",
+		"cr.err.id":        "Di-wastong job.",
+	} {
+		fil[k] = v
+	}
+}

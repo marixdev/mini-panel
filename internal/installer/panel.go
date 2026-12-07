@@ -8,6 +8,7 @@ import (
 	"mpn/internal/distro"
 	"mpn/internal/security"
 	"mpn/internal/site"
+	"mpn/internal/vhost"
 )
 
 // PanelBackendPort is where the web panel listened before 1.2.0. Port 8780 of the loopback address could be taken by the program of any
@@ -178,7 +179,7 @@ func PanelNginx(ports ...int) string {
 
 // panelLocations are the locations every server block that serves the panel has, on its port and on its name.
 func panelLocations() string {
-	return fmt.Sprintf(`# The setup link carries a one-time key in its query; it is not written to the log.
+	return vhost.MailDiscoveryLocation() + fmt.Sprintf(`# The setup link carries a one-time key in its query; it is not written to the log.
     location = /setup {
         access_log off;
         %[2]s

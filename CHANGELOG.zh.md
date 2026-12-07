@@ -6,6 +6,17 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-07
+
+### 新增
+
+- Mini Panel 和 Webmail 支持 14 种界面语言。
+- 提供 HTTPS 接口供 MPN Mail Android 查找 Webmail 域名，并在 Webmail 页面提供最新版 APK 链接。
+
+### 更新
+
+- 集成 Webmail 1.0.6，新增六种界面语言。
+
 ## [1.3.2] - 2026-12-07
 
 ### 修复

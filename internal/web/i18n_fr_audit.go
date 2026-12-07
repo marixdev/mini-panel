@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "Journal d'activité",
+		"nav.activity":        "Activité",
+		"tab.activity":        "Activité",
+		"audit.title":         "Journal d'activité",
+		"audit.sub":           "Qui a fait quoi dans le panneau, depuis quelle adresse IP, sur quel site. Les plus récents en premier.",
+		"audit.tab.title":     "Activité sur ce site",
+		"audit.tab.sub":       "Ce qui a été fait sur ce site via le panneau : depuis quelle adresse IP, quand et avec quel résultat.",
+		"audit.f.site":        "Site web",
+		"audit.f.kind":        "Type",
+		"audit.f.ip":          "Adresse IP",
+		"audit.f.from":        "De",
+		"audit.f.to":          "À",
+		"audit.f.all":         "Tous",
+		"audit.f.show":        "Filtrer",
+		"audit.csv":           "Exporter en CSV",
+		"audit.count":         "%d entrées correspondent au filtre",
+		"audit.col.time":      "Heure",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "Site web",
+		"audit.col.action":    "Action",
+		"audit.col.result":    "Résultat",
+		"audit.ok":            "Réussi",
+		"audit.fail":          "Échec",
+		"audit.danger":        "Important",
+		"audit.system":        "système",
+		"audit.empty":         "Aucune entrée ne correspond encore au filtre.",
+		"audit.pages":         "Pages",
+		"audit.prev":          "Plus récentes",
+		"audit.next":          "Plus anciennes",
+		"audit.pageof":        "Page %d sur %d",
+		"audit.err.filter":    "Une valeur du filtre n'était pas valide et a été ignorée.",
+		"audit.hint":          "Les entrées sont conservées 90 jours. Les mots de passe, clés, certificats, contenus de fichiers et ce qui est saisi dans le terminal ne sont jamais enregistrés. Seul le processus root écrit le journal : personne ne peut donc le modifier ou le supprimer via le panneau. L'export CSV contient jusqu'à 1 000 entrées les plus récentes correspondant au filtre.",
+		"audit.kind.auth":     "Connexion et compte",
+		"audit.kind.site":     "Sites web",
+		"audit.kind.files":    "Gestionnaire de fichiers",
+		"audit.kind.terminal": "Terminal",
+		"audit.kind.database": "Bases de données",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "Tâches planifiées",
+		"audit.kind.backup":   "Sauvegardes",
+		"audit.kind.mail":     "E-mail",
+		"audit.kind.security": "Sécurité",
+		"audit.kind.system":   "Système",
+	} {
+		fr[k] = v
+	}
+}

@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "Log ng aktibidad",
+		"nav.activity":        "Aktibidad",
+		"tab.activity":        "Aktibidad",
+		"audit.title":         "Log ng aktibidad",
+		"audit.sub":           "Sino ang gumawa ng ano sa panel, mula sa anong IP address, at sa aling website. Pinakabago muna.",
+		"audit.tab.title":     "Aktibidad sa website na ito",
+		"audit.tab.sub":       "Ang mga ginawa sa website na ito sa pamamagitan ng panel: mula sa anong IP address, kailan, at ano ang resulta.",
+		"audit.f.site":        "Website",
+		"audit.f.kind":        "Uri",
+		"audit.f.ip":          "IP address",
+		"audit.f.from":        "Mula",
+		"audit.f.to":          "Hanggang",
+		"audit.f.all":         "Lahat",
+		"audit.f.show":        "I-filter",
+		"audit.csv":           "I-export ang CSV",
+		"audit.count":         "%d entry ang tumutugma sa filter",
+		"audit.col.time":      "Oras",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "Website",
+		"audit.col.action":    "Aksyon",
+		"audit.col.result":    "Resulta",
+		"audit.ok":            "Matagumpay",
+		"audit.fail":          "Nabigo",
+		"audit.danger":        "Mahalaga",
+		"audit.system":        "sistema",
+		"audit.empty":         "Wala pang entry na tumutugma sa filter.",
+		"audit.pages":         "Mga pahina",
+		"audit.prev":          "Mas bago",
+		"audit.next":          "Mas luma",
+		"audit.pageof":        "Pahina %d sa %d",
+		"audit.err.filter":    "May hindi valid na value ng filter at hindi ito pinansin.",
+		"audit.hint":          "Itinatago ang mga entry sa loob ng 90 araw. Hindi kailanman isinusulat ang mga password, key, certificate, nilalaman ng file at ang tina-type sa terminal. Ang root process lamang ang sumusulat sa log, kaya walang makakapagbago o makakapagbura nito sa pamamagitan ng panel. Ang CSV export ay naglalaman ng hanggang 1000 pinakabagong entry na tumutugma sa filter.",
+		"audit.kind.auth":     "Sign-in at account",
+		"audit.kind.site":     "Mga website",
+		"audit.kind.files":    "File manager",
+		"audit.kind.terminal": "Terminal",
+		"audit.kind.database": "Mga database",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "Mga naka-iskedyul na gawain",
+		"audit.kind.backup":   "Mga backup",
+		"audit.kind.mail":     "Email",
+		"audit.kind.security": "Seguridad",
+		"audit.kind.system":   "Sistema",
+	} {
+		fil[k] = v
+	}
+}

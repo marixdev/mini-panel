@@ -54,7 +54,7 @@ func TestLanguageCatalogsHaveMatchingKeysAndFormats(t *testing.T) {
 func TestLanguageSelection(t *testing.T) {
 	for _, tc := range []struct{ browser, cookie, want string }{
 		{"", "", "en"}, {"en-US,en;q=0.9,vi;q=0.5", "", "en"}, {"vi;q=0.9,en;q=0.2", "", "vi"},
-		{"en;q=0", "", "en"}, {"vi;q=0", "", "en"}, {"fr,de", "", "en"}, {"fr,vi;q=0.8", "", "vi"},
+		{"en;q=0", "", "en"}, {"vi;q=0", "", "en"}, {"it,nl", "", "en"}, {"fr,vi;q=0.8", "", "fr"}, {"de-DE", "", "de"}, {"es-MX", "", "es"},
 		{"en", "vi", "vi"}, {"vi", "en", "en"}, {"vi", "invalid", "vi"},
 	} {
 		r := httptest.NewRequest("GET", "/", nil)
@@ -89,7 +89,7 @@ func TestLanguageSwitchPersistsAndPreservesLocation(t *testing.T) {
 	if w := do(h, "GET", "/language/vi", nil, header("Referer", "https://evil.example/")); w.Header().Get("Location") != "/" {
 		t.Fatal("external redirect")
 	}
-	if w := do(h, "GET", "/language/fr", nil); w.Code != 404 || cookieNamed(w, "mpn_language") != nil {
+	if w := do(h, "GET", "/language/it", nil); w.Code != 404 || cookieNamed(w, "mpn_language") != nil {
 		t.Fatal("unsupported language accepted")
 	}
 }

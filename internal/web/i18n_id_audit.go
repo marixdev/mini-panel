@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "Log aktivitas",
+		"nav.activity":        "Aktivitas",
+		"tab.activity":        "Aktivitas",
+		"audit.title":         "Log aktivitas",
+		"audit.sub":           "Siapa melakukan apa di panel, dari alamat IP mana, pada situs web mana. Terbaru di atas.",
+		"audit.tab.title":     "Aktivitas pada situs web ini",
+		"audit.tab.sub":       "Apa yang dilakukan pada situs web ini melalui panel: dari alamat IP mana, kapan, dan hasilnya.",
+		"audit.f.site":        "Situs web",
+		"audit.f.kind":        "Jenis",
+		"audit.f.ip":          "Alamat IP",
+		"audit.f.from":        "Dari",
+		"audit.f.to":          "Sampai",
+		"audit.f.all":         "Semua",
+		"audit.f.show":        "Filter",
+		"audit.csv":           "Ekspor CSV",
+		"audit.count":         "%d entri sesuai filter",
+		"audit.col.time":      "Waktu",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "Situs web",
+		"audit.col.action":    "Tindakan",
+		"audit.col.result":    "Hasil",
+		"audit.ok":            "Berhasil",
+		"audit.fail":          "Gagal",
+		"audit.danger":        "Penting",
+		"audit.system":        "sistem",
+		"audit.empty":         "Belum ada entri yang sesuai filter.",
+		"audit.pages":         "Halaman",
+		"audit.prev":          "Lebih baru",
+		"audit.next":          "Lebih lama",
+		"audit.pageof":        "Halaman %d dari %d",
+		"audit.err.filter":    "Salah satu nilai filter tidak valid dan diabaikan.",
+		"audit.hint":          "Entri disimpan selama 90 hari. Kata sandi, kunci, sertifikat, isi berkas, dan apa yang diketik di terminal tidak pernah dicatat. Hanya proses root yang menulis log, sehingga tidak ada yang dapat mengubah atau menghapusnya melalui panel. Ekspor CSV berisi hingga 1000 entri terbaru yang sesuai filter.",
+		"audit.kind.auth":     "Login dan akun",
+		"audit.kind.site":     "Situs web",
+		"audit.kind.files":    "Pengelola berkas",
+		"audit.kind.terminal": "Terminal",
+		"audit.kind.database": "Database",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "Tugas terjadwal",
+		"audit.kind.backup":   "Cadangan",
+		"audit.kind.mail":     "Email",
+		"audit.kind.security": "Keamanan",
+		"audit.kind.system":   "Sistem",
+	} {
+		id[k] = v
+	}
+}

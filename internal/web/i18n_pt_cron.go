@@ -1,0 +1,52 @@
+package web
+
+// English text of the Cron tab.
+func init() {
+	for k, v := range map[string]string{
+		"tab.cron":         "Cron",
+		"cr.col.when":      "Agendamento",
+		"cr.col.command":   "Comando",
+		"cr.col.state":     "Status",
+		"cr.on":            "Em execução",
+		"cr.off":           "Pausado",
+		"cr.pause":         "Pausar",
+		"cr.resume":        "Retomar",
+		"cr.delete":        "Excluir",
+		"cr.empty":         "Nenhuma tarefa agendada ainda",
+		"cr.empty.d":       "Adicione um comando para ser executado em um agendamento, como e-mails diários ou limpeza de cache.",
+		"cr.add.title":     "Adicionar tarefa agendada",
+		"cr.add.sub":       "Os comandos são executados como a conta do site %s, sem privilégios de root e sem notificações por e-mail.",
+		"cr.when":          "Executar",
+		"cr.custom":        "Ou digite um agendamento personalizado",
+		"cr.custom.hint":   "Cinco campos separados por espaço: minuto hora dia mês dia da semana. Substitui a seleção à esquerda.",
+		"cr.command":       "Comando",
+		"cr.command.hint":  "Executado com /bin/sh a partir do diretório pessoal de %s. A saída é descartada; adicione >> ~/cron.log 2>&1 para mantê-la.",
+		"cr.add.btn":       "Adicionar",
+		"cr.max":           "Máximo de %d tarefas por site.",
+		"cr.p.minute":      "A cada minuto",
+		"cr.p.5min":        "A cada 5 minutos",
+		"cr.p.15min":       "A cada 15 minutos",
+		"cr.p.hour":        "A cada hora (minuto 0)",
+		"cr.p.day":         "Diariamente às 03:00",
+		"cr.p.week":        "Semanalmente, domingo às 03:00",
+		"cr.p.month":       "Mensalmente, dia 1 às 03:00",
+		"cr.d.hour":        "A cada hora",
+		"cr.d.midnight":    "Diariamente às 00:00",
+		"cr.d.week":        "Semanalmente",
+		"cr.d.month":       "Mensalmente",
+		"cr.d.year":        "Anualmente",
+		"cr.d.everyminute": "A cada minuto",
+		"cr.d.everyn":      "A cada %d minutos",
+		"cr.d.hourly":      "A cada hora no minuto %d",
+		"cr.d.daily":       "Diariamente às %02d:%02d",
+		"act.cron.add":     "Adicionar tarefa agendada ao site %s",
+		"act.cron.toggle":  "Alternar tarefa agendada do site %s",
+		"act.cron.del":     "Excluir tarefa agendada do site %s",
+		"cr.fail":          "Ação não concluída",
+		"cr.err.schedule":  "Agendamento inválido: %s.",
+		"cr.err.command":   "Comando inválido: %s.",
+		"cr.err.id":        "Tarefa inválida.",
+	} {
+		pt[k] = v
+	}
+}

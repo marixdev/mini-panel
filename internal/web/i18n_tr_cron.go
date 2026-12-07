@@ -1,0 +1,52 @@
+package web
+
+// English text of the Cron tab.
+func init() {
+	for k, v := range map[string]string{
+		"tab.cron":         "Cron",
+		"cr.col.when":      "Zamanlama",
+		"cr.col.command":   "Komut",
+		"cr.col.state":     "Durum",
+		"cr.on":            "Çalışıyor",
+		"cr.off":           "Duraklatıldı",
+		"cr.pause":         "Duraklat",
+		"cr.resume":        "Sürdür",
+		"cr.delete":        "Sil",
+		"cr.empty":         "Henüz zamanlanmış görev yok",
+		"cr.empty.d":       "Günlük e-postalar veya önbellek temizliği gibi bir zamanlamayla çalışacak bir komut ekleyin.",
+		"cr.add.title":     "Zamanlanmış görev ekle",
+		"cr.add.sub":       "Komutlar, kök yetkisi ve e-posta bildirimi olmadan %s web sitesi hesabı olarak çalışır.",
+		"cr.when":          "Çalışma zamanı",
+		"cr.custom":        "Veya özel bir zamanlama girin",
+		"cr.custom.hint":   "Boşlukla ayrılmış beş alan: dakika saat gün ay haftanın günü. Soldaki seçimi geçersiz kılar.",
+		"cr.command":       "Komut",
+		"cr.command.hint":  "/bin/sh ile %s kullanıcısının ana dizininden çalışır. Çıktı atılır; saklamak için sonuna >> ~/cron.log 2>&1 ekleyin.",
+		"cr.add.btn":       "Ekle",
+		"cr.max":           "Web sitesi başına en fazla %d görev.",
+		"cr.p.minute":      "Her dakika",
+		"cr.p.5min":        "Her 5 dakikada",
+		"cr.p.15min":       "Her 15 dakikada",
+		"cr.p.hour":        "Her saat (0. dakika)",
+		"cr.p.day":         "Her gün 03:00'te",
+		"cr.p.week":        "Haftalık, Pazar 03:00'te",
+		"cr.p.month":       "Aylık, ayın 1'i 03:00'te",
+		"cr.d.hour":        "Her saat",
+		"cr.d.midnight":    "Her gün 00:00'da",
+		"cr.d.week":        "Haftalık",
+		"cr.d.month":       "Aylık",
+		"cr.d.year":        "Yıllık",
+		"cr.d.everyminute": "Her dakika",
+		"cr.d.everyn":      "Her %d dakikada",
+		"cr.d.hourly":      "Her saat, %d. dakikada",
+		"cr.d.daily":       "Her gün %02d:%02d'de",
+		"act.cron.add":     "%s web sitesi için zamanlanmış görev ekle",
+		"act.cron.toggle":  "%s web sitesi için zamanlanmış görevi aç/kapat",
+		"act.cron.del":     "%s web sitesi için zamanlanmış görevi sil",
+		"cr.fail":          "İşlem tamamlanamadı",
+		"cr.err.schedule":  "Geçersiz zamanlama: %s.",
+		"cr.err.command":   "Geçersiz komut: %s.",
+		"cr.err.id":        "Geçersiz görev.",
+	} {
+		tr[k] = v
+	}
+}

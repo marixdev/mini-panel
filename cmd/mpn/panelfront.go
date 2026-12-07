@@ -30,8 +30,37 @@ func frontInput(st *store.Store) front.Input {
 	in.PanelACME = fileExists(panelssl.ACMEConf)
 	if on, _ := st.Setting(settingWebmail, "off"); on == "on" {
 		in.Webmail = webmailPrefixReady()
+		if on, _ := st.MailOn(); on {
+			in.MailDiscoveryHost = discoveryMailHost(st)
+		}
 	}
 	return in
+}
+
+// A generated mail discovery vhost must not take over another managed site.
+func discoveryMailHost(st *store.Store) string {
+	host, err := st.MailHost()
+	if err != nil || mail.ValidDomain(host) != nil {
+		return ""
+	}
+	mode, err := st.Setting(mail.SettingSSL, mail.SSLSelfSigned)
+	if err != nil || mode != mail.SSLLetsEncrypt {
+		return ""
+	}
+	cert, err := os.ReadFile(mail.CertFile)
+	if err != nil || !certs.Covers(cert, []string{host}) {
+		return ""
+	}
+	sites, err := st.ListSites()
+	if err != nil {
+		return ""
+	}
+	for _, site := range sites {
+		if slices.Contains(site.Hostnames, host) {
+			return ""
+		}
+	}
+	return host
 }
 
 // webmailPrefixReady says the web mail program on this machine is the pinned version, which knows the /webmail/ prefix. An older one
@@ -53,6 +82,9 @@ func webmailPrefixReady() bool {
 // what is true now: it writes the ones that should exist, removes the ones that should not, and reloads nginx once, after nginx -t.
 // It does nothing when the files are already right. Every command that changes one of the things the blocks depend on ends with it.
 func syncFront(st *store.Store) error {
+	if err := syncMailDiscovery(st); err != nil {
+		return err
+	}
 	want, err := front.Files(frontInput(st))
 	if err != nil {
 		return err

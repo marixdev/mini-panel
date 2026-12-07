@@ -1,0 +1,52 @@
+package web
+
+// English text of the Cron tab.
+func init() {
+	for k, v := range map[string]string{
+		"tab.cron":         "Cron",
+		"cr.col.when":      "Planification",
+		"cr.col.command":   "Commande",
+		"cr.col.state":     "Statut",
+		"cr.on":            "En cours",
+		"cr.off":           "En pause",
+		"cr.pause":         "Mettre en pause",
+		"cr.resume":        "Reprendre",
+		"cr.delete":        "Supprimer",
+		"cr.empty":         "Aucune tâche planifiée pour le moment",
+		"cr.empty.d":       "Ajoutez une commande à exécuter selon un calendrier, par exemple des e-mails quotidiens ou le nettoyage du cache.",
+		"cr.add.title":     "Ajouter une tâche planifiée",
+		"cr.add.sub":       "Les commandes s'exécutent avec le compte du site web %s, sans privilèges root ni notifications par e-mail.",
+		"cr.when":          "Exécution",
+		"cr.custom":        "Ou saisissez une planification personnalisée",
+		"cr.custom.hint":   "Cinq champs séparés par des espaces : minute heure jour mois jour de la semaine. Remplace la sélection de gauche.",
+		"cr.command":       "Commande",
+		"cr.command.hint":  "S'exécute avec /bin/sh depuis le répertoire personnel de %s. La sortie est ignorée ; ajoutez >> ~/cron.log 2>&1 pour la conserver.",
+		"cr.add.btn":       "Ajouter",
+		"cr.max":           "Maximum de %d tâches par site web.",
+		"cr.p.minute":      "Chaque minute",
+		"cr.p.5min":        "Toutes les 5 minutes",
+		"cr.p.15min":       "Toutes les 15 minutes",
+		"cr.p.hour":        "Toutes les heures (minute 0)",
+		"cr.p.day":         "Tous les jours à 03:00",
+		"cr.p.week":        "Chaque semaine, le dimanche à 03:00",
+		"cr.p.month":       "Chaque mois, le 1er à 03:00",
+		"cr.d.hour":        "Toutes les heures",
+		"cr.d.midnight":    "Tous les jours à 00:00",
+		"cr.d.week":        "Chaque semaine",
+		"cr.d.month":       "Chaque mois",
+		"cr.d.year":        "Chaque année",
+		"cr.d.everyminute": "Chaque minute",
+		"cr.d.everyn":      "Toutes les %d minutes",
+		"cr.d.hourly":      "Toutes les heures à la minute %d",
+		"cr.d.daily":       "Tous les jours à %02d:%02d",
+		"act.cron.add":     "Ajouter une tâche planifiée pour le site web %s",
+		"act.cron.toggle":  "Activer/désactiver une tâche planifiée pour le site web %s",
+		"act.cron.del":     "Supprimer une tâche planifiée pour le site web %s",
+		"cr.fail":          "Action non effectuée",
+		"cr.err.schedule":  "Planification non valide : %s.",
+		"cr.err.command":   "Commande non valide : %s.",
+		"cr.err.id":        "Tâche non valide.",
+	} {
+		fr[k] = v
+	}
+}
