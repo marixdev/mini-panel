@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "활동 로그",
+		"nav.activity":        "활동",
+		"tab.activity":        "활동",
+		"audit.title":         "활동 로그",
+		"audit.sub":           "패널에서 누가, 어떤 IP 주소로, 어떤 웹사이트에 무엇을 했는지 보여줍니다. 최신순입니다.",
+		"audit.tab.title":     "이 웹사이트의 활동",
+		"audit.tab.sub":       "패널을 통해 이 웹사이트에 수행된 작업을 IP 주소, 시간, 결과와 함께 보여줍니다.",
+		"audit.f.site":        "웹사이트",
+		"audit.f.kind":        "종류",
+		"audit.f.ip":          "IP 주소",
+		"audit.f.from":        "시작",
+		"audit.f.to":          "종료",
+		"audit.f.all":         "전체",
+		"audit.f.show":        "필터",
+		"audit.csv":           "CSV 내보내기",
+		"audit.count":         "필터와 일치하는 항목 %d개",
+		"audit.col.time":      "시간",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "웹사이트",
+		"audit.col.action":    "작업",
+		"audit.col.result":    "결과",
+		"audit.ok":            "성공",
+		"audit.fail":          "실패",
+		"audit.danger":        "중요",
+		"audit.system":        "시스템",
+		"audit.empty":         "필터와 일치하는 항목이 아직 없습니다.",
+		"audit.pages":         "페이지",
+		"audit.prev":          "최신",
+		"audit.next":          "이전",
+		"audit.pageof":        "%[2]d페이지 중 %[1]d페이지",
+		"audit.err.filter":    "필터 값 중 올바르지 않은 값이 있어 무시되었습니다.",
+		"audit.hint":          "항목은 90일간 보관됩니다. 비밀번호, 키, 인증서, 파일 내용, 터미널 입력 내용은 기록되지 않습니다. 로그는 root 프로세스만 기록하므로 패널에서는 아무도 수정하거나 삭제할 수 없습니다. CSV 내보내기에는 필터와 일치하는 최신 항목이 최대 1000개까지 포함됩니다.",
+		"audit.kind.auth":     "로그인 및 계정",
+		"audit.kind.site":     "웹사이트",
+		"audit.kind.files":    "파일 관리자",
+		"audit.kind.terminal": "터미널",
+		"audit.kind.database": "데이터베이스",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "예약 작업",
+		"audit.kind.backup":   "백업",
+		"audit.kind.mail":     "이메일",
+		"audit.kind.security": "보안",
+		"audit.kind.system":   "시스템",
+	} {
+		ko[k] = v
+	}
+}

@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "アクティビティログ",
+		"nav.activity":        "アクティビティ",
+		"tab.activity":        "アクティビティ",
+		"audit.title":         "アクティビティログ",
+		"audit.sub":           "パネルで、誰が、どのIPアドレスから、どのウェブサイトに対して、何を行ったかを表示します。新しい順です。",
+		"audit.tab.title":     "このウェブサイトのアクティビティ",
+		"audit.tab.sub":       "パネルを通じてこのウェブサイトに対して行われた操作を、IPアドレス、日時、結果とともに表示します。",
+		"audit.f.site":        "ウェブサイト",
+		"audit.f.kind":        "種類",
+		"audit.f.ip":          "IPアドレス",
+		"audit.f.from":        "開始",
+		"audit.f.to":          "終了",
+		"audit.f.all":         "すべて",
+		"audit.f.show":        "絞り込み",
+		"audit.csv":           "CSVをエクスポート",
+		"audit.count":         "フィルターに一致するエントリ: %d 件",
+		"audit.col.time":      "日時",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "ウェブサイト",
+		"audit.col.action":    "操作",
+		"audit.col.result":    "結果",
+		"audit.ok":            "成功",
+		"audit.fail":          "失敗",
+		"audit.danger":        "重要",
+		"audit.system":        "システム",
+		"audit.empty":         "フィルターに一致するエントリはまだありません。",
+		"audit.pages":         "ページ",
+		"audit.prev":          "新しい",
+		"audit.next":          "古い",
+		"audit.pageof":        "ページ %d / %d",
+		"audit.err.filter":    "フィルターの値が無効だったため、無視されました。",
+		"audit.hint":          "エントリは90日間保存されます。パスワード、キー、証明書、ファイルの内容、ターミナルで入力した内容は記録されません。ログを書き込めるのはrootプロセスのみで、パネルからログを変更または削除することはできません。CSVエクスポートには、フィルターに一致する最新の最大1000件のエントリが含まれます。",
+		"audit.kind.auth":     "サインインとアカウント",
+		"audit.kind.site":     "ウェブサイト",
+		"audit.kind.files":    "ファイルマネージャー",
+		"audit.kind.terminal": "ターミナル",
+		"audit.kind.database": "データベース",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "スケジュールジョブ",
+		"audit.kind.backup":   "バックアップ",
+		"audit.kind.mail":     "メール",
+		"audit.kind.security": "セキュリティ",
+		"audit.kind.system":   "システム",
+	} {
+		ja[k] = v
+	}
+}
