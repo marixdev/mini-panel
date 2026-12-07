@@ -1,0 +1,52 @@
+package web
+
+// English text of the Cron tab.
+func init() {
+	for k, v := range map[string]string{
+		"tab.cron":         "Cron",
+		"cr.col.when":      "スケジュール",
+		"cr.col.command":   "コマンド",
+		"cr.col.state":     "状態",
+		"cr.on":            "実行中",
+		"cr.off":           "一時停止中",
+		"cr.pause":         "一時停止",
+		"cr.resume":        "再開",
+		"cr.delete":        "削除",
+		"cr.empty":         "スケジュールされたジョブはまだありません",
+		"cr.empty.d":       "毎日のメール送信やキャッシュの消去など、定期的に実行するコマンドを追加してください。",
+		"cr.add.title":     "スケジュールジョブを追加",
+		"cr.add.sub":       "コマンドは、root権限なし、メール通知なしで、ウェブサイトアカウント %s として実行されます。",
+		"cr.when":          "実行",
+		"cr.custom":        "またはカスタムスケジュールを入力",
+		"cr.custom.hint":   "スペース区切りの5つのフィールド: 分 時 日 月 曜日。左側の選択より優先されます。",
+		"cr.command":       "コマンド",
+		"cr.command.hint":  "%s のホームディレクトリから /bin/sh で実行されます。出力は破棄されます。保存するには >> ~/cron.log 2>&1 を末尾に追加してください。",
+		"cr.add.btn":       "追加",
+		"cr.max":           "1つのウェブサイトにつき最大 %d 件のジョブです。",
+		"cr.p.minute":      "毎分",
+		"cr.p.5min":        "5分ごと",
+		"cr.p.15min":       "15分ごと",
+		"cr.p.hour":        "毎時(0分)",
+		"cr.p.day":         "毎日 03:00",
+		"cr.p.week":        "毎週日曜 03:00",
+		"cr.p.month":       "毎月1日 03:00",
+		"cr.d.hour":        "毎時",
+		"cr.d.midnight":    "毎日 00:00",
+		"cr.d.week":        "毎週",
+		"cr.d.month":       "毎月",
+		"cr.d.year":        "毎年",
+		"cr.d.everyminute": "毎分",
+		"cr.d.everyn":      "%d 分ごと",
+		"cr.d.hourly":      "毎時 %d 分",
+		"cr.d.daily":       "毎日 %02d:%02d",
+		"act.cron.add":     "ウェブサイト %s のスケジュールジョブを追加",
+		"act.cron.toggle":  "ウェブサイト %s のスケジュールジョブを切り替え",
+		"act.cron.del":     "ウェブサイト %s のスケジュールジョブを削除",
+		"cr.fail":          "操作を完了できませんでした",
+		"cr.err.schedule":  "スケジュールが無効です: %s。",
+		"cr.err.command":   "コマンドが無効です: %s。",
+		"cr.err.id":        "ジョブが無効です。",
+	} {
+		ja[k] = v
+	}
+}

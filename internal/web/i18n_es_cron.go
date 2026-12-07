@@ -1,0 +1,52 @@
+package web
+
+// English text of the Cron tab.
+func init() {
+	for k, v := range map[string]string{
+		"tab.cron": "Cron",
+		"cr.col.when": "Programación",
+		"cr.col.command": "Comando",
+		"cr.col.state": "Estado",
+		"cr.on": "En ejecución",
+		"cr.off": "En pausa",
+		"cr.pause": "Pausar",
+		"cr.resume": "Reanudar",
+		"cr.delete": "Eliminar",
+		"cr.empty": "Aún no hay tareas programadas",
+		"cr.empty.d": "Añada un comando para ejecutarlo de forma programada, como correos diarios o limpieza de caché.",
+		"cr.add.title": "Añadir tarea programada",
+		"cr.add.sub": "Los comandos se ejecutan como la cuenta del sitio web %s, sin privilegios de root ni notificaciones por correo.",
+		"cr.when": "Ejecutar",
+		"cr.custom": "O introduzca una programación personalizada",
+		"cr.custom.hint": "Cinco campos separados por espacios: minuto hora día mes día de la semana. Sustituye la selección de la izquierda.",
+		"cr.command": "Comando",
+		"cr.command.hint": "Se ejecuta con /bin/sh desde el directorio personal de %s. La salida se descarta; añada >> ~/cron.log 2>&1 para conservarla.",
+		"cr.add.btn": "Añadir",
+		"cr.max": "Máximo de %d tareas por sitio web.",
+		"cr.p.minute": "Cada minuto",
+		"cr.p.5min": "Cada 5 minutos",
+		"cr.p.15min": "Cada 15 minutos",
+		"cr.p.hour": "Cada hora (minuto 0)",
+		"cr.p.day": "Diariamente a las 03:00",
+		"cr.p.week": "Semanalmente, domingo a las 03:00",
+		"cr.p.month": "Mensualmente, día 1 a las 03:00",
+		"cr.d.hour": "Cada hora",
+		"cr.d.midnight": "Diariamente a las 00:00",
+		"cr.d.week": "Semanalmente",
+		"cr.d.month": "Mensualmente",
+		"cr.d.year": "Anualmente",
+		"cr.d.everyminute": "Cada minuto",
+		"cr.d.everyn": "Cada %d minutos",
+		"cr.d.hourly": "Cada hora en el minuto %d",
+		"cr.d.daily": "Diariamente a las %02d:%02d",
+		"act.cron.add": "Añadir tarea programada para el sitio web %s",
+		"act.cron.toggle": "Activar o pausar tarea programada del sitio web %s",
+		"act.cron.del": "Eliminar tarea programada del sitio web %s",
+		"cr.fail": "Acción no completada",
+		"cr.err.schedule": "Programación no válida: %s.",
+		"cr.err.command": "Comando no válido: %s.",
+		"cr.err.id": "Tarea no válida.",
+	} {
+		es[k] = v
+	}
+}
