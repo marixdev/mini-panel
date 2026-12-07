@@ -11,10 +11,12 @@ var (
 	vi = map[string]string{}
 	en = map[string]string{}
 	zh = map[string]string{}
+	ja = map[string]string{}
+	ko = map[string]string{}
 )
 
 // catalogs maps a language code to its catalog.
-var catalogs = map[string]map[string]string{"en": en, "vi": vi, "zh": zh}
+var catalogs = map[string]map[string]string{"en": en, "vi": vi, "zh": zh, "ja": ja, "ko": ko}
 
 // language is one language of the switcher: its code, the short label of narrow screens and its own name.
 type language struct{ Code, Short, Name string }
@@ -24,6 +26,8 @@ var languages = []language{
 	{"en", "EN", "English"},
 	{"vi", "VI", "Tiếng Việt"},
 	{"zh", "中文", "简体中文"},
+	{"ja", "日本語", "日本語"},
+	{"ko", "한국어", "한국어"},
 }
 
 func supportedLanguage(code string) bool {
