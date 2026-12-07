@@ -6,6 +6,7 @@ func init() {
 		"user.menu":           "账户",
 		"user.signedin":       "当前登录账户",
 		"user.settings":       "设置",
+		"user.support":        "支持 Mini Panel",
 		"page.settings":       "设置",
 		"set.title":           "账户设置",
 		"set.sub":             "管理员账户的密码和双重验证。",

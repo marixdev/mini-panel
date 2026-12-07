@@ -6,6 +6,7 @@ func init() {
 		"user.menu":           "Tài khoản",
 		"user.signedin":       "Đang đăng nhập với",
 		"user.settings":       "Cài đặt",
+		"user.support":        "Ủng hộ Mini Panel",
 		"page.settings":       "Cài đặt",
 		"set.title":           "Cài đặt tài khoản",
 		"set.sub":             "Mật khẩu và xác thực hai bước của tài khoản quản trị.",
