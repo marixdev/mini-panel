@@ -6,6 +6,7 @@ func init() {
 		"user.menu":           "Account",
 		"user.signedin":       "Signed in as",
 		"user.settings":       "Settings",
+		"user.support":        "Support Mini Panel",
 		"page.settings":       "Settings",
 		"set.title":           "Account settings",
 		"set.sub":             "Password and two-factor authentication for the administrator account.",
