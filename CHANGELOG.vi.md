@@ -16,6 +16,7 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 
 ### Thêm
 
+- Webmail có giao diện mới cho trang đăng nhập, hộp thư và màn soạn thư.
 - Đổi giữa tiếng Việt, tiếng Anh và tiếng Trung giản thể ngay trên trang đăng nhập hoặc trong hộp thư Webmail.
 - Trang đăng nhập Webmail hiển thị bản quyền Mini Panel ở chân trang.
 

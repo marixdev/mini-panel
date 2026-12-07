@@ -16,6 +16,7 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 ### Added
 
+- Webmail has a refreshed sign-in page, inbox and composer.
 - Choose Vietnamese, English or Simplified Chinese from the Webmail sign-in screen or mailbox.
 - The Webmail sign-in footer displays the Mini Panel copyright.
 
