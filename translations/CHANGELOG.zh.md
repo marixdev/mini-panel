@@ -2,7 +2,7 @@
 
 Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-本文译自 [CHANGELOG.md](CHANGELOG.md)（英文）。另有[越南语版](CHANGELOG.vi.md)。
+本文译自 [CHANGELOG.md](../CHANGELOG.md)（英文）。其他语言： [English](../CHANGELOG.md) · [Tiếng Việt](CHANGELOG.vi.md) · **简体中文** · [日本語](CHANGELOG.ja.md) · [한국어](CHANGELOG.ko.md) · [Deutsch](CHANGELOG.de.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md) · [Português (Brasil)](CHANGELOG.pt.md) · [Bahasa Indonesia](CHANGELOG.id.md) · [Русский](CHANGELOG.ru.md) · [Türkçe](CHANGELOG.tr.md) · [ไทย](CHANGELOG.th.md) · [Filipino](CHANGELOG.fil.md)
 
 ## [Unreleased]
 
@@ -16,6 +16,12 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 ### 更新
 
 - 集成 Webmail 1.0.6，新增六种界面语言。
+
+### 变更
+
+- 邮件页面为 MPN Mail Android 版设置了独立区块，位于 Webmail 之上，包含下载按钮、供手机扫描的二维码和设置步骤。
+- README 和本更新日志提供全部 14 种界面语言版本，译文位于 `translations/` 文件夹。
+- 更新页面按面板语言显示发布说明，没有译文时显示英文。
 
 ## [1.3.2] - 2026-12-07
 

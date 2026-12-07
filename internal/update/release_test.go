@@ -53,7 +53,7 @@ func TestTheChangelogIsCutIntoReleases(t *testing.T) {
 
 func TestEachLanguageHasItsFile(t *testing.T) {
 	v := Version{1, 3, 0}
-	for lang, want := range map[string]string{"en": "/v1.3.0/CHANGELOG.md", "vi": "/v1.3.0/CHANGELOG.vi.md", "zh": "/v1.3.0/CHANGELOG.zh.md", "fr": "/v1.3.0/CHANGELOG.md"} {
+	for lang, want := range map[string]string{"en": "/v1.3.0/CHANGELOG.md", "": "/v1.3.0/CHANGELOG.md", "vi": "/v1.3.0/translations/CHANGELOG.vi.md", "zh": "/v1.3.0/translations/CHANGELOG.zh.md", "fil": "/v1.3.0/translations/CHANGELOG.fil.md", "../x": "/v1.3.0/CHANGELOG.md"} {
 		if u := ChangelogURL(v, lang); !strings.HasSuffix(u, want) || !strings.HasPrefix(u, "https://raw.githubusercontent.com/"+Repo+"/") {
 			t.Errorf("%s: %s", lang, u)
 		}

@@ -1,6 +1,8 @@
 package web
 
 import (
+	"html/template"
+	"log"
 	"net"
 	"net/http"
 	"strconv"
@@ -71,6 +73,8 @@ type mailView struct {
 	Stopped   bool            `json:"-"` // turned on, but a server is not running
 	DomainOpt []string        `json:"-"`
 	WebURL    string          `json:"-"` // where the web mail is reached, on the name this page was opened with
+	AppURL    string          `json:"-"` // where the newest APK of MPN Mail for Android is downloaded
+	AppQR     template.HTML   `json:"-"` // the QR code of AppURL
 }
 
 func (s *Server) mailPages(mux routeMux) {
@@ -112,6 +116,14 @@ func (s *Server) mailPage(w http.ResponseWriter, r *http.Request, ss webauth.Ses
 		v.WebURL = "https://" + h + ":" + strconv.Itoa(v.Webmail.Port)
 		if v.Webmail.URL != "" {
 			v.WebURL = v.Webmail.URL
+		}
+	}
+	if v.On {
+		v.AppURL = mailApp.URL(r.Context())
+		if q, err := qrSVG(v.AppURL, T("mail.app.qr")); err == nil {
+			v.AppQR = q
+		} else {
+			log.Printf("qr code: %v", err)
 		}
 	}
 	s.show(w, 200, ss, view{Page: "email", Mail: v})

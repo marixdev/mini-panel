@@ -303,3 +303,22 @@ func TestKnownEmailFailuresAreExplained(t *testing.T) {
 		t.Errorf("missing explanation:\n%s", body)
 	}
 }
+
+// The Android app has its own section above Webmail, with the versioned APK as the download and as a QR code; mail off shows none.
+func TestTheEmailPageShowsTheAndroidApp(t *testing.T) {
+	h, _, c, _ := setupWith(t, mailAnswers(mailOnJSON), nil)
+	body := do(h, "GET", "/email", nil, cookie(c)).Body.String()
+	apk := `href="https://github.com/marixdev/mpn-mail-android/releases/download/v9.9.9/mpn-mail-android-9.9.9.apk"`
+	for _, want := range []string{`id="mail-app-title"`, "MPN Mail cho Android", apk, `class="qr"`, "mail.example.com"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if a, w := strings.Index(body, `id="mail-app-title"`), strings.Index(body, `action="/email/webmail"`); a < 0 || w < 0 || a > w {
+		t.Error("the app section must come before Webmail")
+	}
+	h, _, c, _ = setupWith(t, mailAnswers(mailOffJSON), nil)
+	if body := do(h, "GET", "/email", nil, cookie(c)).Body.String(); strings.Contains(body, `id="mail-app-title"`) {
+		t.Error("no app section while mail is off")
+	}
+}

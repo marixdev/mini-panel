@@ -27,8 +27,14 @@ type UpdateInfo struct {
 	Changelogs map[string][]update.Section `json:"changelogs,omitempty"`
 }
 
-// changelogLanguages are the languages a changelog is read in; English is the main one and comes first.
-var changelogLanguages = []string{"en", "vi", "zh"}
+// changelogLanguages are the languages a changelog is read in: every language of the panel, English, the main one, first.
+var changelogLanguages = func() []string {
+	codes := make([]string, len(languages))
+	for i, l := range languages {
+		codes[i] = l.Code
+	}
+	return codes
+}()
 
 // changelogIn is the changelog in lang, or the English one.
 func (i UpdateInfo) changelogIn(lang string) []update.Section {

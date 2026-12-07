@@ -1,0 +1,94 @@
+<p align="center"><img src="../logo.svg" alt="Mini Panel" width="72"></p>
+
+<h1 align="center">Mini Panel</h1>
+
+<p align="center">
+Küçük VPS'ler için Go ile yazılmış hafif bir barındırma kontrol paneli. Tek ikili dosya, 1 vCPU / 1 GB RAM üzerinde iyi çalışır.<br>
+<a href="https://mpanel.biz">mpanel.biz</a> · <a href="https://mpanel.biz/install/">Kurulum</a> · <a href="https://github.com/marixdev/mini-panel/releases">Sürümler</a> · <a href="https://demo.mpanel.biz">Demo</a> · <a href="https://t.me/minipanelbiz">Telegram</a>
+</p>
+
+<p align="center"><a href="../README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português (Brasil)</a> · <a href="README.id.md">Bahasa Indonesia</a> · <a href="README.ru.md">Русский</a> · <b>Türkçe</b> · <a href="README.th.md">ไทย</a> · <a href="README.fil.md">Filipino</a></p>
+
+---
+
+## Kurulum
+
+VPS'e root olarak giriş yapın ve şunu çalıştırın:
+
+```sh
+curl -fsSL https://mpanel.biz/install.sh | sh
+```
+
+Kurulum programı işletim sistemini denetler, GitHub'daki en son sürümden `mpn` dosyasını indirir ve SHA-256 değerini `SHA256SUMS` ile karşılaştırır. Ardından nginx 1.30.7'yi PageSpeed modülüyle kurar ve paneli kendinden imzalı bir sertifikayla 2610 numaralı portta çalıştırır. ModSecurity modülü yalnızca Security sekmesinde web uygulama güvenlik duvarını açtığınızda kurulur. Kurulum programı PHP, Node.js veya veritabanı **kurmaz**. Bunları daha sonra panelin Services sayfasında seçersiniz.
+
+Bittiğinde yazdırılan kurulum bağlantısını (`https://<IP>:2610/setup?t=…`) açarak yönetici hesabını oluşturun. Bağlantı tek kullanımlık bir anahtar içerir ve hesap oluşana kadar çalışır. `mpn web setup-link` komutu bağlantıyı yeniden yazdırır.
+
+Seçenekler: `MPN_VERSION=1.0.2` belirli bir sürümü kurar, `MPN_PANEL_PORT=2610` panel portunu değiştirir.
+
+**İşletim sistemleri:** Ubuntu 22.04, 24.04, 26.04, Debian 12, 13 ve AlmaLinux, Rocky Linux, CentOS Stream 9, 10; x86_64 veya arm64 (aarch64) mimarisinde. RHEL ailesinde SELinux açık kalır ve firewalld kapatılır (panel güvenlik duvarını nftables ile yönetir).
+
+## Özellikler
+
+- **Web siteleri:** PHP 5.6 ve 7.0'dan 8.5'e (site başına bir PHP-FPM havuzu), Node.js 18'den 24'e, Python, statik siteler ve ters proxy'ler. Her sitenin kendi sistem hesabı, alan adı, SSH/SFTP, dosya yöneticisi, web terminali, cron, günlükleri ve düzenlenebilir bir vHost'u vardır (yüklenmeden önce `nginx -t` ile denetlenir).
+- **Uygulama kurucu:** WordPress, Laravel, CodeIgniter 4, CakePHP, Yii 2 ve bir WordPress yöneticisi (güncellemeler, eklentiler, temalar).
+- **SSL:** Önce DNS denetimi ve otomatik yenilemeyle Let's Encrypt, özel sertifikalar, CSR üretimi. Panelin kendi sertifikası da vardır.
+- **Veritabanları:** MariaDB veya MySQL, veritabanı başına bir kullanıcı, geçici bir hesapla oturum açan phpMyAdmin.
+- **E-posta** (varsayılan olarak kapalı): Postfix, Dovecot, OpenDKIM. Alan adları, posta kutuları ve takma adlar her web sitesinin içinden yönetilir. Cloudflare'e doğrudan eklenebilen hazır MX/SPF/DKIM/DMARC kayıtları vardır. [mpn-mail](https://github.com/marixdev/mpn-mail) web postası kimse kullanmadığında kapanır.
+
+  **Website → Email** bölümünü açın. Yeni posta kutusu formu, değiştirebileceğiniz oluşturulmuş bir parolayla açılır. Aynı anda 50'ye kadar posta kutusu oluşturmak için UTF-8 CSV, Excel `.xlsx` çalışma kitabı veya UTF-8 TXT dosyası yükleyin (en fazla 256 KiB). CSV dosyası ve Excel'deki ilk çalışma sayfası sırasıyla `address,password,quota_mb` kullanır. TXT dosyasında her satırda bir adres bulunur. Web sitesinin posta alan adı için tam adresleri veya `support` gibi yerel adları kullanın. Parolayı otomatik oluşturmak için boş bırakın. Sayfadan ayrılmadan önce oluşturulan parolaları sonuç ekranından kopyalayın.
+- **Yedeklemeler:** her gece alınır, 7 tanesi saklanır, arayüzden geri yüklenir, rclone ile Google Drive, S3 (Cloudflare R2, AWS, Wasabi), Backblaze B2, SFTP, WebDAV veya FTP'ye sunucu dışına kopyalanır. Her MANIFEST dosyası makinenin kendi anahtarıyla imzalanır.
+- **Güvenlik:** SSH'yi veya panel portunu kilitleyemeyen bir nftables güvenlik duvarı, OWASP CRS'li ModSecurity, fail2ban, iki adımlı doğrulama (TOTP) ve Cloudflare arkasındaki ziyaretçilerin gerçek adresleri.
+- **İzleme:** 24 saat boyunca CPU, bellek, yük, ağ, disk ve servis durumu.
+- **Güncellemeler:** ana menüdeki **Update** bölümünden veya `mpn update -apply` ile. Bir sürüm yalnızca imzası programa gömülü anahtarla eşleşirse kurulur.
+- **Arayüz** 14 dilde (İngilizce, Vietnamca, Basitleştirilmiş Çince, Japonca, Korece, Almanca, Fransızca, İspanyolca, Brezilya Portekizcesi, Endonezyaca, Rusça, Türkçe, Tayca, Filipince), açık ve koyu tema seçenekleriyle.
+
+## Nasıl çalışır
+
+- `mpn web`, arayüzü root yetkisi olmayan bir kullanıcı olarak sunar. systemd'nin tuttuğu ve yalnızca nginx ile phpMyAdmin'in açabildiği `/run/mpn-web/web.sock` Unix soketini dinler ve TLS ile çalışan nginx'in arkasında yer alır.
+- Node.js ve Python uygulamaları, yalnızca nginx'in erişebildiği kendi Unix soketlerini (`/run/mpn-app/<site>/app.sock`, yolu `SOCKET` ve `PORT` içinde) dinler. RHEL ailesinde `127.0.0.1` üzerindeki bir portu dinlerler.
+- `mpn root`, root olarak çalışan bir yardımcıdır. Bir Unix soketini dinler ve yalnızca sabit bir işlem listesini kabul eder. Her değer, komut satırı argümanı olmadan önce yeniden denetlenir ve hiçbir kabuk devreye girmez.
+- Parolalar, özel anahtarlar ve sertifikalar standart girdi üzerinden iletilir; argümanlarda, günlüklerde veya veritabanında asla yer almaz.
+- Makinedeki her değişiklik bir adım planıdır. Varsayılan olarak yalnızca gösterilir, `-apply` ile çalıştırılır. `nginx -t` veya bir adım başarısız olursa eski dosyalar geri yüklenir.
+- nginx her işletim sisteminde 1.30.7 sürümüne sabitlenir (nginx.org'dan alınır, `apt-mark hold` veya `dnf versionlock` ile tutulur). Böylece `apt upgrade` veya `dnf upgrade` bu sürüm için derlenmiş modülleri bozmaz ([mpn-packages](https://github.com/marixdev/mpn-packages)). Her indirme, kaynak kodda yazılı bir SHA-256 ile karşılaştırılır. Node.js sürümlerinin ayrıca bir Node.js sürümleyicisinin geçerli imzasını taşıması gerekir.
+- Panelin verileri SQLite'ta tutulur: `/var/lib/mpn/mpn.db`, izin modu 0600.
+
+## Eşlik eden depolar
+
+Panel bu bileşenleri sürümlerinden indirir ve kaynak kodda sabitlenmiş SHA-256 değerini denetler:
+
+| Depo | Panelin kullanım amacı | Sabitlendiği yer |
+|---|---|---|
+| [marixdev/mpn-mail](https://github.com/marixdev/mpn-mail) | `/webmail/` adresinde web postası (özelleştirilmiş bir lilmail) | `internal/mail/webmail.go` |
+| [marixdev/mpn-packages](https://github.com/marixdev/mpn-packages) | nginx 1.30.7 için derlenmiş PageSpeed ve ModSecurity modülleri; PHP 5.6 ile 7.0-7.3 ve AlmaLinux, Rocky Linux, CentOS Stream için OWASP CRS | `internal/installer/nginx.go`, `internal/installer/el.go` |
+
+## Komut satırı
+
+```
+mpn version | update | tune | plan | site | db | backup | cron | firewall | security | panel | cloud | app | wp | mail | services | root | web
+```
+
+Bir alt komuttan sonra bayrakları görmek için `-h` ekleyin. Makineyi değiştiren komutlar, `-apply` verilmedikçe yalnızca ne yapacaklarını gösterir. Parolayı unuttuysanız: `mpn web passwd`. Kimlik doğrulayıcı uygulamasını kaybettiyseniz: `mpn web 2fa-off`.
+
+| Ne | Nerede |
+|---|---|
+| İkili dosya | `/usr/local/bin/mpn` ve `/usr/local/bin/mpn-cloud` (rclone içeren aynı program, sunucu dışı kopyalar için) |
+| Panel veritabanı | `/var/lib/mpn/mpn.db` |
+| Her sitenin sertifikaları | `/etc/mpn/certs/<site>/` |
+| Her sitenin nginx günlükleri | `/var/log/mpn/sites/<site>/` |
+| Yedeklemeler | `/var/backups/mpn/<site>/<time>/` |
+| Yedekleme imza anahtarı | `/etc/mpn/backup.key` |
+| Servisler | `mpn-root`, `mpn-web.socket`, `mpn-web`, `mpn-renew.timer`, `mpn-backup.timer` |
+
+## Kaynak koddan derleme
+
+Go 1.27 veya daha yenisi gerekir:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o mpn ./cmd/mpn
+```
+
+Testleri `go test ./...` ile çalıştırın. CI, her push'ta gofmt, vet, testleri ve govulncheck'i çalıştırır ([ci.yml](../.github/workflows/ci.yml)). Sürümler, bir `v*` etiketi gönderildiğinde GitHub Actions tarafından derlenir ve imzalanır ([release.yml](../.github/workflows/release.yml)). Sürüm notları, o sürümün [CHANGELOG.md](../CHANGELOG.md) içindeki bölümünden alınır. `internal/web` içindeki şablonları düzenledikten sonra CSS'i Tailwind v4 ile yeniden derleyin: `tailwindcss -i assets/input.css -o assets/app.css --minify`. CodeMirror düzenleyicisi `tools/editor` içinde derlenir.
+
+## Lisans
+
+Mini Panel, [GNU General Public License v3.0](../LICENSE) altında yayımlanmıştır. Üçüncü taraf kütüphaneler ve lisansları [NOTICE](../NOTICE) dosyasında listelenmiştir.

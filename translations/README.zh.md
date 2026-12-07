@@ -1,4 +1,4 @@
-<p align="center"><img src="logo.svg" alt="Mini Panel" width="72"></p>
+<p align="center"><img src="../logo.svg" alt="Mini Panel" width="72"></p>
 
 <h1 align="center">Mini Panel</h1>
 
@@ -7,7 +7,7 @@
 <a href="https://mpanel.biz">mpanel.biz</a> · <a href="https://mpanel.biz/install/">安装</a> · <a href="https://github.com/marixdev/mini-panel/releases">发布版本</a> · <a href="https://demo.mpanel.biz">演示</a> · <a href="https://t.me/minipanelbiz">Telegram</a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <b>简体中文</b></p>
+<p align="center"><a href="../README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português (Brasil)</a> · <a href="README.id.md">Bahasa Indonesia</a> · <a href="README.ru.md">Русский</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.th.md">ไทย</a> · <a href="README.fil.md">Filipino</a></p>
 
 ---
 
@@ -40,7 +40,7 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 - **安全：** 不会误锁 SSH 和面板端口的 nftables 防火墙、带 OWASP CRS 的 ModSecurity、fail2ban、双因素认证（TOTP）、经 Cloudflare 代理时获取访客真实地址。
 - **监控：** 24 小时内的 CPU、内存、负载、网络、磁盘和服务状态。
 - **更新：** 在主菜单的 **更新** 或用 `mpn update -apply`；只有签名与程序内置密钥相符的发布版本才会安装。
-- **界面** 支持英语、越南语和简体中文，浅色和深色主题。
+- **界面** 支持 14 种语言（英语、越南语、简体中文、日语、韩语、德语、法语、西班牙语、巴西葡萄牙语、印尼语、俄语、土耳其语、泰语、菲律宾语），浅色和深色主题。
 
 ## 工作原理
 
@@ -87,8 +87,8 @@ mpn version | update | tune | plan | site | db | backup | cron | firewall | secu
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o mpn ./cmd/mpn
 ```
 
-用 `go test ./...` 运行测试；每次推送时 CI 会运行 gofmt、vet、测试和 govulncheck（[ci.yml](.github/workflows/ci.yml)）。推送 `v*` 标签时由 GitHub Actions 构建并签名发布版本（[release.yml](.github/workflows/release.yml)），发布说明取自 [CHANGELOG.md](CHANGELOG.md)（英文）中对应版本的章节。修改 `internal/web` 中的模板后，用 Tailwind v4 重新生成 CSS：`tailwindcss -i assets/input.css -o assets/app.css --minify`。CodeMirror 编辑器在 `tools/editor` 中构建。
+用 `go test ./...` 运行测试；每次推送时 CI 会运行 gofmt、vet、测试和 govulncheck（[ci.yml](../.github/workflows/ci.yml)）。推送 `v*` 标签时由 GitHub Actions 构建并签名发布版本（[release.yml](../.github/workflows/release.yml)），发布说明取自 [CHANGELOG.md](../CHANGELOG.md)（英文）中对应版本的章节。修改 `internal/web` 中的模板后，用 Tailwind v4 重新生成 CSS：`tailwindcss -i assets/input.css -o assets/app.css --minify`。CodeMirror 编辑器在 `tools/editor` 中构建。
 
 ## 许可证
 
-Mini Panel 以 [GNU General Public License v3.0](LICENSE) 发布。第三方库及其许可证列于 [NOTICE](NOTICE)。
+Mini Panel 以 [GNU General Public License v3.0](../LICENSE) 发布。第三方库及其许可证列于 [NOTICE](../NOTICE)。

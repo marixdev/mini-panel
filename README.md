@@ -7,7 +7,7 @@ A lightweight hosting control panel for small VPS, written in Go. One binary, ru
 <a href="https://mpanel.biz">mpanel.biz</a> · <a href="https://mpanel.biz/install/">Install</a> · <a href="https://github.com/marixdev/mini-panel/releases">Releases</a> · <a href="https://demo.mpanel.biz">Demo</a> · <a href="https://t.me/minipanelbiz">Telegram</a>
 </p>
 
-<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a></p>
+<p align="center"><b>English</b> · <a href="translations/README.vi.md">Tiếng Việt</a> · <a href="translations/README.zh.md">简体中文</a> · <a href="translations/README.ja.md">日本語</a> · <a href="translations/README.ko.md">한국어</a> · <a href="translations/README.de.md">Deutsch</a> · <a href="translations/README.fr.md">Français</a> · <a href="translations/README.es.md">Español</a> · <a href="translations/README.pt.md">Português (Brasil)</a> · <a href="translations/README.id.md">Bahasa Indonesia</a> · <a href="translations/README.ru.md">Русский</a> · <a href="translations/README.tr.md">Türkçe</a> · <a href="translations/README.th.md">ไทย</a> · <a href="translations/README.fil.md">Filipino</a></p>
 
 ---
 
@@ -40,7 +40,7 @@ Options: `MPN_VERSION=1.0.2` installs a fixed version, `MPN_PANEL_PORT=2610` cha
 - **Security:** an nftables firewall that cannot lock out SSH or the panel port, ModSecurity with OWASP CRS, fail2ban, two-factor sign-in (TOTP), visitors' real addresses behind Cloudflare.
 - **Monitoring:** CPU, memory, load, network, disk and service status over 24 hours.
 - **Updates:** from **Update** in the main menu or `mpn update -apply`; a release is installed only when its signature matches the key built into the program.
-- **Interface** in English, Vietnamese and Simplified Chinese, light and dark.
+- **Interface** in 14 languages (English, Vietnamese, Simplified Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese, Indonesian, Russian, Turkish, Thai, Filipino), light and dark.
 
 ## How it works
 

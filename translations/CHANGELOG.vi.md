@@ -2,7 +2,7 @@
 
 Mọi thay đổi đáng kể của Mini Panel được ghi ở đây. Số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/).
 
-Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [tiếng Trung](CHANGELOG.zh.md).
+Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [English](../CHANGELOG.md) · **Tiếng Việt** · [简体中文](CHANGELOG.zh.md) · [日本語](CHANGELOG.ja.md) · [한국어](CHANGELOG.ko.md) · [Deutsch](CHANGELOG.de.md) · [Français](CHANGELOG.fr.md) · [Español](CHANGELOG.es.md) · [Português (Brasil)](CHANGELOG.pt.md) · [Bahasa Indonesia](CHANGELOG.id.md) · [Русский](CHANGELOG.ru.md) · [Türkçe](CHANGELOG.tr.md) · [ไทย](CHANGELOG.th.md) · [Filipino](CHANGELOG.fil.md)
 
 ## [Unreleased]
 
@@ -16,6 +16,12 @@ Bản chính bằng tiếng Anh: [CHANGELOG.md](CHANGELOG.md). Có thêm bản [
 ### Cập nhật
 
 - Tích hợp Webmail 1.0.6 với sáu ngôn ngữ giao diện mới.
+
+### Thay đổi
+
+- Trang Email có mục riêng cho MPN Mail trên Android, đặt trên mục Webmail, gồm nút tải, mã QR để quét bằng điện thoại và các bước cài đặt.
+- README và changelog này có đủ 14 ngôn ngữ giao diện. Các bản dịch nằm trong thư mục `translations/`.
+- Trang Cập nhật hiện ghi chú phát hành theo ngôn ngữ của panel, không có thì dùng tiếng Anh.
 
 ## [1.3.2] - 2026-12-07
 

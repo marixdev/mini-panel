@@ -1,4 +1,4 @@
-<p align="center"><img src="logo.svg" alt="Mini Panel" width="72"></p>
+<p align="center"><img src="../logo.svg" alt="Mini Panel" width="72"></p>
 
 <h1 align="center">Mini Panel</h1>
 
@@ -7,7 +7,7 @@ Bảng điều khiển hosting nhẹ cho VPS nhỏ, viết bằng Go. Một tệ
 <a href="https://mpanel.biz">mpanel.biz</a> · <a href="https://mpanel.biz/install/">Cài đặt</a> · <a href="https://github.com/marixdev/mini-panel/releases">Bản phát hành</a> · <a href="https://demo.mpanel.biz">Demo</a> · <a href="https://t.me/minipanelbiz">Telegram</a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.zh.md">简体中文</a></p>
+<p align="center"><a href="../README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português (Brasil)</a> · <a href="README.id.md">Bahasa Indonesia</a> · <a href="README.ru.md">Русский</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.th.md">ไทย</a> · <a href="README.fil.md">Filipino</a></p>
 
 ---
 
@@ -40,7 +40,7 @@ Tùy chọn: `MPN_VERSION=1.0.2` để cài một bản cố định, `MPN_PANEL
 - **Bảo mật:** tường lửa nftables không khóa nhầm SSH và cổng panel, ModSecurity với OWASP CRS, fail2ban, xác thực hai bước (TOTP), địa chỉ thật của khách khi site đi qua Cloudflare.
 - **Giám sát:** CPU, bộ nhớ, tải, mạng, ổ đĩa và trạng thái dịch vụ trong 24 giờ.
 - **Cập nhật:** từ mục **Cập nhật** trên menu chính hoặc `mpn update -apply`; bản phát hành chỉ được cài khi chữ ký khớp với khoá dựng sẵn trong chương trình.
-- **Giao diện** tiếng Anh, tiếng Việt và tiếng Trung giản thể, sáng và tối.
+- **Giao diện** 14 ngôn ngữ (tiếng Anh, tiếng Việt, tiếng Trung giản thể, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha (Brazil), tiếng Indonesia, tiếng Nga, tiếng Thổ Nhĩ Kỳ, tiếng Thái, tiếng Filipino), sáng và tối.
 
 ## Cách hoạt động
 
@@ -87,8 +87,8 @@ Cần Go 1.27 trở lên:
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o mpn ./cmd/mpn
 ```
 
-Chạy test bằng `go test ./...`; CI chạy gofmt, vet, test và govulncheck ở mỗi lần đẩy ([ci.yml](.github/workflows/ci.yml)). Bản phát hành được build và ký bằng GitHub Actions khi đẩy tag `v*` ([release.yml](.github/workflows/release.yml)); ghi chú phát hành lấy từ mục của phiên bản đó trong [CHANGELOG.md](CHANGELOG.md) (tiếng Anh). Sau khi sửa template trong `internal/web`, dựng lại CSS bằng Tailwind v4: `tailwindcss -i assets/input.css -o assets/app.css --minify`. Trình soạn mã CodeMirror được dựng trong `tools/editor`.
+Chạy test bằng `go test ./...`; CI chạy gofmt, vet, test và govulncheck ở mỗi lần đẩy ([ci.yml](../.github/workflows/ci.yml)). Bản phát hành được build và ký bằng GitHub Actions khi đẩy tag `v*` ([release.yml](../.github/workflows/release.yml)); ghi chú phát hành lấy từ mục của phiên bản đó trong [CHANGELOG.md](../CHANGELOG.md) (tiếng Anh). Sau khi sửa template trong `internal/web`, dựng lại CSS bằng Tailwind v4: `tailwindcss -i assets/input.css -o assets/app.css --minify`. Trình soạn mã CodeMirror được dựng trong `tools/editor`.
 
 ## Giấy phép
 
-Mini Panel phát hành theo [GNU General Public License v3.0](LICENSE). Thư viện bên thứ ba và giấy phép của chúng được liệt kê trong [NOTICE](NOTICE).
+Mini Panel phát hành theo [GNU General Public License v3.0](../LICENSE). Thư viện bên thứ ba và giấy phép của chúng được liệt kê trong [NOTICE](../NOTICE).

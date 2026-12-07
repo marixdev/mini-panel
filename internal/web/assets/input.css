@@ -173,8 +173,9 @@
    the person asks for less motion. */
 @layer components {
   /* The header. Two rows: the bar with the brand and the person's controls, and the row of the main menu. */
+  /* The header sits above the sticky footer (z-30), so its menus are never covered by it. */
   .app-header {
-    @apply border-border bg-background/90 supports-[backdrop-filter]:bg-background/75 z-30 border-b backdrop-blur-lg sm:sticky sm:top-0;
+    @apply border-border bg-background/90 supports-[backdrop-filter]:bg-background/75 relative z-40 border-b backdrop-blur-lg sm:sticky sm:top-0;
   }
   .app-bar {
     @apply mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8;
@@ -573,8 +574,12 @@
     @apply text-primary focus-visible:ring-ring absolute inset-y-0 right-0 rounded-md px-3 text-xs font-semibold hover:underline focus-visible:ring-2 focus:outline-none;
   }
   /* The language menu is narrower than the one under the person's name. */
+  /* Fourteen languages are taller than a short window: the list stops above the bottom edge and scrolls. */
   .lang-panel {
     width: 11rem;
+    max-height: calc(100dvh - 5.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   /* File manager */

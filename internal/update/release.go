@@ -34,13 +34,27 @@ func LatestTag(ctx context.Context, c *http.Client) (Version, error) {
 	return ParseVersion(loc[i+5:])
 }
 
-// ChangelogURL is the changelog of a release in one language: "en", "vi" or "zh". English is the main one.
+// ChangelogURL is the changelog of a release in one language. English is the main one, at the top of the repository; the
+// translations are translations/CHANGELOG.<lang>.md. An empty or odd language code gets the English one.
 func ChangelogURL(v Version, lang string) string {
 	name := "CHANGELOG.md"
-	if lang == "vi" || lang == "zh" {
-		name = "CHANGELOG." + lang + ".md"
+	if lang != "" && lang != "en" && isLangCode(lang) {
+		name = "translations/CHANGELOG." + lang + ".md"
 	}
 	return "https://raw.githubusercontent.com/" + Repo + "/v" + v.String() + "/" + name
+}
+
+// isLangCode is true for a short code of lower-case letters, so a code never changes the path it is put in.
+func isLangCode(s string) bool {
+	if len(s) > 3 {
+		return false
+	}
+	for _, c := range s {
+		if c < 'a' || c > 'z' {
+			return false
+		}
+	}
+	return true
 }
 
 // Fetch reads a URL of at most max bytes.

@@ -2,7 +2,7 @@
 
 All notable changes to Mini Panel are recorded here. Version numbers follow [Semantic Versioning](https://semver.org/).
 
-Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
+Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [简体中文](translations/CHANGELOG.zh.md) · [日本語](translations/CHANGELOG.ja.md) · [한국어](translations/CHANGELOG.ko.md) · [Deutsch](translations/CHANGELOG.de.md) · [Français](translations/CHANGELOG.fr.md) · [Español](translations/CHANGELOG.es.md) · [Português (Brasil)](translations/CHANGELOG.pt.md) · [Bahasa Indonesia](translations/CHANGELOG.id.md) · [Русский](translations/CHANGELOG.ru.md) · [Türkçe](translations/CHANGELOG.tr.md) · [ไทย](translations/CHANGELOG.th.md) · [Filipino](translations/CHANGELOG.fil.md)
 
 ## [Unreleased]
 
@@ -16,6 +16,12 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 ### Updated
 
 - Bundle Webmail 1.0.6 with six additional interface languages.
+
+### Changed
+
+- The Email page gives MPN Mail for Android its own section, above Webmail, with a download button, a QR code for phones and the setup steps.
+- The README and this changelog are available in all 14 interface languages. Translations are in the `translations/` folder.
+- The Update page shows release notes in the panel's language, falling back to English.
 
 ## [1.3.2] - 2026-12-07
 
@@ -280,7 +286,7 @@ Translations: [Tiếng Việt](CHANGELOG.vi.md) · [中文](CHANGELOG.zh.md).
 
 - Web mail moves to [mpn-mail 1.0.1](https://github.com/marixdev/mpn-mail/releases/tag/v1.0.1), which has Chinese and follows the panel's language.
 - The descriptions of the PHP settings in the Overview tab now follow the selected language; before, they were always in Vietnamese.
-- The README is now also in English and Chinese ([README.zh.md](README.zh.md)), with a table of the companion repositories (mpn-mail, mpn-nginx-modules).
+- The README is now also in English and Chinese ([README.zh.md](translations/README.zh.md)), with a table of the companion repositories (mpn-mail, mpn-nginx-modules).
 
 ## [1.0.0] - 2026-11-12
 
