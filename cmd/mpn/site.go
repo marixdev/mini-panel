@@ -173,6 +173,7 @@ func siteAdd(args []string) {
 		}
 	}
 	fail(st.AddSite(s))
+	fail(syncFront(st))
 	saved, err := st.GetSite(s.Name)
 	fail(err)
 	fmt.Printf("# site %q saved in %s (nothing was written to the system)\n\n", saved.Name, *db)
@@ -250,6 +251,7 @@ func siteDelete(args []string) {
 	st := openStore(*db)
 	defer st.Close()
 	fail(st.DeleteSite(*name))
+	fail(syncFront(st))
 	fmt.Printf("site %q removed from the database (no files, users or services were touched)\n", *name)
 }
 

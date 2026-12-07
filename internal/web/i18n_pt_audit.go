@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "Registro de atividades",
+		"nav.activity":        "Atividades",
+		"tab.activity":        "Atividades",
+		"audit.title":         "Registro de atividades",
+		"audit.sub":           "Quem fez o quê no painel, de qual endereço IP e em qual site. Mais recentes primeiro.",
+		"audit.tab.title":     "Atividades neste site",
+		"audit.tab.sub":       "O que foi feito neste site pelo painel: de qual endereço IP, quando e com qual resultado.",
+		"audit.f.site":        "Site",
+		"audit.f.kind":        "Tipo",
+		"audit.f.ip":          "Endereço IP",
+		"audit.f.from":        "De",
+		"audit.f.to":          "Até",
+		"audit.f.all":         "Todos",
+		"audit.f.show":        "Filtrar",
+		"audit.csv":           "Exportar CSV",
+		"audit.count":         "%d entradas correspondem ao filtro",
+		"audit.col.time":      "Hora",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "Site",
+		"audit.col.action":    "Ação",
+		"audit.col.result":    "Resultado",
+		"audit.ok":            "Concluído",
+		"audit.fail":          "Falhou",
+		"audit.danger":        "Importante",
+		"audit.system":        "sistema",
+		"audit.empty":         "Nenhuma entrada corresponde ao filtro ainda.",
+		"audit.pages":         "Páginas",
+		"audit.prev":          "Mais recentes",
+		"audit.next":          "Mais antigas",
+		"audit.pageof":        "Página %d de %d",
+		"audit.err.filter":    "Um valor do filtro não era válido e foi ignorado.",
+		"audit.hint":          "As entradas são mantidas por 90 dias. Senhas, chaves, certificados, conteúdo de arquivos e o que é digitado no terminal nunca são gravados. Somente o processo root grava o registro, então ninguém pode alterá-lo ou excluí-lo pelo painel. A exportação CSV contém até as 1000 entradas mais recentes que correspondem ao filtro.",
+		"audit.kind.auth":     "Login e conta",
+		"audit.kind.site":     "Sites",
+		"audit.kind.files":    "Gerenciador de arquivos",
+		"audit.kind.terminal": "Terminal",
+		"audit.kind.database": "Bancos de dados",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "Tarefas agendadas",
+		"audit.kind.backup":   "Backups",
+		"audit.kind.mail":     "E-mail",
+		"audit.kind.security": "Segurança",
+		"audit.kind.system":   "Sistema",
+	} {
+		pt[k] = v
+	}
+}

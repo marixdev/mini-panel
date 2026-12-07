@@ -34,9 +34,9 @@ const (
 // the checksum fixed here; a file that does not match is never installed. There is one file per CPU, and this program picks the one for
 // its own CPU, which is the machine's.
 const (
-	WebmailVersion       = "1.0.4"
-	webmailSHA256AMD64   = "c355e68a12269a443c83cf053b744ff6a33bad21985cca74d961a7287fa0cfd9"
-	webmailSHA256ARM64   = "5213e71f61081f5c758d260fbea10a7f6f32eab7c905c7c86b5d4104cbb8fa39"
+	WebmailVersion       = "1.0.5"
+	webmailSHA256AMD64   = "6eb25f9a5e73b4ce86e2b1b5cd8ba2d9128b22f4dae2be8fef24c54fb40c0e57"
+	webmailSHA256ARM64   = "fe03adb7c22a5e6edd52309352953c037cdda2b9096645f2daf140595bbb3fa1"
 	webmailReleaseFolder = "https://github.com/marixdev/mpn-mail/releases/download/v" + WebmailVersion + "/"
 )
 

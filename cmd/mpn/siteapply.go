@@ -50,6 +50,7 @@ func siteRemove(args []string) {
 		fail(st.DeleteDatabase(d.Name))
 	}
 	fail(st.DeleteSite(*name))
+	fail(syncFront(st))
 	fmt.Printf("site %q removed\n", *name)
 }
 

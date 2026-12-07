@@ -1,0 +1,52 @@
+package web
+
+// English text of the Cron tab.
+func init() {
+	for k, v := range map[string]string{
+		"tab.cron":         "Cron",
+		"cr.col.when":      "일정",
+		"cr.col.command":   "명령",
+		"cr.col.state":     "상태",
+		"cr.on":            "실행 중",
+		"cr.off":           "일시 중지됨",
+		"cr.pause":         "일시 중지",
+		"cr.resume":        "재개",
+		"cr.delete":        "삭제",
+		"cr.empty":         "예약된 작업이 없습니다",
+		"cr.empty.d":       "매일 이메일 발송이나 캐시 정리처럼 일정에 따라 실행할 명령을 추가하세요.",
+		"cr.add.title":     "예약 작업 추가",
+		"cr.add.sub":       "명령은 root 권한 없이, 이메일 알림 없이 웹사이트 계정 %s(으)로 실행됩니다.",
+		"cr.when":          "실행",
+		"cr.custom":        "또는 사용자 지정 일정 입력",
+		"cr.custom.hint":   "공백으로 구분된 다섯 개의 필드: 분 시 일 월 요일. 왼쪽에서 선택한 항목보다 우선합니다.",
+		"cr.command":       "명령",
+		"cr.command.hint":  "%s의 홈 디렉터리에서 /bin/sh로 실행됩니다. 출력은 버려지며, 보관하려면 >> ~/cron.log 2>&1 을 끝에 추가하세요.",
+		"cr.add.btn":       "추가",
+		"cr.max":           "웹사이트당 최대 %d개의 작업을 사용할 수 있습니다.",
+		"cr.p.minute":      "매분",
+		"cr.p.5min":        "5분마다",
+		"cr.p.15min":       "15분마다",
+		"cr.p.hour":        "매시간(0분)",
+		"cr.p.day":         "매일 03:00",
+		"cr.p.week":        "매주 일요일 03:00",
+		"cr.p.month":       "매월 1일 03:00",
+		"cr.d.hour":        "매시간",
+		"cr.d.midnight":    "매일 00:00",
+		"cr.d.week":        "매주",
+		"cr.d.month":       "매월",
+		"cr.d.year":        "매년",
+		"cr.d.everyminute": "매분",
+		"cr.d.everyn":      "%d분마다",
+		"cr.d.hourly":      "매시간 %d분",
+		"cr.d.daily":       "매일 %02d:%02d",
+		"act.cron.add":     "웹사이트 %s의 예약 작업 추가",
+		"act.cron.toggle":  "웹사이트 %s의 예약 작업 전환",
+		"act.cron.del":     "웹사이트 %s의 예약 작업 삭제",
+		"cr.fail":          "작업이 완료되지 않았습니다",
+		"cr.err.schedule":  "일정이 올바르지 않습니다: %s.",
+		"cr.err.command":   "명령이 올바르지 않습니다: %s.",
+		"cr.err.id":        "작업이 올바르지 않습니다.",
+	} {
+		ko[k] = v
+	}
+}

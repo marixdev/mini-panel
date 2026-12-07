@@ -4,11 +4,17 @@ package front
 
 import (
 	"mpn/internal/installer"
+	"mpn/internal/mail"
 	"mpn/internal/panelssl"
+	"mpn/internal/vhost"
 )
 
 // Input is what decides the blocks.
+const mailDiscoveryVhost = "/etc/nginx/conf.d/07-mpn-mail-discovery.conf"
+
 type Input struct {
+	// MailDiscoveryHost has its own trusted mail certificate and no site vhost.
+	MailDiscoveryHost string
 	// Domain is the name of the panel, or "" when it has none or its certificate does not cover it: only a certificate that covers the
 	// name can be served on port 443 without a browser warning.
 	Domain string
@@ -24,11 +30,23 @@ type Input struct {
 
 // Managed is every file Files can return, except the block of port 80, which belongs to the certificate. A caller removes the ones
 // that Files does not return.
-var Managed = []string{installer.PanelDomainFile}
+var Managed = []string{installer.PanelDomainFile, mailDiscoveryVhost}
 
 // Files returns the content of each file that should exist, by path.
 func Files(in Input) (map[string]string, error) {
 	out := map[string]string{}
+	if in.MailDiscoveryHost != "" && in.MailDiscoveryHost != in.Domain {
+		if err := mail.ValidDomain(in.MailDiscoveryHost); err != nil {
+			return nil, err
+		}
+		out[mailDiscoveryVhost] = "# Mini Panel Android mail discovery.\n" +
+			"server {\n    listen 443 ssl http2;\n    listen [::]:443 ssl http2;\n" +
+			"    server_name " + in.MailDiscoveryHost + ";\n" +
+			"    ssl_certificate " + mail.CertFile + ";\n" +
+			"    ssl_certificate_key " + mail.KeyFile + ";\n" +
+			vhost.MailDiscoveryLocation() +
+			"    location / { return 404; }\n}\n"
+	}
 	if in.Domain == "" {
 		return out, nil
 	}

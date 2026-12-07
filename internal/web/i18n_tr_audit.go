@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "Etkinlik günlüğü",
+		"nav.activity":        "Etkinlik",
+		"tab.activity":        "Etkinlik",
+		"audit.title":         "Etkinlik günlüğü",
+		"audit.sub":           "Panelde kim, hangi IP adresinden, hangi web sitesinde ne yaptı. En yeni en üstte.",
+		"audit.tab.title":     "Bu web sitesindeki etkinlik",
+		"audit.tab.sub":       "Bu web sitesinde panel üzerinden yapılanlar: hangi IP adresinden, ne zaman ve hangi sonuçla.",
+		"audit.f.site":        "Web sitesi",
+		"audit.f.kind":        "Tür",
+		"audit.f.ip":          "IP adresi",
+		"audit.f.from":        "Başlangıç",
+		"audit.f.to":          "Bitiş",
+		"audit.f.all":         "Tümü",
+		"audit.f.show":        "Filtrele",
+		"audit.csv":           "CSV olarak dışa aktar",
+		"audit.count":         "%d kayıt filtreyle eşleşiyor",
+		"audit.col.time":      "Zaman",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "Web sitesi",
+		"audit.col.action":    "İşlem",
+		"audit.col.result":    "Sonuç",
+		"audit.ok":            "Başarılı",
+		"audit.fail":          "Başarısız",
+		"audit.danger":        "Önemli",
+		"audit.system":        "sistem",
+		"audit.empty":         "Filtreyle eşleşen kayıt henüz yok.",
+		"audit.pages":         "Sayfalar",
+		"audit.prev":          "Daha yeni",
+		"audit.next":          "Daha eski",
+		"audit.pageof":        "Sayfa %d / %d",
+		"audit.err.filter":    "Filtre değerlerinden biri geçerli değildi ve yok sayıldı.",
+		"audit.hint":          "Kayıtlar 90 gün saklanır. Parolalar, anahtarlar, sertifikalar, dosya içerikleri ve terminalde yazılanlar asla kaydedilmez. Günlüğü yalnızca root işlemi yazar; bu nedenle kimse panel üzerinden değiştiremez veya silemez. CSV dışa aktarımı, filtreyle eşleşen en yeni 1000 kayda kadar içerir.",
+		"audit.kind.auth":     "Oturum açma ve hesap",
+		"audit.kind.site":     "Web siteleri",
+		"audit.kind.files":    "Dosya yöneticisi",
+		"audit.kind.terminal": "Terminal",
+		"audit.kind.database": "Veritabanları",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "Zamanlanmış işler",
+		"audit.kind.backup":   "Yedeklemeler",
+		"audit.kind.mail":     "E-posta",
+		"audit.kind.security": "Güvenlik",
+		"audit.kind.system":   "Sistem",
+	} {
+		tr[k] = v
+	}
+}

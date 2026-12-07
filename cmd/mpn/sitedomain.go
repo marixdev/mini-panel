@@ -89,6 +89,7 @@ func siteDomain(args []string) {
 	fail(err)
 	fail(runPlanQuiet(plan))
 	fail(st.SetDomain(cur))
+	fail(syncFront(st))
 	if dropSSL {
 		fail(resetSSL(st, cur))
 		fmt.Printf("the certificate of site %q was removed; choose an SSL source again\n", cur.Name)

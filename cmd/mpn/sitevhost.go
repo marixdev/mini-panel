@@ -76,6 +76,7 @@ func siteVhost(args []string) {
 	fail(err)
 	fail(runPlanQuiet(plan))
 	fail(st.SetVhost(s.Name, s.CustomVhost))
+	fail(syncFront(st))
 	if *reset {
 		fmt.Printf("site %q uses the nginx configuration made by mpn again\n", s.Name)
 	} else {

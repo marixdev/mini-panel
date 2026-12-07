@@ -36,6 +36,8 @@ type data struct {
 	CertDir     string
 	BodyMax     string // client_max_body_size of a PHP site: what PHP accepts, so the two agree
 	Timeout     int    // how long nginx waits for PHP, in seconds
+	Discovery   string
+	Autoconfig  string // HTTPS-only Thunderbird account discovery.
 	Webmail     string // the locations of the web mail, when the site has it and serves over SSL
 	AllNames    string // every name of the site, for the 443 server of a site without a certificate
 	DefaultCert string
@@ -154,7 +156,8 @@ server {
 
 server {
 {{- template "ssl" .}}
-    server_name {{.Names}};
+    server_name {{.Names}}
+{{.Autoconfig}};
 {{- if eq .Site.Kind "static"}}
     include /etc/mpn/deploy-nginx/{{.Site.Name}}/*.conf;
 {{- end}}
@@ -188,7 +191,8 @@ server {
 
 server {
 {{- template "ssl" .}}
-    server_name {{.Aliases}};
+    server_name {{.Aliases}}
+{{.Autoconfig}};
     location /.well-known/acme-challenge/ { root /var/lib/mpn/acme; }
     location / { return 301 https://{{.Primary}}$request_uri; }
 }
@@ -332,6 +336,7 @@ func Render(s site.Site, o Options) (string, error) {
 		AllNames: strings.Join(s.Hostnames, " "), DefaultCert: DefaultCertDir}
 	if o.TLS {
 		d.Scheme = "https"
+		d.Autoconfig = mailAutoconfigLocation
 	}
 	if aliases := s.Aliases(); len(aliases) > 0 {
 		// With a www choice the first name serves the site and the others only send visitors to it.
@@ -342,6 +347,7 @@ func Render(s site.Site, o Options) (string, error) {
 	}
 	if s.Webmail && o.TLS {
 		d.Webmail = strings.TrimRight(WebmailLocations(), "\n")
+		d.Discovery = MailDiscoveryLocation()
 	}
 	if err := tpl.Execute(&b, d); err != nil {
 		return "", err

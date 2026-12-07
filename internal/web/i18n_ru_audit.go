@@ -1,0 +1,52 @@
+package web
+
+// English text of the activity log.
+func init() {
+	for k, v := range map[string]string{
+		"page.activity":       "Журнал действий",
+		"nav.activity":        "Действия",
+		"tab.activity":        "Действия",
+		"audit.title":         "Журнал действий",
+		"audit.sub":           "Кто что сделал в панели, с какого IP-адреса и с каким сайтом. Сначала новые.",
+		"audit.tab.title":     "Действия на этом сайте",
+		"audit.tab.sub":       "Что было сделано с этим сайтом через панель: с какого IP-адреса, когда и с каким результатом.",
+		"audit.f.site":        "Сайт",
+		"audit.f.kind":        "Тип",
+		"audit.f.ip":          "IP-адрес",
+		"audit.f.from":        "От",
+		"audit.f.to":          "До",
+		"audit.f.all":         "Все",
+		"audit.f.show":        "Фильтр",
+		"audit.csv":           "Экспорт в CSV",
+		"audit.count":         "Записей, соответствующих фильтру: %d",
+		"audit.col.time":      "Время",
+		"audit.col.ip":        "IP",
+		"audit.col.site":      "Сайт",
+		"audit.col.action":    "Действие",
+		"audit.col.result":    "Результат",
+		"audit.ok":            "Успешно",
+		"audit.fail":          "Ошибка",
+		"audit.danger":        "Важно",
+		"audit.system":        "система",
+		"audit.empty":         "Записей, соответствующих фильтру, пока нет.",
+		"audit.pages":         "Страницы",
+		"audit.prev":          "Новее",
+		"audit.next":          "Старее",
+		"audit.pageof":        "Страница %d из %d",
+		"audit.err.filter":    "Недопустимое значение фильтра было проигнорировано.",
+		"audit.hint":          "Записи хранятся 90 дней. Пароли, ключи, сертификаты, содержимое файлов и вводимое в терминале никогда не записываются. Журнал пишет только процесс root, поэтому никто не может изменить или удалить его через панель. Экспорт в CSV содержит до 1000 новейших записей, соответствующих фильтру.",
+		"audit.kind.auth":     "Вход и учётная запись",
+		"audit.kind.site":     "Сайты",
+		"audit.kind.files":    "Файловый менеджер",
+		"audit.kind.terminal": "Терминал",
+		"audit.kind.database": "Базы данных",
+		"audit.kind.ssl":      "SSL",
+		"audit.kind.cron":     "Запланированные задания",
+		"audit.kind.backup":   "Резервные копии",
+		"audit.kind.mail":     "Email",
+		"audit.kind.security": "Безопасность",
+		"audit.kind.system":   "Система",
+	} {
+		ru[k] = v
+	}
+}

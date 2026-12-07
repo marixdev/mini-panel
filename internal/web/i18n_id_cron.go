@@ -1,0 +1,52 @@
+package web
+
+// English text of the Cron tab.
+func init() {
+	for k, v := range map[string]string{
+		"tab.cron":         "Cron",
+		"cr.col.when":      "Jadwal",
+		"cr.col.command":   "Perintah",
+		"cr.col.state":     "Status",
+		"cr.on":            "Berjalan",
+		"cr.off":           "Dijeda",
+		"cr.pause":         "Jeda",
+		"cr.resume":        "Lanjutkan",
+		"cr.delete":        "Hapus",
+		"cr.empty":         "Belum ada tugas terjadwal",
+		"cr.empty.d":       "Tambahkan perintah untuk dijalankan sesuai jadwal, seperti email harian atau pembersihan cache.",
+		"cr.add.title":     "Tambah tugas terjadwal",
+		"cr.add.sub":       "Perintah dijalankan sebagai akun website %s, tanpa hak akses root dan tanpa notifikasi email.",
+		"cr.when":          "Jalankan",
+		"cr.custom":        "Atau masukkan jadwal kustom",
+		"cr.custom.hint":   "Lima kolom dipisahkan spasi: menit jam tanggal bulan hari. Menggantikan pilihan di sebelah kiri.",
+		"cr.command":       "Perintah",
+		"cr.command.hint":  "Dijalankan dengan /bin/sh dari direktori home %s. Output dibuang; tambahkan >> ~/cron.log 2>&1 untuk menyimpannya.",
+		"cr.add.btn":       "Tambah",
+		"cr.max":           "Maksimum %d tugas per website.",
+		"cr.p.minute":      "Setiap menit",
+		"cr.p.5min":        "Setiap 5 menit",
+		"cr.p.15min":       "Setiap 15 menit",
+		"cr.p.hour":        "Setiap jam (menit 0)",
+		"cr.p.day":         "Setiap hari pukul 03:00",
+		"cr.p.week":        "Setiap minggu, Minggu pukul 03:00",
+		"cr.p.month":       "Setiap bulan, tanggal 1 pukul 03:00",
+		"cr.d.hour":        "Setiap jam",
+		"cr.d.midnight":    "Setiap hari pukul 00:00",
+		"cr.d.week":        "Setiap minggu",
+		"cr.d.month":       "Setiap bulan",
+		"cr.d.year":        "Setiap tahun",
+		"cr.d.everyminute": "Setiap menit",
+		"cr.d.everyn":      "Setiap %d menit",
+		"cr.d.hourly":      "Setiap jam pada menit %d",
+		"cr.d.daily":       "Setiap hari pukul %02d:%02d",
+		"act.cron.add":     "Tambah tugas terjadwal untuk website %s",
+		"act.cron.toggle":  "Ubah status tugas terjadwal untuk website %s",
+		"act.cron.del":     "Hapus tugas terjadwal untuk website %s",
+		"cr.fail":          "Tindakan tidak selesai",
+		"cr.err.schedule":  "Jadwal tidak valid: %s.",
+		"cr.err.command":   "Perintah tidak valid: %s.",
+		"cr.err.id":        "Tugas tidak valid.",
+	} {
+		id[k] = v
+	}
+}
