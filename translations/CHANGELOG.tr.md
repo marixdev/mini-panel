@@ -6,6 +6,13 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-08
+
+### Düzeltildi
+
+- nginx, ana makine adı veya www takma adı için otomatik e-posta yapılandırma yolunu yüklediğinde HTTPS sertifikası kurulumunun başarısız olması düzeltildi.
+- Oluşturulan nginx yapılandırmasında HTTP/2 her sunucu bloğunda ayrı ayrı etkinleştiriliyor ve TLS dinleme seçenekleri tutarlı hâle getiriliyor.
+
 ## [1.3.3] - 2026-12-07
 
 ### Eklendi

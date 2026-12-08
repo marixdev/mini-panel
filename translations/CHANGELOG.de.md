@@ -6,6 +6,13 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-08
+
+### Behoben
+
+- Die Einrichtung von HTTPS-Zertifikaten funktioniert wieder, wenn nginx die Route zur automatischen E-Mail-Konfiguration für den primären Hostnamen oder dessen www-Alias lädt.
+- Die von Mini Panel erzeugte nginx-Konfiguration aktiviert HTTP/2 pro Serverblock und verwendet einheitliche TLS-Listener-Optionen.
+
 ## [1.3.3] - 2026-12-07
 
 ### Added

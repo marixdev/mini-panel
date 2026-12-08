@@ -6,6 +6,13 @@ Traduit de [CHANGELOG.md](../CHANGELOG.md) (anglais). Autres langues : [English]
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-08
+
+### Correctifs
+
+- Correction de la configuration des certificats HTTPS lorsque nginx charge la route de configuration automatique de la messagerie pour le nom d’hôte principal ou son alias www.
+- La configuration nginx générée active HTTP/2 dans chaque bloc serveur et utilise des options d’écoute TLS cohérentes.
+
 ## [1.3.3] - 2026-12-07
 
 ### Ajouts
