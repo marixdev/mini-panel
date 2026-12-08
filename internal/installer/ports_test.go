@@ -8,8 +8,8 @@ import (
 // While a change of the panel's port waits, nginx answers on both; the new port is the first, which is the one mpn reads afterwards.
 func TestThePanelCanListenOnTwoPorts(t *testing.T) {
 	c := PanelNginx(8443, 2610)
-	i, j := strings.Index(c, "listen 8443 ssl http2;"), strings.Index(c, "listen 2610 ssl http2;")
-	if i < 0 || j < 0 || i > j || !strings.Contains(c, "listen [::]:8443 ssl http2;") || !strings.Contains(c, "listen [::]:2610 ssl http2;") {
+	i, j := strings.Index(c, "listen 8443 ssl;"), strings.Index(c, "listen 2610 ssl;")
+	if i < 0 || j < 0 || i > j || !strings.Contains(c, "listen [::]:8443 ssl;") || !strings.Contains(c, "listen [::]:2610 ssl;") {
 		t.Errorf("two ports:\n%s", c)
 	}
 	if panelNginx(2610) != PanelNginx(2610) {
@@ -19,7 +19,7 @@ func TestThePanelCanListenOnTwoPorts(t *testing.T) {
 
 func TestTheBrowserKeepsAPortOfItsOwn(t *testing.T) {
 	c := PMANginx(8443, 2711)
-	if !strings.Contains(c, "listen 2711 ssl http2;") || !strings.Contains(c, "return 302 https://$host:8443/login;") {
+	if !strings.Contains(c, "listen 2711 ssl;") || !strings.Contains(c, "return 302 https://$host:8443/login;") {
 		t.Errorf("pma on its own port:\n%s", c)
 	}
 	if pmaPortFor(Options{}, 2610) != 2611 || pmaPortFor(Options{PMAPort: 2711}, 2610) != 2711 {

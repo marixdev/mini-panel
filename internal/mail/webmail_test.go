@@ -10,7 +10,7 @@ func TestWebmailNginxIsOnItsOwnPortAndSharesThePanelCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"listen 2612 ssl http2;", "ssl_certificate /etc/mpn/certs/_panel/fullchain.pem;", "proxy_pass http://127.0.0.1:8781;", "proxy_buffering off;", "include /etc/mpn/modsec/off.d/*.conf;"} {
+	for _, want := range []string{"listen 2612 ssl;", "ssl_certificate /etc/mpn/certs/_panel/fullchain.pem;", "proxy_pass http://127.0.0.1:8781;", "proxy_buffering off;", "include /etc/mpn/modsec/off.d/*.conf;"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("missing %q:\n%s", want, c)
 		}

@@ -44,7 +44,7 @@ type data struct {
 }
 
 // What a site serves. It appears once for HTTP and once for HTTPS when both serve it.
-// The 443 listener uses "ssl http2" because the separate "http2 on;" directive needs nginx 1.25.1 or newer.
+// Keep transport options consistent across shared HTTPS listeners. HTTP/2 is enabled per server.
 var tpl = template.Must(template.New("vhost").Funcs(template.FuncMap{"apacheSocket": site.ApacheSocket}).Parse(`{{define "body"}}
     root {{.Site.Root}};
     access_log /var/log/mpn/sites/{{.Site.Name}}/access.log;
@@ -135,8 +135,9 @@ var tpl = template.Must(template.New("vhost").Funcs(template.FuncMap{"apacheSock
             fastcgi_read_timeout {{.Timeout}}s;
 {{- end}}
 {{define "ssl"}}
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     ssl_certificate {{.CertDir}}/fullchain.pem;
     ssl_certificate_key {{.CertDir}}/privkey.pem;
 {{- end}}
@@ -169,8 +170,9 @@ server {
 {{- if not .TLS}}
 
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     ssl_certificate {{.DefaultCert}}/fullchain.pem;
     ssl_certificate_key {{.DefaultCert}}/privkey.pem;
     server_name {{.AllNames}};

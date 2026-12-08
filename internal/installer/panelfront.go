@@ -69,7 +69,7 @@ func pmaDomainLocations() string {
 func PanelDomainNginx(domain string, pma, webmail bool) string {
 	var b strings.Builder
 	b.WriteString("# Written by mpn: the panel on the plain https address of its name. Do not edit.\n")
-	b.WriteString("server {\n    listen 443 ssl http2;\n    listen [::]:443 ssl http2;\n    server_name " + domain + ";\n")
+	b.WriteString("server {\n    listen 443 ssl;\n    listen [::]:443 ssl;\n    http2 on;\n    server_name " + domain + ";\n")
 	b.WriteString("    ssl_certificate " + panelCert + "/fullchain.pem;\n    ssl_certificate_key " + panelCert + "/privkey.pem;\n")
 	b.WriteString("    client_max_body_size 1m;\n    gzip on;\n    gzip_types text/css text/javascript application/javascript;\n")
 	b.WriteString("    " + security.OffInclude + "\n")

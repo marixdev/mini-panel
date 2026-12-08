@@ -182,7 +182,7 @@ func WebmailNginxOn(p int) (string, error) {
 	port := fmt.Sprint(p)
 	var b strings.Builder
 	b.WriteString("# Written by mpn. Do not edit.\n")
-	b.WriteString("server {\n    listen " + port + " ssl http2;\n    listen [::]:" + port + " ssl http2;\n    server_name _;\n    " + security.OffInclude + "\n")
+	b.WriteString("server {\n    listen " + port + " ssl;\n    listen [::]:" + port + " ssl;\n    http2 on;\n    server_name _;\n    " + security.OffInclude + "\n")
 	b.WriteString("    ssl_certificate " + panelCertDir + "/fullchain.pem;\n    ssl_certificate_key " + panelCertDir + "/privkey.pem;\n")
 	b.WriteString("    client_max_body_size 30m;\n    server_tokens off;\n")
 	b.WriteString("    add_header X-Content-Type-Options nosniff always;\n    add_header Strict-Transport-Security \"max-age=31536000\" always;\n")

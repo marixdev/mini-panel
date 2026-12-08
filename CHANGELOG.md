@@ -11,6 +11,7 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 ### Fixed
 
 - Fix HTTPS certificate setup when nginx loads the mail autoconfiguration route for the primary hostname or its www alias.
+- Use a per-server HTTP/2 directive and consistent TLS listener options in generated nginx configuration.
 
 ## [1.3.3] - 2026-12-07
 

@@ -40,7 +40,7 @@ func Files(in Input) (map[string]string, error) {
 			return nil, err
 		}
 		out[mailDiscoveryVhost] = "# Mini Panel Android mail discovery.\n" +
-			"server {\n    listen 443 ssl http2;\n    listen [::]:443 ssl http2;\n" +
+			"server {\n    listen 443 ssl;\n    listen [::]:443 ssl;\n    http2 on;\n" +
 			"    server_name " + in.MailDiscoveryHost + ";\n" +
 			"    ssl_certificate " + mail.CertFile + ";\n" +
 			"    ssl_certificate_key " + mail.KeyFile + ";\n" +

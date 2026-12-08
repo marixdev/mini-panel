@@ -29,7 +29,7 @@ func TestTheWebMailLocationIsInTheSslBlockOnlyAndOnlyWhenTheSiteAsks(t *testing.
 		t.Errorf("the redirect block of port 80 must not carry it: %d times", n)
 	}
 	// it sits in the block that serves over SSL, after the port 80 block that only redirects
-	if strings.Index(on, "location ^~ /webmail/ {") < strings.Index(on, "listen 443 ssl http2;") {
+	if strings.Index(on, "location ^~ /webmail/ {") < strings.Index(on, "listen 443 ssl;") {
 		t.Error("the location belongs to the server block of port 443")
 	}
 

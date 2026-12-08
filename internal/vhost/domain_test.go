@@ -25,7 +25,7 @@ func TestOneDomainWithoutHTTPSServesOnPort80Only(t *testing.T) {
 
 func TestHTTPSSendsPlainHTTPToHTTPSUnlessTheSiteAllowsIt(t *testing.T) {
 	out, _ := Render(phpDomainSite(site.WWWOff, false), Options{TLS: true, CertDir: "/etc/mpn/certs/blog"})
-	if !strings.Contains(out, "return 301 https://$host$request_uri;") || strings.Count(out, "fastcgi_pass") != 1 || !strings.Contains(out, "listen 443 ssl http2;") {
+	if !strings.Contains(out, "return 301 https://$host$request_uri;") || strings.Count(out, "fastcgi_pass") != 1 || !strings.Contains(out, "listen 443 ssl;") {
 		t.Errorf("redirecting config:\n%s", out)
 	}
 	out, _ = Render(phpDomainSite(site.WWWOff, true), Options{TLS: true, CertDir: "/etc/mpn/certs/blog"})

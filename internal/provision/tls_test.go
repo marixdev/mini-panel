@@ -34,7 +34,7 @@ func TestTLSPlanEnableSwitchesVhostToHTTPS(t *testing.T) {
 			vhostText = a.Content
 		}
 	}
-	for _, want := range []string{"listen 443 ssl http2;", "ssl_certificate /etc/mpn/certs/demo/fullchain.pem;", "return 301 https://"} {
+	for _, want := range []string{"listen 443 ssl;", "ssl_certificate /etc/mpn/certs/demo/fullchain.pem;", "return 301 https://"} {
 		if !strings.Contains(vhostText, want) {
 			t.Errorf("vhost missing %q:\n%s", want, vhostText)
 		}
@@ -56,7 +56,7 @@ func TestPlanKeepsHTTPSOnceEnabled(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(conf, "listen 443 ssl http2;") {
+	if !strings.Contains(conf, "listen 443 ssl;") {
 		t.Errorf("re-applying an HTTPS site must not drop HTTPS:\n%s", conf)
 	}
 }

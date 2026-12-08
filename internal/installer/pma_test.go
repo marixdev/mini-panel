@@ -187,7 +187,7 @@ func TestTheSignOnPageTradesTheTicketAndSaysNothingElse(t *testing.T) {
 
 func TestTheBrowsersServerChecksThePanelFirstAndClosesItsFolders(t *testing.T) {
 	c := pmaNginx(2610)
-	for _, want := range []string{"listen 2611 ssl http2;", "listen [::]:2611 ssl http2;", "root " + pmaDir + ";", "location = /_mpn_auth {", "internal;",
+	for _, want := range []string{"listen 2611 ssl;", "listen [::]:2611 ssl;", "root " + pmaDir + ";", "location = /_mpn_auth {", "internal;",
 		"proxy_pass " + PanelUpstream + "/_pma/auth;", "error_page 401 = @mpn_login;", "return 302 https://$host:2610/login;",
 		"fastcgi_pass unix:/run/php/mpn-pma.sock;", "location ~ \\.php$ { return 404; }"} {
 		if !strings.Contains(c, want) {

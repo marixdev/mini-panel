@@ -18,8 +18,8 @@ func TestMailAutoconfigOnlyOnTLS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, https, ok := strings.Cut(tls, "listen 443 ssl http2;")
-	if !ok || strings.Contains(strings.SplitN(tls, "listen 443 ssl http2;", 2)[0], path) ||
+	_, https, ok := strings.Cut(tls, "listen 443 ssl;")
+	if !ok || strings.Contains(strings.SplitN(tls, "listen 443 ssl;", 2)[0], path) ||
 		strings.Count(https, path) != 2 || !strings.Contains(https, MailAutoconfigDir+"/$host.xml") {
 		t.Fatalf("autoconfig must use the requested hostname on each TLS vhost:\n%s", tls)
 	}
