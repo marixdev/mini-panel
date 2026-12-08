@@ -35,8 +35,8 @@ const (
 // its own CPU, which is the machine's.
 const (
 	WebmailVersion       = "1.0.6"
-	webmailSHA256AMD64   = "087c0f5241bce878de44d59a0989879d9fa5c775af3ea1e62b2cbf74fafa4263"
-	webmailSHA256ARM64   = "c8740aa701fdb1a77fea8f3b9f998c6be04211b02d3a713f73caa5d7fed4a21b"
+	webmailSHA256AMD64   = "7ba687c548982f3e4cb1c4025014df851d96b070f8edd5b2dd6463994af982bc"
+	webmailSHA256ARM64   = "1aaad7150b59aa2fc55d3d34b25c10db745cb74b50e6f14ecd796607a585fffd"
 	webmailReleaseFolder = "https://github.com/marixdev/mpn-mail/releases/download/v" + WebmailVersion + "/"
 )
 
