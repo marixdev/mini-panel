@@ -10,7 +10,7 @@ import (
 )
 
 // What a new release says about itself: its number, read from where GitHub sends /releases/latest, and its part of the changelog,
-// read from the CHANGELOG file of its tag. Neither is trusted to install anything; the program itself is checked against the release
+// read from the repository changelog. Neither is trusted to install anything; the program itself is checked against the release
 // key when it is installed. They are only shown.
 
 // LatestTag asks GitHub for the newest release. Only the redirect is read, so no API rate limit applies.
@@ -37,11 +37,33 @@ func LatestTag(ctx context.Context, c *http.Client) (Version, error) {
 // ChangelogURL is the changelog of a release in one language. English is the main one, at the top of the repository; the
 // translations are translations/CHANGELOG.<lang>.md. An empty or odd language code gets the English one.
 func ChangelogURL(v Version, lang string) string {
+	return changelogURL("v"+v.String(), lang)
+}
+
+func changelogURL(ref, lang string) string {
 	name := "CHANGELOG.md"
 	if lang != "" && lang != "en" && isLangCode(lang) {
 		name = "translations/CHANGELOG." + lang + ".md"
 	}
-	return "https://raw.githubusercontent.com/" + Repo + "/v" + v.String() + "/" + name
+	return "https://raw.githubusercontent.com/" + Repo + "/" + ref + "/" + name
+}
+
+// ReadChangelog prefers the maintained changelog when it covers the target
+// release, then tries the copy published with the release.
+func ReadChangelog(ctx context.Context, c *http.Client, v Version, lang string) (string, error) {
+	for _, url := range []string{changelogURL("main", lang), ChangelogURL(v, lang)} {
+		b, err := Fetch(ctx, c, url, 512<<10)
+		if err != nil {
+			continue
+		}
+		md := string(b)
+		for _, section := range Sections(md, v) {
+			if section.Version == v.String() && section.Body != "" {
+				return md, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("no changelog for %s in %s", v, lang)
 }
 
 // isLangCode is true for a short code of lower-case letters, so a code never changes the path it is put in.

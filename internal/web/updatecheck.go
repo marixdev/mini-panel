@@ -164,22 +164,15 @@ func (u *UpdateChecker) Check(ctx context.Context) UpdateInfo {
 	}
 	info.Latest = latest.String()
 	cur, cerr := update.ParseVersion(u.current())
-	switch {
-	case cerr != nil || !cur.Less(latest):
-		// Nothing newer: no changelog to keep.
-	case old.Latest == info.Latest && len(old.Changelogs["en"]) > 0 && len(old.Changelogs) == len(changelogLanguages):
-		info.Changelogs = old.Changelogs // the same release, read in full already: it is not read again
-	default:
+	if cerr == nil && cur.Less(latest) {
 		info.Changelogs = map[string][]update.Section{}
 		for _, lang := range changelogLanguages {
-			if s, ok := old.Changelogs[lang]; ok && old.Latest == info.Latest && len(s) > 0 {
-				info.Changelogs[lang] = s
-				continue
-			}
 			md, err := u.changelog(ctx, latest, lang)
 			if err != nil {
-				// A translation may come after the release; the English one is shown meanwhile. Only a missing English one is an error.
-				if lang == "en" {
+				// Keep the last successful reading of this release when a refresh fails.
+				if cached := old.Changelogs[lang]; old.Latest == info.Latest && len(cached) > 0 {
+					info.Changelogs[lang] = cached
+				} else if lang == "en" {
 					info.Error = "changelog: " + err.Error()
 				}
 				continue
@@ -202,8 +195,7 @@ func (u *UpdateChecker) changelog(ctx context.Context, v update.Version, lang st
 	if u.Changelog != nil {
 		return u.Changelog(ctx, v, lang)
 	}
-	b, err := update.Fetch(ctx, update.DefaultClient(), update.ChangelogURL(v, lang), 512<<10)
-	return string(b), err
+	return update.ReadChangelog(ctx, update.DefaultClient(), v, lang)
 }
 
 func (u *UpdateChecker) save(info UpdateInfo) {
