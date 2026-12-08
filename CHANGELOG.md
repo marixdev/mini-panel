@@ -6,6 +6,12 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-08
+
+### Fixed
+
+- Fix HTTPS certificate setup when nginx loads the mail autoconfiguration route for the primary hostname or its www alias.
+
 ## [1.3.3] - 2026-12-07
 
 ### Added
