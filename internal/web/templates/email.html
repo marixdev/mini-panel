@@ -97,6 +97,7 @@
   {{if $m.Webmail.On}}
   <p class="mt-4 text-sm"><a class="link font-mono" href="{{$m.WebURL}}" target="_blank" rel="noopener noreferrer">{{$m.WebURL}}</a></p>
   <p class="hint">{{T "mail.web.idle"}}</p>
+  <a class="link mt-2 inline-flex" href="https://github.com/marixdev/mpn-mail-android/releases/latest/download/mpn-mail-android.apk" target="_blank" rel="noopener noreferrer">MPN Mail · Android</a>
   <form method="post" action="/email/webmail" class="mt-4"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="0"><button class="btn-secondary">{{T "mail.web.off"}}</button></form>
   {{else}}
   <form method="post" action="/email/webmail" class="mt-4"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1"><button class="btn-primary">{{T "mail.web.on"}}</button></form>
