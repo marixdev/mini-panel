@@ -62,7 +62,7 @@ func TestPHPWithTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Log("\n" + out)
-	mustContain(t, out, "listen 443 ssl http2;", "return 301 https://$host$request_uri;",
+	mustContain(t, out, "listen 443 ssl;", "return 301 https://$host$request_uri;",
 		"ssl_certificate /etc/mpn/certs/blog/fullchain.pem;", "fastcgi_pass unix:/run/php/blog.sock;",
 		"/index.php?$query_string;")
 }
@@ -76,7 +76,7 @@ func TestSiteWithoutTLSAnswersHTTPSByRedirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "listen 443 ssl http2;", "ssl_certificate "+DefaultCertDir+"/fullchain.pem;",
+	mustContain(t, out, "listen 443 ssl;", "ssl_certificate "+DefaultCertDir+"/fullchain.pem;",
 		"server_name blog.example.com www.blog.example.com;\n    location /.well-known/acme-challenge/ { root /var/lib/mpn/acme; }\n    location / { return 302 http://$host$request_uri; }")
 	if strings.Count(out, "listen 443") != 1 {
 		t.Errorf("one 443 server expected:\n%s", out)

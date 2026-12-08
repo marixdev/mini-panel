@@ -103,7 +103,7 @@ func TestPanelServiceIsConfinedAndListensOnLoopbackOnly(t *testing.T) {
 
 func TestPanelNginxTerminatesTLSAndPassesTheRightHeaders(t *testing.T) {
 	c := panelNginx(2610)
-	for _, want := range []string{"listen 2610 ssl http2;", "listen [::]:2610 ssl http2;", "proxy_pass http://unix:/run/mpn-web/web.sock:;",
+	for _, want := range []string{"listen 2610 ssl;", "listen [::]:2610 ssl;", "proxy_pass http://unix:/run/mpn-web/web.sock:;",
 		"proxy_set_header Host $http_host;", "proxy_set_header X-Real-IP $remote_addr;", "/etc/mpn/certs/_panel/fullchain.pem", "client_max_body_size 1m;",
 		"gzip_types text/css text/javascript application/javascript;"} {
 		if !strings.Contains(c, want) {

@@ -11,6 +11,7 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 ### Sửa lỗi
 
 - Sửa lỗi cấp chứng chỉ HTTPS khi nginx nạp đường dẫn tự cấu hình email cho tên miền chính hoặc tên miền bí danh www.
+- Bật HTTP/2 theo từng khối máy chủ và đồng bộ tùy chọn cổng TLS trong cấu hình nginx do Mini Panel sinh ra.
 
 ## [1.3.3] - 2026-12-07
 

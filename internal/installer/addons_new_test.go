@@ -60,7 +60,7 @@ func TestAdminerIsCheckedAndOnlyItsEntryPointRuns(t *testing.T) {
 		}
 	}
 	n := AdminerNginx(2610, 2613)
-	for _, want := range []string{"listen 2613 ssl http2;", "auth_request /_mpn_auth;", "fastcgi_param SCRIPT_FILENAME " + adminerDir + "/index.php;", "location / { return 404; }",
+	for _, want := range []string{"listen 2613 ssl;", "auth_request /_mpn_auth;", "fastcgi_param SCRIPT_FILENAME " + adminerDir + "/index.php;", "location / { return 404; }",
 		"return 302 https://$host:2610/login;"} {
 		if !strings.Contains(n, want) {
 			t.Errorf("nginx lacks %q", want)

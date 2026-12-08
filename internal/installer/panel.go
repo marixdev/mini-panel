@@ -160,10 +160,11 @@ func PanelNginx(ports ...int) string {
 		if i > 0 {
 			l.WriteString("\n    ")
 		}
-		fmt.Fprintf(&l, "listen %[1]d ssl http2;\n    listen [::]:%[1]d ssl http2;", p)
+		fmt.Fprintf(&l, "listen %[1]d ssl;\n    listen [::]:%[1]d ssl;", p)
 	}
 	return fmt.Sprintf(`server {
     %[1]s
+    http2 on;
     server_name _;
     ssl_certificate %[2]s/fullchain.pem;
     ssl_certificate_key %[2]s/privkey.pem;

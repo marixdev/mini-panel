@@ -134,8 +134,9 @@ func AdminerNginx(panelPort, port int) string {
         fastcgi_pass unix:` + adminerSocket + `;
         fastcgi_read_timeout 300s;`
 	return `server {
-    listen ` + p + ` ssl http2;
-    listen [::]:` + p + ` ssl http2;
+    listen ` + p + ` ssl;
+    listen [::]:` + p + ` ssl;
+    http2 on;
     server_name _;
     ` + security.OffInclude + `
     ssl_certificate ` + panelCert + `/fullchain.pem;

@@ -31,6 +31,7 @@ func panelMigrate(st *store.Store, apply bool) {
 		return
 	}
 	fail(err)
+	fail(migrateHTTP2(st, apply))
 	if enabled, _ := st.Setting(settingWebmail, "off"); enabled == "on" && !webmailPrefixReady() {
 		plan := mail.WebmailUpgradePlan()
 		if apply {

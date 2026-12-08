@@ -229,8 +229,9 @@ func pmaNginx(panelPort int) string { return PMANginx(panelPort, PMAPort(panelPo
 func PMANginx(panelPort, pmaPort int) string {
 	pp := fmt.Sprint(pmaPort)
 	return `server {
-    listen ` + pp + ` ssl http2;
-    listen [::]:` + pp + ` ssl http2;
+    listen ` + pp + ` ssl;
+    listen [::]:` + pp + ` ssl;
+    http2 on;
     server_name _;
     ` + security.OffInclude + `
     ssl_certificate ` + panelCert + `/fullchain.pem;

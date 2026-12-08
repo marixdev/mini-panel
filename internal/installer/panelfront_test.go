@@ -7,7 +7,7 @@ import (
 
 func TestThePanelsNameIsServedOnPort443WithoutAPort(t *testing.T) {
 	c := PanelDomainNginx("c.demo.com", false, false)
-	for _, want := range []string{"listen 443 ssl http2;", "listen [::]:443 ssl http2;", "server_name c.demo.com;",
+	for _, want := range []string{"listen 443 ssl;", "listen [::]:443 ssl;", "server_name c.demo.com;",
 		"ssl_certificate " + panelCert + "/fullchain.pem;", "proxy_pass " + PanelUpstream + ";", "location ^~ /_pma/ { return 404; }",
 		"location ~ ^/sites/[^/]+/files/upload$ {", "proxy_request_buffering off;"} {
 		if !strings.Contains(c, want) {
