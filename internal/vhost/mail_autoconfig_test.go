@@ -23,4 +23,11 @@ func TestMailAutoconfigOnlyOnTLS(t *testing.T) {
 		strings.Count(https, path) != 2 || !strings.Contains(https, MailAutoconfigDir+"/$host.xml") {
 		t.Fatalf("autoconfig must use the requested hostname on each TLS vhost:\n%s", tls)
 	}
+	for _, hostname := range []string{"www.example.com", "example.com"} {
+		terminated := "server_name " + hostname + ";"
+		location := "\n" + mailAutoconfigLocation
+		if !strings.Contains(https, terminated+location) || strings.Contains(https, location+";") {
+			t.Errorf("invalid HTTPS autoconfig placement for %s:\n%s", hostname, https)
+		}
+	}
 }

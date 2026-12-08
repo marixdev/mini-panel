@@ -6,6 +6,12 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-08
+
+### Sửa lỗi
+
+- Sửa lỗi cấp chứng chỉ HTTPS khi nginx nạp đường dẫn tự cấu hình email cho tên miền chính hoặc tên miền bí danh www.
+
 ## [1.3.3] - 2026-12-07
 
 ### Thêm

@@ -156,8 +156,8 @@ server {
 
 server {
 {{- template "ssl" .}}
-    server_name {{.Names}}
-{{.Autoconfig}};
+    server_name {{.Names}};
+{{.Autoconfig}}
 {{- if eq .Site.Kind "static"}}
     include /etc/mpn/deploy-nginx/{{.Site.Name}}/*.conf;
 {{- end}}
@@ -191,8 +191,8 @@ server {
 
 server {
 {{- template "ssl" .}}
-    server_name {{.Aliases}}
-{{.Autoconfig}};
+    server_name {{.Aliases}};
+{{.Autoconfig}}
     location /.well-known/acme-challenge/ { root /var/lib/mpn/acme; }
     location / { return 301 https://{{.Primary}}$request_uri; }
 }
