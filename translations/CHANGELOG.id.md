@@ -6,6 +6,13 @@ Diterjemahkan dari [CHANGELOG.md](../CHANGELOG.md) (bahasa Inggris). Bahasa lain
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-08
+
+### Diperbaiki
+
+- Memperbaiki penyiapan sertifikat HTTPS saat nginx memuat rute konfigurasi otomatis email untuk nama host utama atau alias www-nya.
+- Konfigurasi nginx yang dihasilkan mengaktifkan HTTP/2 di setiap blok server dan menyeragamkan opsi listener TLS.
+
 ## [1.3.3] - 2026-12-07
 
 ### Ditambahkan

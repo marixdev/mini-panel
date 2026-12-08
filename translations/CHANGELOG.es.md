@@ -6,6 +6,13 @@ Traducido de [CHANGELOG.md](../CHANGELOG.md) (inglés). Otros idiomas: [English]
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-08
+
+### Corregido
+
+- Se corrige la configuración de certificados HTTPS cuando nginx carga la ruta de autoconfiguración del correo para el nombre de host principal o su alias www.
+- La configuración de nginx generada activa HTTP/2 en cada bloque de servidor y unifica las opciones de escucha de TLS.
+
 ## [1.3.3] - 2026-12-07
 
 ### Añadido

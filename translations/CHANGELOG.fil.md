@@ -6,6 +6,13 @@ Isinalin mula sa [CHANGELOG.md](../CHANGELOG.md) (Ingles). Iba pang wika: [Engli
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-08
+
+### Mga inayos
+
+- Inayos ang pag-set up ng mga HTTPS certificate kapag nilo-load ng nginx ang ruta ng awtomatikong pag-configure ng email para sa pangunahing hostname o sa www alias nito.
+- Sa konfigurasyon ng nginx na binubuo ng Mini Panel, pinapagana ang HTTP/2 sa bawat server block at pinag-iisa ang mga opsyon ng TLS listener.
+
 ## [1.3.3] - 2026-12-07
 
 ### Idinagdag
