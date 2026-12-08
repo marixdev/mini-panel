@@ -63,10 +63,26 @@ func TestTheCheckerKeepsTheChangelogOfNewerReleasesOnly(t *testing.T) {
 		t.Errorf("available: %q %d", v, len(s))
 	}
 	first := calls
-	u.Check(context.Background())
-	// zh is missing (404) and is asked again; en and vi are not read again for the same release.
-	if calls-first != 1 {
-		t.Errorf("the changelogs of the same release are read once, read %d more times", calls-first)
+	read := u.Changelog
+	u.Changelog = func(ctx context.Context, v update.Version, lang string) (string, error) {
+		md, err := read(ctx, v, lang)
+		if lang == "vi" {
+			return strings.Replace(md, "- A fix.", "- Bản dịch mới.", 1), err
+		}
+		if lang == "en" {
+			return "", errors.New("temporary error")
+		}
+		return md, err
+	}
+	refreshed := u.Check(context.Background())
+	if calls-first != len(changelogLanguages) {
+		t.Errorf("refresh read %d changelogs", calls-first)
+	}
+	if got := refreshed.Changelogs["vi"][1].Body; got != "- Bản dịch mới." {
+		t.Errorf("translation was not refreshed: %q", got)
+	}
+	if got := refreshed.Changelogs["en"][1].Body; got != "- A fix." {
+		t.Errorf("cached English changelog was not retained: %q", got)
 	}
 	// A restart reads the file back.
 	again := fakeChecker(t, "1.2.3", "1.3.0", nil)

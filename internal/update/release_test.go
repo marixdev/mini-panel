@@ -1,6 +1,10 @@
 package update
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -57,5 +61,41 @@ func TestEachLanguageHasItsFile(t *testing.T) {
 		if u := ChangelogURL(v, lang); !strings.HasSuffix(u, want) || !strings.HasPrefix(u, "https://raw.githubusercontent.com/"+Repo+"/") {
 			t.Errorf("%s: %s", lang, u)
 		}
+	}
+}
+
+type changelogTransport func(*http.Request) (*http.Response, error)
+
+func (f changelogTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestReadChangelogPrefersMainAndFallsBackToTag(t *testing.T) {
+	const older = "## [1.2.4] - 2026-11-23\n\n- Earlier fix.\n"
+	const released = "## [1.3.0] - 2026-11-25\n\n- Translated fix.\n"
+	v := Version{Major: 1, Minor: 3}
+	mainURL, tagURL := changelogURL("main", "vi"), ChangelogURL(v, "vi")
+	for _, tc := range []struct {
+		name, main string
+		mainStatus int
+		urls       []string
+	}{
+		{"translated on main", released, http.StatusOK, []string{mainURL}},
+		{"target missing on main", older, http.StatusOK, []string{mainURL, tagURL}},
+		{"file missing on main", "", http.StatusNotFound, []string{mainURL, tagURL}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var urls []string
+			c := &http.Client{Transport: changelogTransport(func(r *http.Request) (*http.Response, error) {
+				urls = append(urls, r.URL.String())
+				md, status := released, http.StatusOK
+				if r.URL.String() == mainURL {
+					md, status = tc.main, tc.mainStatus
+				}
+				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(md))}, nil
+			})}
+			md, err := ReadChangelog(context.Background(), c, v, "vi")
+			if err != nil || md != released || !slices.Equal(urls, tc.urls) {
+				t.Fatalf("changelog %q, error %v, requested %v", md, err, urls)
+			}
+		})
 	}
 }
