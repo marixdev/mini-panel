@@ -101,7 +101,7 @@
   {{end}}
 
   {{if not $v.Delegated}}
-  <div class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted/60 px-4 py-3">
+  <div class="mt-6 flex flex-col items-start gap-x-3 gap-y-2 rounded-lg bg-muted/60 px-4 py-3 sm:flex-row sm:items-center">
     <p class="min-w-0 flex-1 text-sm text-muted-foreground">{{T "set.2fa.lost"}}</p>
     <button type="button" class="chip chip-copy" data-copy="mpn web 2fa-off" data-copied="{{T "hd.copied"}}" title="{{T "hd.copy" (T "set.2fa.cmd")}}" aria-label="{{T "hd.copy" (T "set.2fa.cmd")}}">
       <span class="chip-value">mpn web 2fa-off</span>
