@@ -17,6 +17,24 @@
   border-inline-end: 1px solid var(--sidebar-border);
 }
 
+:root:not(.dark) .panel-sidebar {
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: color-mix(in oklch, var(--primary) 10%, var(--card));
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-primary: var(--primary);
+  --sidebar-ring: var(--ring);
+}
+
+:root:not(.dark) .panel-sidebar .panel-nav-label {
+  color: var(--muted-foreground);
+}
+
+@media (width < 56rem) {
+  .panel-sidebar { border-block-end: 1px solid var(--sidebar-border); }
+}
+
 .panel-sidebar .brand {
   width: fit-content;
   color: var(--sidebar-accent-foreground);
