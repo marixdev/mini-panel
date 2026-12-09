@@ -1,0 +1,166 @@
+{{define "content"}}
+{{$m := .Mon}}
+<header class="dashboard-head">
+  <div>
+    <h1 class="h-page">{{T "page.dashboard"}}</h1>
+    {{if not $m.Empty}}<p class="hint">{{T "mon.uptime"}} · {{$m.Uptime}}</p>{{end}}
+  </div>
+  <a href="/sites/new" class="btn-primary"><span aria-hidden="true">+</span> {{T "sites.new"}}</a>
+</header>
+
+<section class="dashboard-stats" aria-label="{{T "mon.now"}}">
+  <article class="card dashboard-card">
+    <h2 class="dashboard-stat-label text-sm font-medium">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+      {{T "nav.websites"}}
+    </h2>
+    {{if .Error}}<p class="hint">{{.Error}}</p>{{else}}<p class="dashboard-metric">{{len .Sites}}</p>{{end}}
+    <a href="/" class="link text-sm">{{T "sites.title"}}</a>
+  </article>
+  <article class="card dashboard-card">
+    <h2 class="dashboard-stat-label text-sm font-medium">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>
+      {{T "nav.services"}}
+    </h2>
+    {{if $m.Services}}<p class="dashboard-metric">{{len $m.Services}}</p>{{else}}<p class="hint">{{T "mon.empty"}}</p>{{end}}
+    <a href="/services" class="link text-sm">{{T "ui.view.all"}}</a>
+  </article>
+  <article class="card dashboard-card">
+    <h2 class="dashboard-stat-label text-sm font-medium">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>
+      {{T "mon.cpu"}}
+    </h2>
+    {{if $m.Empty}}<p class="hint">{{T "mon.empty"}}</p>{{else}}
+    <p class="dashboard-metric">{{printf "%.0f" $m.Now.CPU}}%</p>
+    {{template "meter" (dict "Pct" $m.Now.CPU "Level" $m.CPULevel)}}
+    <p class="hint">{{T "mon.cpu.sub" $m.Machine.Cores}}</p>
+    {{end}}
+  </article>
+  <article class="card dashboard-card">
+    <h2 class="dashboard-stat-label text-sm font-medium">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M7 10v4m5-4v4m5-4v4M6 17v2m4-2v2m4-2v2m4-2v2"/></svg>
+      {{T "mon.mem"}}
+    </h2>
+    {{if or $m.Empty (le $m.Machine.MemTotalMB 0.0)}}<p class="hint">{{T "mon.empty"}}</p>{{else}}
+    <p class="dashboard-metric">{{printf "%.0f" $m.MemPct}}%</p>
+    {{template "meter" (dict "Pct" $m.MemPct "Level" $m.MemLevel)}}
+    <p class="hint">{{printf "%.0f" $m.Now.MemMB}} / {{printf "%.0f" $m.Machine.MemTotalMB}} MB</p>
+    {{end}}
+  </article>
+  <article class="card dashboard-card">
+    <h2 class="dashboard-stat-label text-sm font-medium">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 13 3-7h12l3 7"/><rect x="3" y="13" width="18" height="5" rx="1"/><path d="M6 15.5h.01m3 0h.01"/></svg>
+      {{T "mon.disk"}}
+    </h2>
+    {{if $m.Disks}}
+      {{with index $m.Disks 0}}
+      <p class="dashboard-metric">{{printf "%.0f" .Pct}}%</p>
+      {{template "meter" .}}
+      <p class="hint">{{.Mount}} · {{printf "%.1f" .UsedGB}} / {{printf "%.1f" .TotalGB}} GB</p>
+      {{end}}
+    {{else}}<p class="hint">{{T "mon.empty"}}</p>{{end}}
+  </article>
+</section>
+
+<div class="dashboard-card-head dashboard-chart-head">
+  <h2 class="h-section">{{T "mon.title"}}</h2>
+  <nav class="dashboard-ranges" aria-label="{{T "mon.range"}}">
+    {{range $m.Ranges}}<a href="/dashboard?range={{.Key}}"{{if .Active}} aria-current="true"{{end}}>{{T .Label}}</a>{{end}}
+  </nav>
+</div>
+{{if $m.Charts}}
+<div class="dashboard-grid">
+  {{range $i, $chart := $m.Charts}}{{if lt $i 2}}
+  <section class="card dashboard-card">
+    <h3 class="h-section">{{.Title}}</h3>
+    <p class="hint">{{.Sub}}</p>
+    <div class="viz-scroll">{{.SVG}}</div>
+  </section>
+  {{end}}{{end}}
+</div>
+{{else}}<p class="hint">{{T "mon.nochart"}}</p>{{end}}
+
+<div class="dashboard-grid">
+  <section class="card dashboard-card">
+    <div class="dashboard-card-head">
+      <h2 class="h-section">{{T "mon.disk"}}</h2>
+      <a href="/monitor" class="link text-sm">{{T "page.monitor"}}</a>
+    </div>
+    {{if $m.Disks}}
+    <div class="dashboard-disk">
+      {{with index $m.Disks 0}}
+      <div class="dashboard-ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="viz-track" cx="60" cy="60" r="50"/>
+          <circle class="viz-fill-{{.Level}}" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="{{printf "%.1f" .Pct}} 100"/>
+        </svg>
+        <span>{{printf "%.0f" .Pct}}%</span>
+      </div>
+      <div><p class="font-medium">{{.Mount}}</p><p class="hint">{{printf "%.1f" .UsedGB}} / {{printf "%.1f" .TotalGB}} GB</p></div>
+      {{end}}
+    </div>
+    {{else}}<p class="hint">{{T "mon.empty"}}</p>{{end}}
+  </section>
+  <section class="card dashboard-card">
+    <div class="dashboard-card-head">
+      <h2 class="h-section">{{T "mon.services"}}</h2>
+      <a href="/services" class="link text-sm">{{T "ui.view.all"}}</a>
+    </div>
+    {{if $m.Services}}
+    <ul class="dashboard-list text-sm">
+      {{range $m.Services}}
+      <li><span>{{.Label}}</span>{{if .Active}}<span class="badge-teal">{{T "mon.svc.on"}}</span>{{else if eq .State "failed"}}<span class="badge-rose">{{T "mon.svc.failed"}}</span>{{else}}<span class="badge-gray">{{T "mon.svc.off"}}</span>{{end}}</li>
+      {{end}}
+    </ul>
+    {{else}}<p class="hint">{{T "mon.empty"}}</p>{{end}}
+  </section>
+</div>
+
+<div class="dashboard-grid">
+  <section class="card dashboard-card">
+    <h2 class="h-section">{{T "ui.server"}}</h2>
+    <dl class="dashboard-list text-sm">
+      {{with .Foot}}{{if .OS}}<div><dt>{{T "ui.os"}}</dt><dd>{{.OS}}</dd></div>{{end}}{{end}}
+      {{if not $m.Empty}}
+      <div><dt>{{T "mon.uptime"}}</dt><dd>{{$m.Uptime}}</dd></div>
+      <div><dt>{{T "mon.load"}}</dt><dd>{{printf "%.2f" $m.Now.Load}}</dd></div>
+      <div><dt>{{T "mon.cpu"}}</dt><dd>{{T "mon.cpu.sub" $m.Machine.Cores}}</dd></div>
+      {{end}}
+    </dl>
+  </section>
+  <section class="card dashboard-card">
+    <div class="dashboard-card-head">
+      <h2 class="h-section">{{T "ui.recent"}}</h2>
+      <a href="/activity" class="link text-sm">{{T "nav.activity"}}</a>
+    </div>
+    {{if .Audit.Error}}<p class="hint">{{.Audit.Error}}</p>
+    {{else if .Audit.Rows}}
+    <ul class="dashboard-list text-sm">
+      {{range .Audit.Rows}}
+      <li><span class="break-all">{{.Action}}{{if .Site}} · {{.Site}}{{end}}</span><span class="text-xs text-muted-foreground">{{.When}}</span></li>
+      {{end}}
+    </ul>
+    {{else}}<p class="hint">{{T "audit.empty"}}</p>{{end}}
+  </section>
+</div>
+<div class="dashboard-grid dashboard-grid-wide">
+  <section class="card dashboard-card">
+    <div class="dashboard-card-head">
+      <h2 class="h-section">{{T "sites.title"}}</h2>
+      <a href="/" class="link text-sm">{{T "ui.view.all"}}</a>
+    </div>
+    {{if .Error}}<p class="hint">{{.Error}}</p>
+    {{else if .Sites}}
+    <ul class="dashboard-list text-sm">
+      {{range $i, $site := .Sites}}{{if lt $i 5}}
+      <li>
+        <a class="link break-all" href="/sites/{{.Name}}" data-panel-site="{{range .Hostnames}}{{.}} {{end}}">{{.Name}}</a>
+        <span class="text-muted-foreground">{{T (printf "kind.%s" .Kind)}}{{if .TLS}} · {{T "sites.https"}}{{end}}</span>
+      </li>
+      {{end}}{{end}}
+    </ul>
+    {{else}}<p class="hint">{{T "sites.empty"}}</p>{{end}}
+  </section>
+</div>
+<script src="{{asset "monitor.js"}}" defer></script>
+{{end}}

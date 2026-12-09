@@ -179,7 +179,21 @@ func (s *Server) sitePages(mux routeMux) {
 }
 
 func (s *Server) sitesPage(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
-	T := translatorForWriter(w)
+	v := s.siteList(translatorForWriter(w), ss)
+	v.SiteQuery = strings.TrimSpace(r.URL.Query().Get("q"))
+	if query := strings.ToLower(v.SiteQuery); query != "" {
+		matches := v.Sites[:0]
+		for _, row := range v.Sites {
+			if strings.Contains(strings.ToLower(row.Name+" "+strings.Join(row.Hostnames, " ")), query) {
+				matches = append(matches, row)
+			}
+		}
+		v.Sites = matches
+	}
+	s.show(w, 200, ss, v)
+}
+
+func (s *Server) siteList(T translator, ss webauth.Session) view {
 	v := view{Page: "sites", PHPVersions: site.PHPVersions, NodeVersions: site.NodeVersions}
 	resp, err := s.askText(T, ctl.Request{Op: "site.list"})
 	switch {
@@ -200,7 +214,7 @@ func (s *Server) sitesPage(w http.ResponseWriter, r *http.Request, ss webauth.Se
 		}
 	}
 	v.Sites = shown
-	s.show(w, 200, ss, v)
+	return v
 }
 
 func splitHosts(v string) []string {

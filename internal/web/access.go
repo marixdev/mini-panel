@@ -207,6 +207,7 @@ var accessRules = map[string]rule{
 	"POST /uninstall":                      adminOnly,
 	"POST /settings/update/check":          adminOnly,
 	"POST /settings/update":                adminOnly,
+	"GET /dashboard":                       adminOnly,
 	"GET /monitor":                         adminOnly,
 	"GET /email":                           adminOnly,
 	"POST /email/enable":                   adminOnly,

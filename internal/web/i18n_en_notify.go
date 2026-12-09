@@ -4,7 +4,7 @@ package web
 func init() {
 	for k, v := range map[string]string{
 		"page.notify":        "Telegram alerts",
-		"nav.notify":         "Telegram",
+		"nav.notify":         "Telegram alerts",
 		"ntf.title":          "Telegram alerts",
 		"ntf.sub":            "Get a Telegram message when a server or a website has a problem. One panel is the hub: it holds the bot, takes the reports of the other machines and sends the messages of all of them.",
 		"ntf.inactive":       "The mpn-notify service is not running, so no alert is sent. Run systemctl start mpn-notify on this machine.",

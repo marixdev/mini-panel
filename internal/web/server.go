@@ -125,6 +125,7 @@ func (s *Server) routes(mux routeMux) {
 	s.settingsPages(mux)
 	s.usersPages(mux)
 	mux.HandleFunc("POST /logout", s.auth(s.logout))
+	mux.HandleFunc("GET /dashboard", s.auth(s.dashboardPage))
 	mux.HandleFunc("GET /{$}", s.auth(s.sitesPage))
 	s.sitePages(mux)
 	s.dbPages(mux)
@@ -349,7 +350,11 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user strin
 		c.MaxAge = int(d.Seconds())
 	}
 	http.SetCookie(w, c)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	destination := "/"
+	if s.isAdmin(sess) {
+		destination = "/dashboard"
+	}
+	http.Redirect(w, r, destination, http.StatusSeeOther)
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
@@ -365,6 +370,7 @@ type view struct {
 	Page, User, CSRF, Error, Title, Nav, Kind   string
 	SetupLocked                                 bool // the setup page was opened without the key of the setup link
 	Sites                                       []siteRow
+	SiteQuery                                   string
 	Kinds                                       []string
 	Reserved                                    string
 	Password                                    string

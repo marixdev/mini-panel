@@ -85,7 +85,10 @@ func humanDurationText(T translator, d time.Duration) string {
 }
 
 func (s *Server) monitorPage(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
-	T := translatorForWriter(w)
+	s.show(w, 200, ss, view{Page: "monitor", Mon: s.monitorView(translatorForWriter(w), r)})
+}
+
+func (s *Server) monitorView(T translator, r *http.Request) *monView {
 	v := &monView{}
 	chosen := monRanges[0]
 	for _, mr := range monRanges {
@@ -99,8 +102,7 @@ func (s *Server) monitorPage(w http.ResponseWriter, r *http.Request, ss webauth.
 	}
 	if s.Mon == nil {
 		v.Empty = true
-		s.show(w, 200, ss, view{Page: "monitor", Mon: v})
-		return
+		return v
 	}
 
 	to := time.Now()
@@ -179,7 +181,7 @@ func (s *Server) monitorPage(w http.ResponseWriter, r *http.Request, ss webauth.
 			v.Table = append(v.Table, []string{time.Unix(p.T, 0).Local().Format("02/01 15:04"), fmtPercent(p.CPU), fmtMB(p.MemMB), fmtLoad(p.Load), fmtRate(p.Rx), fmtRate(p.Tx)})
 		}
 	}
-	s.show(w, 200, ss, view{Page: "monitor", Mon: v})
+	return v
 }
 
 // dict gives a template a small map to pass to a sub-template: dict "Pct" 12.5 "Level" "ok".

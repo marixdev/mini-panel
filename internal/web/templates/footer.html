@@ -3,6 +3,11 @@
     <p class="flex flex-wrap gap-x-4 gap-y-1">
       {{with .Foot}}{{if .OS}}<span>{{.OS}}</span>{{end}}{{if .CPU}}<span>{{T "foot.cpu" .CPU}}</span>{{end}}{{if .RAM}}<span>{{T "foot.ram" .RAM}}</span>{{end}}{{end}}
     </p>
-    <p>{{with .Foot}}&copy; {{.Year}} by <a href="https://mpanel.biz" target="_blank" rel="noopener noreferrer">{{T "app.name"}}</a> v{{.Version}}{{end}}</p>
+    <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {{with .Foot}}<span>&copy; {{.Year}} <a href="https://mpanel.biz" target="_blank" rel="noopener noreferrer">{{T "app.name"}}</a> v{{.Version}}</span>{{end}}
+      {{if .User}}<span>{{T "ui.open.source"}}</span>
+      <a class="link" href="https://github.com/marixdev/mini-panel" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a class="link inline-flex items-center gap-1" href="https://ko-fi.com/marixdev" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h14v5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8Zm14 0h2a2 2 0 1 1 0 4h-2M3 21h18"/></svg>{{T "user.support"}}</a>{{end}}
+    </p>
   </div>
 </footer>{{end}}
