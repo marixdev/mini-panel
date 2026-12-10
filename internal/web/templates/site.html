@@ -6,7 +6,11 @@
 {{if .Error}}<div role="alert" class="alert-error mb-6"><span>{{.Error}}</span></div>{{end}}
 
 {{if eq .Tab "overview"}}
-{{if .Over}}{{template "overview" .}}{{else}}
+<div class="site-overview-container">
+  <div class="site-overview-grid">
+    <div class="site-overview-stack">
+      {{template "sshcard" .}}
+      {{if .Over}}{{template "overview" .}}{{else}}
 <section class="card p-6">
   <dl class="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
     <div><dt class="text-muted-foreground">{{T "ov.type"}}</dt><dd class="mt-0.5 font-medium">{{T (printf "kind.%s" .Site.Kind)}}</dd></div>
@@ -17,13 +21,18 @@
     <div><dt class="text-muted-foreground">{{T "ov.root"}}</dt><dd class="mt-0.5 font-mono text-[13px] font-medium">{{.Site.Root}}</dd></div>
   </dl>
 </section>
-{{end}}
-{{template "appcard" .}}
-{{template "sshcard" .}}
-{{template "speedcard" .}}
-{{template "webmailcard" .}}
-{{template "cachecard" .}}
-{{template "deletecard" .}}
+      {{end}}
+      {{template "speedcard" .}}
+      {{template "cachecard" .}}
+      {{template "webmailcard" .}}
+      {{template "appcard" .}}
+    </div>
+    <div class="site-overview-stack">
+      {{if .Over}}{{template "siteoverviewstatus" .}}{{end}}
+      {{template "deletecard" .}}
+    </div>
+  </div>
+</div>
 {{else if eq .Tab "ssl"}}{{template "ssltab" .}}
 {{else if eq .Tab "vhost"}}{{template "vhosttab" .}}
 {{else if eq .Tab "cron"}}{{template "crontab" .}}
