@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - 'release/v*'
 
 permissions:
   contents: read
@@ -15,6 +17,21 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#release/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" = branch ]]; then
+            git fetch --tags origin
+            if git rev-parse --verify --quiet "refs/tags/${tag}^{commit}" >/dev/null; then
+              test "$(git rev-parse "refs/tags/${tag}^{commit}")" = "$GITHUB_SHA"
+            fi
+          fi
+          printf 'tag=%s\nversion=%s\n' "$tag" "${tag#v}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -45,7 +62,7 @@ jobs:
       - name: Build
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${{ steps.version.outputs.version }}"
           mkdir -p release
           # mpn is built without rclone so that it starts fast (the panel runs it several times per page); mpn-cloud is the same
           # program with rclone, and mpn hands the commands that talk to off-site storage over to it.
@@ -68,7 +85,7 @@ jobs:
           MPN_RELEASE_KEY: ${{ secrets.MPN_RELEASE_KEY }}
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${{ steps.version.outputs.version }}"
           [ -n "$MPN_RELEASE_KEY" ] || { echo "::error::the secret MPN_RELEASE_KEY is missing"; exit 1; }
           curl -fsSL -o /tmp/minisign.tar.gz https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-linux.tar.gz
           echo "9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73  /tmp/minisign.tar.gz" | sha256sum -c -
@@ -86,7 +103,7 @@ jobs:
       - name: Release notes
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${{ steps.version.outputs.version }}"
           awk -v v="$VERSION" '/^## \[/{p = index($0, "## [" v "]") == 1; next} p' CHANGELOG.md > release-notes.md
           [ -s release-notes.md ] || { echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1; }
           cat release-notes.md
@@ -94,7 +111,9 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Mini Panel ${{ github.ref_name }}
+          name: Mini Panel ${{ steps.version.outputs.tag }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: release/*
           body_path: release-notes.md
           generate_release_notes: true
@@ -102,19 +121,21 @@ jobs:
       # The same notes go to the Releases topic of the Telegram group (t.me/minipanelbiz). The topic is closed, so members only
       # read it; the bot is an admin and may still post. A failure here does not undo the release, which is already published.
       - name: Post to Telegram
+        if: github.ref_type == 'tag'
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT: '-1006058347558'
           TELEGRAM_TOPIC: '4'
         run: |
-          python3 .github/scripts/telegram-release.py "${GITHUB_REF_NAME#v}" release-notes.md \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+          python3 .github/scripts/telegram-release.py "${{ steps.version.outputs.version }}" release-notes.md \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.version.outputs.tag }}"
 
       - name: Post to Mini Panel forum
+        if: github.ref_type == 'tag'
         continue-on-error: true
         env:
           NODEBB_RELEASE_TOKEN: ${{ secrets.NODEBB_RELEASE_TOKEN }}
         run: |
-          python3 .github/scripts/nodebb-release.py "${GITHUB_REF_NAME#v}" release-notes.md \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+          python3 .github/scripts/nodebb-release.py "${{ steps.version.outputs.version }}" release-notes.md \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.version.outputs.tag }}"

@@ -170,19 +170,20 @@ func webServe(args []string) {
 		Sessions:        sessions,
 		// The delegated accounts sit next to the administrator's account. A damaged users file lets no delegated user in; the
 		// administrator still signs in.
-		UsersFile:    filepath.Join(filepath.Dir(*account), "users.json"),
-		Throttle:     webauth.NewThrottle(),
-		Hosts:        hosts,
-		HostsFile:    panelssl.HostsFile,
-		PMAPort:      *pmaPort,
-		PMAKey:       pmaKey,
-		AdminerPort:  *adminerPort,
-		AdminerKey:   adminerKey,
-		Secure:       *secure,
-		TrustProxy:   *trustProxy,
-		Dialer:       sshDialer,
-		InstalledPHP: site.InstalledPHP,
-		NodeRoot:     unit.NodeRoot,
+		UsersFile:      filepath.Join(filepath.Dir(*account), "users.json"),
+		Throttle:       webauth.NewThrottle(),
+		Hosts:          hosts,
+		HostsFile:      panelssl.HostsFile,
+		ProxyHostsFile: panelssl.ProxyHostsFile,
+		PMAPort:        *pmaPort,
+		PMAKey:         pmaKey,
+		AdminerPort:    *adminerPort,
+		AdminerKey:     adminerKey,
+		Secure:         *secure,
+		TrustProxy:     *trustProxy,
+		Dialer:         sshDialer,
+		InstalledPHP:   site.InstalledPHP,
+		NodeRoot:       unit.NodeRoot,
 		TermLog: func(event, site string, err error) {
 			if err != nil {
 				log.Printf("terminal %s: site %s: %v", event, site, err)

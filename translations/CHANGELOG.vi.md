@@ -6,6 +6,20 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [Unreleased]
 
+## [1.3.5] - 2026-12-10
+
+### Mới
+
+- Giao diện V2 có menu thích ứng, thanh đầu trang và footer cố định, phím tắt và logo cho dịch vụ, hệ điều hành.
+- Menu thông báo trên thanh đầu trang hiển thị hoạt động gần đây.
+- Khai báo tên miền panel qua Cloudflare Tunnel hoặc reverse proxy độc lập với việc cài chứng chỉ.
+- Cấp và gia hạn chứng chỉ panel qua Cloudflare DNS-01, có tùy chọn dùng IP khách từ kết nối Cloudflare và loopback được tin cậy.
+
+### Sửa lỗi
+
+- Chỉ rõ tùy chọn cài chứng chỉ Cloudflare Origin CA hoặc CA riêng.
+- Giữ nút quản lý website và các điều khiển cài cơ sở dữ liệu dễ dùng trên mobile.
+
 ## [1.3.4] - 2026-12-08
 
 ### Sửa lỗi

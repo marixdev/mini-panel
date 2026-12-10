@@ -178,9 +178,15 @@ func PanelNginx(ports ...int) string {
 `, l.String(), panelCert, panelLocations(), security.OffInclude)
 }
 
+// PanelTunnelInclude matches an optional server-context file outside conf.d.
+const (
+	PanelTunnelConf    = "/etc/nginx/mpn-panel-tunnel.conf"
+	PanelTunnelInclude = "/etc/nginx/mpn-panel-tunnel.con[f]"
+)
+
 // panelLocations are the locations every server block that serves the panel has, on its port and on its name.
 func panelLocations() string {
-	return vhost.MailDiscoveryLocation() + fmt.Sprintf(`# The setup link carries a one-time key in its query; it is not written to the log.
+	return "include " + PanelTunnelInclude + ";\n    " + vhost.MailDiscoveryLocation() + fmt.Sprintf(`# The setup link carries a one-time key in its query; it is not written to the log.
     location = /setup {
         access_log off;
         %[2]s
@@ -236,6 +242,7 @@ func panelProxy() string {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
         proxy_set_header X-Forwarded-Proto https;`
 }
 

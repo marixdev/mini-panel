@@ -15,6 +15,7 @@ import (
 	"mpn/internal/audit"
 	"mpn/internal/background"
 	"mpn/internal/backup"
+	"mpn/internal/cfdns"
 	"mpn/internal/cloudprov"
 	"mpn/internal/cloudsync"
 	"mpn/internal/cron"
@@ -181,7 +182,7 @@ func (r Request) Stdin() string {
 		return r.Password + "\n"
 	case r.Op == "mail.boxadd", r.Op == "mail.boxpasswd":
 		return r.MailPassword + "\n"
-	case r.Op == "mail.cfadd", r.Op == "site.ssl" && r.CFToken != "":
+	case r.Op == "mail.cfadd", (r.Op == "site.ssl" || r.Op == "panel.ssl") && r.CFToken != "":
 		return r.CFToken + "\n"
 	case r.Op == "db.settings":
 		b, _ := json.Marshal(r.DBValues)
@@ -249,8 +250,9 @@ var writes = map[string]bool{
 	"port.set": true, "port.finish": true, "port.cancel": true, // the ports of SSH, the panel, phpMyAdmin and the web mail
 	"security.waf": true, "security.f2b": true, "security.unban": true, // ModSecurity with the OWASP rules, and fail2ban
 	"scan.enable": true, "scan.disable": true, "scan.run": true, "scan.ignore": true, // the malware scan (YARA)
-	"security.cloudflare": true,                                                // the visitor's address from CF-Connecting-IP on Cloudflare's connections
-	"panel.ssl":           true, "panel.sslcustom": true, "panel.ssloff": true, // the certificate of the panel and of the database browser
+	"security.cloudflare": true, // the visitor's address from CF-Connecting-IP on Cloudflare's connections
+	"panel.proxyhost":     true, "panel.tunnelip": true,
+	"panel.ssl": true, "panel.sslcustom": true, "panel.ssloff": true, // the certificate of the panel and of the database browser
 	"cloud.connect": true, "cloud.finish": true, "cloud.oauthstart": true, "cloud.oauthfinish": true, "cloud.disconnect": true, "cloud.enable": true, "cloud.sync": true, "cloud.fetch": true, // the copy of backups off the server
 	"cloud.configure": true,                                                                                                               // connects S3, B2, SFTP, WebDAV or FTP and tests it
 	"mail.enable":     true, "mail.disable": true, "mail.ssl": true, "mail.webmail": true, "mail.domainadd": true, "mail.domaindel": true, // the mail server and its domains
@@ -578,6 +580,15 @@ func (r Request) Argv() ([]string, error) {
 			return nil, fmt.Errorf("backup name %q is not valid", r.Backup)
 		}
 		return []string{"cloud", "fetch", "-site=" + r.Site, "-backup=" + r.Backup, "-detach", "-apply"}, nil
+	case "panel.proxyhost":
+		if r.Domain != "" {
+			if err := panelssl.ValidDomain(r.Domain); err != nil {
+				return nil, err
+			}
+		}
+		return []string{"panel", "proxy-host", "-domain=" + r.Domain, "-apply"}, nil
+	case "panel.tunnelip":
+		return []string{"panel", "tunnel-ip", "-on=" + strconv.FormatBool(r.Enable), "-apply"}, nil
 	case "panel.sslinfo":
 		return []string{"panel", "ssl-info"}, nil
 	case "panel.ssloff":
@@ -587,6 +598,12 @@ func (r Request) Argv() ([]string, error) {
 			return nil, err
 		}
 		if r.Op == "panel.ssl" {
+			if r.CFToken != "" {
+				if !cfdns.ValidToken(r.CFToken) {
+					return nil, fmt.Errorf("invalid Cloudflare API token")
+				}
+				return []string{"panel", "ssl", "-domain=" + r.Domain, "-cf", "-apply"}, nil
+			}
 			return []string{"panel", "ssl", "-domain=" + r.Domain, "-apply"}, nil
 		}
 		for name, text := range map[string]string{"key": r.Key, "certificate": r.Cert, "chain": r.Chain} {

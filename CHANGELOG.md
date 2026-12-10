@@ -6,6 +6,20 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.3.5] - 2026-12-10
+
+### Added
+
+- Introduce the V2 panel interface with responsive navigation, a fixed header and footer, keyboard shortcuts, and service and distribution logos.
+- Show recent Activity entries in the header notification menu.
+- Add panel hostnames for Cloudflare Tunnel and reverse proxies independently of certificate installation.
+- Offer Cloudflare DNS-01 for panel certificate issuance and renewal, with opt-in restoration of visitor IP addresses for trusted Cloudflare and loopback connections.
+
+### Fixed
+
+- Clarify the custom certificate option for Cloudflare Origin CA and private CA chains.
+- Keep website management and database installation controls accessible on mobile.
+
 ## [1.3.4] - 2026-12-08
 
 ### Fixed

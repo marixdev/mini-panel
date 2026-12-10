@@ -27,9 +27,10 @@ type Server struct {
 	Hosts    []string // names the panel answers to, besides localhost; any other Host header is refused
 	// HostsFile lists more such names, one per line. It is read while the panel runs, so a name added by the SSL page is
 	// accepted at once.
-	HostsFile  string
-	Secure     bool // the panel is reached over HTTPS: sets the Secure cookie flag and HSTS
-	TrustProxy bool // take the client address from X-Real-IP, which the local nginx sets
+	HostsFile      string
+	ProxyHostsFile string
+	Secure         bool // the panel is reached over HTTPS: sets the Secure cookie flag and HSTS
+	TrustProxy     bool // take the client address from X-Real-IP, which the local nginx sets
 	// Call sends a request to the root helper. The web side has no other way to change anything.
 	Call func(ctl.Request) (ctl.Response, error)
 	// UserExists says whether the machine already has an account with that name; the system's user database when nil.
@@ -204,9 +205,11 @@ func (s *Server) hostOK(hostport string) bool {
 			return true
 		}
 	}
-	for _, x := range s.fileHosts() {
-		if host == x {
-			return true
+	for _, path := range []string{s.HostsFile, s.ProxyHostsFile} {
+		for _, name := range readHostNames(path) {
+			if host == name {
+				return true
+			}
 		}
 	}
 	return false

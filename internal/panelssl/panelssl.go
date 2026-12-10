@@ -17,7 +17,9 @@ const (
 	// Dir is read by the nginx blocks of both the panel and its database browser, so one certificate here serves both ports.
 	Dir = "/etc/mpn/certs/_panel"
 	// HostsFile lists the names the panel answers to besides the ones it was started with. The panel reads it while it runs.
-	HostsFile = "/etc/mpn/panel-hosts"
+	HostsFile           = "/etc/mpn/panel-hosts"
+	ProxyHostsFile      = "/etc/mpn/panel-proxy-hosts"
+	CloudflareTokenFile = Dir + "/cloudflare.token"
 	// ACMEConf answers the challenge of Let's Encrypt on port 80 for the name of the panel, and sends other visitors on to it.
 	ACMEConf = "/etc/nginx/conf.d/04-mpn-panel-acme.conf"
 
