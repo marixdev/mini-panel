@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "Perlindungan",
 		"ui.observability":      "Pemantauan",
 		"ui.system":             "Sistem",
+		"ui.keys":               "Pintasan papan ketik",
+		"ui.keys.single":        "Aktifkan pintasan satu tombol",
 		"ui.search":             "Pencarian cepat",
 		"ui.search.placeholder": "Cari halaman atau situs web…",
 		"ui.search.empty":       "Tidak ada hasil yang cocok.",

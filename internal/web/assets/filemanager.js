@@ -288,17 +288,17 @@
   }
   // Keys, when nothing is being typed: F2 renames the chosen item, Delete deletes the chosen items, Escape clears the choice.
   document.addEventListener('keydown', function (e) {
-    if (e.defaultPrevented || e.target.closest('input, textarea, select, dialog') || document.querySelector('dialog[open]')) return;
+    if (e.defaultPrevented || e.isComposing || e.repeat || e.target.closest('input:not([type=checkbox]), textarea, select, [contenteditable], dialog') || document.querySelector('dialog[open]')) return;
     var names = chosen();
     if (e.key === 'Escape') { closeMenu(); if (names.length) run('clear', []); }
-    else if (e.key === 'F2' && names.length === 1) { e.preventDefault(); run('rename', names); }
-    else if (e.key === 'Delete' && names.length) { e.preventDefault(); run('delete', names); }
+    else if (e.key === 'F2' && names.length === 1 && run('rename', names)) { e.preventDefault(); }
+    else if (e.key === 'Delete' && names.length && run('delete', names)) { e.preventDefault(); }
     else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && window.getSelection && String(window.getSelection()) === '') {
       // Only when no text is selected on the page, so copying text still works as usual.
       var k = e.key.toLowerCase();
-      if (k === 'x' && names.length) { e.preventDefault(); run('cut', names); }
+      if (k === 'x' && names.length && $('fm-paste-form')) { e.preventDefault(); run('cut', names); }
       else if (k === 'c' && names.length) { e.preventDefault(); run('copy', names); }
-      else if (k === 'v' && clip()) { e.preventDefault(); run('paste', []); }
+      else if (k === 'v' && clip() && run('paste', [])) { e.preventDefault(); }
     }
   });
 

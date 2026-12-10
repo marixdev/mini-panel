@@ -121,10 +121,10 @@
   <button type="button" role="menuitem" class="fm-mi" data-m="newfile">{{template "fmbtn" "newfile"}}<span>{{T "fm.newfile"}}</span></button>
   <button type="button" role="menuitem" class="fm-mi" data-m="newdir">{{template "fmbtn" "newdir"}}<span>{{T "fm.mkdir"}}</span></button>{{end}}
   <hr class="fm-sep" role="separator">
-  {{if call .Can "manage"}}<button type="button" role="menuitem" class="fm-mi" data-m="cut">{{template "fmbtn" "cut"}}<span>{{T "fm.cut.btn"}}</span><kbd class="fm-kbd">Ctrl+X</kbd></button>{{end}}
-  <button type="button" role="menuitem" class="fm-mi" data-m="copy">{{template "fmbtn" "copy"}}<span>{{T "fm.copy.btn"}}</span><kbd class="fm-kbd">Ctrl+C</kbd></button>
-  {{if call .Can "manage"}}<button type="button" role="menuitem" class="fm-mi" data-m="paste">{{template "fmbtn" "paste"}}<span>{{T "fm.paste.btn"}}</span><kbd class="fm-kbd">Ctrl+V</kbd></button>
-  <button type="button" role="menuitem" class="fm-mi" data-m="rename">{{template "fmbtn" "rename"}}<span>{{T "fm.rename"}}</span></button>
+  {{if call .Can "manage"}}<button type="button" role="menuitem" class="fm-mi" data-m="cut">{{template "fmbtn" "cut"}}<span>{{T "fm.cut.btn"}}</span><kbd class="fm-kbd"><span data-panel-mod>Ctrl</span>+X</kbd></button>{{end}}
+  <button type="button" role="menuitem" class="fm-mi" data-m="copy">{{template "fmbtn" "copy"}}<span>{{T "fm.copy.btn"}}</span><kbd class="fm-kbd"><span data-panel-mod>Ctrl</span>+C</kbd></button>
+  {{if call .Can "manage"}}<button type="button" role="menuitem" class="fm-mi" data-m="paste">{{template "fmbtn" "paste"}}<span>{{T "fm.paste.btn"}}</span><kbd class="fm-kbd"><span data-panel-mod>Ctrl</span>+V</kbd></button>
+  <button type="button" role="menuitem" class="fm-mi" data-m="rename">{{template "fmbtn" "rename"}}<span>{{T "fm.rename"}}</span><kbd class="fm-kbd">F2</kbd></button>
   <button type="button" role="menuitem" class="fm-mi" data-m="chmod">{{template "fmbtn" "chmod"}}<span>{{T "fm.chmod"}}</span></button>
   <button type="button" role="menuitem" class="fm-mi" data-m="zip">{{template "fmbtn" "zip"}}<span>{{T "fm.zip.btn"}}</span></button>
   <button type="button" role="menuitem" class="fm-mi" data-m="unzip">{{template "fmbtn" "unzip"}}<span>{{T "fm.unzip"}}</span></button>{{end}}

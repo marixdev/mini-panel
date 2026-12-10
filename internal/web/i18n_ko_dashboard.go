@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "보호",
 		"ui.observability":      "모니터링",
 		"ui.system":             "시스템",
+		"ui.keys":               "키보드 단축키",
+		"ui.keys.single":        "한 키 단축키 사용",
 		"ui.search":             "빠른 검색",
 		"ui.search.placeholder": "페이지 또는 웹사이트 찾기…",
 		"ui.search.empty":       "일치하는 결과가 없습니다.",

@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "Proteksyon",
 		"ui.observability":      "Pagsubaybay",
 		"ui.system":             "Sistema",
+		"ui.keys":               "Mga keyboard shortcut",
+		"ui.keys.single":        "I-enable ang mga shortcut na iisang key",
 		"ui.search":             "Mabilis na paghahanap",
 		"ui.search.placeholder": "Maghanap ng pahina o website…",
 		"ui.search.empty":       "Walang tugmang resulta.",

@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "Koruma",
 		"ui.observability":      "İzleme",
 		"ui.system":             "Sistem",
+		"ui.keys":               "Klavye kısayolları",
+		"ui.keys.single":        "Tek tuşlu kısayolları etkinleştir",
 		"ui.search":             "Hızlı arama",
 		"ui.search.placeholder": "Sayfa veya web sitesi bul…",
 		"ui.search.empty":       "Eşleşen sonuç yok.",

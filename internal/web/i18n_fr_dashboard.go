@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "Protection",
 		"ui.observability":      "Surveillance",
 		"ui.system":             "Système",
+		"ui.keys":               "Raccourcis clavier",
+		"ui.keys.single":        "Activer les raccourcis à une touche",
 		"ui.search":             "Recherche rapide",
 		"ui.search.placeholder": "Rechercher une page ou un site…",
 		"ui.search.empty":       "Aucun résultat correspondant.",

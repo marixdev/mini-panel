@@ -24,7 +24,7 @@
     <span class="panel-location">{{.Title}}</span>
     <button type="button" class="panel-search" data-panel-search hidden>
       <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-      <span>{{T "ui.search"}}</span><kbd>Ctrl K</kbd>
+      <span>{{T "ui.search"}}</span><kbd data-panel-mod data-panel-search-key>Ctrl K</kbd>
     </button>
     <div class="ml-auto flex shrink-0 items-center gap-1.5">
  {{template "language" .}}
@@ -150,8 +150,37 @@
     <input id="panel-search-input" name="q" class="field" type="search" placeholder="{{T "ui.search.placeholder"}}" autocomplete="off" required>
     <button type="submit" class="btn-secondary">{{T "nav.websites"}}</button>
   </form>
+  <div hidden data-panel-commands>
+    {{if .Admin}}<a href="/sites/new">{{T "sites.new"}}</a><a href="/update#up-h">{{T "set.up.check.title"}}</a>{{end}}
+    <button type="button" data-panel-help>{{T "ui.keys"}}</button>
+  </div>
   <div class="panel-palette-results" data-panel-results></div>
   <p class="hint" data-panel-no-results hidden>{{T "ui.search.empty"}}</p>
+</dialog>
+<dialog class="panel-palette" data-panel-key-help aria-labelledby="panel-keys-title">
+  <div class="panel-palette-header">
+    <h2 id="panel-keys-title" class="h-section">{{T "ui.keys"}}</h2>
+    <form method="dialog"><button type="submit" class="ico-btn" aria-label="{{T "ui.close"}}">×</button></form>
+  </div>
+  <dl class="dashboard-list text-sm">
+    <div><dt>{{T "ui.search"}}</dt><dd><kbd data-panel-mod>Ctrl</kbd> + <kbd>K</kbd></dd></div>
+    <div><dt>{{T "ui.search"}} · {{T "ui.view.all"}}</dt><dd><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd></dd></div>
+    <div><dt>{{T "ui.close"}}</dt><dd><kbd>Esc</kbd></dd></div>
+    <div><dt>{{T "ui.keys"}}</dt><dd><kbd>?</kbd></dd></div>
+    {{if or (eq .Tab "files") (eq .Tab "logs")}}
+    <div><dt>{{if eq .Tab "files"}}{{T "fm.filter"}}{{else}}{{T "log.search.ph"}}{{end}}</dt><dd><kbd>/</kbd></dd></div>
+    {{end}}
+    {{if eq .Tab "files"}}
+    {{if call .Can "manage"}}
+    <div><dt>{{T "fm.rename.title"}}</dt><dd><kbd>F2</kbd></dd></div>
+    <div><dt>{{T "fm.cut.btn"}}</dt><dd><kbd data-panel-mod>Ctrl</kbd> + <kbd>X</kbd></dd></div>
+    <div><dt>{{T "fm.paste.btn"}}</dt><dd><kbd data-panel-mod>Ctrl</kbd> + <kbd>V</kbd></dd></div>
+    {{end}}
+    <div><dt>{{T "fm.copy.btn"}}</dt><dd><kbd data-panel-mod>Ctrl</kbd> + <kbd>C</kbd></dd></div>
+    {{end}}
+    {{if eq .Page "fileedit"}}<div><dt>{{T "fm.save"}}</dt><dd><kbd data-panel-mod>Ctrl</kbd> + <kbd>S</kbd></dd></div>{{end}}
+  </dl>
+  <label class="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" data-panel-single-keys checked> {{T "ui.keys.single"}}</label>
 </dialog>
 <script src="{{asset "app.js"}}" defer></script>
 </body>

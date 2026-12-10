@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "Bảo vệ",
 		"ui.observability":      "Giám sát",
 		"ui.system":             "Hệ thống",
+		"ui.keys":               "Phím tắt",
+		"ui.keys.single":        "Bật phím tắt một ký tự",
 		"ui.search":             "Tìm nhanh",
 		"ui.search.placeholder": "Tìm trang hoặc website…",
 		"ui.search.empty":       "Không tìm thấy kết quả.",

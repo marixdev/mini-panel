@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "防护",
 		"ui.observability":      "监控",
 		"ui.system":             "系统",
+		"ui.keys":               "键盘快捷键",
+		"ui.keys.single":        "启用单键快捷键",
 		"ui.search":             "快速搜索",
 		"ui.search.placeholder": "查找页面或网站…",
 		"ui.search.empty":       "未找到匹配结果。",

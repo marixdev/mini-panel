@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "การป้องกัน",
 		"ui.observability":      "การติดตาม",
 		"ui.system":             "ระบบ",
+		"ui.keys":               "แป้นพิมพ์ลัด",
+		"ui.keys.single":        "เปิดใช้แป้นลัดแบบปุ่มเดียว",
 		"ui.search":             "ค้นหาด่วน",
 		"ui.search.placeholder": "ค้นหาหน้าหรือเว็บไซต์…",
 		"ui.search.empty":       "ไม่พบผลลัพธ์ที่ตรงกัน",

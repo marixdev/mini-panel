@@ -17,6 +17,14 @@
   });
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+  form.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.isComposing || e.repeat || e.altKey || e.shiftKey) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
   // The editor is a module with the languages split off; it is fetched only on this page.
   if (!host) return;
   if (state) state.textContent = say('loading');
@@ -26,9 +34,6 @@
     host.hidden = false;
     if (state) state.textContent = '';
     view.focus();
-    form.addEventListener('keydown', function (e) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); form.requestSubmit(); }
-    });
     // The editor draws only the lines on screen. When the browser copies by itself (Ctrl+A pressed outside the editor, a menu, an
     // extension), it copies those 70 or so lines, not the file. So Ctrl+A anywhere on the page but a form field selects the whole
     // file in the editor, and a copy or cut the editor did not answer, made while its selection is not empty, takes that selection.

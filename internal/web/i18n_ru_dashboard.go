@@ -7,6 +7,8 @@ func init() {
 		"ui.protection":         "Защита",
 		"ui.observability":      "Мониторинг",
 		"ui.system":             "Система",
+		"ui.keys":               "Горячие клавиши",
+		"ui.keys.single":        "Включить одноклавишные сочетания",
 		"ui.search":             "Быстрый поиск",
 		"ui.search.placeholder": "Найти страницу или сайт…",
 		"ui.search.empty":       "Совпадений нет.",

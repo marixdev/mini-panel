@@ -275,55 +275,124 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
   var input = dialog.querySelector('input');
   var results = dialog.querySelector('[data-panel-results]');
   var empty = dialog.querySelector('[data-panel-no-results]');
+  var commands = dialog.querySelector('[data-panel-commands]');
+  var help = document.querySelector('[data-panel-key-help]');
+  var singleKeys = help.querySelector('[data-panel-single-keys]');
   var trigger;
+  var mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  document.querySelectorAll('[data-panel-mod]').forEach(function (key) {
+    key.textContent = (mac ? '⌘' : 'Ctrl') + (key.hasAttribute('data-panel-search-key') ? ' K' : '');
+  });
+  open.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
+  try { singleKeys.checked = localStorage.getItem('mpn-single-keys') !== 'off'; } catch (_) {}
+  singleKeys.addEventListener('change', function () {
+    try { localStorage.setItem('mpn-single-keys', singleKeys.checked ? 'on' : 'off'); } catch (_) {}
+  });
+
   function filter() {
     var needle = input.value.trim().toLocaleLowerCase();
-    var links = sidebar.querySelectorAll('.nav-link');
-    var sites = document.querySelectorAll('[data-panel-site]');
-    results.replaceChildren();
-    Array.from(links).concat(Array.from(sites)).forEach(function (link) {
-      var label = link.textContent.trim();
-      var terms = label + ' ' + (link.dataset.panelSite || '');
-      if (!terms.toLocaleLowerCase().includes(needle)) return;
-      var item = document.createElement('a');
-      item.href = link.href;
-      item.textContent = label;
-      results.appendChild(item);
+    var sources = [
+      document.querySelectorAll('.site-nav-wide .side-tab'),
+      commands.querySelectorAll('a, button'),
+      sidebar.querySelectorAll('.nav-link'),
+      document.querySelectorAll('[data-panel-site]')
+    ];
+    var seen = new Set();
+    var matches = document.createDocumentFragment();
+    sources.forEach(function (links) {
+      Array.from(links).forEach(function (link) {
+        var label = link.textContent.trim();
+        var terms = label + ' ' + (link.dataset.panelSite || '');
+        if (link.matches('.side-tab')) terms += ' ' + link.pathname.split('/').slice(3).join(' ');
+        if (!terms.toLocaleLowerCase().includes(needle)) return;
+        var id = link.href || label;
+        if (seen.has(id)) return;
+        seen.add(id);
+        var item = document.createElement(link.tagName.toLowerCase());
+        if (link.href) {
+          item.href = link.href;
+        } else {
+          item.type = 'button';
+          item.addEventListener('click', showHelp);
+        }
+        item.textContent = label;
+        matches.appendChild(item);
+      });
     });
+    results.replaceChildren(matches);
     empty.hidden = results.childElementCount > 0;
   }
+
   function showSearch() {
-    if (dialog.open) return;
     trigger = document.activeElement;
     input.value = '';
     filter();
     dialog.showModal();
     input.focus();
   }
+
+  function showHelp() {
+    if (dialog.open) dialog.close();
+    else trigger = document.activeElement;
+    help.showModal();
+  }
+
+  function restoreFocus() {
+    if (!help.open && trigger && trigger !== document.body && trigger.isConnected) trigger.focus();
+  }
+
   open.hidden = false;
   open.addEventListener('click', showSearch);
   input.addEventListener('input', filter);
-  input.addEventListener('keydown', function (event) {
-    if (event.key === 'ArrowDown' && results.firstElementChild) {
-      event.preventDefault();
-      results.firstElementChild.focus();
-    }
+  results.addEventListener('click', function (event) {
+    if (event.target.closest('a')) dialog.close();
   });
   dialog.addEventListener('keydown', function (event) {
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       dialog.close();
+      return;
     }
+    var items = Array.from(results.children);
+    if (!items.length) return;
+    if (event.target === input && event.key === 'Enter') {
+      event.preventDefault();
+      items[0].click();
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    var index = items.indexOf(event.target);
+    if (event.target !== input && index < 0) return;
+    event.preventDefault();
+    if (event.key === 'ArrowDown') items[(index + 1) % items.length].focus();
+    else items[index <= 0 ? items.length - 1 : index - 1].focus();
   });
-  dialog.addEventListener('close', function () {
-    if (trigger && trigger !== document.body) trigger.focus();
-  });
+  dialog.addEventListener('close', restoreFocus);
+  help.addEventListener('close', restoreFocus);
+
   document.addEventListener('keydown', function (event) {
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat ||
+        event.target.closest('input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable], #edit-form, #terminal') ||
+        document.querySelector('dialog[open]') || !scrim.hidden) return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       showSearch();
+      return;
+    }
+    if (!singleKeys.checked || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === '?') {
+      event.preventDefault();
+      showHelp();
+    } else if (event.key === '/') {
+      var field = document.querySelector('#fm-filter, #log-q');
+      if (field && (event.target === document.body || event.target.closest('main'))) {
+        event.preventDefault();
+        field.focus();
+      }
     }
   });
+
 })();
 
 (function () {
