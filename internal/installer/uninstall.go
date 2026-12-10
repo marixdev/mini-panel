@@ -69,13 +69,14 @@ done`
 // mpnAccountsScript deletes the accounts of the panel itself, each only when it carries the mark mpn gave it.
 func mpnAccountsScript() string {
 	var b strings.Builder
-	for _, a := range []struct{ user, mark string }{{"mpn-web", webMark}, {pmaAccount, pmaMark}, {adminerAccount, adminerMark}} {
+	for _, a := range []struct{ user, mark string }{{"mpn-web", webMark}, {pmaAccount, pmaMark}, {adminerAccount, adminerMark},
+		{FleetAgentUser, FleetAgentMark}, {FleetHubUser, FleetHubMark}} {
 		fmt.Fprintf(&b, "if [ \"$(getent passwd %[1]s | cut -d: -f5)\" = '%[2]s' ]; then userdel %[1]s; fi\n", a.user, a.mark)
 	}
 	// The web mail and the mail store have no mark; they are known by their home folders, which only mpn uses.
 	b.WriteString(`[ "$(getent passwd mpn-mail | cut -d: -f6)" = /nonexistent ] && userdel mpn-mail
 [ "$(getent passwd vmail | cut -d: -f6)" = /var/vmail ] && userdel vmail
-for g in mpn-web mpn-pma mpn-adminer mpn-mail vmail ` + FrontGroup + `; do getent group "$g" >/dev/null && groupdel "$g" 2>/dev/null; done
+for g in mpn-web mpn-pma mpn-adminer mpn-mail vmail ` + FrontGroup + ` ` + FleetAgentUser + ` ` + FleetHubUser + ` ` + CtlGroup + `; do getent group "$g" >/dev/null && groupdel "$g" 2>/dev/null; done
 true`)
 	return b.String()
 }
