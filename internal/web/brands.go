@@ -31,9 +31,11 @@ func serviceBrand(item services.Item) string {
 		case "mysql.service", "mysqld.service":
 			return "brand/mysql.svg"
 		}
+	case "fail2ban":
+		return "brand/fail2ban.png"
 	case "notify":
 		return "brand/telegram.svg"
-	case "nginx", "dovecot", "postfix", "mariadb", "mysql", services.Postgres, services.Redis, services.PhpMyAdmin, services.Adminer:
+	case "nginx", "dovecot", "postfix", "mariadb", "mysql", services.Postgres, services.Redis, services.Memcached, services.PhpMyAdmin, services.Adminer:
 		return "brand/" + item.Key + ".svg"
 	}
 	return ""

@@ -16,7 +16,7 @@ import (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-//go:embed assets/brand/*.svg assets/404-server.webp assets/logo.svg assets/app.css assets/panel.css assets/app.js assets/theme.js assets/terminal.js assets/fileeditor.js assets/filemanager.js assets/monitor.js assets/editor assets/fonts assets/vendor/xterm.js assets/vendor/xterm.css assets/vendor/addon-fit.js
+//go:embed assets/brand/*.svg assets/brand/fail2ban.png assets/404-server.webp assets/logo.svg assets/app.css assets/panel.css assets/app.js assets/theme.js assets/terminal.js assets/fileeditor.js assets/filemanager.js assets/monitor.js assets/editor assets/fonts assets/vendor/xterm.js assets/vendor/xterm.css assets/vendor/addon-fit.js
 var assetFS embed.FS
 
 // page is a page drawn from the files in templates/: a shell (the frame around the page) and the page's own content.
@@ -66,6 +66,8 @@ var assetFiles = map[string]struct{ path, ctype string }{
 	"brand/centos.svg":      {"assets/brand/centos.svg", "image/svg+xml"},
 	"brand/debian.svg":      {"assets/brand/debian.svg", "image/svg+xml"},
 	"brand/dovecot.svg":     {"assets/brand/dovecot.svg", "image/svg+xml"},
+	"brand/fail2ban.png":    {"assets/brand/fail2ban.png", "image/png"},
+	"brand/memcached.svg":   {"assets/brand/memcached.svg", "image/svg+xml"},
 	"brand/mariadb.svg":     {"assets/brand/mariadb.svg", "image/svg+xml"},
 	"brand/mysql.svg":       {"assets/brand/mysql.svg", "image/svg+xml"},
 	"brand/nginx.svg":       {"assets/brand/nginx.svg", "image/svg+xml"},

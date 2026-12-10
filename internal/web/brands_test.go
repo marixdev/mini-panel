@@ -19,7 +19,7 @@ func TestSupportedOSBrandsHaveEmbeddedAssets(t *testing.T) {
 	}
 }
 
-func TestServiceBrandMatchesInstalledEngineAndRuntime(t *testing.T) {
+func TestServiceBrandMatchesService(t *testing.T) {
 	for _, test := range []struct {
 		item services.Item
 		want string
@@ -27,6 +27,8 @@ func TestServiceBrandMatchesInstalledEngineAndRuntime(t *testing.T) {
 		{services.Item{Key: "database", Unit: "mariadb.service"}, "brand/mariadb.svg"},
 		{services.Item{Key: "database", Unit: "mysqld.service"}, "brand/mysql.svg"},
 		{services.Item{Key: "database"}, ""},
+		{services.Item{Key: "fail2ban"}, "brand/fail2ban.png"},
+		{services.Item{Key: services.Memcached}, "brand/memcached.svg"},
 		{services.Item{Key: services.Postgres}, "brand/postgresql.svg"},
 		{services.Item{Key: "php-8.5", Group: services.GroupPHP}, "brand/php.svg"},
 		{services.Item{Key: "node-24", Group: services.GroupNode}, "brand/nodejs.svg"},

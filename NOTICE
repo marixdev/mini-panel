@@ -24,3 +24,4 @@ Service and operating system logos are sourced from https://dashboardicons.com/
 debian-linux, ubuntu-linux and alma-linux. The repository's Apache 2.0 license is
 in internal/web/assets/brand/LICENSE. Individual logos may have separate license
 and trademark terms. The logos identify their respective software.
+Memcached logo is sourced from https://github.com/selfhst/icons (indexed by Dashboard Icons).
