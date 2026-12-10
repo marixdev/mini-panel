@@ -15,20 +15,20 @@ var Version = "dev"
 
 // footerView is what the footer of every page shows: the machine on the left, the copyright on the right.
 type footerView struct {
-	OS, CPU, RAM string
-	Year         int
-	Version      string
+	OS, OSLogo, CPU, RAM string
+	Year                 int
+	Version              string
 }
 
 var debianVersion = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)*$`)
 
-func osName(path string) string {
+func osRelease(path string) (name, id string) {
 	f, err := os.Open(path)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer f.Close()
-	var pretty, id, version string
+	var pretty, version string
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		key, value, ok := strings.Cut(sc.Text(), "=")
@@ -46,7 +46,7 @@ func osName(path string) string {
 		}
 	}
 	if id != "debian" || !debianVersion.MatchString(version) {
-		return pretty
+		return pretty, id
 	}
 	if b, err := os.ReadFile(filepath.Join(filepath.Dir(path), "debian_version")); err == nil {
 		point := strings.TrimSpace(string(b))
@@ -55,13 +55,18 @@ func osName(path string) string {
 			version = point
 		}
 	}
-	return "Debian " + version
+	return "Debian " + version, id
 }
 
 func (s *Server) footer() *footerView {
 	f := &footerView{OS: s.HostOS, Year: time.Now().Year(), Version: Version}
 	if f.OS == "" {
-		f.OS = osName("/etc/os-release")
+		var id string
+		f.OS, id = osRelease("/etc/os-release")
+		f.OSLogo = osBrand(id)
+	} else {
+		id, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(f.OS)), " ")
+		f.OSLogo = osBrand(id)
 	}
 	if s.Mon != nil {
 		m := s.Mon.Machine()

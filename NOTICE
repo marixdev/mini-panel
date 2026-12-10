@@ -17,3 +17,10 @@ golang.org/x/sys v0.49.0            BSD-style license, Copyright 2009 The Go Aut
 
 Not yet checked: the exact BSD clause count of each BSD-style license, and whether every module above
 is actually linked into the binary. Check both before the first release.
+
+Interface icons are from Lucide (ISC and Feather MIT). See internal/web/assets/LUCIDE-LICENSE.
+Service and operating system logos are sourced from https://dashboardicons.com/
+(Homarr Labs Dashboard Icons). Source names match the embedded filenames except
+debian-linux, ubuntu-linux and alma-linux. The repository's Apache 2.0 license is
+in internal/web/assets/brand/LICENSE. Individual logos may have separate license
+and trademark terms. The logos identify their respective software.

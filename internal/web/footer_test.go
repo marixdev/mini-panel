@@ -22,8 +22,8 @@ func TestFooterOSNameUsesDebianPointRelease(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "debian_version"), []byte(tc.point), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if got := osName(releasePath); got != tc.want {
-				t.Errorf("osName = %q, want %q", got, tc.want)
+			if got, _ := osRelease(releasePath); got != tc.want {
+				t.Errorf("osRelease name = %q, want %q", got, tc.want)
 			}
 		})
 	}

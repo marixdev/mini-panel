@@ -323,3 +323,25 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
   width: 100%;
   height: auto;
 }
+
+.footer-os,
+.service-brand-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.footer-os img,
+.service-brand-label img {
+  flex: none;
+  object-fit: contain;
+}
+
+.service-brand-label span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.footer-os img { width: 16px; height: 16px; }
+.service-brand-label img { width: 20px; height: 20px; }
