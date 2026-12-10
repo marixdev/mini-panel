@@ -70,7 +70,9 @@
     </div>
   </div>
 </header>
-<aside class="panel-sidebar" id="panel-sidebar">
+<div class="panel-nav-scrim" data-panel-nav-scrim hidden></div>
+<aside class="panel-sidebar" id="panel-sidebar" aria-label="{{T "nav.main"}}">
+    <button type="button" class="ico-btn panel-nav-close" data-panel-nav-close aria-label="{{T "ui.close"}}" hidden>×</button>
     <a href="{{if .Admin}}/dashboard{{else}}/{{end}}" class="brand">
       <img src="{{asset "logo.svg"}}" alt="" class="size-7" width="28" height="28">
       <span class="text-[15px] font-semibold tracking-tight">{{T "app.name"}}</span>

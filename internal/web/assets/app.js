@@ -194,22 +194,53 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
   var toggle = document.querySelector('[data-panel-nav]');
   if (!toggle) return;
   var sidebar = document.getElementById(toggle.getAttribute('aria-controls'));
+  var shell = sidebar.closest('.panel-shell');
+  var scrim = shell.querySelector('[data-panel-nav-scrim]');
+  var closeSidebar = sidebar.querySelector('[data-panel-nav-close]');
   var desktop = window.matchMedia('(min-width: 56rem)');
+  var background = Array.from(shell.children).filter(function (child) {
+    return child !== sidebar && child !== scrim;
+  });
   function showSidebar(open) {
+    var modal = open && !desktop.matches;
     sidebar.hidden = !open;
+    scrim.hidden = closeSidebar.hidden = !modal;
     toggle.setAttribute('aria-expanded', String(open));
+    background.forEach(function (child) { child.inert = modal; });
+    if (modal) {
+      sidebar.setAttribute('role', 'dialog');
+      sidebar.setAttribute('aria-modal', 'true');
+    } else {
+      sidebar.removeAttribute('role');
+      sidebar.removeAttribute('aria-modal');
+    }
   }
+  function dismissSidebar() {
+    showSidebar(false);
+    toggle.focus();
+  }
+  shell.setAttribute('data-nav-ready', '');
   toggle.hidden = false;
   showSidebar(desktop.matches);
   desktop.addEventListener('change', function () {
-    if (!desktop.matches && sidebar.contains(document.activeElement)) toggle.focus();
+    var focusInSidebar = sidebar.contains(document.activeElement);
+    var closeFocused = document.activeElement === closeSidebar;
     showSidebar(desktop.matches);
+    if (!desktop.matches && focusInSidebar) toggle.focus();
+    if (desktop.matches && closeFocused) sidebar.querySelector('.brand').focus();
   });
-  toggle.addEventListener('click', function () { showSidebar(sidebar.hidden); });
+  toggle.addEventListener('click', function () {
+    if (!desktop.matches) {
+      showSidebar(true);
+      closeSidebar.focus();
+    }
+  });
+  closeSidebar.addEventListener('click', dismissSidebar);
+  scrim.addEventListener('click', dismissSidebar);
   sidebar.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && !desktop.matches) {
-      showSidebar(false);
-      toggle.focus();
+      event.preventDefault();
+      dismissSidebar();
     }
   });
 

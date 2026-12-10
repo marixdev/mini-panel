@@ -35,6 +35,33 @@
   .panel-sidebar { border-block-end: 1px solid var(--sidebar-border); }
 }
 
+.panel-nav-scrim[hidden], .panel-nav-close[hidden] { display: none; }
+
+@media (width < 56rem) {
+  .panel-shell[data-nav-ready] { grid-template-rows: auto 1fr auto; }
+  .panel-shell[data-nav-ready] .panel-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 56;
+    width: min(17rem, calc(100% - 3rem));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .panel-nav-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgb(0 0 0 / 45%);
+  }
+  .panel-nav-close {
+    position: absolute;
+    inset: .65rem .65rem auto auto;
+    color: var(--sidebar-foreground);
+    font-size: 1.25rem;
+  }
+  body:has(.panel-nav-scrim:not([hidden])) { overflow: hidden; }
+}
+
 .panel-sidebar .brand {
   width: fit-content;
   color: var(--sidebar-accent-foreground);
@@ -47,7 +74,7 @@
 
 .panel-sidebar .app-nav {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 1rem .5rem;
   margin: 0;
@@ -171,7 +198,6 @@
     min-height: 0;
     overflow: hidden;
   }
-  .panel-sidebar .app-nav { grid-template-columns: minmax(0, 1fr); }
   .panel-shell .app-header, .panel-main, .panel-shell .app-footer { grid-column: 2; }
   .panel-main { grid-row: 2; }
   .panel-shell .app-footer { grid-row: 3; }
