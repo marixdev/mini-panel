@@ -273,3 +273,19 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
 @media (width < 22rem) {
   .panel-shell .app-bar { padding-inline: .5rem; }
 }
+
+@media (width < 40rem) {
+  .website-list :is(th, td) { padding-inline: .5rem; }
+  .website-list :is(th, td):first-child { padding-inline-start: .75rem; overflow-wrap: anywhere; }
+  .website-list .website-manage { padding-inline: .5rem; white-space: normal; overflow-wrap: anywhere; }
+
+  .service-database,
+  .service-database tbody,
+  .service-database tr { display: block; }
+  .service-database thead { display: none; }
+  .service-database td:not(.hidden) { display: block; }
+  .service-database td:last-child { padding-top: 0; }
+  .service-database td:last-child > div { justify-content: flex-start; }
+  .service-database .service-version-form { display: flex; flex-wrap: wrap; width: 100%; }
+  .service-database .service-version-form select { flex: 1 1 9rem; min-width: 0; max-width: 100%; }
+}

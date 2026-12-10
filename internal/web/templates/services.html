@@ -12,7 +12,7 @@
   <p class="hint mb-3">{{T (printf "svc.group.%s.d" $g.Key)}}</p>
   {{if $g.LegacyAuth}}<div role="note" class="alert-warn mb-3"><span>{{T "svc.note.legacyauth"}}</span></div>{{end}}
   {{if $g.Items}}<div class="table-wrap">
-    <table class="tbl">
+    <table class="tbl{{if eq $g.Key "database"}} service-database{{end}}">
       <thead><tr><th>{{T "svc.col.name"}}</th><th class="hidden sm:table-cell sm:w-40">{{T "svc.col.state"}}</th><th class="text-right sm:w-56">{{T "svc.col.actions"}}</th></tr></thead>
       <tbody>
       {{range $g.Items}}<tr>
@@ -47,7 +47,7 @@
               </div>{{end}}
               {{if .Removable}}{{if .UsedBy}}<span class="text-xs text-muted-foreground" title="{{T "svc.remove.used" (join .UsedBy ", ")}}">{{T "svc.inuse"}}</span>{{else}}<a class="btn-sm text-rose-700 dark:text-rose-400" href="/services/{{.Key}}/remove" aria-label="{{T "svc.btn.remove"}} {{.Label}}">{{T "svc.btn.remove"}}</a>{{end}}{{end}}
             {{else if .Installable}}
-              <form method="post" action="/services/{{.Key}}/install" class="inline-flex items-center gap-2"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <form method="post" action="/services/{{.Key}}/install" class="inline-flex items-center gap-2{{if .Series}} service-version-form{{end}}"><input type="hidden" name="csrf" value="{{$.CSRF}}">
                 {{if .Series}}{{$def := .DefaultSeries}}<label class="sr-only" for="series-{{.Key}}">{{T "svc.series.label"}} {{.Label}}</label>
                 <select id="series-{{.Key}}" name="series" class="field w-auto py-1.5 pr-8 text-sm">
                   {{range .Series}}<option value="{{.}}"{{if eq . $def}} selected{{end}}>{{.}}{{if eq . $def}} {{T "svc.series.default"}}{{end}}</option>{{end}}
