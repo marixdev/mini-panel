@@ -279,7 +279,8 @@ func panelStep(o Options) (Step, error) {
 		Run("sh", "-c", webUserScript),
 		Run("install", "-d", "-o", "mpn-web", "-g", "mpn-web", "-m", "0750", "/var/lib/mpn-web"),
 		Run("sh", "-c", frontGroupScript(distro.WebUser())),
-		WriteFile("/etc/systemd/system/mpn-root.service", rootService, 0o644),
+		// A machine of a fleet keeps the unit that serves its agent (fleet.go); installing the panel again must not cut the agent off.
+		Run("sh", "-c", rootUnitScript),
 		WriteFile("/etc/systemd/system/mpn-web.socket", panelSocketUnit, 0o644),
 		WriteFile("/etc/systemd/system/mpn-web.service", webService(o.PanelHosts, pmaPortOf(o, port)), 0o644),
 		Run("sh", "-c", panelCertScript),

@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -518,6 +519,15 @@ func TestTheInstallScriptChecksWhatItDownloads(t *testing.T) {
 	s, err := InstallScript(Release{Version: "1.2.3", Asset: "mpn_linux_amd64", SHA256: strings.Repeat("ab", 32)})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if sh, err := exec.LookPath("sh"); err == nil {
+		for name, script := range map[string]string{"install": s, "preflight": preflightScript} {
+			cmd := exec.Command(sh, "-n")
+			cmd.Stdin = strings.NewReader(script)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%s is not valid shell: %v\n%s", name, err, out)
+			}
+		}
 	}
 	for _, want := range []string{"releases/download/v1.2.3/mpn_linux_amd64", strings.Repeat("ab", 32), `"$t/mpn" plan -engine none -apply`, "version)\" = 1.2.3"} {
 		if !strings.Contains(s, want) {

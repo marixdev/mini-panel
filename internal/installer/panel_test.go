@@ -22,7 +22,7 @@ func TestPanelStepOrderAndContents(t *testing.T) {
 	out := p.String()
 	// The socket is made and started before nginx is pointed at it.
 	order := []string{"useradd --system", "install -d -o mpn-web -g mpn-web -m 0750 /var/lib/mpn-web", "groupadd --system mpn-front",
-		"write /etc/systemd/system/mpn-root.service", "write /etc/systemd/system/mpn-web.socket", "write /etc/systemd/system/mpn-web.service",
+		"fleet-trust.json", "write /etc/systemd/system/mpn-web.socket", "write /etc/systemd/system/mpn-web.service",
 		"d=/etc/mpn/certs/_panel", "run   systemctl enable mpn-root mpn-web.socket mpn-web",
 		"run   systemctl restart mpn-root", "rmdir /run/mpn-web", "run   systemctl restart mpn-web",
 		"write /etc/nginx/conf.d/01-mpn-panel.conf", "run   nginx -t", "/run/mpn-nginx-restart"}

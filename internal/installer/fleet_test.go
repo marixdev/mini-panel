@@ -36,6 +36,14 @@ func TestJoiningWritesTrustAndPolicyBeforeTheHelperRestarts(t *testing.T) {
 	}
 }
 
+func TestInstallingThePanelAgainKeepsTheAgentConnected(t *testing.T) {
+	for _, want := range []string{"if [ -e /etc/mpn/fleet-trust.json ]", "-agent-user " + FleetAgentUser, "ExecStart=" + mpnBinary + " root\n"} {
+		if !strings.Contains(rootUnitScript, want) {
+			t.Errorf("the unit script lacks %q", want)
+		}
+	}
+}
+
 func TestLeavingPutsTheHelperBackAsItWas(t *testing.T) {
 	var wroteRoot bool
 	for _, a := range FleetLeavePlan()[0].Actions {

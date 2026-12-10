@@ -79,6 +79,16 @@ MemoryMax=48M
 WantedBy=multi-user.target
 `
 
+// rootUnitScript writes mpn-root.service: the fleet's when the machine is in a fleet, the plain one otherwise.
+const rootUnitScript = `if [ -e /etc/mpn/fleet-trust.json ]; then
+cat > /etc/systemd/system/mpn-root.service <<'MPN_UNIT'
+` + rootFleetService + `MPN_UNIT
+` + ctlGroupScript + `
+else
+cat > /etc/systemd/system/mpn-root.service <<'MPN_UNIT'
+` + rootService + `MPN_UNIT
+fi`
+
 // FleetJoinPlan makes this machine an agent: accounts, group, folders, the files of trust and policy (written before the helper
 // restarts, so it never runs with the agent and without a policy), and the two units. The key and the certificate are written by
 // mpn fleet join itself, into FleetAgentDir.
