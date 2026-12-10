@@ -292,6 +292,7 @@
     var names = chosen();
     if (e.key === 'Escape') { closeMenu(); if (names.length) run('clear', []); }
     else if (e.key === 'F2' && names.length === 1 && run('rename', names)) { e.preventDefault(); }
+    else if (e.key === 'F8' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && names.length && run('chmod', names)) { e.preventDefault(); }
     else if (e.key === 'Delete' && names.length && run('delete', names)) { e.preventDefault(); }
     else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && window.getSelection && String(window.getSelection()) === '') {
       // Only when no text is selected on the page, so copying text still works as usual.
