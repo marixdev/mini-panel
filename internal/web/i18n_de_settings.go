@@ -51,6 +51,7 @@ func init() {
 		"set.2fa.secret.hint": "Bewahren Sie diesen Schlüssel sicher auf: Damit können Sie das Konto auf einem neuen Smartphone erneut hinzufügen.",
 		"nav.update":          "Info & Updates",
 		"page.update":         "Info & Updates",
+		"set.up.about":        "Mini Panel ist eine schlanke Open-Source-Hosting-Oberfläche für VPS. Im Browser verwalten Sie Websites, Datenbanken und Serverdienste, planen Backups und überwachen Serverressourcen.",
 		"set.up.current":      "Diese Version",
 		"un.title":            "Mini Panel deinstallieren",
 		"un.sub":              "Entfernt das Panel und alles, was es installiert hat, von diesem Rechner: Websites, Datenbanken, nginx, PHP, die Datenbankserver, Redis, Memcached, Mail. Zuvor kann von jeder Website ein Backup erstellt werden. Im Terminal: mpn uninstall -mode backup",

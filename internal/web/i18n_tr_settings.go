@@ -51,6 +51,7 @@ func init() {
 		"set.2fa.secret.hint": "Bu anahtarı güvenli bir yerde saklayın: onunla hesabı yeni bir telefona yeniden ekleyebilirsiniz.",
 		"nav.update":          "Bilgi ve güncellemeler",
 		"page.update":         "Bilgi ve güncellemeler",
+		"set.up.about":        "Mini Panel, VPS için hafif ve açık kaynaklı bir barındırma kontrol panelidir. Tarayıcıdan web sitelerini, veritabanlarını ve hizmetleri yönetebilir, yedeklemeleri zamanlayabilir ve sunucu kaynaklarını izleyebilirsiniz.",
 		"set.up.current":      "Bu sürüm",
 		"un.title":            "Mini Panel'i kaldır",
 		"un.sub":              "Paneli ve yüklediği her şeyi bu makineden kaldırın: web siteleri, veritabanları, nginx, PHP, veritabanı sunucuları, Redis, Memcached, e-posta. Önce tüm web sitelerinin yedeği alınabilir. Terminalden: mpn uninstall -mode backup",

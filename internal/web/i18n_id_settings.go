@@ -51,6 +51,7 @@ func init() {
 		"set.2fa.secret.hint": "Simpan kunci ini di tempat yang aman: dengan kunci ini Anda dapat menambahkan akun lagi di ponsel baru.",
 		"nav.update":          "Info & pembaruan",
 		"page.update":         "Info & pembaruan",
+		"set.up.about":        "Mini Panel adalah panel kontrol hosting sumber terbuka yang ringan untuk VPS. Kelola situs web, basis data, dan layanan, jadwalkan pencadangan, serta pantau sumber daya server dari peramban.",
 		"set.up.current":      "Versi ini",
 		"un.title":            "Copot Pemasangan Mini Panel",
 		"un.sub":              "Hapus panel beserta semua yang dipasangnya dari mesin ini: situs web, basis data, nginx, PHP, server basis data, Redis, Memcached, email. Setiap situs web dapat dicadangkan terlebih dahulu. Dari terminal: mpn uninstall -mode backup",

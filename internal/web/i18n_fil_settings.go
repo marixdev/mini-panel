@@ -51,6 +51,7 @@ func init() {
 		"set.2fa.secret.hint": "Itago ang key na ito sa ligtas na lugar: gamit ito, maaari mong idagdag muli ang account sa bagong telepono.",
 		"nav.update":          "Impormasyon at mga update",
 		"page.update":         "Impormasyon at mga update",
+		"set.up.about":        "Ang Mini Panel ay isang magaan at open-source na hosting control panel para sa VPS. Gamit ang browser, maaari mong pamahalaan ang mga website, database at serbisyo, mag-iskedyul ng backup, at subaybayan ang mga resource ng server.",
 		"set.up.current":      "Ang bersyong ito",
 		"un.title":            "I-uninstall ang Mini Panel",
 		"un.sub":              "Alisin ang panel at lahat ng na-install nito mula sa makinang ito: mga website, database, nginx, PHP, mga database server, Redis, Memcached, mail. Maaaring i-back up muna ang bawat website. Mula sa terminal: mpn uninstall -mode backup",

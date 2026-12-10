@@ -51,6 +51,7 @@ func init() {
 		"set.2fa.secret.hint": "Guarda esta clave en un lugar seguro: con ella puedes volver a añadir la cuenta en un teléfono nuevo.",
 		"nav.update":          "Información y actualizaciones",
 		"page.update":         "Información y actualizaciones",
+		"set.up.about":        "Mini Panel es un panel de control de alojamiento ligero y de código abierto para VPS. Desde el navegador puedes gestionar sitios web, bases de datos y servicios, programar copias de seguridad y supervisar los recursos del servidor.",
 		"set.up.current":      "Esta versión",
 		"un.title":            "Desinstalar Mini Panel",
 		"un.sub":              "Elimina el panel y todo lo que instaló en esta máquina: sitios web, bases de datos, nginx, PHP, los servidores de bases de datos, Redis, Memcached y el correo. Se puede hacer una copia de seguridad de cada sitio web antes. Desde una terminal: mpn uninstall -mode backup",

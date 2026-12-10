@@ -51,6 +51,7 @@ func init() {
 		"set.2fa.secret.hint": "이 키를 안전한 곳에 보관하세요. 이 키가 있으면 새 휴대폰에서 계정을 다시 추가할 수 있습니다.",
 		"nav.update":          "정보 및 업데이트",
 		"page.update":         "정보 및 업데이트",
+		"set.up.about":        "Mini Panel은 VPS용 경량 오픈 소스 호스팅 제어판입니다. 브라우저에서 웹사이트, 데이터베이스 및 서버 서비스를 관리하고 백업을 예약하며 서버 리소스를 모니터링할 수 있습니다.",
 		"set.up.current":      "현재 버전",
 		"un.title":            "Mini Panel 제거",
 		"un.sub":              "이 서버에서 패널과 패널이 설치한 모든 항목(웹사이트, 데이터베이스, nginx, PHP, 데이터베이스 서버, Redis, Memcached, 메일)을 제거합니다. 모든 웹사이트를 먼저 백업할 수 있습니다. 터미널에서: mpn uninstall -mode backup",

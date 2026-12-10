@@ -51,6 +51,7 @@ func init() {
 		"set.2fa.secret.hint": "Keep this key somewhere safe: with it you can add the account again on a new phone.",
 		"nav.update":          "Info & Updates",
 		"page.update":         "Info & Updates",
+		"set.up.about":        "Mini Panel is a lightweight, open-source hosting control panel for VPS. Use it to manage websites, databases and server services, schedule backups and monitor server resources from your browser.",
 		"set.up.current":      "This version",
 		"un.title":            "Uninstall Mini Panel",
 		"un.sub":              "Remove the panel and everything it installed from this machine: websites, databases, nginx, PHP, the database servers, Redis, Memcached, mail. Every website can be backed up first. From a terminal: mpn uninstall -mode backup",

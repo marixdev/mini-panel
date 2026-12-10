@@ -51,6 +51,7 @@ func init() {
 		"set.2fa.secret.hint": "请妥善保存此密钥：换手机时可凭它重新添加账户。",
 		"nav.update":          "信息与更新",
 		"page.update":         "信息与更新",
+		"set.up.about":        "Mini Panel 是一款面向 VPS 的轻量级开源主机控制面板。你可以在浏览器中管理网站、数据库和服务器服务，安排备份并监控服务器资源。",
 		"set.up.current":      "当前版本",
 		"un.title":            "卸载 Mini Panel",
 		"un.sub":              "从此机器移除面板及其安装的一切：网站、数据库、nginx、PHP、数据库服务器、Redis、Memcached、邮件。可以先备份所有网站。在终端中：mpn uninstall -mode backup",
