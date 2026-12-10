@@ -10,6 +10,43 @@ import (
 	"mpn/internal/security"
 )
 
+// addPanelTunnelInclude upgrades an existing socket-based panel without rewriting its listeners or other configuration.
+func addPanelTunnelInclude(conf string) (string, error) {
+	if strings.Contains(conf, "include "+installer.PanelTunnelInclude+";") {
+		return conf, nil
+	}
+	const serverName = "    server_name _;"
+	if strings.Count(conf, serverName) != 1 {
+		return "", errors.New("the managed nginx panel server could not be identified")
+	}
+	conf = strings.Replace(conf, serverName, serverName+"\n    include "+installer.PanelTunnelInclude+";", 1)
+	const realIP = "proxy_set_header X-Real-IP $remote_addr;"
+	return strings.ReplaceAll(conf, realIP, realIP+"\n        proxy_set_header CF-Connecting-IP \"\";"), nil
+}
+
+func migratePanelTunnel(apply bool) error {
+	body, err := os.ReadFile(installer.PanelConfFile)
+	if err != nil {
+		return err
+	}
+	conf, err := addPanelTunnelInclude(string(body))
+	if err != nil {
+		return err
+	}
+	if conf == string(body) {
+		return nil
+	}
+	plan := installer.Plan{{Name: "Cloudflare Tunnel support for nginx", Actions: []installer.Action{
+		installer.WriteFile(installer.PanelConfFile, conf, 0o644),
+		installer.Run("nginx", "-t"), installer.ReloadNginx(),
+	}}}
+	if !apply {
+		fmt.Print(plan)
+		return nil
+	}
+	return runPlanQuiet(plan)
+}
+
 func setPanelTunnelIP(on bool) error {
 	panel, err := os.ReadFile(panelNginx)
 	if err != nil {
