@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/csv"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -196,6 +197,7 @@ func (s *Server) loadAuditScoped(w http.ResponseWriter, r *http.Request, base, s
 
 func (s *Server) auditPages(mux routeMux) {
 	mux.HandleFunc("GET /activity", s.auth(s.auditPage))
+	mux.HandleFunc("GET /activity/summary", s.auth(s.activitySummary))
 	mux.HandleFunc("GET /activity.csv", s.auth(s.auditCSV))
 }
 
@@ -250,4 +252,47 @@ func (s *Server) auditCSV(w http.ResponseWriter, r *http.Request, ss webauth.Ses
 		_ = cw.Write(audit.CSVRow(e, time.Local))
 	}
 	cw.Flush()
+}
+
+func (s *Server) recentActivity(w http.ResponseWriter) *auditView {
+	T := translatorForWriter(w)
+	v := &auditView{}
+	var recent audit.Page
+	v.Error = s.listText(T, ctl.Request{Op: "audit.list", Limit: 6}, &recent)
+	if v.Error == "" {
+		for _, entry := range recent.Entries {
+			v.Rows = append(v.Rows, auditRow{
+				Entry:  entry,
+				When:   time.Unix(entry.At, 0).Format("02/01 15:04"),
+				Action: audit.OpName(writerLanguage(w), entry.Op),
+			})
+		}
+	}
+	return v
+}
+
+// activitySummary exposes a short preview of the activity log to the administrator's bell.
+func (s *Server) activitySummary(w http.ResponseWriter, _ *http.Request, _ webauth.Session) {
+	v := s.recentActivity(w)
+	if v.Error != "" {
+		http.Error(w, v.Error, http.StatusServiceUnavailable)
+		return
+	}
+	T := translatorForWriter(w)
+	items := make([]string, 0, len(v.Rows))
+	for _, row := range v.Rows {
+		message := row.Action
+		if row.Site != "" {
+			message += " · " + row.Site
+		}
+		if !row.OK {
+			message += " · " + T("audit.fail")
+		}
+		items = append(items, row.When+" · "+message)
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(struct {
+		Items []string `json:"items"`
+		Empty string   `json:"empty"`
+	}{items, T("audit.empty")})
 }

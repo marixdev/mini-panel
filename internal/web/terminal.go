@@ -25,7 +25,7 @@ type Dialer interface {
 
 // basePolicy is the content security policy of every page: nothing from outside, no inline script or style. font-src lets the
 // browser load the panel's own copy of JetBrains Mono; without it the font is blocked and the code fields fall back.
-const basePolicy = "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+const basePolicy = "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; connect-src 'self'"
 
 // stylePolicy is the policy of a page whose script makes style elements while it runs (the terminal and the editor):
 // exactly the ones that carry this page's one-time nonce are allowed, and nothing inline is.
@@ -34,7 +34,7 @@ func stylePolicy(nonce string) string {
 }
 
 // terminalPolicy also lets the terminal page open a WebSocket to its own address.
-func terminalPolicy(nonce string) string { return stylePolicy(nonce) + "; connect-src 'self'" }
+func terminalPolicy(nonce string) string { return stylePolicy(nonce) }
 
 func (s *Server) terminalPages(mux routeMux) {
 	mux.HandleFunc("GET /sites/{name}/terminal", s.auth(s.terminalPage))

@@ -83,7 +83,33 @@ function setMenu(menu, open) {
   var panel = menu.querySelector('[data-menu-panel]'), button = menu.querySelector('[data-menu-button]');
   panel.hidden = !open;
   button.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open && panel.hasAttribute('data-notification-summary')) loadNotifications(panel);
   if (open) { var first = panel.querySelector('[role^=menuitem]'); if (first) first.focus(); }
+}
+function loadNotifications(panel) {
+  if (panel.getAttribute('aria-busy') === 'true') return;
+  var status = panel.querySelector('[data-notification-status]');
+  panel.setAttribute('aria-busy', 'true');
+  fetch('/activity/summary', { cache: 'no-store', headers: { Accept: 'application/json' } })
+    .then(function (response) {
+      if (!response.ok) throw new Error('Notification status unavailable');
+      return response.json();
+    })
+    .then(function (summary) {
+      if (!summary.items.length) {
+        status.textContent = summary.empty;
+        return;
+      }
+      var list = document.createElement('ul');
+      summary.items.forEach(function (entry) {
+        var item = document.createElement('li');
+        item.textContent = entry;
+        list.appendChild(item);
+      });
+      status.replaceChildren(list);
+    })
+    .catch(function () { status.textContent = panel.dataset.error; })
+    .finally(function () { panel.removeAttribute('aria-busy'); });
 }
 document.addEventListener('click', function (e) {
   var button = e.target.closest('[data-menu-button]');
@@ -298,4 +324,12 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
       showSearch();
     }
   });
+})();
+
+(function () {
+  var footer = document.querySelector('.panel-shell .app-footer');
+  if (!footer || !window.ResizeObserver) return;
+  new ResizeObserver(function () {
+    footer.closest('.panel-shell').style.setProperty('--panel-footer-height', footer.offsetHeight + 'px');
+  }).observe(footer);
 })();

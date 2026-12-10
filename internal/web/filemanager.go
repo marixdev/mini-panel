@@ -202,7 +202,6 @@ func (s *Server) filesPage(w http.ResponseWriter, r *http.Request, ss webauth.Se
 		v.Notice = s.takeFlash(c.Value)
 	}
 	// The page's own script uploads files and needs to call the panel; it may reach no other address.
-	w.Header().Set("Content-Security-Policy", basePolicy+"; connect-src 'self'")
 	entries, cut, err := fc.f.List(fc.dir)
 	if err != nil {
 		v.Error = fmMessageText(T, err)

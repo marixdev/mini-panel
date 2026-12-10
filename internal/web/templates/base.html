@@ -35,10 +35,10 @@
         <button type="button" data-menu-button aria-haspopup="menu" aria-expanded="false" aria-controls="notification-menu" class="ico-btn" title="{{T "ui.recent"}}" aria-label="{{T "ui.recent"}}">
           <svg viewBox="0 0 24 24" class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg>
         </button>
-        <div id="notification-menu" data-menu-panel hidden role="menu" aria-label="{{T "ui.recent"}}" class="menu-panel">
+        <div id="notification-menu" data-menu-panel hidden role="menu" aria-label="{{T "ui.recent"}}" class="menu-panel panel-notification-menu" data-notification-summary data-error="{{T "err.badanswer"}}">
           <div class="p-1">
-            <a role="menuitem" href="/activity" class="menu-item"{{if eq .Nav "activity"}} aria-current="page"{{end}}>{{T "ui.recent"}}</a>
-            <a role="menuitem" href="/notify" class="menu-item"{{if eq .Nav "notify"}} aria-current="page"{{end}}>{{T "nav.notify"}}</a>
+            <div class="panel-notification-status" data-notification-status role="status"></div>
+            <a role="menuitem" href="/activity" class="menu-item"{{if eq .Nav "activity"}} aria-current="page"{{end}}>{{T "ui.view.all"}}</a>
           </div>
         </div>
       </div>{{end}}

@@ -181,8 +181,9 @@ var accessRules = map[string]rule{
 
 	// Activity: a delegated user who names a website needs a role on it; without one the list is narrowed to the websites
 	// they hold a role on, and server-wide entries are left out (see auditPage and auditCSV).
-	"GET /activity":     rule{min: webauth.RoleView, src: "query", field: "site", anySite: true},
-	"GET /activity.csv": rule{min: webauth.RoleView, src: "query", field: "site", anySite: true},
+	"GET /activity":         rule{min: webauth.RoleView, src: "query", field: "site", anySite: true},
+	"GET /activity/summary": adminOnly,
+	"GET /activity.csv":     rule{min: webauth.RoleView, src: "query", field: "site", anySite: true},
 
 	// Server-wide pages and the creation and removal of websites: administrator only.
 	"GET /sites/new":     adminOnly,

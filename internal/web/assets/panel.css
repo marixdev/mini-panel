@@ -110,7 +110,21 @@
 .panel-sidebar .nav-link[aria-current="page"] .nav-icon { color: var(--sidebar-primary); }
 .panel-shell .app-header { grid-row: 1; }
 .panel-shell .app-bar { gap: .5rem; }
-.panel-shell .app-footer { position: static; }
+.panel-shell .app-footer {
+  position: sticky;
+  bottom: 0;
+}
+.panel-notification-menu {
+  width: min(18rem, calc(100vw - 6rem));
+}
+.panel-notification-status {
+  max-height: min(20rem, 55dvh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: .5rem .75rem;
+  font-size: .875rem;
+}
+.panel-notification-status li + li { margin-top: .5rem; }
 .panel-main { min-width: 0; }
 .panel-location {
   overflow: hidden;
@@ -250,4 +264,8 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
 }
 @media (width < 30rem) {
   .panel-location { display: none; }
+}
+
+.panel-shell .up-float {
+  bottom: calc(var(--panel-footer-height, 3rem) + .75rem);
 }
