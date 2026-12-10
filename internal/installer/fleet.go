@@ -107,6 +107,8 @@ func FleetJoinPlan(trust, policy, agentConfig string) Plan {
 		Run("systemctl", "daemon-reload"),
 		Run("systemctl", "enable", "mpn-root", "mpn-agent"),
 		Run("systemctl", "restart", "mpn-root"),
+		// After the helper: the agent asks it what this machine allows as soon as it connects.
+		Run("systemctl", "restart", "mpn-agent"),
 		// The web panel reaches the socket through its group; a restart gives it the new one.
 		Run("sh", "-c", "systemctl is-enabled mpn-web >/dev/null 2>&1 && systemctl restart mpn-web || true"),
 	}}}

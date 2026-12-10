@@ -18,6 +18,9 @@ func TestJoiningWritesTrustAndPolicyBeforeTheHelperRestarts(t *testing.T) {
 		}
 	}
 	restart := pos["systemctl restart mpn-root"]
+	if agent, ok := pos["systemctl restart mpn-agent"]; !ok || agent < restart {
+		t.Error("the agent must be started, after the root helper")
+	}
 	for _, f := range []string{"/etc/mpn/fleet-trust.json", "/etc/mpn/fleet-policy.json", "/etc/systemd/system/mpn-root.service"} {
 		if i, ok := pos[f]; !ok || i > restart {
 			t.Errorf("%s must be written before mpn-root restarts", f)
