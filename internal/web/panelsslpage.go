@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"mpn/internal/cfdns"
 	"mpn/internal/ctl"
 	"mpn/internal/dnscheck"
 	"mpn/internal/panelssl"
@@ -13,6 +14,9 @@ import (
 
 // pSSLView is what the certificate card of the security page draws; the first fields are the answer of "mpn panel ssl-info".
 type pSSLView struct {
+	ProxyHost string   `json:"proxy_host"`
+	TunnelIP  bool     `json:"tunnel_ip"`
+	ViaCF     bool     `json:"via_cf"`
 	Mode      string   `json:"mode"`
 	Domain    string   `json:"domain"`
 	Issuer    string   `json:"issuer"`
@@ -35,6 +39,8 @@ type pSSLView struct {
 }
 
 func (s *Server) panelSSLRoutes(mux routeMux) {
+	mux.HandleFunc("POST /security/panel-proxy/host", s.auth(s.panelProxyHost))
+	mux.HandleFunc("POST /security/panel-proxy/tunnel-ip", s.auth(s.panelTunnelIP))
 	mux.HandleFunc("POST /security/panel-ssl/letsencrypt", s.auth(s.panelSSLLetsEncrypt))
 	mux.HandleFunc("POST /security/panel-ssl/custom", s.auth(s.panelSSLCustom))
 	mux.HandleFunc("POST /security/panel-ssl/off", s.auth(s.panelSSLOff))
@@ -72,6 +78,8 @@ func (s *Server) panelSSLAction(w http.ResponseWriter, r *http.Request, ss webau
 			res.Error = T("psl.err.site")
 		case strings.Contains(res.Output, dnscheck.Marker):
 			res.Error = T("psl.err.dns")
+		case strings.Contains(res.Output, "cf-badtoken"), strings.Contains(res.Output, "cf-noperm"), strings.Contains(res.Output, "cf-nozone"):
+			res.Error = T("ssl.err.cf")
 		case strings.Contains(res.Output, "ssl-untrusted"):
 			res.Error = T("ssl.err.untrusted")
 		case strings.Contains(res.Output, "no certificate could be had") || strings.Contains(res.Output, "acme"):
@@ -92,7 +100,11 @@ func panelDomain(r *http.Request) (string, string) {
 
 func (s *Server) panelSSLLetsEncrypt(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
 	d, problem := panelDomain(r)
-	s.panelSSLAction(w, r, ss, "act.psl.le", ctl.Request{Op: "panel.ssl", Domain: d}, problem)
+	token := strings.TrimSpace(r.PostFormValue("token"))
+	if token != "" && !cfdns.ValidToken(token) {
+		problem = translatorForWriter(w)("mail.cf.err.token")
+	}
+	s.panelSSLAction(w, r, ss, "act.psl.le", ctl.Request{Op: "panel.ssl", Domain: d, CFToken: token}, problem)
 }
 
 func (s *Server) panelSSLCustom(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
@@ -118,4 +130,17 @@ func (s *Server) panelSSLCustom(w http.ResponseWriter, r *http.Request, ss webau
 
 func (s *Server) panelSSLOff(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
 	s.panelSSLAction(w, r, ss, "act.psl.off", ctl.Request{Op: "panel.ssloff"}, "")
+}
+
+func (s *Server) panelProxyHost(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	domain := strings.ToLower(strings.TrimSpace(r.PostFormValue("domain")))
+	problem := ""
+	if domain != "" && panelssl.ValidDomain(domain) != nil {
+		problem = translatorForWriter(w)("psl.err.domain")
+	}
+	s.panelSSLAction(w, r, ss, "psl.proxy.title", ctl.Request{Op: "panel.proxyhost", Domain: domain}, problem)
+}
+
+func (s *Server) panelTunnelIP(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	s.panelSSLAction(w, r, ss, "psl.proxy.ip", ctl.Request{Op: "panel.tunnelip", Enable: r.PostFormValue("enabled") == "1"}, "")
 }

@@ -61,12 +61,28 @@ func TestPanelCustomCertificateTravelsOnStandardInput(t *testing.T) {
 }
 
 func TestPanelSSLOperationsAreClassified(t *testing.T) {
-	for _, op := range []string{"panel.ssl", "panel.sslcustom", "panel.ssloff"} {
+	for _, op := range []string{"panel.ssl", "panel.sslcustom", "panel.ssloff", "panel.proxyhost", "panel.tunnelip"} {
 		if !IsWrite(op) {
 			t.Errorf("%s changes the machine", op)
 		}
 	}
 	if IsWrite("panel.sslinfo") || !Known("panel.sslinfo") {
 		t.Error("panel.sslinfo only reads")
+	}
+}
+
+func TestPanelCloudflareDNSUsesStandardInput(t *testing.T) {
+	const token = "abcdefghijklmnopqrstuvwxyz0123456789ABCD"
+	r := Request{Op: "panel.ssl", Domain: "panel.example.com", CFToken: token}
+	argv, err := r.Argv()
+	if err != nil || !reflect.DeepEqual(argv, []string{"panel", "ssl", "-domain=panel.example.com", "-cf", "-apply"}) {
+		t.Fatalf("DNS-01 argv = %v, %v", argv, err)
+	}
+	if r.Stdin() != token+"\n" {
+		t.Fatal("Cloudflare token must travel on stdin")
+	}
+	r.CFToken = "malformed token"
+	if _, err := r.Argv(); err == nil {
+		t.Fatal("invalid token must be refused")
 	}
 }

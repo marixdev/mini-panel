@@ -37,6 +37,27 @@
   {{end}}
 
   <div class="mt-5 grid gap-4">
+    <section class="rounded-lg border border-border p-4">
+      <h3 class="text-sm font-semibold">{{T "psl.proxy.title"}}</h3>
+      <p class="hint">{{T "psl.proxy.desc"}}</p>
+      <form method="post" action="/security/panel-proxy/host" class="mt-3 flex flex-wrap items-end gap-2">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <div class="min-w-0 flex-1">
+          <label for="psl-proxy-domain" class="label">{{T "psl.domain"}}</label>
+          <input id="psl-proxy-domain" name="domain" class="field font-mono" value="{{.ProxyHost}}" maxlength="253" placeholder="panel.example.com" spellcheck="false" autocapitalize="none">
+        </div>
+        <button class="btn-secondary">{{T "psl.proxy.save"}}</button>
+      </form>
+      <form method="post" action="/security/panel-proxy/tunnel-ip" class="mt-4 border-t border-border pt-4">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <label class="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="enabled" value="1" class="mt-1 size-4 accent-primary"{{if .TunnelIP}} checked{{end}}>
+          <span>{{T "psl.proxy.ip"}}</span>
+        </label>
+        <p class="hint">{{T "psl.proxy.ip.desc"}}</p>
+        <button class="btn-secondary mt-2">{{T "psl.proxy.save"}}</button>
+      </form>
+    </section>
     <form method="post" action="/security/panel-ssl/letsencrypt" class="rounded-lg border border-border p-4" autocomplete="off">
       <input type="hidden" name="csrf" value="{{$.CSRF}}">
       <h3 class="text-sm font-semibold">{{T "psl.le.title"}}</h3>
@@ -49,6 +70,12 @@
         <button class="btn-primary">{{if eq .Mode "letsencrypt"}}{{T "psl.le.replace"}}{{else}}{{T "psl.le.btn"}}{{end}}</button>
       </div>
       <p class="hint">{{T "psl.le.hint" (or .ServerIP "–")}}</p>
+      <div class="mt-3 max-w-md">
+        <label for="psl-cf-token" class="label">{{T "psl.cf.token"}}</label>
+        <input id="psl-cf-token" name="token" type="password" class="field font-mono" autocomplete="new-password" maxlength="128">
+        <p class="hint">{{T "psl.cf.desc"}}</p>
+        {{if .ViaCF}}<p class="hint">{{T "psl.cf.active"}}</p>{{end}}
+      </div>
     </form>
 
     <form method="post" action="/security/panel-ssl/custom" class="rounded-lg border border-border p-4" autocomplete="off">

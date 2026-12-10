@@ -85,7 +85,7 @@ func init() {
 		"ssl.cf.btn":          "Cấp chứng chỉ qua Cloudflare",
 		"ssl.err.cf":          "Cloudflare từ chối: token sai, thiếu quyền Zone:Read và DNS:Edit, hoặc không gồm zone của tên miền này. Chi tiết nằm ở kết quả bên dưới.",
 		"ssl.err.acme":        "Let's Encrypt từ chối hoặc không cấp được. Kiểm tra cổng 80 đã mở và tên miền trỏ đúng, rồi thử lại sau ít phút.",
-		"ssl.err.untrusted":   "Chuỗi chứng chỉ không được trình duyệt tin cậy. Hãy dán thêm chuỗi trung gian (CA bundle). Nếu đây là chứng chỉ gốc của Cloudflare, tích ô cho phép cài.",
+		"ssl.err.untrusted":   "Chuỗi chứng chỉ không được trình duyệt tin cậy. Hãy dán thêm chuỗi trung gian (CA bundle). Nếu đây là chứng chỉ gốc của Cloudflare, tích ô “Cài dù chuỗi chứng chỉ không được trình duyệt tin cậy” trong biểu mẫu chứng chỉ tùy chỉnh.",
 		"ssl.err.nocert":      "Hãy dán chứng chỉ.",
 		"ssl.err.notpem":      "Ô %s phải là văn bản PEM, bắt đầu bằng dòng -----BEGIN … -----.",
 		"ssl.err.passphrase":  "Khóa riêng có mật khẩu bảo vệ nên nginx không dùng được. Hãy gỡ mật khẩu rồi dán lại (openssl rsa -in khoa.key -out khoa-khong-mat-khau.key).",

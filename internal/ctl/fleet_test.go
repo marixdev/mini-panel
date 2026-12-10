@@ -289,3 +289,24 @@ func TestTheAgentLooksUpAJobInTheLog(t *testing.T) {
 		t.Error("a job id with a space must be refused")
 	}
 }
+
+func TestNewPanelTunnelSettingsStayLocal(t *testing.T) {
+	groups := DefaultPolicy()
+	groups[GroupOpen] = Allow
+	e := newFleet(t, groups)
+	for _, raw := range []string{
+		`{"op":"panel.proxyhost","domain":"panel.example.com"}`,
+		`{"op":"panel.tunnelip","enable":true}`,
+		`{"op":"panel.ssl","domain":"panel.example.com","cf_token":"abcdefghijklmnopqrstuvwxyz0123456789ABCD"}`,
+	} {
+		if resp := ask(t, e.s, agentUID, raw); resp.OK || resp.Error != "not allowed" {
+			t.Fatalf("Fleet agent may not change local tunnel settings: %+v", resp)
+		}
+		if resp := ask(t, e.s, webUID, raw); !resp.OK {
+			t.Fatalf("local web panel could not change tunnel settings: %+v", resp)
+		}
+	}
+	if resp := ask(t, e.s, agentUID, `{"op":"panel.ssl","domain":"panel.example.com"}`); !resp.OK {
+		t.Fatalf("existing HTTP-01 operation changed: %+v", resp)
+	}
+}

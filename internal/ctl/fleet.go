@@ -66,6 +66,7 @@ var opGroup = map[string]string{
 	"security.waf": GroupOpen, "security.f2b": GroupOpen, "security.unban": GroupOpen, "security.cloudflare": GroupOpen,
 	"scan.disable": GroupOpen, "db.remote": GroupOpen, "site.vhostset": GroupOpen, "site.panelkey": GroupOpen,
 	"panel.ssl": GroupOpen, "panel.sslcustom": GroupOpen, "panel.ssloff": GroupOpen,
+	"panel.proxyhost": GroupOpen, "panel.tunnelip": GroupOpen,
 
 	"port.set": GroupPort, "port.finish": GroupPort, "port.cancel": GroupPort,
 
@@ -83,6 +84,8 @@ var fleetOnly = map[string]bool{"approval.nonce": true, "fleet.ops": true}
 
 // opLocal are single operations that stay on this machine whatever their group allows.
 var opLocal = map[string]bool{
+	"panel.proxyhost": true, // proxy access is configured at the panel itself
+	"panel.tunnelip":  true,
 	"panel.uninstall": true, // removes everything; a person at this machine decides that
 }
 
@@ -253,6 +256,9 @@ func (s *Server) agentGate(req Request) (Request, string, *Response) {
 		}
 		inner.Job = sg.Job
 		req = inner
+	}
+	if req.Op == "panel.ssl" && req.CFToken != "" {
+		return deny(req.Op, "a Cloudflare token for panel TLS must be entered locally")
 	}
 	switch p.Mode(req.Op) {
 	case Allow:

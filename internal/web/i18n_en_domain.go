@@ -85,7 +85,7 @@ func init() {
 		"ssl.cf.btn":          "Get the certificate through Cloudflare",
 		"ssl.err.cf":          "Cloudflare refused: the token is wrong, lacks Zone:Read and DNS:Edit, or does not cover the zone of this domain. See details below.",
 		"ssl.err.acme":        "Let's Encrypt could not issue a certificate. Check that port 80 is open and the domain points here, then try again in a few minutes.",
-		"ssl.err.untrusted":   "Browsers do not trust this certificate chain. Add the intermediate CA bundle. For a Cloudflare Origin certificate, select the option allowing installation.",
+		"ssl.err.untrusted":   "Browsers do not trust this certificate chain. Add the intermediate CA bundle. For a Cloudflare Origin certificate, select “Install even if browsers do not trust the certificate chain” in the custom certificate form.",
 		"ssl.err.nocert":      "Paste a certificate.",
 		"ssl.err.notpem":      "The %s field must contain PEM text starting with -----BEGIN … -----.",
 		"ssl.err.passphrase":  "nginx cannot use a password-protected key. Remove its password and paste it again (openssl rsa -in key.key -out unencrypted.key).",

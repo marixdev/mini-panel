@@ -162,3 +162,23 @@ func TestTheHostsFileAddsNamesWhileThePanelRuns(t *testing.T) {
 		t.Error("removing the file takes back the added names only")
 	}
 }
+
+func TestProxyHostnameStaysAllowedWhenCertificateHostIsRemoved(t *testing.T) {
+	dir := t.TempDir()
+	s := &Server{HostsFile: filepath.Join(dir, "panel-hosts"), ProxyHostsFile: filepath.Join(dir, "panel-proxy-hosts")}
+	if err := os.WriteFile(s.HostsFile, []byte("ssl.example.com\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.ProxyHostsFile, []byte("tunnel.example.com\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.hostOK("ssl.example.com") || !s.hostOK("tunnel.example.com:443") {
+		t.Fatal("both configured names should work")
+	}
+	if err := os.Remove(s.HostsFile); err != nil {
+		t.Fatal(err)
+	}
+	if s.hostOK("ssl.example.com") || !s.hostOK("tunnel.example.com") || s.hostOK("tunnel.example.com.invalid") {
+		t.Fatal("only the exact independently configured proxy name should work")
+	}
+}

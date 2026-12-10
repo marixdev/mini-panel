@@ -15,6 +15,7 @@ import (
 
 	"mpn/internal/acme"
 	"mpn/internal/certs"
+	"mpn/internal/cfdns"
 	"mpn/internal/dnscheck"
 	"mpn/internal/front"
 	"mpn/internal/installer"
@@ -23,7 +24,7 @@ import (
 )
 
 func panelUsage() {
-	fmt.Fprintln(os.Stderr, "usage: mpn panel <ssl-info|ssl|ssl-custom|ssl-off|sync|migrate> [flags]   (add -h for the flags)")
+	fmt.Fprintln(os.Stderr, "usage: mpn panel <ssl-info|ssl|ssl-custom|ssl-off|proxy-host|tunnel-ip|sync|migrate> [flags]   (add -h for the flags)")
 	os.Exit(2)
 }
 
@@ -49,6 +50,9 @@ func pmaFiles() []string {
 
 // panelSSLInfo is the answer of "mpn panel ssl-info".
 type panelSSLInfo struct {
+	ProxyHost string   `json:"proxy_host"`
+	TunnelIP  bool     `json:"tunnel_ip"`
+	ViaCF     bool     `json:"via_cf"`
 	Mode      string   `json:"mode"`
 	Domain    string   `json:"domain"`
 	Issuer    string   `json:"issuer"`
@@ -63,10 +67,20 @@ type panelSSLInfo struct {
 	PMAPath   bool     `json:"pma_path"` // and the database browser is under /pma/ of that name
 }
 
+func panelUsesCloudflareDNS() bool {
+	data, err := os.ReadFile(panelssl.CloudflareTokenFile)
+	return err == nil && cfdns.ValidToken(strings.TrimSpace(string(data)))
+}
+
 func currentPanelSSL(st *store.Store) panelSSLInfo {
 	mode, _ := st.Setting(panelssl.SettingMode, panelssl.ModeSelfSigned)
 	domain, _ := st.Setting(panelssl.SettingDomain, "")
-	out := panelSSLInfo{Mode: mode, Domain: domain}
+	out := panelSSLInfo{Mode: mode, Domain: domain, TunnelIP: fileExists(installer.PanelTunnelConf), ViaCF: panelUsesCloudflareDNS()}
+	if data, err := os.ReadFile(panelssl.ProxyHostsFile); err == nil {
+		if names := panelssl.ParseHosts(string(data)); len(names) > 0 {
+			out.ProxyHost = names[0]
+		}
+	}
 	if p := listenPorts(panelNginx); len(p) > 0 {
 		out.PanelPort = p[0]
 	}
@@ -89,13 +103,15 @@ func currentPanelSSL(st *store.Store) panelSSLInfo {
 
 // installPanelCert writes the certificate, the name the panel answers to and, for a certificate that did not come from Let's
 // Encrypt, removes the challenge block. nginx -t runs before the reload and a failure restores the files written here.
-func installPanelCert(domain string, chain, key []byte, removeACME bool) error {
+func installPanelCert(domain string, chain, key []byte, removeACME bool, dnsToken string) error {
 	acts := []installer.Action{
 		installer.Run("install", "-d", "-m", "0755", "-o", "root", "-g", "root", "/etc/mpn"),
 		installer.WriteFile(panelssl.Dir+"/fullchain.pem", string(chain), 0o644),
 		installer.WriteFile(panelssl.Dir+"/privkey.pem", string(key), 0o600),
 		installer.WriteFile(panelssl.HostsFile, panelssl.HostsText(domain), 0o644),
 	}
+	// An empty token switches renewals back to HTTP-01. Use a file action so a failed nginx check restores the previous token.
+	acts = append(acts, installer.WriteFile(panelssl.CloudflareTokenFile, strings.TrimSpace(dnsToken), 0o600))
 	if removeACME {
 		acts = append(acts, installer.Run("rm", "-f", panelssl.ACMEConf))
 	}
@@ -103,10 +119,24 @@ func installPanelCert(domain string, chain, key []byte, removeACME bool) error {
 	return runPlanQuiet(installer.Plan{{Name: "certificate of the panel", Actions: acts}})
 }
 
+func issuePanelDNSCert(cfg acme.Config, domain, token string) error {
+	cfg.DNS = cfdns.ACME{Client: cfdns.Client{Token: token}}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	chain, key, err := acme.Issue(ctx, cfg, []string{domain})
+	if err != nil {
+		return cfMarker(err)
+	}
+	return installPanelCert(domain, chain, key, true, token)
+}
+
 // issuePanelCert gets a Let's Encrypt certificate for domain and installs it. The block that answers the challenge on port 80 is
 // written first, because the check that the name leads here asks that block for a file. When it was not there before and the
 // attempt fails, it is taken away again.
-func issuePanelCert(cfg acme.Config, domain string, port int, checkDNS bool) error {
+func issuePanelCert(cfg acme.Config, domain string, port int, checkDNS bool, dnsToken string) error {
+	if dnsToken != "" {
+		return issuePanelDNSCert(cfg, domain, dnsToken)
+	}
 	existed := fileExists(panelssl.ACMEConf)
 	conf, err := panelssl.ACMEConfig(domain, port)
 	if err != nil {
@@ -141,7 +171,7 @@ func issuePanelCert(cfg acme.Config, domain string, port int, checkDNS bool) err
 		undo()
 		return err
 	}
-	return installPanelCert(domain, chain, key, false)
+	return installPanelCert(domain, chain, key, false, "")
 }
 
 const selfSignedScript = `set -e
@@ -188,12 +218,32 @@ func runPanel(args []string) {
 	domain := fs.String("domain", "", "the name the panel is reached by, such as panel.example.com")
 	email := fs.String("email", "", "contact address for Let's Encrypt (optional)")
 	staging := fs.Bool("staging", false, "ssl: use the Let's Encrypt test CA (for trials; browsers do not trust the result)")
+	viaCF := fs.Bool("cf", false, "use Cloudflare DNS-01; read the API token from standard input")
+	on := fs.Bool("on", false, "trust Cloudflare Tunnel visitor addresses from loopback")
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
 	st := openStore(*db)
 	defer st.Close()
 
 	switch sub {
+	case "proxy-host":
+		if *domain != "" {
+			fail(panelssl.ValidDomain(*domain))
+			fail(refuseSiteName(st, *domain))
+		}
+		if *apply {
+			requireLinuxRoot()
+			fail(runPlanQuiet(installer.Plan{{Name: "panel proxy hostname", Actions: []installer.Action{
+				installer.WriteFile(panelssl.ProxyHostsFile, panelssl.HostsText(*domain), 0o644),
+			}}}))
+		}
+		fmt.Println("panel proxy hostname:", *domain)
+	case "tunnel-ip":
+		if *apply {
+			requireLinuxRoot()
+			fail(setPanelTunnelIP(*on))
+		}
+		fmt.Printf("panel tunnel visitor IP: %t\n", *on)
 	case "ssl-info":
 		printJSON(currentPanelSSL(st))
 	case "ssl":
@@ -208,7 +258,13 @@ func runPanel(args []string) {
 			return
 		}
 		requireLinuxRoot()
-		fail(issuePanelCert(acmeConfig(*email, *staging), *domain, ports[0], true))
+		token := ""
+		if *viaCF {
+			var err error
+			token, err = readToken()
+			fail(err)
+		}
+		fail(issuePanelCert(acmeConfig(*email, *staging), *domain, ports[0], true, token))
 		fail(st.SetSetting(panelssl.SettingMode, panelssl.ModeLetsEncrypt))
 		fail(st.SetSetting(panelssl.SettingDomain, *domain))
 		fail(syncFront(st))
@@ -240,7 +296,7 @@ func runPanel(args []string) {
 			return
 		}
 		requireLinuxRoot()
-		fail(installPanelCert(*domain, res.Fullchain, res.Key, true))
+		fail(installPanelCert(*domain, res.Fullchain, res.Key, true, ""))
 		fail(st.SetSetting(panelssl.SettingMode, panelssl.ModeCustom))
 		fail(st.SetSetting(panelssl.SettingDomain, *domain))
 		fail(syncFront(st))
@@ -248,13 +304,13 @@ func runPanel(args []string) {
 		printPanelURLs(*domain)
 	case "ssl-off":
 		if !*apply {
-			fmt.Println("would go back to the self-signed certificate and stop answering to the name")
+			fmt.Println("would go back to the self-signed certificate and remove its hostname from the allowlist")
 			return
 		}
 		requireLinuxRoot()
 		fail(runPlanQuiet(installer.Plan{{Name: "self-signed certificate of the panel", Actions: []installer.Action{
 			installer.Run("sh", "-c", selfSignedScript),
-			installer.Run("rm", "-f", panelssl.HostsFile, panelssl.ACMEConf),
+			installer.Run("rm", "-f", panelssl.HostsFile, panelssl.ACMEConf, panelssl.CloudflareTokenFile),
 			installer.Run("nginx", "-t"),
 			installer.ReloadNginx(),
 		}}}))
@@ -333,7 +389,18 @@ func renewPanelCert(st *store.Store, within int, apply bool, email string) int {
 		fmt.Printf("panel (%s): FAILED: no %s\n", domain, panelNginx)
 		return 1
 	}
-	if err := issuePanelCert(acmeConfig(email, false), domain, ports[0], false); err != nil {
+	token := ""
+	if data, err := os.ReadFile(panelssl.CloudflareTokenFile); err == nil {
+		token = strings.TrimSpace(string(data))
+		if token != "" && !cfdns.ValidToken(token) {
+			fmt.Printf("panel (%s): FAILED: invalid saved Cloudflare API token\n", domain)
+			return 1
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		fmt.Printf("panel (%s): FAILED: %v\n", domain, err)
+		return 1
+	}
+	if err := issuePanelCert(acmeConfig(email, false), domain, ports[0], false, token); err != nil {
 		fmt.Printf("panel (%s): FAILED: %v\n", domain, err)
 		return 1
 	}

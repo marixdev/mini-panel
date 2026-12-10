@@ -243,6 +243,8 @@ var accessRules = map[string]rule{
 	"POST /security/scan/ignore":           adminOnly,
 	"POST /security/cloudflare":            adminOnly,
 	"POST /security/panel-ssl/letsencrypt": adminOnly,
+	"POST /security/panel-proxy/host":      adminOnly,
+	"POST /security/panel-proxy/tunnel-ip": adminOnly,
 	"POST /security/panel-ssl/custom":      adminOnly,
 	"POST /security/panel-ssl/off":         adminOnly,
 	"GET /services":                        adminOnly,
