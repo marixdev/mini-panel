@@ -203,19 +203,19 @@ sequenceDiagram
 - Dùng lại `webauth` (2FA, throttle, session) và templates/i18n của V2. Role Owner/Operator/Viewer, cộng quyền theo `(node, group)`.
 - Node scope nằm trong URL: `/n/{node}/…`. Khi chuyển node, request cũ bị hủy và form bị reset. Khi offline, hiển thị cache có timestamp và khóa thao tác ghi.
 - Hộp thoại ký hiển thị nội dung giải mã từ `request_bytes` và tên node, rồi mới cho nhập passphrase.
-- Terminal, file manager và phpMyAdmin bị ẩn ở chế độ remote cho tới giai đoạn 5.
+- Terminal, file manager và phpMyAdmin bị ẩn ở chế độ remote cho tới giai đoạn 5. phpMyAdmin/Adminer vẫn chỉ local; trình quản lý DB chạy remote là B5 (mục 12).
 - Telegram notify vẫn tách riêng trong MVP. UI đổi nhãn thành "Cảnh báo Telegram" và "Quản lý nhiều server" để không trùng chữ "hub".
 
 ## 9. Lộ trình
 
 | GĐ | Việc | Nghiệm thu | Trạng thái |
 |---|---|---|---|
-| 0 | Liệt kê các chỗ `web.Server` đọc local không qua `Call`; đo RSS baseline; threat model | Bảng handler → nguồn dữ liệu, số đo | **Bảng xong** ([001-stage0-inventory.md](001-stage0-inventory.md)); chưa đo RAM |
+| 0 | Liệt kê các chỗ `web.Server` đọc local không qua `Call`; đo RSS baseline; threat model | Bảng handler → nguồn dữ liệu, số đo | **Bảng xong** (Phụ lục A); chưa đo RAM |
 | 1 | `internal/approval`; policy theo uid; `approval.nonce`, `fleet.ops`; `job`/`key` trong audit; cờ `mpn root -agent-user` | Không bật fleet thì test cũ pass; test chữ ký và policy | **Xong** (nhánh `feat/fleet-hybrid`) |
 | 2 | `internal/fleet`: kiểm RAM, SSH bootstrap, `mpn fleet join/leave/status/policy/agent`, `mpn fleet hub install/keys/serve/add/code/servers/revoke`, CA, mTLS, WSS, journal, revoke | 2 VM kết nối; test token replay, sai pin, cert revoke, sai host key | **Xong**; đã chạy trên 2 VM Ubuntu 24.04 (Hub 2 GB, máy 1 GB): add qua SSH, join, agent kết nối, từ chối sai host key, revoke ngắt kết nối đang mở, leave, Hub từ chối máy dưới 2 GB. Chưa thử: nhánh cài từ release (release chưa có lệnh fleet), job có chữ ký trên máy thật |
 | 3 | Journal, máy trạng thái job, op đọc, monitoring | Kill agent giữa job → `unknown` → đối chiếu được | **Code xong**, test trong tiến trình pass: `op.read` không qua journal; `metrics.batch` lưu ở Hub (thô 24 giờ, 5 phút 7 ngày, 1 giờ 30 ngày); Hub hỏi lại job `unknown` khi agent kết nối; Hub khởi động lại thì job đang dở thành `unknown`/`expired`; bỏ lỡ 3 heartbeat thì ngắt; `mpn fleet hub jobs`. Chưa chạy trên VM |
-| 4 | Op ghi; khóa duyệt trên trình duyệt; hộp thoại ký; delegation; UI V2 cho Hub | Lấy DB Hub không chạy được op cần ký; chặn IDOR giữa node. **Beta** | Tạm dừng (chưa chốt cách đưa crypto vào trình duyệt và chỗ chạy UI) |
-| 5 | Terminal và file manager remote, bulk job có canary | | Chưa |
+| 4 | Op ghi; khóa duyệt trên trình duyệt; hộp thoại ký; delegation; UI V2 cho Hub | Lấy DB Hub không chạy được op cần ký; chặn IDOR giữa node. **Beta** | Tạm dừng; các quyết định cần chốt ở mục 12, B2 |
+| 5 | Terminal, file manager và trình quản lý DB remote (phiên đã ký, mục 12, B5), bulk job có canary | | Chưa |
 | 6 | Installer Agent Only | | Chưa |
 | 7 | Migration và clone website | | Chưa |
 
@@ -237,3 +237,150 @@ sequenceDiagram
 - [ ] Job có audit, deadline, idempotency và đối chiếu sau khi khởi động lại.
 - [ ] UI V2 desktop và mobile hiển thị đúng node và trạng thái stale.
 - [ ] Có benchmark tài nguyên, tài liệu vận hành, backup/restore Hub và security review trước bản stable.
+
+## 12. Backlog
+
+Việc đã bàn nhưng chưa làm, cập nhật 2026-12-10. B1, B4, B5 và B6 chạy được trên panel đơn lẻ, không cần fleet. Chúng nằm ở đây vì fleet dùng lại chúng hoặc bị chúng ảnh hưởng.
+
+| # | Việc | Chỗ | Cỡ |
+|---|---|---|---|
+| B1 | Panel đứng sau Cloudflare Tunnel / reverse proxy | Bản vá trên `feat/ui-v2` | Nhỏ |
+| B2 | Giai đoạn 4: UI Hub, ký trong trình duyệt | `feat/fleet-hybrid` | Lớn |
+| B3 | Giai đoạn 3: chạy thử trên VM | `feat/fleet-hybrid` | Nhỏ |
+| B4 | Giới hạn tài nguyên theo site (hosting plans) | Panel đơn lẻ trước, "gói" ở Hub sau GĐ4 | Lớn |
+| B5 | Trình quản lý DB viết bằng Go | Panel đơn lẻ trước, remote ở GĐ5 | Lớn |
+| B6 | ARI (RFC 9773) cho `internal/acme` | Panel đơn lẻ | Nhỏ |
+
+### B1. Panel sau Cloudflare Tunnel / reverse proxy
+
+**Nguồn:** báo lỗi của người dùng (Armbian, Pterodactyl, cloudflared, `dash.chikosr.my.id`).
+
+**Nguyên nhân:**
+- mpn-web chấp nhận Host khi Host là IP, là `localhost`, có trong cờ `-host`, hoặc có trong `/etc/mpn/panel-hosts` (`internal/web/hostsfile.go`).
+- Tên chỉ được ghi vào `panel-hosts` khi cài chứng chỉ panel thành công (`installPanelCert`, `cmd/mpn/panelssl.go`). Sau tunnel thì Let's Encrypt HTTP-01 không qua, nên tên không bao giờ được ghi, và request bị trả "unknown host".
+- Cloudflare Origin CA không nối về root mà trình duyệt tin, nên báo `ssl-untrusted`. Form đã có ô "Install even if browsers do not trust…", nhưng thông báo lỗi không chỉ tới ô đó.
+
+**Cách xử lý cho người dùng (trả lời issue):** chạy `echo dash.chikosr.my.id | sudo tee /etc/mpn/panel-hosts`, không cần restart. Muốn dùng Origin CA thì tick ô cho phép chứng chỉ không được tin.
+
+**Việc cần làm:**
+1. Thêm mục "Tên panel" ở trang Security để khai báo tên mà không cần chứng chỉ. Ghi bằng op mới (nhóm `open`), có kiểm tra `ValidDomain`.
+2. Thông báo `ssl-untrusted` của panel SSL và site SSL chỉ thẳng tới ô cho phép.
+3. **Lỗi bảo mật:** sau tunnel, `X-Real-IP` luôn là `127.0.0.1`. Throttle đăng nhập gộp mọi người vào một khóa; fail2ban bỏ qua 127.0.0.1. Thêm tùy chọn tin `CF-Connecting-IP`, chỉ khi kết nối đến từ loopback hoặc từ dải IP của Cloudflare, và nginx đặt lại header đó (giống `X-Real-IP` hiện nay).
+4. Nhánh DNS-01 Cloudflare cho chứng chỉ panel đã có trong `internal/acme`. Xem lại vì sao người dùng không đi được đường này (UI có cho chọn không).
+
+**Liên quan fleet:** Hub có thể chạy sau tunnel, và mục 3 áp dụng nguyên cho Hub.
+
+### B2. Giai đoạn 4
+
+Tạm dừng ngày 2026-12-10. Cần chốt trước khi làm:
+1. **Crypto trong trình duyệt:** hash-wasm `argon2.umd.min.js` (4.13.0, 30 KB, MIT, integrity npm `sha512-GrWl7wsV…` đã kiểm) cộng WebCrypto (AES-GCM, Ed25519). Phương án khác: Go WebAssembly (~2,7 MB, ~800 KB gzip). Nghiêng về hash-wasm.
+2. **Nơi chạy UI Hub:** cổng HTTPS riêng do `mpn fleet hub serve` mở, hay gắn vào mpn-web local. Nghiêng về cổng riêng (không phải nới quyền giữa `mpn-web` và `mpn-hub`).
+3. **Phạm vi:** lõi Beta (đăng nhập + 2FA, danh sách server, trang server, op đọc/ghi, hộp thoại ký, lịch sử job, test IDOR) trước; delegation Operator để sau.
+
+Dữ liệu đầu vào: Phụ lục A. Không dùng `serverIP` và `footer()` của Hub cho trang node.
+
+### B3. Giai đoạn 3 trên VM
+
+Code xong (commit 9c6e531), chưa chạy trên máy thật. Kiểm: `metrics.batch` đến Hub, kill `mpn-agent` giữa một job dài (vd `backup.create`), rồi khởi động lại agent → job từ `unknown` thành `succeeded`, không chạy lại. Đo RSS của `mpn-agent` và `mpn-hub` trên VPS 1 GB (phần còn thiếu của giai đoạn 0).
+
+### B4. Giới hạn tài nguyên (hosting plans)
+
+**Nguồn:** đề xuất của người dùng.
+
+**Đã có:** `MemoryMax` cho app Node/Python (`internal/unit`), slice chung cho service nền (`mpn-bg.slice`), `pm.max_children` cho pool PHP-FPM (`internal/tune`).
+
+| Mục | Khả thi | Cách làm |
+|---|---|---|
+| CPU/RAM Node, Python, service nền | Dễ | Thêm `CPUQuota`, cho chỉnh theo site |
+| CPU/RAM PHP | Trung bình | Các pool chung một master PHP-FPM, không tách cgroup được. Bản đầu: `pm.max_children`, `memory_limit`, `request_terminate_timeout` |
+| `limit_rate` theo domain | Dễ | Một dòng trong vhost |
+| Số DB | Dễ | Panel tự tạo DB, tự đếm |
+| Dung lượng DB | Trung bình | Đo định kỳ, vượt thì thu quyền ghi |
+| Đĩa, inode | Khó | Project quota cần ext4 `prjquota` hoặc XFS. Bản đầu: đo + cảnh báo; chỉ chặn khi filesystem hỗ trợ |
+| Traffic theo tháng | Trung bình | Đếm từ access log, vượt thì tạm khóa site |
+
+**Thứ tự:** (1) CPU/RAM cho Node/Python/nền + `limit_rate`; (2) PHP qua pool, đo đĩa và cảnh báo; (3) thực thi quota. Op mới xếp vào nhóm `site` của policy (mục 4). "Gói" định nghĩa ở Hub và áp xuống node làm sau giai đoạn 4.
+
+### B5. Trình quản lý DB bằng Go
+
+phpMyAdmin và Adminer vẫn là tùy chọn cài.
+
+**Lợi ích:** máy không có PHP không phải cài PHP chỉ để quản lý DB (tiết kiệm 30–60 MB của một pool). Dùng lại user DB tạm (`internal/dbadmin/temp.go`). Chạy từ xa qua agent được, còn phpMyAdmin/Adminer thì chỉ local (Phụ lục A).
+
+**MVP:** MySQL/MariaDB và PostgreSQL; xem bảng, phân trang, sửa/xóa dòng, chạy SQL, import/export qua `mysqldump`/`pg_dump`.
+
+**Thiết kế:** làm theo dạng op/API ngay từ đầu, không gắn chặt vào trang HTML. Kết quả phân trang để vừa khung 256 KB (mục 7).
+
+**Chế độ fleet:** ký từng câu SQL thì không dùng nổi. Cần kiểu duyệt mới: ký một lần cho một phiên, giới hạn theo DB và thời gian (vd 30 phút). Làm ở giai đoạn 5, chung với terminal và file manager, dùng chung cơ chế phiên đã ký.
+
+**Lưu ý:** driver MySQL và pgx làm binary nặng thêm vài MB.
+
+### B6. ARI cho `internal/acme`
+
+**Kết luận đã chốt:** không thay `internal/acme` bằng nginx-acme (`ngx_http_acme_module`). Lý do:
+- Module không có dns-01; `internal/acme` có (Cloudflare), là đường duy nhất cho máy sau NAT/tunnel và cho wildcard.
+- Chứng chỉ nằm trong shared memory của nginx; `state_path` không có định dạng được tài liệu hóa. Mail (Postfix/Dovecot), trang Security, Telegram alert và `site ssl-info` cần file chứng chỉ.
+- Không có hook khi gia hạn; lỗi chỉ nằm trong error log của nginx.
+- Fleet: node phải báo trạng thái chứng chỉ cho Hub qua op đọc (`site.sslinfo`), việc này chỉ làm được khi Mini Panel tự làm ACME.
+
+**Việc cần làm:** lấy phần tốt của nginx-acme, thêm ARI (RFC 9773) vào timer gia hạn hiện có, để CA báo thời điểm nên gia hạn thay vì chỉ dựa vào số ngày còn lại.
+
+Nguồn: [ngx_http_acme_module](https://nginx.org/en/docs/http/ngx_http_acme_module.html), [nginx-acme README](https://github.com/nginx/nginx-acme/blob/main/README.md), [NGINX blog](https://blog.nginx.org/blog/native-support-for-acme-protocol).
+
+## Phụ lục A. Giai đoạn 0: handler của panel đọc dữ liệu từ đâu
+
+Lập từ nhánh `feat/fleet-hybrid`, ngày 2026-12-10. Câu hỏi: khi Hub điều khiển một node từ xa, trang nào của panel chạy được chỉ bằng `ctl.Request` gửi qua agent, và trang nào đang đọc thẳng dữ liệu của máy đang chạy panel.
+
+### Kết luận
+
+- **`internal/web` không đọc database.** Không file nào import `internal/store` hay `database/sql`. Mọi dữ liệu website, audit, backup, cron, mail đều đi qua `Server.Call` (`internal/web/server.go:34`), tức là qua `ctl.Request`.
+- Trong khoảng 190 route, khoảng 150 route chỉ dùng op của `ctl`, nên chạy từ xa được nguyên trạng.
+- **4 nhóm trang cần dữ liệu riêng của node:** `/monitor`, `/dashboard`, form thêm website (`/sites/new`, `/sites/add`) và tab Overview của website.
+- Phần còn lại là **chỉ local**: đăng nhập, setup, cài đặt tài khoản, user được ủy quyền, kiểm tra cập nhật, file manager, terminal, phpMyAdmin/Adminer, relay của Telegram alert.
+
+### Những chỗ chạy trên mọi request
+
+| Chỗ | Đọc gì | Khi chạy từ xa |
+|---|---|---|
+| `auth()` `server.go:261`, `allowed()` `access.go:307` | file tài khoản, `users.json`, `ctl:site.list` | Hub có hệ thống tài khoản riêng |
+| `hostOK` | `panelssl.HostsFile` | Hub có danh sách tên riêng |
+| `footer()` `footer.go:61` | `/etc/os-release`, `s.Mon.Machine()` | Sẽ hiện OS, CPU, RAM **của Hub**; phải lấy từ `hello` và `metrics.batch` của node |
+| `noticeFor` | `update-check.json` | Phiên bản của node có trong `hello` |
+| `serverIP(r.Host)` `serverip.go:9` | UDP dial tìm IP ra ngoài | Sẽ ra IP **của Hub**; dùng ở site header, `/email`, `/email/cf`, panel SSL, `/databases/remote` |
+
+### Trang cần dữ liệu của node
+
+| Trang | Đang đọc local | Nguồn khi chạy từ xa |
+|---|---|---|
+| `/monitor` | `monitor.Collector` (`/proc`, `metrics.json`), `systemctl`, stat binary PHP-FPM | **Đã có ở GĐ3:** `metrics.batch`. Trạng thái service: `ctl:services.status` |
+| `/dashboard` | như `/monitor`, cộng `ctl:site.list`, `audit.list` | như trên |
+| `/sites/new`, `/sites/add` | stat PHP-FPM, `/opt/node/<v>/bin/node`, `os/user.Lookup` | Cần op đọc mới, ví dụ `runtime.list`, và kiểm tra user trùng ở phía root |
+| `/sites/{name}` (Overview) | `/etc/passwd` (`access.Enabled`), SSH thử bằng key của panel (`LoginCheck`) | Trả các cờ này trong `site.info`, hoặc thêm op đọc |
+| `/sites/{name}/terminal` (trang) | `/etc/passwd` | Như trên; bản thân terminal là GĐ5 |
+
+### Chỉ local
+
+| Nhóm | Lý do |
+|---|---|
+| `/login`, `/setup`, `/settings*`, `/users*`, `/logout` | Tài khoản và session của chính panel. Hub dùng lại `webauth` với file của Hub |
+| `/update`, `/update/check` | Gọi GitHub và đọc log cập nhật local. `ctl:panel.update` thì chạy từ xa được (nhóm `panel`, cần ký) |
+| `/uninstall` | `panel.uninstall` thuộc `opLocal` |
+| File manager, editor, terminal | SSH/SFTP vào sshd local dưới user của website. Để GĐ5 |
+| phpMyAdmin, Adminer | Ticket trong RAM và cổng local; op thuộc nhóm `self`. Thay thế remote: B5 |
+| `/_notify/*` | Socket Unix của `mpn-notify` |
+| `/security/panel-ssl/*` | Chứng chỉ của chính panel trên node. Op chạy từ xa được (nhóm `open`) nhưng UI nằm ở node |
+
+### Op `ctl` không trang web nào gửi
+
+- `approval.nonce`, `fleet.ops`: chỉ agent gửi (`fleetOnly`).
+- `port.sshaddr`: `cmd/mpn/web.go` gửi cho dialer SSH.
+- `mail.records`, `db.pmaclean`: không có trang nào dùng.
+- `audit.note` nằm trong tập read nhưng có ghi vào audit. Nó thuộc nhóm `self`, nên agent luôn bị từ chối.
+- `mail.cfdetect` nằm trong tập read nhưng có truy vấn DNS từ node.
+
+### Đo RAM và threat model
+
+- Chưa đo RAM (B3). Unit đặt `MemoryMax=48M` cho agent và `MemoryMax=512M` cho Hub.
+- Threat model nằm ở mục 5.6 và mục 6. Giai đoạn 0 bổ sung hai điểm:
+  - Trang chạy từ xa không được dùng `serverIP` hay `footer()` của Hub, vì chúng hiện thông tin của Hub dưới danh nghĩa node.
+  - `op.read` không đi qua journal. Op ghi gửi dưới dạng op đọc bị chặn ở ba chỗ: `Hub.Read`, `Envelope.Check`, `Agent.read`. Root helper còn kiểm policy thêm một lần.
