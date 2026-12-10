@@ -10,6 +10,7 @@
 <link rel="preload" href="{{asset "jbmono-latin.woff2"}}" as="font" type="font/woff2" crossorigin>
 <script src="{{asset "theme.js"}}"></script>
 <link rel="stylesheet" href="{{asset "app.css"}}">
+{{if eq .Page "notfound"}}<link rel="stylesheet" href="{{asset "panel.css"}}">{{end}}
 </head>
 <body class="min-h-svh">
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground">{{T "auth.skip"}}</a>

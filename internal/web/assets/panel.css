@@ -289,3 +289,33 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
   .service-database .service-version-form { display: flex; flex-wrap: wrap; width: 100%; }
   .service-database .service-version-form select { flex: 1 1 9rem; min-width: 0; max-width: 100%; }
 }
+
+/* The error page keeps navigation above the illustration at all widths. */
+.error-page {
+  width: min(100%, 46rem);
+  text-align: center;
+}
+.error-page-code {
+  color: var(--primary);
+  font: 700 clamp(5rem, 17vw, 9rem)/.95 var(--font-mono);
+  letter-spacing: -.085em;
+  padding-inline-end: .085em;
+}
+.error-page-title { margin-top: .75rem; }
+.error-page-description {
+  max-width: 48ch;
+  margin: .75rem auto 0;
+  color: var(--muted-foreground);
+  font-size: .9375rem;
+  line-height: 1.6;
+}
+.error-page-illustration {
+  width: min(100%, 37rem);
+  margin: clamp(1.25rem, 3vw, 2rem) auto 0;
+  background: radial-gradient(ellipse at 50% 62%, color-mix(in oklch, var(--primary) 12%, transparent), transparent 71%);
+}
+.error-page-illustration img {
+  display: block;
+  width: 100%;
+  height: auto;
+}

@@ -16,7 +16,7 @@ import (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-//go:embed assets/logo.svg assets/app.css assets/panel.css assets/app.js assets/theme.js assets/terminal.js assets/fileeditor.js assets/filemanager.js assets/monitor.js assets/editor assets/fonts assets/vendor/xterm.js assets/vendor/xterm.css assets/vendor/addon-fit.js
+//go:embed assets/404-server.webp assets/logo.svg assets/app.css assets/panel.css assets/app.js assets/theme.js assets/terminal.js assets/fileeditor.js assets/filemanager.js assets/monitor.js assets/editor assets/fonts assets/vendor/xterm.js assets/vendor/xterm.css assets/vendor/addon-fit.js
 var assetFS embed.FS
 
 // page is a page drawn from the files in templates/: a shell (the frame around the page) and the page's own content.
@@ -60,9 +60,10 @@ func (s *Server) execute(w io.Writer, v view) {
 
 // assetFiles maps the name a page uses to the embedded file and its type.
 var assetFiles = map[string]struct{ path, ctype string }{
-	"logo.svg":  {"assets/logo.svg", "image/svg+xml"},
-	"app.css":   {"assets/app.css", "text/css; charset=utf-8"},
-	"panel.css": {"assets/panel.css", "text/css; charset=utf-8"},
+	"404-server.webp": {"assets/404-server.webp", "image/webp"},
+	"logo.svg":        {"assets/logo.svg", "image/svg+xml"},
+	"app.css":         {"assets/app.css", "text/css; charset=utf-8"},
+	"panel.css":       {"assets/panel.css", "text/css; charset=utf-8"},
 	// JetBrains Mono, the one typeface of the interface, as a variable font in three subsets. The browser fetches only
 	// the subsets a page actually needs, and the Vietnamese one carries the letters with diacritics.
 	"jbmono-latin.woff2":     {"assets/fonts/jbmono-latin.woff2", "font/woff2"},
