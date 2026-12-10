@@ -278,6 +278,8 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
   var commands = dialog.querySelector('[data-panel-commands]');
   var help = document.querySelector('[data-panel-key-help]');
   var singleKeys = help.querySelector('[data-panel-single-keys]');
+  var logoutForm = shell.querySelector('[data-panel-logout]');
+  function logout() { logoutForm.requestSubmit(); }
   var trigger;
   var mac = /Mac|iPhone|iPad/.test(navigator.platform);
   document.querySelectorAll('[data-panel-mod]').forEach(function (key) {
@@ -313,7 +315,7 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
           item.href = link.href;
         } else {
           item.type = 'button';
-          item.addEventListener('click', showHelp);
+          item.addEventListener('click', link.dataset.panelCommand === 'logout' ? logout : showHelp);
         }
         item.textContent = label;
         matches.appendChild(item);
@@ -378,6 +380,11 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       showSearch();
+      return;
+    }
+    if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'l') {
+      event.preventDefault();
+      logout();
       return;
     }
     if (!singleKeys.checked || event.ctrlKey || event.metaKey || event.altKey) return;
