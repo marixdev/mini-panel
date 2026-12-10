@@ -185,6 +185,10 @@ CREATE INDEX bg_services_site ON bg_services(site_id);`,
     PRIMARY KEY (site_id, kind)
 );`,
 	`ALTER TABLE sites ADD COLUMN php_backend TEXT NOT NULL DEFAULT '';`,
+	// A request from the hub of a fleet: its job (the agent looks it up after a restart) and the key that approved it.
+	`ALTER TABLE audit_log ADD COLUMN job TEXT NOT NULL DEFAULT '';
+ALTER TABLE audit_log ADD COLUMN approval_key TEXT NOT NULL DEFAULT '';
+CREATE INDEX audit_log_job ON audit_log(job) WHERE job != '';`,
 }
 
 // noForeignKeys, at the start of a migration, runs it with foreign key enforcement off and checks them again afterwards.

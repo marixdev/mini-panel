@@ -12,8 +12,8 @@ func (s *Store) AddAudit(e audit.Entry) error {
 	if e.At == 0 {
 		e.At = time.Now().Unix()
 	}
-	_, err := s.db.Exec(`INSERT INTO audit_log (at, ip, site, op, kind, detail, ok, error, danger) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.At, e.IP, e.Site, e.Op, e.Kind, e.Detail, e.OK, e.Error, e.Danger)
+	_, err := s.db.Exec(`INSERT INTO audit_log (at, ip, site, op, kind, detail, ok, error, danger, job, approval_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.At, e.IP, e.Site, e.Op, e.Kind, e.Detail, e.OK, e.Error, e.Danger, e.Job, e.Key)
 	return err
 }
 
@@ -37,6 +37,9 @@ func (s *Store) ListAudit(f audit.Filter, loc *time.Location) (audit.Page, error
 	if f.IP != "" {
 		// The start of the address. The characters of an address are never wildcards of LIKE.
 		where, args = append(where, "ip LIKE ?"), append(args, strings.ToLower(f.IP)+"%")
+	}
+	if f.Job != "" {
+		where, args = append(where, "job = ?"), append(args, f.Job)
 	}
 	if f.Kind != "" {
 		where, args = append(where, "kind = ?"), append(args, f.Kind)
@@ -67,7 +70,7 @@ func (s *Store) ListAudit(f audit.Filter, loc *time.Location) (audit.Page, error
 	if offset < 0 {
 		offset = 0
 	}
-	rows, err := s.db.Query(`SELECT id, at, ip, site, op, kind, detail, ok, error, danger FROM audit_log`+cond+` ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`,
+	rows, err := s.db.Query(`SELECT id, at, ip, site, op, kind, detail, ok, error, danger, job, approval_key FROM audit_log`+cond+` ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`,
 		append(args, limit, offset)...)
 	if err != nil {
 		return page, err
@@ -75,7 +78,7 @@ func (s *Store) ListAudit(f audit.Filter, loc *time.Location) (audit.Page, error
 	defer rows.Close()
 	for rows.Next() {
 		var e audit.Entry
-		if err := rows.Scan(&e.ID, &e.At, &e.IP, &e.Site, &e.Op, &e.Kind, &e.Detail, &e.OK, &e.Error, &e.Danger); err != nil {
+		if err := rows.Scan(&e.ID, &e.At, &e.IP, &e.Site, &e.Op, &e.Kind, &e.Detail, &e.OK, &e.Error, &e.Danger, &e.Job, &e.Key); err != nil {
 			return page, err
 		}
 		page.Entries = append(page.Entries, e)

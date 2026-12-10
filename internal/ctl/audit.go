@@ -186,7 +186,7 @@ func (r Request) NoteEntry() audit.Entry {
 
 // LogEntry is the log entry of a request the helper ran, with its outcome.
 func (r Request) LogEntry(err error) audit.Entry {
-	e := audit.Entry{IP: r.Actor, Site: r.Site, Op: r.Op, Kind: audit.Category(r.Op), Detail: r.AuditDetail(), OK: err == nil}
+	e := audit.Entry{IP: r.Actor, Site: r.Site, Op: r.Op, Kind: audit.Category(r.Op), Detail: r.AuditDetail(), OK: err == nil, Job: r.Job}
 	if err != nil {
 		e.Error = audit.CleanDetail(err.Error())
 	}
@@ -215,6 +215,10 @@ func (r Request) auditList() ([]string, error) {
 		return nil, fmt.Errorf("the page of the log is out of range")
 	}
 	// "=" joins each value to its flag, so an empty value cannot be read as the next flag.
-	return []string{"audit", "list", "-json", "-site=" + r.Site, "-ip=" + r.AuditIP, "-kind=" + r.AuditKind, "-from=" + r.From, "-to=" + r.To,
-		"-limit=" + strconv.Itoa(r.Limit), "-offset=" + strconv.Itoa(r.Offset)}, nil
+	argv := []string{"audit", "list", "-json", "-site=" + r.Site, "-ip=" + r.AuditIP, "-kind=" + r.AuditKind, "-from=" + r.From, "-to=" + r.To,
+		"-limit=" + strconv.Itoa(r.Limit), "-offset=" + strconv.Itoa(r.Offset)}
+	if r.Job != "" { // the agent looks up what became of a job after a restart (Job was checked in Argv)
+		argv = append(argv, "-job="+r.Job)
+	}
+	return argv, nil
 }

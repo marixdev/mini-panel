@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"mpn/internal/approval"
 	"mpn/internal/audit"
 	"mpn/internal/background"
 	"mpn/internal/backup"
@@ -171,6 +172,17 @@ type Request struct {
 	To        string        `json:"to,omitempty"`
 	Limit     int           `json:"limit,omitempty"`
 	Offset    int           `json:"offset,omitempty"`
+	// The fleet (fleet.go). Job is the job of the hub that a request of mpn agent belongs to. Signed carries a request that needs an
+	// approval, as the exact bytes that were signed, and nothing else may be set beside it. Only the agent's account may send either.
+	Job    string  `json:"job,omitempty"`
+	Signed *Signed `json:"signed,omitempty"`
+}
+
+// Signed is a request with the approval of a person (see internal/approval).
+type Signed struct {
+	Request  []byte            `json:"request"` // the JSON of a Request, base64 on the wire
+	Job      string            `json:"job"`
+	Approval approval.Approval `json:"approval"`
 }
 
 // Stdin returns what the request sends to mpn on standard input: the password of site.access, the certificate and key of
@@ -271,7 +283,7 @@ var writes = map[string]bool{
 	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"approval.nonce": true, "fleet.ops": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
 
 // hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
 var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
@@ -343,7 +355,15 @@ func (r Request) Argv() ([]string, error) {
 	if err := audit.ValidActor(r.Actor); err != nil {
 		return nil, err
 	}
+	if err := audit.ValidJob(r.Job); err != nil {
+		return nil, err
+	}
+	if r.Signed != nil {
+		return nil, fmt.Errorf("a signed request is opened by the helper before it is checked")
+	}
 	switch r.Op {
+	case "approval.nonce", "fleet.ops":
+		return nil, nil // answered by the helper itself (fleet.go)
 	case "site.list":
 		return []string{"site", "list", "-json"}, nil
 	case "site.add":

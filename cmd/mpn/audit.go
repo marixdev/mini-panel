@@ -29,6 +29,7 @@ func runAudit(args []string) {
 	fs.StringVar(&f.Site, "site", "", "list: only this website")
 	fs.StringVar(&f.IP, "ip", "", "list: only addresses that start with this")
 	fs.StringVar(&f.Kind, "kind", "", "list: only this kind of activity")
+	fs.StringVar(&f.Job, "job", "", "list: only the entries of this job of the fleet hub")
 	fs.StringVar(&f.From, "from", "", "list: from this day (YYYY-MM-DD)")
 	fs.StringVar(&f.To, "to", "", "list: up to this day, included")
 	fs.IntVar(&f.Limit, "limit", 100, "list: most entries")
@@ -38,7 +39,7 @@ func runAudit(args []string) {
 	_ = fs.Parse(args[1:])
 	switch args[0] {
 	case "list":
-		for _, err := range []error{audit.ValidKind(f.Kind), audit.ValidDay(f.From), audit.ValidDay(f.To), audit.ValidIPFilter(f.IP)} {
+		for _, err := range []error{audit.ValidKind(f.Kind), audit.ValidDay(f.From), audit.ValidDay(f.To), audit.ValidIPFilter(f.IP), audit.ValidJob(f.Job)} {
 			fail(err)
 		}
 		st := openStore(*db)

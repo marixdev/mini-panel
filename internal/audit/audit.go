@@ -30,12 +30,16 @@ type Entry struct {
 	OK     bool   `json:"ok"`
 	Error  string `json:"error,omitempty"`
 	Danger bool   `json:"danger,omitempty"` // a change the owner wants to hear about at once (see ctl.Dangerous)
+	// A request that came from the hub of a fleet: the job of the hub it belongs to, and the approval key that signed it, if any.
+	Job string `json:"job,omitempty"`
+	Key string `json:"key,omitempty"`
 }
 
 // Filter chooses entries. Empty fields choose everything; From and To are days (2026-11-20) in the time zone of the machine, both
 // included. IP matches the start of the address, so 2001:db8: finds a whole network.
 type Filter struct {
 	Site, IP, Kind, From, To string
+	Job                      string // only the entries of this job of the fleet hub
 	Limit, Offset            int
 }
 
@@ -118,6 +122,22 @@ func ValidIPFilter(s string) error {
 	for _, c := range s {
 		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' || c == '.' || c == ':') {
 			return errors.New("an address has only digits, dots and colons")
+		}
+	}
+	return nil
+}
+
+// ValidJob accepts "" or the id of a job of the fleet hub: 8 to 64 letters, digits and dashes.
+func ValidJob(s string) error {
+	if s == "" {
+		return nil
+	}
+	if len(s) < 8 || len(s) > 64 {
+		return errors.New("invalid job id")
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '-') {
+			return errors.New("invalid job id")
 		}
 	}
 	return nil

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mpn/internal/approval"
 	"mpn/internal/audit"
 	"net"
 	"os"
@@ -52,6 +53,12 @@ type Server struct {
 	// Audit, when set, writes an entry of the activity log: one for every operation that changes the machine (see Audited), once it has
 	// run, and one for every audit.note of the web side. A failure to write it is the business of Audit; the answer does not change.
 	Audit func(audit.Entry)
+	// The fleet. AgentUID is the account of mpn agent, 0 when this machine is not in a fleet; Allow must accept it too. Policy says
+	// what the agent may do and whose approvals count; it is read for every request of the agent, so a change at the machine applies
+	// at once, and when it cannot be read the agent may do nothing. Nonces hands out the nonces of approvals.
+	AgentUID uint32
+	Policy   func() (*Policy, error)
+	Nonces   *approval.Nonces
 
 	mu sync.Mutex
 }
@@ -107,9 +114,26 @@ func (s *Server) handle(c net.Conn) {
 		reply(Response{Error: err.Error()})
 		return
 	}
+	agent := s.AgentUID != 0 && uid == s.AgentUID
+	keyID := ""
+	if agent {
+		var ans *Response
+		req, keyID, ans = s.agentGate(req)
+		if ans != nil {
+			reply(*ans)
+			return
+		}
+	} else if req.Job != "" || req.Signed != nil || fleetOnly[req.Op] {
+		reply(Response{Error: "not allowed"})
+		return
+	}
 	argv, err := req.Argv()
 	if err != nil {
 		reply(Response{Error: err.Error()})
+		return
+	}
+	if fleetOnly[req.Op] { // answered here, not by mpn
+		reply(s.answerFleet(req))
 		return
 	}
 	if req.Op == "audit.note" {
@@ -130,7 +154,9 @@ func (s *Server) handle(c net.Conn) {
 		s.Log(argv, err)
 	}
 	if s.Audit != nil && Audited(req.Op) {
-		s.Audit(req.LogEntry(err))
+		e := req.LogEntry(err)
+		e.Key = keyID
+		s.Audit(e)
 	}
 	if err != nil {
 		reply(Response{Output: out, Error: err.Error()})
