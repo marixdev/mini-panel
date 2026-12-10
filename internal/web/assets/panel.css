@@ -108,7 +108,11 @@
 }
 .panel-sidebar .nav-link[aria-current="page"] { border-color: var(--sidebar-border); }
 .panel-sidebar .nav-link[aria-current="page"] .nav-icon { color: var(--sidebar-primary); }
-.panel-shell .app-header { grid-row: 1; }
+.panel-shell .app-header {
+  grid-row: 1;
+  position: sticky;
+  inset-block-start: 0;
+}
 .panel-shell .app-bar { gap: .5rem; }
 .panel-shell .app-footer {
   position: sticky;
