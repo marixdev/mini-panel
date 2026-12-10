@@ -23,6 +23,8 @@ type Hub struct {
 	CA    *CA
 	Now   func() time.Time
 	Log   *log.Logger
+	// Silence is how long a connection may stay quiet before the hub drops it: three heartbeats and a margin when 0.
+	Silence time.Duration
 
 	mu    sync.Mutex
 	conns map[string]*agentConn // by machine
@@ -158,8 +160,12 @@ func (h *Hub) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.logf("connected: %s (mpn %s, %s)", node, hello.Hello.Version, hello.Hello.OS)
+	go h.settle(ctx, c)
 	for {
-		_, b, err := ws.Read(ctx)
+		// Three heartbeats missed and the machine counts as gone: its jobs still waiting become unknown, and it connects again.
+		rctx, cancel := context.WithTimeout(ctx, h.silence())
+		_, b, err := ws.Read(rctx)
+		cancel()
 		if err != nil {
 			h.logf("disconnected: %s: %v", node, err)
 			return
@@ -168,6 +174,12 @@ func (h *Hub) connect(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			ws.Close(websocket.StatusProtocolError, "bad message")
 			return
+		}
+		if e.Type == TypeMetrics {
+			if err := h.Store.AddMetrics(node, e.Metrics, h.now()); err != nil {
+				h.logf("metrics of %s: %v", node, err)
+			}
+			continue
 		}
 		if e.Type == TypePing {
 			// mpn fleet hub revoke runs in another process and only changes the database; each heartbeat reads the state again, so a
@@ -182,6 +194,84 @@ func (h *Hub) connect(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		c.deliver(e)
+	}
+}
+
+func (h *Hub) silence() time.Duration {
+	if h.Silence > 0 {
+		return h.Silence
+	}
+	return 3*15*time.Second + 5*time.Second
+}
+
+// settle asks a machine that just connected what became of its jobs the hub could not see finish. The agent answers from its
+// journal; a job it never got, or that is still open there, stays unknown and is never sent again by itself.
+func (h *Hub) settle(ctx context.Context, c *agentConn) {
+	jobs, err := h.Store.UnknownJobs(c.node)
+	if err != nil {
+		h.logf("settle %s: %v", c.node, err)
+		return
+	}
+	for _, job := range jobs {
+		id := NewID()
+		ch := c.expect(id)
+		if err := c.send(ctx, Envelope{Type: TypeQuery, ID: id, Job: job}); err != nil {
+			c.forget(id)
+			return
+		}
+		select {
+		case e, ok := <-ch:
+			if ok && e.Type == TypeStatus && (e.State == JobSucceeded || e.State == JobFailed) {
+				h.move(job, e.State, clip(resultText(e.Result)), h.now())
+				h.logf("job %s settled: %s", job, e.State)
+			}
+		case <-time.After(30 * time.Second):
+		case <-ctx.Done():
+			c.forget(id)
+			return
+		}
+		c.forget(id)
+	}
+}
+
+func resultText(r *ctl.Response) string {
+	if r == nil {
+		return ""
+	}
+	if r.OK {
+		return r.Output
+	}
+	return r.Error
+}
+
+// Read asks a machine for one read of its root helper and waits for the answer. It is not a job: nothing is recorded, and it may be
+// asked again. Writes are refused here; the agent and the root helper refuse them too.
+func (h *Hub) Read(ctx context.Context, node string, req ctl.Request) (ctl.Response, error) {
+	if !ctl.Known(req.Op) || ctl.IsWrite(req.Op) || req.Signed != nil || req.Job != "" {
+		return ctl.Response{}, errors.New("only a read can be asked this way")
+	}
+	c, err := h.conn(node)
+	if err != nil {
+		return ctl.Response{}, err
+	}
+	id := NewID()
+	ch := c.expect(id)
+	defer c.forget(id)
+	if err := c.send(ctx, Envelope{Type: TypeRead, ID: id, Req: &req}); err != nil {
+		return ctl.Response{}, err
+	}
+	select {
+	case e, ok := <-ch:
+		switch {
+		case !ok:
+			return ctl.Response{}, errors.New("the machine went away")
+		case e.Type == TypeResult && e.Result != nil:
+			return *e.Result, nil
+		default:
+			return ctl.Response{}, fmt.Errorf("the machine refused: %s", e.Error)
+		}
+	case <-ctx.Done():
+		return ctl.Response{}, ctx.Err()
 	}
 }
 
@@ -342,6 +432,15 @@ func (h *Hub) Run(ctx context.Context, node string, req *ctl.Request, signed *ct
 			case TypeError:
 				h.move(job.ID, JobRejected, clip(e.Error), h.now())
 				return h.Store.GetJob(job.ID)
+			case TypeStatus: // the machine has the job in its journal already: it says what became of it and does not run it again
+				if e.State == JobSucceeded || e.State == JobFailed {
+					h.move(job.ID, JobAccepted, "", h.now())
+					h.move(job.ID, e.State, clip(resultText(e.Result)), h.now())
+					return h.Store.GetJob(job.ID)
+				}
+				h.move(job.ID, JobUnknown, "", h.now())
+				j, _ := h.Store.GetJob(job.ID)
+				return j, ErrNoAnswer
 			}
 		case <-ctx.Done():
 			h.move(job.ID, JobUnknown, "", h.now())

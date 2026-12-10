@@ -24,13 +24,14 @@ import (
 	"mpn/internal/executor"
 	"mpn/internal/fleet"
 	"mpn/internal/installer"
+	"mpn/internal/monitor"
 	"mpn/internal/update"
 )
 
 func fleetUsage() {
 	fmt.Fprintln(os.Stderr, `usage: mpn fleet <command>
   on a machine:  join | leave | status | policy | agent
-  on the hub:    hub install | hub keys | hub serve | hub add | hub code | hub servers | hub revoke`)
+  on the hub:    hub install | hub keys | hub serve | hub add | hub code | hub servers | hub jobs | hub revoke`)
 	os.Exit(2)
 }
 
@@ -215,10 +216,13 @@ func fleetAgent(args []string) {
 	j, err := fleet.OpenJournal(agentJournal)
 	fail(err)
 	defer j.Close()
-	a := &fleet.Agent{HubURL: cfg.Hub, Pin: cfg.Pin, Cert: cert, Journal: j, Version: version, Log: log.Default(),
+	// The agent measures the machine itself (it reads /proc, as the web panel does) and keeps nothing on disk: the hub keeps the history.
+	mon := monitor.New(monitor.ProcSource, "")
+	a := &fleet.Agent{HubURL: cfg.Hub, Pin: cfg.Pin, Cert: cert, Journal: j, Version: version, Log: log.Default(), Mon: mon,
 		Call: func(r ctl.Request) (ctl.Response, error) { return ctl.Call(*socket, r, 25*time.Minute) }}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go mon.Run(ctx)
 	_ = a.Run(ctx)
 }
 
@@ -252,6 +256,8 @@ func runFleetHub(args []string) {
 		hubServers(args[1:])
 	case "revoke":
 		hubRevoke(args[1:])
+	case "jobs":
+		hubJobs(args[1:])
 	default:
 		fleetUsage()
 	}
@@ -317,6 +323,8 @@ func hubServe(args []string) {
 	_ = fs.Parse(args)
 	st := openHub(*dir)
 	defer st.Close()
+	// Jobs left open by the hub's last run: never sent ones expire, sent ones are unknown until their machine says.
+	fail(st.RecoverJobs(time.Now()))
 	ca := loadOrMakeCA(*dir)
 	tlsCert := loadOrMakeServerCert(*dir, names)
 	h := &fleet.Hub{Store: st, CA: ca, Log: log.Default()}
@@ -510,6 +518,26 @@ func hubServers(args []string) {
 			seen = time.Since(time.Unix(n.LastSeen, 0)).Round(time.Second).String() + " ago"
 		}
 		fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\n", n.ID, n.Label, n.State, n.Version, n.OS, seen)
+	}
+}
+
+// hubJobs lists the newest jobs, of one machine with -node.
+func hubJobs(args []string) {
+	fs := flag.NewFlagSet("fleet hub jobs", flag.ExitOnError)
+	dir := fs.String("dir", installer.FleetHubDir, "folder of the hub")
+	node := fs.String("node", "", "only the jobs of this machine")
+	limit := fs.Int("n", 50, "how many")
+	_ = fs.Parse(args)
+	st := openHub(*dir)
+	defer st.Close()
+	jobs, err := st.Jobs(*node, *limit)
+	fail(err)
+	for _, j := range jobs {
+		signed := "-"
+		if j.SignedBy != "" {
+			signed = j.SignedBy
+		}
+		fmt.Printf("%s\t%s\t%s\t%-10s\t%s\t%s\n", time.Unix(j.CreatedAt, 0).Format(time.DateTime), j.ID, j.Node, j.State, j.Op, signed)
 	}
 }
 

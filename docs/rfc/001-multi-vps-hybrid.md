@@ -192,7 +192,8 @@ sequenceDiagram
 ## 7. Giao thức, job, journal
 
 - **Envelope:** `{v, type, id, job_id, ttl_ms, req | signed}`. Không có `node_id`, vì danh tính lấy từ cert mTLS. `ttl_ms` là thời hạn tương đối, nên không phụ thuộc đồng hồ. Frame tối đa 256 KB. `hello` báo phiên bản và kết quả `fleet.ops`.
-- **Loại message:** `hello`, `op.request`, `op.accepted`, `op.result`, `job.query`, `job.status`, `metrics.batch`, `ping`/`pong`. Heartbeat 15 giây; bỏ lỡ 3 lần thì coi là offline.
+- **Loại message:** `hello`, `op.request`, `op.read`, `op.accepted`, `op.result`, `job.query`, `job.status`, `metrics.batch`, `ping`/`pong`. Heartbeat 15 giây; bỏ lỡ 3 lần thì coi là offline.
+- **`op.read`:** một op đọc, không có job và không vào journal, vì hỏi lại cũng không sao. Op ghi gửi dưới dạng `op.read` bị Hub, envelope và agent cùng từ chối.
 - **Journal của agent:** ghi `job_id` và fsync trước khi gọi root. Job đã có thì trả kết quả cũ. Khi khởi động lại, agent đối chiếu bằng `{"op":"audit.list","job":…}`. Không thấy trong audit sau timeout của root (20 phút) thì để `unknown`, không retry.
 - **Trạng thái job:** `queued → dispatched → accepted → succeeded | failed | unknown`, cộng các nhánh `expired`, `cancelled` (chỉ khi chưa accepted) và `rejected`.
 - **Monitoring:** dùng lại `monitor.Collector`, lấy mẫu mỗi 30 giây, gửi batch mỗi 60 giây. Dữ liệu thô giữ 24 giờ, rollup 5 phút giữ 7 ngày, rollup 1 giờ giữ 30 ngày.
@@ -209,11 +210,11 @@ sequenceDiagram
 
 | GĐ | Việc | Nghiệm thu | Trạng thái |
 |---|---|---|---|
-| 0 | Liệt kê các chỗ `web.Server` đọc local không qua `Call`; đo RSS baseline; threat model | Bảng handler → nguồn dữ liệu, số đo | Chưa |
+| 0 | Liệt kê các chỗ `web.Server` đọc local không qua `Call`; đo RSS baseline; threat model | Bảng handler → nguồn dữ liệu, số đo | **Bảng xong** ([001-stage0-inventory.md](001-stage0-inventory.md)); chưa đo RAM |
 | 1 | `internal/approval`; policy theo uid; `approval.nonce`, `fleet.ops`; `job`/`key` trong audit; cờ `mpn root -agent-user` | Không bật fleet thì test cũ pass; test chữ ký và policy | **Xong** (nhánh `feat/fleet-hybrid`) |
 | 2 | `internal/fleet`: kiểm RAM, SSH bootstrap, `mpn fleet join/leave/status/policy/agent`, `mpn fleet hub install/keys/serve/add/code/servers/revoke`, CA, mTLS, WSS, journal, revoke | 2 VM kết nối; test token replay, sai pin, cert revoke, sai host key | **Xong**; đã chạy trên 2 VM Ubuntu 24.04 (Hub 2 GB, máy 1 GB): add qua SSH, join, agent kết nối, từ chối sai host key, revoke ngắt kết nối đang mở, leave, Hub từ chối máy dưới 2 GB. Chưa thử: nhánh cài từ release (release chưa có lệnh fleet), job có chữ ký trên máy thật |
-| 3 | Journal, máy trạng thái job, op đọc, monitoring | Kill agent giữa job → `unknown` → đối chiếu được | Chưa |
-| 4 | Op ghi; khóa duyệt trên trình duyệt; hộp thoại ký; delegation; UI V2 cho Hub | Lấy DB Hub không chạy được op cần ký; chặn IDOR giữa node. **Beta** | Chưa |
+| 3 | Journal, máy trạng thái job, op đọc, monitoring | Kill agent giữa job → `unknown` → đối chiếu được | **Code xong**, test trong tiến trình pass: `op.read` không qua journal; `metrics.batch` lưu ở Hub (thô 24 giờ, 5 phút 7 ngày, 1 giờ 30 ngày); Hub hỏi lại job `unknown` khi agent kết nối; Hub khởi động lại thì job đang dở thành `unknown`/`expired`; bỏ lỡ 3 heartbeat thì ngắt; `mpn fleet hub jobs`. Chưa chạy trên VM |
+| 4 | Op ghi; khóa duyệt trên trình duyệt; hộp thoại ký; delegation; UI V2 cho Hub | Lấy DB Hub không chạy được op cần ký; chặn IDOR giữa node. **Beta** | Tạm dừng (chưa chốt cách đưa crypto vào trình duyệt và chỗ chạy UI) |
 | 5 | Terminal và file manager remote, bulk job có canary | | Chưa |
 | 6 | Installer Agent Only | | Chưa |
 | 7 | Migration và clone website | | Chưa |

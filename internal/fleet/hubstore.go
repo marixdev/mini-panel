@@ -2,11 +2,14 @@ package fleet
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"time"
 
+	"mpn/internal/monitor"
 	"mpn/internal/notify"
 
 	_ "modernc.org/sqlite"
@@ -58,6 +61,20 @@ CREATE TABLE approval_keys (
     sealed     TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL
 );`,
+	// The measurements of the machines. Each sample is kept as it came (res 0) for a day, and added into buckets of 5 minutes (res
+	// 300, a week) and of an hour (res 3600, 30 days). A bucket keeps sums and a count, so the average is exact however many batches
+	// fill it; a sample sent twice is kept once and counted once.
+	`CREATE TABLE metrics (
+    node   TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    res    INTEGER NOT NULL,
+    t      INTEGER NOT NULL,
+    n      INTEGER NOT NULL,
+    cpu    REAL NOT NULL, load REAL NOT NULL, mem REAL NOT NULL, swap REAL NOT NULL, rx REAL NOT NULL, tx REAL NOT NULL,
+    PRIMARY KEY (node, res, t)
+) WITHOUT ROWID;
+ALTER TABLE nodes ADD COLUMN machine TEXT NOT NULL DEFAULT '';
+ALTER TABLE nodes ADD COLUMN metrics_at INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX jobs_state ON jobs(state);`,
 }
 
 // OpenHubStore opens the database of the hub; only its account reads it.
@@ -265,6 +282,189 @@ func (s *HubStore) GetJob(id string) (Job, error) {
 	err := s.db.QueryRow(`SELECT id, node, op, request, state, signed_by, result, created_at, updated_at FROM jobs WHERE id = ?`, id).
 		Scan(&j.ID, &j.Node, &j.Op, &j.Request, &j.State, &j.SignedBy, &j.Result, &j.CreatedAt, &j.UpdatedAt)
 	return j, err
+}
+
+// Jobs lists the newest jobs, of one machine or of all when node is "".
+func (s *HubStore) Jobs(node string, limit int) ([]Job, error) {
+	if limit < 1 || limit > 1000 {
+		limit = 100
+	}
+	rows, err := s.db.Query(`SELECT id, node, op, request, state, signed_by, result, created_at, updated_at FROM jobs
+WHERE ? = '' OR node = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`, node, node, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Job
+	for rows.Next() {
+		var j Job
+		if err := rows.Scan(&j.ID, &j.Node, &j.Op, &j.Request, &j.State, &j.SignedBy, &j.Result, &j.CreatedAt, &j.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
+// UnknownJobs are the jobs of a machine whose end the hub did not see, from the last week; the hub asks the machine about them.
+func (s *HubStore) UnknownJobs(node string) ([]string, error) {
+	rows, err := s.db.Query(`SELECT id FROM jobs WHERE node = ? AND state = ? AND created_at > ? ORDER BY created_at`,
+		node, JobUnknown, time.Now().Add(-7*24*time.Hour).Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			out = append(out, id)
+		}
+	}
+	return out, rows.Err()
+}
+
+// RecoverJobs runs when the hub starts: a job that was waiting to be sent was never sent (expired); one that was sent and not
+// answered may have run (unknown), and is looked up when its machine connects.
+func (s *HubStore) RecoverJobs(now time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE jobs SET state = ?, result = 'the hub stopped before it was sent', updated_at = ? WHERE state = ?`, JobExpired, now.Unix(), JobQueued); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE jobs SET state = ?, updated_at = ? WHERE state IN (?, ?)`, JobUnknown, now.Unix(), JobDispatched, JobAccepted); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Retention of the measurements, by resolution.
+var metricsKeep = map[int64]time.Duration{0: 24 * time.Hour, 300: 7 * 24 * time.Hour, 3600: 30 * 24 * time.Hour}
+
+// AddMetrics stores a batch of a machine: its samples, and what it said about itself.
+func (s *HubStore) AddMetrics(node string, m *Metrics, now time.Time) error {
+	if m == nil {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	raw, err := tx.Prepare(`INSERT INTO metrics (node, res, t, n, cpu, load, mem, swap, rx, tx) VALUES (?, 0, ?, 1, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+	if err != nil {
+		return err
+	}
+	defer raw.Close()
+	bucket, err := tx.Prepare(`INSERT INTO metrics (node, res, t, n, cpu, load, mem, swap, rx, tx) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (node, res, t) DO UPDATE SET n = n + 1, cpu = cpu + excluded.cpu, load = load + excluded.load, mem = mem + excluded.mem,
+swap = swap + excluded.swap, rx = rx + excluded.rx, tx = tx + excluded.tx`)
+	if err != nil {
+		return err
+	}
+	defer bucket.Close()
+	future := now.Add(10 * time.Minute).Unix() // a machine whose clock is far ahead must not fill the charts of the days to come
+	for _, x := range m.Samples {
+		if x.T <= 0 || x.T > future || !finite(x.CPU, x.Load, x.MemMB, x.SwapMB, x.Rx, x.Tx) {
+			continue
+		}
+		res, err := raw.Exec(node, x.T, x.CPU, x.Load, x.MemMB, x.SwapMB, x.Rx, x.Tx)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			continue // sent before
+		}
+		for _, r := range []int64{300, 3600} {
+			if _, err := bucket.Exec(node, r, x.T-x.T%r, x.CPU, x.Load, x.MemMB, x.SwapMB, x.Rx, x.Tx); err != nil {
+				return err
+			}
+		}
+	}
+	info, _ := json.Marshal(struct {
+		Machine monitor.Machine `json:"machine"`
+		Disks   []DiskUse       `json:"disks"`
+		Uptime  int64           `json:"uptime"`
+	}{m.Machine, m.Disks, m.UptimeSec})
+	if _, err := tx.Exec(`UPDATE nodes SET machine = ?, metrics_at = ? WHERE id = ?`, string(info), now.Unix(), node); err != nil {
+		return err
+	}
+	for r, keep := range metricsKeep {
+		if _, err := tx.Exec(`DELETE FROM metrics WHERE node = ? AND res = ? AND t < ?`, node, r, now.Add(-keep).Unix()); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func finite(v ...float64) bool {
+	for _, x := range v {
+		if math.IsNaN(x) || math.IsInf(x, 0) || x < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// MachineInfo is what a machine said about itself in its last batch.
+type MachineInfo struct {
+	Machine monitor.Machine `json:"machine"`
+	Disks   []DiskUse       `json:"disks"`
+	Uptime  int64           `json:"uptime"`
+	At      int64           `json:"-"` // when the hub got it; 0 when never
+}
+
+// Info reads what a machine last said about itself.
+func (s *HubStore) Info(node string) (MachineInfo, error) {
+	var raw string
+	var at int64
+	if err := s.db.QueryRow(`SELECT machine, metrics_at FROM nodes WHERE id = ?`, node).Scan(&raw, &at); err != nil {
+		return MachineInfo{}, err
+	}
+	var mi MachineInfo
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &mi)
+	}
+	mi.At = at
+	return mi, nil
+}
+
+// Metrics returns the samples of a machine between from and to, oldest first, in the finest resolution that is kept that far back.
+func (s *HubStore) Metrics(node string, from, to time.Time, now time.Time) ([]monitor.Sample, error) {
+	var res int64
+	switch age := now.Sub(from); {
+	case age <= metricsKeep[0]:
+		res = 0
+	case age <= metricsKeep[300]:
+		res = 300
+	default:
+		res = 3600
+	}
+	rows, err := s.db.Query(`SELECT t, n, cpu, load, mem, swap, rx, tx FROM metrics WHERE node = ? AND res = ? AND t >= ? AND t <= ? ORDER BY t`,
+		node, res, from.Unix()-res, to.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []monitor.Sample
+	for rows.Next() {
+		var x monitor.Sample
+		var n float64
+		if err := rows.Scan(&x.T, &n, &x.CPU, &x.Load, &x.MemMB, &x.SwapMB, &x.Rx, &x.Tx); err != nil {
+			return nil, err
+		}
+		if n > 1 {
+			x.CPU, x.Load, x.MemMB, x.SwapMB, x.Rx, x.Tx = x.CPU/n, x.Load/n, x.MemMB/n, x.SwapMB/n, x.Rx/n, x.Tx/n
+		}
+		if res > 0 {
+			x.T += res / 2 // the middle of the bucket
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
 }
 
 // AddApprovalKey records an approval key of the owner: the public half, and the private half sealed with the passphrase.

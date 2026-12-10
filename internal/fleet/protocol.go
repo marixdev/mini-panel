@@ -8,6 +8,7 @@ import (
 
 	"mpn/internal/audit"
 	"mpn/internal/ctl"
+	"mpn/internal/monitor"
 )
 
 // ProtocolVersion is the version of the messages between hub and agent. A side that does not know a version refuses the
@@ -23,6 +24,8 @@ const (
 	TypeHello    = "hello"         // agent → hub, first: version, machine, what the machine allows
 	TypeWelcome  = "welcome"       // hub → agent: the hello was accepted
 	TypeRequest  = "op.request"    // hub → agent: one request of the root helper, plain or signed
+	TypeRead     = "op.read"       // hub → agent: one read of the root helper; no job, no journal, answered by op.result
+	TypeMetrics  = "metrics.batch" // agent → hub: samples of the machine since the last batch
 	TypeAccepted = "op.accepted"   // agent → hub: the job is in the journal
 	TypeResult   = "op.result"     // agent → hub: the answer of the root helper
 	TypeNonce    = "nonce.request" // hub → agent: hand out a nonce for an approval
@@ -45,14 +48,33 @@ type Envelope struct {
 	// matters.
 	TTLms int64 `json:"ttl_ms,omitempty"`
 
-	Hello  *Hello        `json:"hello,omitempty"`
-	Req    *ctl.Request  `json:"req,omitempty"`
-	Signed *ctl.Signed   `json:"signed,omitempty"`
-	Result *ctl.Response `json:"result,omitempty"`
-	Nonce  string        `json:"nonce,omitempty"`
-	State  string        `json:"state,omitempty"` // job.status
-	Error  string        `json:"error,omitempty"`
+	Hello   *Hello        `json:"hello,omitempty"`
+	Req     *ctl.Request  `json:"req,omitempty"`
+	Signed  *ctl.Signed   `json:"signed,omitempty"`
+	Result  *ctl.Response `json:"result,omitempty"`
+	Nonce   string        `json:"nonce,omitempty"`
+	State   string        `json:"state,omitempty"` // job.status
+	Error   string        `json:"error,omitempty"`
+	Metrics *Metrics      `json:"metrics,omitempty"`
 }
+
+// Metrics is a batch of samples of the machine and what it says about itself at the time (monitor.Collector on the agent).
+type Metrics struct {
+	Samples   []monitor.Sample `json:"samples"`
+	Machine   monitor.Machine  `json:"machine"`
+	Disks     []DiskUse        `json:"disks,omitempty"`
+	UptimeSec int64            `json:"uptime"`
+}
+
+// DiskUse is one filesystem in a batch.
+type DiskUse struct {
+	Mount   string  `json:"mount"`
+	UsedGB  float64 `json:"used_gb"`
+	TotalGB float64 `json:"total_gb"`
+}
+
+// MaxBatch is the most samples in one batch, so a batch stays far below MaxFrame (a sample is about 90 bytes of JSON).
+const MaxBatch = 1000
 
 // Hello is what an agent says about itself. The machine id is not in it: the hub takes it from the certificate.
 type Hello struct {
@@ -91,7 +113,20 @@ func (e *Envelope) Check() error {
 		if e.Signed != nil && e.Signed.Job != e.Job {
 			return errors.New("the signed job differs from the job of the message")
 		}
-	case TypeQuery, TypeAccepted, TypeStatus, TypeResult:
+	case TypeRead:
+		// A read runs without the journal, so it must be a read: the agent checks it again (ctl.IsWrite) before it asks the helper.
+		if e.Job != "" || e.Req == nil || e.Signed != nil || e.Req.Signed != nil || e.Req.Job != "" || ctl.IsWrite(e.Req.Op) {
+			return errors.New("a read carries one plain request that changes nothing, and no job")
+		}
+	case TypeMetrics:
+		if e.Metrics == nil || len(e.Metrics.Samples) > MaxBatch || len(e.Metrics.Disks) > 64 {
+			return errors.New("a batch of metrics is missing or too large")
+		}
+	case TypeResult:
+		if e.Job == "" && e.Reply == "" {
+			return errors.New("a result answers a job or a read")
+		}
+	case TypeQuery, TypeAccepted, TypeStatus:
 		if e.Job == "" {
 			return errors.New("the message needs a job")
 		}

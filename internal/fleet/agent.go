@@ -14,11 +14,13 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"mpn/internal/ctl"
+	"mpn/internal/monitor"
 )
 
 // Agent keeps the connection of this machine to its hub and hands the hub's requests to the root helper. It runs as its own account;
@@ -34,6 +36,11 @@ type Agent struct {
 	Log     *log.Logger
 
 	Heartbeat time.Duration // 15 s when 0
+	// Mon, when set, is the collector of this machine; its samples go to the hub every MetricsEvery (60 s when 0).
+	Mon          *monitor.Collector
+	MetricsEvery time.Duration
+
+	sentUpTo atomic.Int64 // the time of the newest sample the hub has; kept across reconnects, so a lost batch is sent again
 }
 
 func (a *Agent) logf(format string, v ...any) {
@@ -110,6 +117,9 @@ func (a *Agent) session(ctx context.Context) error {
 	sctx, stop := context.WithCancel(ctx)
 	defer stop()
 	go a.beat(sctx, send, ws)
+	if a.Mon != nil {
+		go a.report(sctx, send)
+	}
 	for {
 		_, b, err := ws.Read(sctx)
 		if err != nil {
@@ -132,6 +142,8 @@ func (a *Agent) session(ctx context.Context) error {
 			_ = send(ans)
 		case TypeRequest:
 			go a.handle(e, send)
+		case TypeRead:
+			go a.read(e, send)
 		case TypeQuery:
 			state, res := a.Journal.Lookup(e.Job)
 			_ = send(Envelope{Type: TypeStatus, ID: NewID(), Reply: e.ID, Job: e.Job, State: state, Result: res})
@@ -159,6 +171,55 @@ func (a *Agent) beat(ctx context.Context, send func(Envelope) error, ws *websock
 			return
 		}
 	}
+}
+
+// report sends the samples the hub does not have yet, once at the start of a session and then every MetricsEvery. A batch that was
+// not sent is sent again with the next one: sentUpTo moves only when the write succeeded.
+func (a *Agent) report(ctx context.Context, send func(Envelope) error) {
+	every := a.MetricsEvery
+	if every == 0 {
+		every = time.Minute
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		samples := a.Mon.Since(time.Unix(a.sentUpTo.Load()+1, 0))
+		if len(samples) > MaxBatch {
+			samples = samples[len(samples)-MaxBatch:]
+		}
+		m := &Metrics{Samples: samples, Machine: a.Mon.Machine(), UptimeSec: int64(a.Mon.Uptime().Seconds())}
+		for _, d := range a.Mon.Disks() {
+			if len(m.Disks) < 64 {
+				m.Disks = append(m.Disks, DiskUse{Mount: d.Mount, UsedGB: d.UsedGB, TotalGB: d.TotalGB})
+			}
+		}
+		if err := send(Envelope{Type: TypeMetrics, ID: NewID(), Metrics: m}); err == nil && len(samples) > 0 {
+			a.sentUpTo.Store(samples[len(samples)-1].T)
+		}
+		select {
+		case <-t.C:
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// read answers a read of the hub. It is not in the journal: it changes nothing, so asking twice does no harm. It is checked again
+// here, and the root helper checks it a third time against the policy.
+func (a *Agent) read(e Envelope, send func(Envelope) error) {
+	if e.Req == nil || ctl.IsWrite(e.Req.Op) || e.Req.Signed != nil || e.Req.Job != "" {
+		_ = send(Envelope{Type: TypeError, ID: NewID(), Reply: e.ID, Error: "a read must change nothing"})
+		return
+	}
+	resp, err := a.Call(*e.Req)
+	if err != nil {
+		_ = send(Envelope{Type: TypeError, ID: NewID(), Reply: e.ID, Error: "the root helper did not answer"})
+		return
+	}
+	if len(resp.Output) > MaxFrame-8<<10 {
+		resp = ctl.Response{Error: "the answer is too large to send"}
+	}
+	_ = send(Envelope{Type: TypeResult, ID: NewID(), Reply: e.ID, Result: &resp})
 }
 
 func (a *Agent) hello() *Hello {

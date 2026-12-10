@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,7 @@ import (
 
 	"mpn/internal/approval"
 	"mpn/internal/ctl"
+	"mpn/internal/monitor"
 )
 
 func pubB64(t *testing.T) (string, ed25519.PrivateKey) {
@@ -177,6 +179,7 @@ type fakeRoot struct {
 	ran    []ctl.Request
 	nonces approval.Nonces
 	trust  *approval.Trust
+	logged map[string]bool // jobs the activity log of the machine has
 }
 
 func (f *fakeRoot) call(r ctl.Request) (ctl.Response, error) {
@@ -190,6 +193,9 @@ func (f *fakeRoot) call(r ctl.Request) (ctl.Response, error) {
 		n, _ := f.nonces.New()
 		return ctl.Response{OK: true, Output: n}, nil
 	case "audit.list":
+		if f.logged[r.Job] {
+			return ctl.Response{OK: true, Output: `{"entries":[{"ok":true}],"total":1}`}, nil
+		}
 		return ctl.Response{OK: true, Output: `{"entries":[]}`}, nil
 	}
 	if r.Signed != nil {
@@ -448,6 +454,240 @@ func TestRevokingCutsOffAConnectedMachine(t *testing.T) {
 			t.Fatal("the connection of a revoked machine stays open")
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// The acceptance of stage 3: the agent dies in the middle of a job; the hub says unknown, never failed; when the agent is back it
+// says what became of the job from its journal, and the job is not run a second time.
+func TestAJobCutByACrashIsUnknownThenSettledWithoutRunningAgain(t *testing.T) {
+	w := newWorld(t)
+	code, cert := w.join(t, "server-crash")
+	tb, _ := json.Marshal(approval.TrustFile{Version: 1, Node: code.Node, Keys: []approval.Key{{Role: approval.RoleOwner, Pub: w.ownerPb}}})
+	trust, _ := approval.ParseTrust(tb)
+	root := &fakeRoot{trust: trust}
+	j, err := OpenJournal(filepath.Join(t.TempDir(), "agent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer j.Close()
+
+	// The first agent "crashes": the root helper starts the job and the agent is stopped before it hears back.
+	started, release := make(chan struct{}), make(chan struct{})
+	slow := func(r ctl.Request) (ctl.Response, error) {
+		if r.Op == "backup.create" {
+			close(started)
+			<-release // the helper finishes the job after the agent is gone
+			root.call(r)
+			return ctl.Response{}, errors.New("the agent was stopped")
+		}
+		return root.call(r)
+	}
+	ctx1, stop1 := context.WithCancel(context.Background())
+	a1 := &Agent{HubURL: code.URL, Pin: code.Pin, Cert: cert, Journal: j, Call: slow, Version: "test", Heartbeat: time.Second}
+	go a1.Run(ctx1)
+	waitOnline(t, w.hub, code.Node, true)
+
+	jctx, jcancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer jcancel()
+	type ran struct {
+		job Job
+		err error
+	}
+	done := make(chan ran, 1)
+	go func() {
+		jb, err := w.hub.Run(jctx, code.Node, &ctl.Request{Op: "backup.create", Site: "shop"}, nil, time.Minute)
+		done <- ran{jb, err}
+	}()
+	<-started
+	stop1()
+	r := <-done
+	if r.err != ErrNoAnswer || r.job.State != JobUnknown {
+		t.Fatalf("a job cut off must be unknown: %s %v", r.job.State, r.err)
+	}
+	close(release)
+	// The helper ran it and wrote it to its log; the journal still says started.
+	root.mu.Lock()
+	root.logged = map[string]bool{r.job.ID: true}
+	root.mu.Unlock()
+
+	// The agent comes back: it settles its journal from the log, and the hub asks it about the unknown job.
+	a2 := &Agent{HubURL: code.URL, Pin: code.Pin, Cert: cert, Journal: j, Call: root.call, Version: "test", Heartbeat: time.Second}
+	ctx2, stop2 := context.WithCancel(context.Background())
+	defer stop2()
+	go a2.Run(ctx2)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		jb, _ := w.hub.Store.GetJob(r.job.ID)
+		if jb.State == JobSucceeded {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the job was not settled: %s", jb.State)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	// A new job still runs; the cut one was not run again when the agent came back.
+	if again, err := w.hub.Run(jctx, code.Node, &ctl.Request{Op: "backup.create", Site: "shop"}, nil, time.Minute); err != nil || again.State != JobSucceeded {
+		t.Fatalf("%+v %v", again, err)
+	}
+	root.mu.Lock()
+	n := 0
+	for _, q := range root.ran {
+		if q.Op == "backup.create" {
+			n++
+		}
+	}
+	root.mu.Unlock()
+	if n != 2 { // the cut job once, and the new job (another id) once
+		t.Errorf("backup.create ran %d times, want 2", n)
+	}
+	if state, res := j.Lookup(r.job.ID); state != JobSucceeded || res == nil {
+		t.Errorf("the journal must hold the settled job: %s", state)
+	}
+}
+
+func waitOnline(t *testing.T, h *Hub, node string, want bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for h.Online(node) != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("online %s: want %v", node, want)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestReadsGoThroughWithoutAJobAndWritesAreRefused(t *testing.T) {
+	w := newWorld(t)
+	code, cert := w.join(t, "server-read")
+	root, _ := w.startAgent(t, code, cert)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	resp, err := w.hub.Read(ctx, code.Node, ctl.Request{Op: "site.list"})
+	if err != nil || !resp.OK || resp.Output != "ran site.list" {
+		t.Fatalf("%+v %v", resp, err)
+	}
+	if jobs, _ := w.hub.Store.Jobs(code.Node, 10); len(jobs) != 0 {
+		t.Error("a read is not a job")
+	}
+	if _, err := w.hub.Read(ctx, code.Node, ctl.Request{Op: "site.remove", Site: "shop"}); err == nil {
+		t.Error("a write must not go as a read")
+	}
+	// A hub that was broken into and sends a write as a read is refused by the agent too.
+	b, _ := Marshal(Envelope{Type: TypeRead, ID: NewID(), Req: &ctl.Request{Op: "site.remove", Site: "shop"}})
+	if _, err := Unmarshal(b); err == nil {
+		t.Error("an envelope that reads a write must not be accepted")
+	}
+	for _, r := range root.ran {
+		if r.Op == "site.remove" {
+			t.Error("site.remove ran")
+		}
+	}
+}
+
+func TestMetricsArriveAndAreKeptOncePerSample(t *testing.T) {
+	w := newWorld(t)
+	code, cert := w.join(t, "server-metrics")
+	now := time.Now()
+	mon := monitor.New(func(string) ([]byte, error) { return nil, errors.New("none") }, "")
+	mon.SetMachine(monitor.Machine{Cores: 2, MemTotalMB: 1024})
+	for i := 10; i >= 1; i-- {
+		mon.Add(monitor.Sample{T: now.Add(-time.Duration(i) * 30 * time.Second).Unix(), CPU: float64(i), MemMB: 100})
+	}
+	tb, _ := json.Marshal(approval.TrustFile{Version: 1, Node: code.Node, Keys: []approval.Key{{Role: approval.RoleOwner, Pub: w.ownerPb}}})
+	trust, _ := approval.ParseTrust(tb)
+	root := &fakeRoot{trust: trust}
+	j, _ := OpenJournal(filepath.Join(t.TempDir(), "agent.db"))
+	defer j.Close()
+	a := &Agent{HubURL: code.URL, Pin: code.Pin, Cert: cert, Journal: j, Call: root.call, Version: "test", Heartbeat: time.Second, Mon: mon, MetricsEvery: 100 * time.Millisecond}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go a.Run(ctx)
+	deadline := time.Now().Add(5 * time.Second)
+	var got []monitor.Sample
+	for len(got) < 10 && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+		got, _ = w.hub.Store.Metrics(code.Node, now.Add(-time.Hour), now.Add(time.Minute), now)
+	}
+	time.Sleep(300 * time.Millisecond) // more batches go by; none may add a sample twice
+	got, _ = w.hub.Store.Metrics(code.Node, now.Add(-time.Hour), now.Add(time.Minute), now)
+	if len(got) != 10 || got[0].CPU != 10 || got[9].CPU != 1 {
+		t.Fatalf("got %d samples: %+v", len(got), got)
+	}
+	info, _ := w.hub.Store.Info(code.Node)
+	if info.Machine.Cores != 2 || info.At == 0 {
+		t.Errorf("machine info: %+v", info)
+	}
+	// A week ago the 5-minute buckets answer, with the average of what fell in them.
+	week, _ := w.hub.Store.Metrics(code.Node, now.Add(-48*time.Hour), now.Add(time.Minute), now)
+	n := 0
+	for _, x := range week {
+		if x.CPU < 1 || x.CPU > 10 {
+			t.Errorf("a bucket averages outside the samples: %v", x.CPU)
+		}
+		n++
+	}
+	if n == 0 || n > 3 {
+		t.Fatalf("buckets: %+v", week)
+	}
+	// A sample from far in the future (a wrong clock) is not stored.
+	_ = w.hub.Store.AddMetrics(code.Node, &Metrics{Samples: []monitor.Sample{{T: now.Add(48 * time.Hour).Unix(), CPU: 50}}}, now)
+	if far, _ := w.hub.Store.Metrics(code.Node, now, now.Add(72*time.Hour), now); len(far) != 0 {
+		t.Error("a sample from the future must be dropped")
+	}
+}
+
+func TestAQuietMachineIsDroppedAndItsWaitingJobIsUnknown(t *testing.T) {
+	w := newWorld(t)
+	w.hub.Silence = 500 * time.Millisecond
+	code, cert := w.join(t, "server-quiet")
+	tb, _ := json.Marshal(approval.TrustFile{Version: 1, Node: code.Node, Keys: []approval.Key{{Role: approval.RoleOwner, Pub: w.ownerPb}}})
+	trust, _ := approval.ParseTrust(tb)
+	root := &fakeRoot{trust: trust}
+	hang := make(chan struct{})
+	defer close(hang)
+	call := func(r ctl.Request) (ctl.Response, error) {
+		if r.Op == "site.apply" {
+			<-hang
+		}
+		return root.call(r)
+	}
+	j, _ := OpenJournal(filepath.Join(t.TempDir(), "agent.db"))
+	defer j.Close()
+	// No heartbeat within the silence: the agent beats once an hour.
+	a := &Agent{HubURL: code.URL, Pin: code.Pin, Cert: cert, Journal: j, Call: call, Version: "test", Heartbeat: time.Hour}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go a.Run(ctx)
+	waitOnline(t, w.hub, code.Node, true)
+	jctx, jcancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer jcancel()
+	job, err := w.hub.Run(jctx, code.Node, &ctl.Request{Op: "site.apply", Site: "shop"}, nil, time.Minute)
+	if err != ErrNoAnswer || job.State != JobUnknown {
+		t.Fatalf("%s %v", job.State, err)
+	}
+}
+
+func TestAHubThatRestartsKnowsWhichJobsMayHaveRun(t *testing.T) {
+	w := newWorld(t)
+	node, _, _ := w.hub.Store.NewEnrollment("server-r", time.Now())
+	now := time.Now()
+	for id, state := range map[string]string{"job-queued-1": "", "job-sent-0001": JobDispatched, "job-took-0001": JobAccepted} {
+		_ = w.hub.Store.AddJob(Job{ID: id, Node: node, Op: "site.apply", Request: "{}"}, now)
+		if state != "" {
+			_ = w.hub.Store.MoveJob(id, JobDispatched, "", now)
+			if state == JobAccepted {
+				_ = w.hub.Store.MoveJob(id, JobAccepted, "", now)
+			}
+		}
+	}
+	if err := w.hub.Store.RecoverJobs(now); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"job-queued-1": JobExpired, "job-sent-0001": JobUnknown, "job-took-0001": JobUnknown} {
+		if j, _ := w.hub.Store.GetJob(id); j.State != want {
+			t.Errorf("%s: %s, want %s", id, j.State, want)
+		}
 	}
 }
 
