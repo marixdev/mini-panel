@@ -15,12 +15,6 @@
   <span>{{.Error}}</span>
 </div>
 {{end}}
-<form method="get" action="/" class="panel-search-form mb-4" role="search">
-  <label class="sr-only" for="site-query">{{T "ui.search"}}</label>
-  <input id="site-query" name="q" class="field" type="search" value="{{.SiteQuery}}" placeholder="{{T "ui.search"}}" autocomplete="off">
-  <button class="btn-secondary" type="submit">{{T "ui.search"}}</button>
-  {{if .SiteQuery}}<a href="/" class="btn-secondary">{{T "ui.view.all"}}</a>{{end}}
-</form>
 {{if .Sites}}
 <div class="table-wrap">
   <table class="tbl">
@@ -28,7 +22,9 @@
     <tbody>
     {{range .Sites}}
       <tr>
-        <td class="font-medium"><a class="link break-all" href="/sites/{{.Name}}" data-panel-site="{{range .Hostnames}}{{.}} {{end}}">{{.Name}}</a><div class="text-muted-foreground mt-0.5 text-xs font-normal sm:hidden">{{range $i, $h := .Hostnames}}{{if $i}}, {{end}}{{$h}}{{end}}</div></td>
+        <td class="font-medium"><a class="link break-all" href="/sites/{{.Name}}" data-panel-site="{{range .Hostnames}}{{.}} {{end}}">{{.Name}}</a><div class="text-muted-foreground mt-0.5 text-xs font-normal sm:hidden">{{range $i, $h := .Hostnames}}{{if $i}}, {{end}}{{$h}}{{end}}</div>
+          <a class="btn-secondary mt-2 inline-flex px-3 py-1.5 sm:hidden" href="/sites/{{.Name}}">{{T "sites.manage"}}</a>
+        </td>
         <td><div class="flex flex-wrap gap-1"><span class="badge-gray">{{T (printf "kind.%s" .Kind)}}</span>{{if .TLS}}<span class="badge-teal">{{T "sites.https"}}</span>{{end}}</div></td>
         <td class="text-muted-foreground hidden sm:table-cell">{{range .Hostnames}}<div>{{.}}</div>{{end}}</td>
         <td class="text-muted-foreground hidden lg:table-cell">{{.Detail}}</td>

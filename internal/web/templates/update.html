@@ -1,15 +1,24 @@
 {{define "content"}}
 {{$v := .Settings}}{{$u := .Up}}
 <div class="mb-6">
-  <h1 class="h-page">{{T "set.up.title"}}</h1>
-  <p class="mt-1 text-sm text-muted-foreground">{{T "set.up.sub"}}</p>
+  <h1 class="h-page">{{T "page.update"}}</h1>
 </div>
 {{if .Notice}}<div role="status" class="{{if .Notice.OK}}alert-ok{{else}}alert-error{{end}} mb-6"><span>{{.Notice.Title}}</span></div>{{end}}
 
-<section class="card p-6" aria-labelledby="up-h">
+<section class="card p-6" aria-labelledby="software-info">
+  <h2 id="software-info" class="h-section">{{T "app.name"}}</h2>
+  <dl class="dashboard-list text-sm">
+    <div><dt>{{T "set.up.current"}}</dt><dd class="font-mono" data-version>{{$v.Version}}</dd></div>
+    {{with .Foot}}{{if .OS}}<div><dt>{{T "ui.os"}}</dt><dd>{{.OS}}</dd></div>{{end}}{{end}}
+  </dl>
+  <a class="link text-sm" href="https://github.com/marixdev/mini-panel" target="_blank" rel="noopener noreferrer">GitHub</a>
+</section>
+
+<section class="card mt-6 p-6" aria-labelledby="up-h">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <h2 id="up-h" class="h-section">{{T "set.up.current"}}</h2>
+      <h2 id="up-h" class="h-section">{{T "set.up.title"}}</h2>
+      <p class="hint">{{T "set.up.sub"}}</p>
       {{if and $u $u.Auto}}
       <p class="hint" data-up-state>
         {{if $u.Latest}}{{T "up.state.new" $u.Latest}}
@@ -19,7 +28,6 @@
       </p>
       {{end}}
     </div>
-    <span class="badge-gray font-mono" data-version>{{$v.Version}}</span>
   </div>
   {{if and $u $u.CheckErr}}<p class="mt-3 text-xs text-rose-700 dark:text-rose-400">{{T "up.check.err"}} <span class="font-mono">{{$u.CheckErr}}</span></p>{{end}}
 
@@ -57,12 +65,6 @@
   {{end}}
 </section>
 
-<section class="card mt-6 p-6" aria-labelledby="un-h">
-  <h2 id="un-h" class="h-section">{{T "un.title"}}</h2>
-  <p class="hint">{{T "un.sub"}}</p>
-  <a class="btn-danger mt-4 inline-flex" href="/uninstall">{{T "un.open"}}</a>
-</section>
-
 {{if and $u $u.Latest}}
 <section class="card mt-6 p-6" aria-labelledby="cl-h" data-changelog>
   <h2 id="cl-h" class="h-section">{{T "up.cl.title"}}</h2>
@@ -79,4 +81,10 @@
   {{end}}
 </section>
 {{end}}
+<section class="card mt-6 p-6" aria-labelledby="un-h">
+  <h2 id="un-h" class="h-section">{{T "un.title"}}</h2>
+  <p class="hint">{{T "un.sub"}}</p>
+  <a class="btn-danger mt-4 inline-flex" href="/uninstall">{{T "un.open"}}</a>
+</section>
+
 {{end}}

@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -18,19 +20,42 @@ type footerView struct {
 	Version      string
 }
 
+var debianVersion = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)*$`)
+
 func osName(path string) string {
 	f, err := os.Open(path)
 	if err != nil {
 		return ""
 	}
 	defer f.Close()
+	var pretty, id, version string
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
-		if v, ok := strings.CutPrefix(sc.Text(), "PRETTY_NAME="); ok {
-			return strings.Trim(v, `"'`)
+		key, value, ok := strings.Cut(sc.Text(), "=")
+		if !ok {
+			continue
+		}
+		value = strings.Trim(value, `"'`)
+		switch key {
+		case "PRETTY_NAME":
+			pretty = value
+		case "ID":
+			id = value
+		case "VERSION_ID":
+			version = value
 		}
 	}
-	return ""
+	if id != "debian" || !debianVersion.MatchString(version) {
+		return pretty
+	}
+	if b, err := os.ReadFile(filepath.Join(filepath.Dir(path), "debian_version")); err == nil {
+		point := strings.TrimSpace(string(b))
+		major, _, _ := strings.Cut(version, ".")
+		if pointMajor, _, _ := strings.Cut(point, "."); pointMajor == major && debianVersion.MatchString(point) && strings.Contains(point, ".") {
+			version = point
+		}
+	}
+	return "Debian " + version
 }
 
 func (s *Server) footer() *footerView {

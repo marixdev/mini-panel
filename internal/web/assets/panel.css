@@ -269,3 +269,7 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
 .panel-shell .up-float {
   bottom: calc(var(--panel-footer-height, 3rem) + .75rem);
 }
+
+@media (width < 22rem) {
+  .panel-shell .app-bar { padding-inline: .5rem; }
+}
