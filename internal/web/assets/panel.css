@@ -324,7 +324,6 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
   height: auto;
 }
 
-.footer-os,
 .service-brand-label {
   display: inline-flex;
   align-items: center;
@@ -332,7 +331,6 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
   min-width: 0;
 }
 
-.footer-os img,
 .service-brand-label img {
   flex: none;
   object-fit: contain;
@@ -343,5 +341,4 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
   overflow-wrap: anywhere;
 }
 
-.footer-os img { width: 16px; height: 16px; }
 .service-brand-label img { width: 20px; height: 20px; }
