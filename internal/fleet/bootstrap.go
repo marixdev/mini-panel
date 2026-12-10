@@ -55,6 +55,10 @@ func (t Target) addr() (string, error) {
 
 var hostRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
 
+// hostKeyAlgorithms asks the server for its Ed25519 key first. Without an order, Go takes ECDSA when the server has both, and the
+// owner, told to compare with ssh_host_ed25519_key.pub, would see another fingerprint.
+var hostKeyAlgorithms = []string{ssh.KeyAlgoED25519, ssh.KeyAlgoECDSA256, ssh.KeyAlgoECDSA384, ssh.KeyAlgoECDSA521, ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256}
+
 // ScanHostKey connects and returns the fingerprint of the server's host key, without logging in. The owner compares it with the
 // server's own (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub) before anything is sent.
 func ScanHostKey(ctx context.Context, t Target) (string, error) {
@@ -70,7 +74,10 @@ func ScanHostKey(ctx context.Context, t Target) (string, error) {
 			seen = ssh.FingerprintSHA256(k)
 			return errors.New("scan only")
 		},
-		Timeout: 10 * time.Second,
+		// The same order as Login, so the key scanned is the key the login checks; Ed25519 first, which is the file the owner is told
+		// to compare with.
+		HostKeyAlgorithms: hostKeyAlgorithms,
+		Timeout:           10 * time.Second,
 	}
 	c, err := dial(ctx, addr, cfg)
 	if c != nil {
@@ -136,7 +143,8 @@ func Login(ctx context.Context, t Target) (*ssh.Client, error) {
 			}
 			return nil
 		},
-		Timeout: 15 * time.Second,
+		HostKeyAlgorithms: hostKeyAlgorithms,
+		Timeout:           15 * time.Second,
 	}
 	return dial(ctx, addr, cfg)
 }

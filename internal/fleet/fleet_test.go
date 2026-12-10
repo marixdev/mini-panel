@@ -428,6 +428,29 @@ func TestARevokedMachineCannotConnect(t *testing.T) {
 	}
 }
 
+// mpn fleet hub revoke only writes the database; a machine connected at that moment must still be cut off and get no more jobs.
+func TestRevokingCutsOffAConnectedMachine(t *testing.T) {
+	w := newWorld(t)
+	code, cert := w.join(t, "server-h")
+	root, _ := w.startAgent(t, code, cert)
+	if err := w.hub.Store.SetNodeState(code.Node, "revoked", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	job, _ := w.hub.Run(ctx, code.Node, &ctl.Request{Op: "site.list"}, nil, time.Minute)
+	if job.State != JobExpired || len(root.ran) != 0 {
+		t.Errorf("a revoked machine must get no job: %s, ran %v", job.State, root.ran)
+	}
+	deadline := time.Now().Add(4 * time.Second) // the test agent beats every second
+	for w.hub.Online(code.Node) {
+		if time.Now().After(deadline) {
+			t.Fatal("the connection of a revoked machine stays open")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func TestAConnectionWithoutACertificateIsRefused(t *testing.T) {
 	w := newWorld(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

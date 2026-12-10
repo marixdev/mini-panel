@@ -211,7 +211,7 @@ sequenceDiagram
 |---|---|---|---|
 | 0 | Liệt kê các chỗ `web.Server` đọc local không qua `Call`; đo RSS baseline; threat model | Bảng handler → nguồn dữ liệu, số đo | Chưa |
 | 1 | `internal/approval`; policy theo uid; `approval.nonce`, `fleet.ops`; `job`/`key` trong audit; cờ `mpn root -agent-user` | Không bật fleet thì test cũ pass; test chữ ký và policy | **Xong** (nhánh `feat/fleet-hybrid`) |
-| 2 | `internal/fleet`: kiểm RAM, SSH bootstrap, `mpn fleet join/leave/status/policy/agent`, `mpn fleet hub install/keys/serve/add/code/servers/revoke`, CA, mTLS, WSS, journal, revoke | 2 VM kết nối; test token replay, sai pin, cert revoke, sai host key | **Code xong**, test trong tiến trình pass; **chưa chạy trên VM thật** |
+| 2 | `internal/fleet`: kiểm RAM, SSH bootstrap, `mpn fleet join/leave/status/policy/agent`, `mpn fleet hub install/keys/serve/add/code/servers/revoke`, CA, mTLS, WSS, journal, revoke | 2 VM kết nối; test token replay, sai pin, cert revoke, sai host key | **Xong**; đã chạy trên 2 VM Ubuntu 24.04 (Hub 2 GB, máy 1 GB): add qua SSH, join, agent kết nối, từ chối sai host key, revoke ngắt kết nối đang mở, leave, Hub từ chối máy dưới 2 GB. Chưa thử: nhánh cài từ release (release chưa có lệnh fleet), job có chữ ký trên máy thật |
 | 3 | Journal, máy trạng thái job, op đọc, monitoring | Kill agent giữa job → `unknown` → đối chiếu được | Chưa |
 | 4 | Op ghi; khóa duyệt trên trình duyệt; hộp thoại ký; delegation; UI V2 cho Hub | Lấy DB Hub không chạy được op cần ký; chặn IDOR giữa node. **Beta** | Chưa |
 | 5 | Terminal và file manager remote, bulk job có canary | | Chưa |

@@ -170,6 +170,13 @@ func (h *Hub) connect(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if e.Type == TypePing {
+			// mpn fleet hub revoke runs in another process and only changes the database; each heartbeat reads the state again, so a
+			// machine revoked while connected is cut off within one heartbeat.
+			if n, err := h.Store.GetNode(node); err != nil || n.State != "active" {
+				h.logf("disconnected: %s: revoked", node)
+				ws.Close(websocket.StatusPolicyViolation, "this machine was revoked")
+				return
+			}
 			_ = c.send(ctx, Envelope{Type: TypePong, ID: NewID(), Reply: e.ID})
 			_ = h.Store.Seen(node, hello.Hello.Version, hello.Hello.OS, string(ops), h.now())
 			continue
@@ -291,6 +298,11 @@ func (h *Hub) Run(ctx context.Context, node string, req *ctl.Request, signed *ct
 		return Job{}, err
 	}
 	c, err := h.conn(node)
+	if err == nil {
+		if n, serr := h.Store.GetNode(node); serr != nil || n.State != "active" {
+			err = errors.New("the machine was revoked")
+		}
+	}
 	if err != nil {
 		h.move(job.ID, JobExpired, err.Error(), h.now())
 		return h.Store.GetJob(job.ID)
