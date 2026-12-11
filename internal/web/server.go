@@ -142,6 +142,7 @@ func (s *Server) routes(mux routeMux) {
 	s.notifyHubRoutes(mux)
 	s.notifyPages(mux)
 	s.servicesPages(mux)
+	s.dnsPages(mux)
 	s.dbSettingsPages(mux)
 	s.pmaRoutes(mux)
 	s.adminerRoutes(mux)

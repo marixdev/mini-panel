@@ -234,6 +234,30 @@ type Zone struct {
 	Name string `json:"name"`
 }
 
+// ListZones returns the zones visible to the API token.
+func (c Client) ListZones(ctx context.Context) ([]Zone, error) {
+	var zones []Zone
+	for page := 1; page <= maxPages; page++ {
+		env, err := c.call(ctx, http.MethodGet, "/zones", url.Values{"per_page": {"50"}, "page": {fmt.Sprint(page)}}, nil)
+		if err != nil {
+			return nil, err
+		}
+		var batch []Zone
+		if err := json.Unmarshal(env.Result, &batch); err != nil {
+			return nil, &APIError{Kind: ErrNetwork, Message: "invalid zone list"}
+		}
+		for _, zone := range batch {
+			if idRe.MatchString(zone.ID) && zone.Name != "" {
+				zones = append(zones, zone)
+			}
+		}
+		if page >= env.ResultInfo.TotalPages {
+			return zones, nil
+		}
+	}
+	return nil, &APIError{Kind: ErrNetwork, Message: "too many zones in the token scope"}
+}
+
 // FindZone looks for the zone of domain: the domain itself, then each parent with at least two labels. Listing zones needs Zone:Read.
 func (c Client) FindZone(ctx context.Context, domain string) (Zone, error) {
 	name := cleanName(domain)

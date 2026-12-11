@@ -369,3 +369,20 @@ func TestAServerThatIsGoneIsANetworkError(t *testing.T) {
 		t.Errorf("a cancelled call says so: %v", err)
 	}
 }
+
+func TestListZonesFollowsPagination(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/zones" || r.Header.Get("Authorization") != "Bearer "+tok {
+			t.Error("unexpected zone list request")
+			http.NotFound(w, r)
+			return
+		}
+		page := r.URL.Query().Get("page")
+		fmt.Fprintf(w, `{"success":true,"result":[{"id":"zone%s","name":"zone%s.example.com"}],"result_info":{"total_pages":2}}`, page, page)
+	}))
+	defer server.Close()
+	zones, err := (Client{Token: tok, BaseURL: server.URL}).ListZones(context.Background())
+	if err != nil || len(zones) != 2 || zones[1].Name != "zone2.example.com" {
+		t.Fatalf("zones = %#v, err = %v", zones, err)
+	}
+}
