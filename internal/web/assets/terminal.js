@@ -45,4 +45,112 @@
   var refit = function () { try { fit.fit(); } catch (_) {} };
   window.addEventListener('resize', refit);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refit).observe(box);
+
+  var snippets = document.getElementById('terminal-snippets');
+  if (!snippets) return;
+  var key = 'mpn:terminal:snippets:v1:' + JSON.stringify([
+    snippets.dataset.account, snippets.dataset.site, snippets.dataset.siteUser
+  ]);
+  var form = snippets.querySelector('form');
+  var titleInput = form.elements.namedItem('snippet-name');
+  var commandInput = form.elements.namedItem('snippet-command');
+  var cancel = form.querySelector('[type=reset]');
+  var status = snippets.querySelector('[data-snippet-status]');
+  var list = snippets.querySelector('[data-snippet-list]');
+  var row = snippets.querySelector('template');
+  var editing = null;
+
+  function valid(title, command) {
+    return typeof title === 'string' && title.trim().length > 0 && title.length <= 80 &&
+      typeof command === 'string' && command.trim().length > 0 && command.length <= 2048 &&
+      !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(command);
+  }
+
+  function readSnippets() {
+    var saved = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(saved)) throw new Error('Invalid snippet storage');
+    return saved.filter(function (item) {
+      return item && typeof item.id === 'string' && valid(item.title, item.command);
+    });
+  }
+
+  function resetEdit() {
+    editing = null;
+    cancel.hidden = true;
+    status.textContent = '';
+  }
+
+  function updateSnippets(change) {
+    try {
+      var saved = change(readSnippets());
+      localStorage.setItem(key, JSON.stringify(saved));
+      renderSnippets(saved);
+      return true;
+    } catch (_) {
+      status.textContent = snippets.dataset.unavailable;
+      return false;
+    }
+  }
+
+  function renderSnippets(saved) {
+    var rows = document.createDocumentFragment();
+    saved.forEach(function (item) {
+      var view = row.content.cloneNode(true);
+      view.querySelector('[data-snippet-name]').textContent = item.title;
+      view.querySelector('[data-snippet-command]').textContent = item.command;
+      view.querySelector('[data-snippet-insert]').addEventListener('click', function () {
+        if (ws.readyState !== WebSocket.OPEN) {
+          status.textContent = snippets.dataset.offline;
+          return;
+        }
+        // Use the terminal paste path, which honors bracketed paste mode. Never append Enter.
+        term.paste(item.command);
+        snippets.open = false;
+        term.focus();
+      });
+      view.querySelector('[data-snippet-edit]').addEventListener('click', function () {
+        editing = item.id;
+        titleInput.value = item.title;
+        commandInput.value = item.command;
+        cancel.hidden = false;
+        titleInput.focus();
+      });
+      view.querySelector('[data-snippet-delete]').addEventListener('click', function () {
+        if (updateSnippets(function (items) {
+          return items.filter(function (current) { return current.id !== item.id; });
+        }) && editing === item.id) form.reset();
+      });
+      rows.append(view);
+    });
+    list.replaceChildren(rows);
+    status.textContent = '';
+  }
+
+  form.addEventListener('reset', resetEdit);
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var title = titleInput.value.trim();
+    var command = commandInput.value;
+    if (!valid(title, command)) {
+      status.textContent = snippets.dataset.invalid;
+      return;
+    }
+    if (updateSnippets(function (items) {
+      if (editing) return items.map(function (item) {
+        return item.id === editing ? { id: editing, title: title, command: command } : item;
+      });
+      var id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+      return [{ id: id, title: title, command: command }].concat(items);
+    })) form.reset();
+  });
+
+  function refreshSnippets() {
+    try { renderSnippets(readSnippets()); }
+    catch (_) { status.textContent = snippets.dataset.unavailable; }
+  }
+  snippets.addEventListener('toggle', function () { if (snippets.open) refreshSnippets(); });
+  window.addEventListener('storage', function (event) {
+    if (event.key === key || event.key === null) refreshSnippets();
+  });
+  snippets.hidden = false;
 })();

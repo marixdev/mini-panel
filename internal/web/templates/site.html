@@ -80,6 +80,34 @@
 {{if .SSHEnabled}}
 <link rel="stylesheet" href="{{asset "xterm.css"}}">
 <div class="mb-2 flex flex-wrap items-center justify-between gap-2"><span id="terminal-state" class="badge-gray"></span><span class="hint mt-0">{{T "term.hint"}}</span></div>
+<details id="terminal-snippets" class="card mb-3 p-4" hidden data-account="{{.User}}" data-site="{{.Site.Name}}" data-site-user="{{.Site.User}}"
+  data-invalid="{{T "term.snippets.invalid"}}" data-unavailable="{{T "term.snippets.unavailable"}}" data-offline="{{T "term.closed"}}">
+  <summary class="cursor-pointer font-medium">{{T "term.snippets"}}</summary>
+  <p class="hint">{{T "term.snippets.hint"}}</p>
+  <form class="mt-3 grid gap-2">
+    <label for="terminal-snippet-name" class="label">{{T "bg.field.name"}}</label>
+    <input id="terminal-snippet-name" name="snippet-name" class="field" required maxlength="80" autocomplete="off">
+    <label for="terminal-snippet-command" class="label">{{T "bg.col.command"}}</label>
+    <input id="terminal-snippet-command" name="snippet-command" class="field font-mono" required maxlength="2048" autocomplete="off" spellcheck="false">
+    <div class="flex flex-wrap gap-2">
+      <button type="submit" class="btn-sm">{{T "fm.save"}}</button>
+      <button type="reset" class="btn-sm" hidden>{{T "c.cancel"}}</button>
+    </div>
+  </form>
+  <p class="hint" role="status" data-snippet-status></p>
+  <ul class="mt-3 space-y-2" data-snippet-list></ul>
+  <template>
+    <li class="rounded-lg border border-border p-3">
+      <p class="break-all text-sm font-medium" data-snippet-name></p>
+      <code class="block break-all text-sm" data-snippet-command></code>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <button type="button" class="btn-sm" data-snippet-insert>{{T "term.snippets.insert"}}</button>
+        <button type="button" class="btn-sm" data-snippet-edit>{{T "fm.edit"}}</button>
+        <button type="button" class="btn-sm" data-snippet-delete>{{T "fm.delete.btn"}}</button>
+      </div>
+    </li>
+  </template>
+</details>
 <div id="terminal" class="h-[30rem] overflow-hidden rounded-xl border border-border bg-[#0b1220] p-2"
   data-ws="/sites/{{.Site.Name}}/terminal/ws" data-csrf="{{.CSRF}}" data-nonce="{{.Nonce}}"
   data-t-connecting="{{T "term.connecting"}}" data-t-connected="{{T "term.connected"}}" data-t-closed="{{T "term.closed"}}" data-t-failed="{{T "term.failed"}}"></div>
