@@ -128,15 +128,16 @@ func renewMailCert(st *store.Store, within int, apply bool, email string) int {
 		fmt.Printf("mail (%s): FAILED: %v\n", host, err)
 		return 1
 	}
+	due, why := acme.ShouldRenew(context.Background(), acme.Production, b, time.Now(), within)
 	switch {
-	case days > within:
+	case !due:
 		fmt.Printf("mail (%s): %d days left, nothing to do\n", host, days)
 		return 0
 	case !apply:
-		fmt.Printf("mail (%s): %d days left, would renew (run with -apply)\n", host, days)
+		fmt.Printf("mail (%s): %d days left, would renew: %s (run with -apply)\n", host, days, why)
 		return 0
 	}
-	fmt.Printf("mail (%s): %d days left, renewing\n", host, days)
+	fmt.Printf("mail (%s): %d days left, renewing: %s\n", host, days, why)
 	if err := issueMailCert(acmeConfig(email, false), host, false); err != nil {
 		fmt.Printf("mail (%s): FAILED: %v\n", host, err)
 		return 1

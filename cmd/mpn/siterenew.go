@@ -46,15 +46,16 @@ func siteRenew(args []string) {
 		if err == nil {
 			var days int
 			if days, err = acme.DaysLeft(pemBytes, time.Now()); err == nil {
+				due, why := acme.ShouldRenew(context.Background(), acme.Production, pemBytes, time.Now(), *within)
 				switch {
-				case days > *within:
+				case !due:
 					fmt.Printf("%s: %d days left, nothing to do\n", s.Name, days)
 					continue
 				case !*apply:
-					fmt.Printf("%s: %d days left, would renew (run with -apply)\n", s.Name, days)
+					fmt.Printf("%s: %d days left, would renew: %s (run with -apply)\n", s.Name, days, why)
 					continue
 				}
-				fmt.Printf("%s: %d days left, renewing\n", s.Name, days)
+				fmt.Printf("%s: %d days left, renewing: %s\n", s.Name, days, why)
 				err = renewOne(acmeConfig(*email, false), s)
 			}
 		}

@@ -375,15 +375,16 @@ func renewPanelCert(st *store.Store, within int, apply bool, email string) int {
 		fmt.Printf("panel (%s): FAILED: %v\n", domain, err)
 		return 1
 	}
+	due, why := acme.ShouldRenew(context.Background(), acme.Production, b, time.Now(), within)
 	switch {
-	case days > within:
+	case !due:
 		fmt.Printf("panel (%s): %d days left, nothing to do\n", domain, days)
 		return 0
 	case !apply:
-		fmt.Printf("panel (%s): %d days left, would renew (run with -apply)\n", domain, days)
+		fmt.Printf("panel (%s): %d days left, would renew: %s (run with -apply)\n", domain, days, why)
 		return 0
 	}
-	fmt.Printf("panel (%s): %d days left, renewing\n", domain, days)
+	fmt.Printf("panel (%s): %d days left, renewing: %s\n", domain, days, why)
 	ports := listenPorts(panelNginx)
 	if len(ports) == 0 {
 		fmt.Printf("panel (%s): FAILED: no %s\n", domain, panelNginx)
