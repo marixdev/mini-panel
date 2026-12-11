@@ -32,12 +32,13 @@ type notifier struct {
 	mach  *machine
 	watch notify.Watcher
 
-	mu     sync.Mutex
-	state  notify.State
-	remote notify.Remote
-	events []string // an agent's messages waiting for the next report
-	nodes  map[int64]*notify.Watcher
-	report notify.Report
+	mu          sync.Mutex
+	state       notify.State
+	remote      notify.Remote
+	events      []string // an agent's messages waiting for the next report
+	nodes       map[int64]*notify.Watcher
+	report      notify.Report
+	domainDates map[string]time.Time
 }
 
 func runNotifyService(db string) {
@@ -56,6 +57,7 @@ func runNotifyService(db string) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	n.seed()
+	go n.watchDomainDates(ctx)
 	log.Printf("alerts: this machine is %s, %s", n.cfg.Name, n.cfg.Role)
 	if n.cfg.Role == notify.RoleHub {
 		go n.serveHub(ctx)
@@ -143,6 +145,9 @@ func (n *notifier) check(now time.Time) {
 	lang, rules, name := n.lang(), n.rules(), n.cfg.Name
 	msgs := n.watch.Check(now, name, lang, rules, r)
 	msgs = append(msgs, n.events_(now, lang, rules, name)...)
+	if rules.Sites {
+		msgs = append(msgs, n.domainReminders(now, lang, name)...)
+	}
 	n.report = notify.Report{Version: version, Stats: r.Stats(now), Alerts: n.watch.Track.Open()}
 	n.state.Report = n.report
 	n.saveStateLocked()

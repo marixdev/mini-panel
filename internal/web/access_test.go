@@ -64,6 +64,7 @@ func TestRulesAreWellFormed(t *testing.T) {
 		case "":
 			own := map[string]bool{
 				"POST /logout": true, "GET /result": true, "GET /{$}": true,
+				"GET /pagespeed": true, "POST /pagespeed": true, // the handler checks website roles and restricts key changes to the administrator
 				"GET /settings": true, "GET /settings/2fa": true, "POST /settings/password": true,
 				"POST /settings/2fa/enable": true, "POST /settings/2fa/disable": true, "POST /settings/sessions/end": true,
 			}

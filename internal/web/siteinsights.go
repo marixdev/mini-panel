@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mpn/internal/ctl"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )
@@ -40,18 +41,22 @@ func (s *Server) insightKeyPath() string {
 	return filepath.Join(filepath.Dir(s.Sessions.File), "pagespeed-api-key")
 }
 
+type insightTarget struct {
+	ID, Domain, URL string
+}
+
+func (s *Server) insightPages(mux routeMux) {
+	mux.HandleFunc("GET /pagespeed", s.auth(s.pageSpeedInsights))
+	mux.HandleFunc("POST /pagespeed", s.auth(s.pageSpeedInsights))
+	mux.HandleFunc("GET /sites/{name}/insights", s.auth(func(w http.ResponseWriter, r *http.Request, _ webauth.Session) {
+		http.Redirect(w, r, "/pagespeed?site="+url.QueryEscape(r.PathValue("name")), http.StatusSeeOther)
+	}))
+	mux.HandleFunc("POST /sites/{name}/insights", s.auth(s.pageSpeedInsights))
+}
+
 func (s *Server) pageSpeedInsights(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
 	T := translatorForWriter(w)
-	row, status, msg := s.findSiteText(T, r.PathValue("name"))
-	if status != 0 {
-		http.Error(w, msg, status)
-		return
-	}
-	if !site.ValidDomain(row.Primary()) {
-		http.NotFound(w, r)
-		return
-	}
-	v := view{Page: "site", Tab: "insights", Site: row}
+	v := view{Page: "pagespeed"}
 	w.Header().Set("Cache-Control", "no-store")
 	path := s.insightKeyPath()
 	key := strings.TrimSpace(os.Getenv("MPN_PAGESPEED_API_KEY"))
@@ -60,8 +65,8 @@ func (s *Server) pageSpeedInsights(w http.ResponseWriter, r *http.Request, ss we
 			key = strings.TrimSpace(string(data))
 		}
 		v.InsightKeyEditable = true
-		v.InsightKeySet = key != ""
 	}
+	v.InsightKeySet = key != ""
 	if r.Method == http.MethodPost && r.PostFormValue("action") == "save-key" {
 		if !s.isAdmin(ss) || !v.InsightKeyEditable {
 			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
@@ -73,10 +78,52 @@ func (s *Server) pageSpeedInsights(w http.ResponseWriter, r *http.Request, ss we
 			s.show(w, http.StatusBadRequest, ss, v)
 			return
 		}
-		http.Redirect(w, r, "/sites/"+row.Name+"/insights", http.StatusSeeOther)
+		http.Redirect(w, r, "/pagespeed", http.StatusSeeOther)
 		return
 	}
+	if key == "" {
+		s.show(w, http.StatusOK, ss, v)
+		return
+	}
+
+	var rows []siteRow
+	if msg := s.listText(T, ctl.Request{Op: "site.list"}, &rows); msg != "" {
+		http.Error(w, msg, http.StatusBadGateway)
+		return
+	}
+	selected, legacy := r.URL.Query().Get("target"), r.URL.Query().Get("site")
 	if r.Method == http.MethodPost {
+		selected, legacy = r.PostFormValue("target"), r.PathValue("name")
+	}
+	admin := s.isAdmin(ss)
+	var delegated webauth.User
+	if !admin {
+		delegated, _ = s.delegatedUser(ss.User)
+	}
+	for _, row := range rows {
+		if !admin && !delegated.RoleOn(row.Name).AtLeast(webauth.RoleView) {
+			continue
+		}
+		scheme := "http"
+		if row.TLS {
+			scheme = "https"
+		}
+		for _, domain := range row.Hostnames {
+			if !site.ValidDomain(domain) {
+				continue
+			}
+			target := insightTarget{ID: row.Name + "|" + domain, Domain: domain, URL: scheme + "://" + domain + "/"}
+			v.InsightTargets = append(v.InsightTargets, target)
+			if selected == target.ID || (selected == "" && legacy == row.Name && domain == row.Primary()) {
+				v.Site, v.InsightTarget = row, target
+			}
+		}
+	}
+	if r.Method == http.MethodPost {
+		if v.InsightTarget.ID == "" || !s.canFunc(ss, v.Site.Name)("manage") {
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+			return
+		}
 		strategy := "mobile"
 		if r.PostFormValue("strategy") == "desktop" {
 			strategy = "desktop"
@@ -87,7 +134,7 @@ func (s *Server) pageSpeedInsights(w http.ResponseWriter, r *http.Request, ss we
 			return
 		}
 		defer s.insightRuns.Add(-1)
-		result, err := measureSite(r.Context(), row.URL(), strategy, key)
+		result, err := measureSite(r.Context(), v.InsightTarget.URL, strategy, key)
 		if err != nil {
 			var failure insightFailure
 			if errors.As(err, &failure) {

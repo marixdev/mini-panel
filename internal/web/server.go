@@ -143,6 +143,7 @@ func (s *Server) routes(mux routeMux) {
 	s.notifyPages(mux)
 	s.servicesPages(mux)
 	s.dnsPages(mux)
+	s.insightPages(mux)
 	s.dbSettingsPages(mux)
 	s.pmaRoutes(mux)
 	s.adminerRoutes(mux)
@@ -408,6 +409,8 @@ type view struct {
 	Tab                               string
 	TerminalHistory                   []terminalHistoryRow
 	InsightKeyEditable, InsightKeySet bool
+	InsightTargets                    []insightTarget
+	InsightTarget                     insightTarget
 	Insights                          *siteInsights
 	CloudflareDNS                     *siteCloudflareDNS
 	SSHEnabled                        bool

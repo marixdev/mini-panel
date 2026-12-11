@@ -403,12 +403,47 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
 })();
 
 (function () {
-  var footer = document.querySelector('.panel-shell .app-footer');
-  if (!footer || !window.ResizeObserver) return;
-  new ResizeObserver(function () {
-    footer.closest('.panel-shell').style.setProperty('--panel-footer-height', footer.offsetHeight + 'px');
-  }).observe(footer);
+  var shell = document.querySelector('.panel-shell');
+  if (!shell || !window.ResizeObserver) return;
+  var footer = shell.querySelector('.app-footer');
+  var header = shell.querySelector('.app-header');
+  var observer = new ResizeObserver(function () {
+    if (footer) shell.style.setProperty('--panel-footer-height', footer.offsetHeight + 'px');
+    if (header) shell.style.setProperty('--panel-header-height', header.offsetHeight + 'px');
+  });
+  if (footer) observer.observe(footer);
+  if (header) observer.observe(header);
 })();
+
+function loadWebsiteRegistration(dialog) {
+  if (!dialog.registrationRequest) {
+    dialog.registrationRequest = fetch(dialog.dataset.whoisUrl, { cache: 'no-store', redirect: 'error' })
+      .then(function (response) {
+        if (!response.ok) throw new Error('Domain lookup failed');
+        return response.json();
+      })
+      .catch(function (error) {
+        dialog.registrationRequest = null;
+        throw error;
+      });
+  }
+  return dialog.registrationRequest;
+}
+
+var registrationDialog = document.querySelector('[data-whois-url]');
+var domainExpiry = document.querySelector('[data-domain-expiry]');
+if (registrationDialog && domainExpiry) {
+  loadWebsiteRegistration(registrationDialog).then(function (details) {
+    if (!Number.isInteger(details.days)) return;
+    domainExpiry.textContent = details.expired ? domainExpiry.dataset.expired : domainExpiry.dataset.days.replace('COUNT', details.days);
+    domainExpiry.hidden = false;
+    if (details.warning) {
+      var banner = document.querySelector('[data-domain-warning]');
+      banner.textContent = details.expired ? banner.dataset.expired : banner.dataset.days.replace('COUNT', details.days);
+      banner.hidden = false;
+    }
+  }).catch(function () {});
+}
 
 // Shared native dialogs, including the website registration lookup.
 document.addEventListener('click', async function (event) {
@@ -422,9 +457,7 @@ document.addEventListener('click', async function (event) {
   dialog.dataset.pending = '1';
   status.textContent = dialog.dataset.loading;
   try {
-    var response = await fetch(dialog.dataset.whoisUrl, { cache: 'no-store', redirect: 'error' });
-    if (!response.ok) throw new Error('Domain lookup failed');
-    var details = await response.json();
+    var details = await loadWebsiteRegistration(dialog);
     dialog.querySelectorAll('[data-whois-field]').forEach(function (field) {
       var value = details[field.dataset.whoisField];
       if (!value || !value.length) return;

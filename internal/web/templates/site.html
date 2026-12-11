@@ -24,12 +24,11 @@
 {{if .Site.Primary}}<section class="card mt-6 p-6">
   <h2 class="h-section">PageSpeed Insights</h2>
   <p class="hint">{{T "site.insights.hint"}}</p>
-  <a class="btn-sm mt-3" href="/sites/{{.Site.Name}}/insights">{{T "site.insights.open"}}</a>
+  <a class="btn-sm mt-3" href="/pagespeed?site={{.Site.Name}}">{{T "site.insights.open"}}</a>
 </section>{{end}}
 {{template "webmailcard" .}}
 {{template "cachecard" .}}
 {{template "deletecard" .}}
-{{else if eq .Tab "insights"}}{{template "site-insights" .}}
 {{else if eq .Tab "ssl"}}{{template "ssltab" .}}
 {{else if eq .Tab "vhost"}}{{template "vhosttab" .}}
 {{else if eq .Tab "cron"}}{{template "crontab" .}}

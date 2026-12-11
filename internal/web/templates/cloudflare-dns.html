@@ -10,6 +10,15 @@
     <input class="field" id="cf-dns-token" name="token" type="password" required autocomplete="off" maxlength="128">
     <div><button class="btn-primary" name="action" value="connect">{{T "site.dns.connect"}}</button></div>
   </form>
+  <div class="mt-4">
+    <h2 class="h-section">{{T "site.dns.guide"}}</h2>
+    <ol class="mt-3 ml-5 list-decimal space-y-2">
+      <li><a class="link" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">Cloudflare API Tokens</a> · {{T "site.dns.guide.create"}}</li>
+      <li>{{T "site.dns.guide.permissions"}}</li>
+      <li>{{T "site.dns.guide.scope"}}</li>
+      <li>{{T "site.dns.guide.save"}}</li>
+    </ol>
+  </div>
   {{if .CloudflareDNS.Legacy}}
   <form method="post" class="mt-4 grid max-w-lg gap-2">
     <input type="hidden" name="csrf" value="{{.CSRF}}">

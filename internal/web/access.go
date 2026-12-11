@@ -145,6 +145,8 @@ var accessRules = map[string]rule{
 	"GET /dns":                         adminOnly,
 	"POST /dns":                        adminOnly,
 	"GET /sites/{name}/whois":          onPath(webauth.RoleView),
+	"GET /pagespeed":                   anyUser,
+	"POST /pagespeed":                  anyUser,
 	"GET /sites/{name}/insights":       onPath(webauth.RoleView),
 	"POST /sites/{name}/insights":      onPath(webauth.RoleManage),
 

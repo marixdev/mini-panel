@@ -40,7 +40,7 @@ func TestTerminalHistoryExpiresAndRequiresAdministrator(t *testing.T) {
 		s.Sessions.File = filepath.Join(t.TempDir(), "sessions.json")
 		srv = s
 	})
-	old := terminalHistoryRow{Site: "blog", SiteUser: "blog", Actor: "delegate", Command: "expired", At: time.Now().Add(-73 * time.Hour)}
+	old := terminalHistoryRow{Site: "blog", SiteUser: "blog", Actor: "delegate", Command: "past-command-marker", At: time.Now().Add(-73 * time.Hour)}
 	recent := terminalHistoryRow{Site: "blog", SiteUser: "blog", Actor: "delegate", Command: "git status", At: time.Now()}
 	for _, item := range []terminalHistoryRow{old, recent} {
 		if _, err := srv.updateTerminalHistory(&item); err != nil {
@@ -50,7 +50,7 @@ func TestTerminalHistoryExpiresAndRequiresAdministrator(t *testing.T) {
 	path := "/sites/blog/terminal/history"
 	w := do(h, "GET", path, nil, cookie(cookieAdmin))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "git status") ||
-		!strings.Contains(w.Body.String(), "delegate") || strings.Contains(w.Body.String(), "expired") {
+		!strings.Contains(w.Body.String(), "delegate") || strings.Contains(w.Body.String(), "past-command-marker") {
 		t.Fatalf("administrator history: HTTP %d", w.Code)
 	}
 	token, _ := srv.Sessions.Create("delegate", false)
