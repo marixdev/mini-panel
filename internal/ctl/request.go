@@ -63,6 +63,7 @@ type Request struct {
 	RootSub string            `json:"root_sub,omitempty"` // web root below htdocs; empty is htdocs itself
 	Port    int               `json:"port,omitempty"`     // port of a node app
 	Mem     int               `json:"mem,omitempty"`      // memory of a node app in MB, 0 for the default
+	CPU     int               `json:"cpu,omitempty"`      // CPU of a node app in percent of one core, 0 for no limit
 	PHPIni  map[string]string `json:"php_ini,omitempty"`  // PHP settings that differ from the defaults
 	// site.domain: the domain of a site and its www choice. Both are sent every time.
 	Domain string `json:"domain,omitempty"`
@@ -1111,8 +1112,10 @@ func (r Request) setSite() ([]string, error) {
 			return nil, fmt.Errorf("port %d must be between 1024 and 65535 and not one that the server itself uses", r.Port)
 		case !site.ValidMemMB(r.Mem):
 			return nil, fmt.Errorf("memory %d MB must be 0 (the default) or between 64 and 8192", r.Mem)
+		case !site.ValidCPUPct(r.CPU):
+			return nil, fmt.Errorf("CPU %d%% must be 0 (no limit) or between 5 and 800", r.CPU)
 		}
-		a = append(a, "-node", r.Node, "-entry", r.Entry, "-port", strconv.Itoa(r.Port), "-mem", strconv.Itoa(r.Mem))
+		a = append(a, "-node", r.Node, "-entry", r.Entry, "-port", strconv.Itoa(r.Port), "-mem", strconv.Itoa(r.Mem), "-cpu", strconv.Itoa(r.CPU))
 	case site.Python:
 		switch {
 		case !site.ValidPythonVersion(r.Python):
@@ -1123,8 +1126,10 @@ func (r Request) setSite() ([]string, error) {
 			return nil, fmt.Errorf("port %d must be between 1024 and 65535 and not one that the server itself uses", r.Port)
 		case !site.ValidMemMB(r.Mem):
 			return nil, fmt.Errorf("memory %d MB must be 0 (the default) or between 64 and 8192", r.Mem)
+		case !site.ValidCPUPct(r.CPU):
+			return nil, fmt.Errorf("CPU %d%% must be 0 (no limit) or between 5 and 800", r.CPU)
 		}
-		a = append(a, "-python", r.Python, "-entry", r.Entry, "-port", strconv.Itoa(r.Port), "-mem", strconv.Itoa(r.Mem))
+		a = append(a, "-python", r.Python, "-entry", r.Entry, "-port", strconv.Itoa(r.Port), "-mem", strconv.Itoa(r.Mem), "-cpu", strconv.Itoa(r.CPU))
 	case site.Proxy:
 		if !site.ValidUpstream(r.Upstream) {
 			return nil, fmt.Errorf("upstream %q must be a plain http or https URL", r.Upstream)

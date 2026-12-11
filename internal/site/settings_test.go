@@ -142,3 +142,19 @@ func TestAPhpSiteWithBadSettingsDoesNotValidate(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestCPULimitOfAnApp(t *testing.T) {
+	for p, want := range map[int]bool{0: true, 4: false, 5: true, 100: true, 800: true, 801: false, -1: false} {
+		if ValidCPUPct(p) != want {
+			t.Errorf("%d", p)
+		}
+	}
+	s := Site{Name: "a", Kind: Node, User: "a", Root: "/home/a/app", Hostnames: []string{"a.example.com"}, NodePort: 20000, NodeVersion: "22", Entry: "server.js", CPUPct: 900}
+	if err := s.Validate(); err == nil || !strings.Contains(err.Error(), "CPU") {
+		t.Errorf("a CPU limit above 800 must not validate: %v", err)
+	}
+	s.CPUPct = 150
+	if err := s.Validate(); err != nil {
+		t.Errorf("%v", err)
+	}
+}

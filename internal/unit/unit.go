@@ -46,6 +46,9 @@ func Python(s site.Site, memoryMB int) (string, error) {
 	if memoryMB > 0 {
 		lines = append(lines, fmt.Sprintf("MemoryMax=%dM", memoryMB))
 	}
+	if s.CPUPct > 0 {
+		lines = append(lines, fmt.Sprintf("CPUQuota=%d%%", s.CPUPct))
+	}
 	lines = append(lines, "", "[Install]", "WantedBy=multi-user.target", "")
 	return strings.Join(lines, "\n"), nil
 }
@@ -97,6 +100,9 @@ func Node(s site.Site, memoryMB int) (string, error) {
 	)
 	if memoryMB > 0 {
 		lines = append(lines, fmt.Sprintf("MemoryMax=%dM", memoryMB))
+	}
+	if s.CPUPct > 0 {
+		lines = append(lines, fmt.Sprintf("CPUQuota=%d%%", s.CPUPct))
 	}
 	lines = append(lines, "", "[Install]", "WantedBy=multi-user.target", "")
 	return strings.Join(lines, "\n"), nil

@@ -50,6 +50,7 @@ type siteInfo struct {
 	Entry         string            `json:"entry,omitempty"`
 	Port          int               `json:"port,omitempty"`
 	MemMB         int               `json:"mem_mb,omitempty"`
+	CPUPct        int               `json:"cpu_pct,omitempty"`
 	Upstream      string            `json:"upstream,omitempty"`
 	InstalledPHP  []string          `json:"installed_php"`
 	InstalledNode []string          `json:"installed_node"`
@@ -158,9 +159,9 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 			in.PHPValues[k.Name] = s.PHPValue(k.Name, p.PHPMemoryLimitMB)
 		}
 	case site.Node:
-		in.NodeVer, in.Entry, in.Port, in.MemMB = s.NodeVersion, s.Entry, s.NodePort, s.MemMB
+		in.NodeVer, in.Entry, in.Port, in.MemMB, in.CPUPct = s.NodeVersion, s.Entry, s.NodePort, s.MemMB, s.CPUPct
 	case site.Python:
-		in.PyVer, in.Entry, in.Port, in.MemMB = s.PyVersion, s.Entry, s.NodePort, s.MemMB
+		in.PyVer, in.Entry, in.Port, in.MemMB, in.CPUPct = s.PyVersion, s.Entry, s.NodePort, s.MemMB, s.CPUPct
 	case site.Proxy:
 		in.Upstream = s.Upstream
 	}

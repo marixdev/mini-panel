@@ -29,7 +29,7 @@ func TestAPythonSiteIsAddedWithItsInterpreterAndEntry(t *testing.T) {
 
 func TestPythonSettingsBecomeFlagsAndAreChecked(t *testing.T) {
 	got, err := Request{Op: "site.set", Site: "py", Kind: "python", RootSub: "src", Python: "3.11", Entry: "app.py", Port: 20007, Mem: 256}.Argv()
-	want := []string{"site", "set", "-name", "py", "-root-sub", "src", "-python", "3.11", "-entry", "app.py", "-port", "20007", "-mem", "256", "-apply"}
+	want := []string{"site", "set", "-name", "py", "-root-sub", "src", "-python", "3.11", "-entry", "app.py", "-port", "20007", "-mem", "256", "-cpu", "0", "-apply"}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%v\n%v\n%v", got, want, err)
 	}

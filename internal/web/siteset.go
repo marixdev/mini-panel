@@ -39,6 +39,7 @@ type siteInfo struct {
 	Entry         string            `json:"entry"`
 	Port          int               `json:"port"`
 	MemMB         int               `json:"mem_mb"`
+	CPUPct        int               `json:"cpu_pct"`
 	Upstream      string            `json:"upstream"`
 	InstalledPHP  []string          `json:"installed_php"`
 	InstalledNode []string          `json:"installed_node"`
@@ -182,6 +183,11 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 				return req, T("set.err.mem")
 			}
 		}
+		if c := get("cpu"); c != "" {
+			if req.CPU, err = strconv.Atoi(c); err != nil || !site.ValidCPUPct(req.CPU) {
+				return req, T("set.err.cpu")
+			}
+		}
 	case site.Python:
 		req.Python, req.Entry = get("python"), get("entry")
 		if !site.ValidPythonVersion(req.Python) || !slices.Contains(withCurrent(info.InstalledPy, info.PyVer), req.Python) {
@@ -197,6 +203,11 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 		if m := get("mem"); m != "" {
 			if req.Mem, err = strconv.Atoi(m); err != nil || !site.ValidMemMB(req.Mem) {
 				return req, T("set.err.mem")
+			}
+		}
+		if c := get("cpu"); c != "" {
+			if req.CPU, err = strconv.Atoi(c); err != nil || !site.ValidCPUPct(req.CPU) {
+				return req, T("set.err.cpu")
 			}
 		}
 	case site.Proxy:

@@ -94,3 +94,22 @@ func TestMigrationToPythonKeepsHostnamesAndDatabases(t *testing.T) {
 		t.Error("foreign keys must be on again after the migration")
 	}
 }
+
+func TestTheCPULimitOfAnAppIsStored(t *testing.T) {
+	s, _ := open(t)
+	app := pySite()
+	app.CPUPct = 50
+	if err := s.AddSite(app); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.GetSite("py"); err != nil || got.CPUPct != 50 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	app.CPUPct = 0
+	if err := s.UpdateSite(app); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetSite("py"); got.CPUPct != 0 {
+		t.Fatalf("the limit must be removable: %+v", got)
+	}
+}

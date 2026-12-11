@@ -42,6 +42,7 @@ func siteSet(args []string) {
 	entry := fs.String("entry", "", "start script relative to the root (python also accepts \"-m module\"), node and python sites only")
 	port := fs.Int("port", 0, "port of the app, or 0 for a Unix socket, node and python sites only")
 	mem := fs.Int("mem", 0, "memory the app may use in MB, 0 for the default, node and python sites only")
+	cpu := fs.Int("cpu", 0, "CPU the app may use in percent of one core, 0 for no limit, node and python sites only")
 	upstream := fs.String("upstream", "", "http(s) URL, proxy sites only")
 	apply := fs.Bool("apply", false, "make the changes on this machine (Linux, root); otherwise the plan is only printed")
 	r := addRenderFlags(fs)
@@ -74,7 +75,7 @@ func siteSet(args []string) {
 	}
 	onlyFor("node", site.Node)
 	onlyFor("python", site.Python)
-	for _, f := range []string{"entry", "port", "mem"} {
+	for _, f := range []string{"entry", "port", "mem", "cpu"} {
 		onlyFor(f, site.Node, site.Python)
 	}
 	onlyFor("upstream", site.Proxy)
@@ -135,6 +136,9 @@ func siteSet(args []string) {
 	}
 	if given["mem"] {
 		cur.MemMB = *mem
+	}
+	if given["cpu"] {
+		cur.CPUPct = *cpu
 	}
 	if given["upstream"] {
 		cur.Upstream = *upstream

@@ -77,7 +77,7 @@ func TestPhpSettingsThatAreNotOnTheListAreRefused(t *testing.T) {
 
 func TestSettingsOfOtherKinds(t *testing.T) {
 	got, err := Request{Op: "site.set", Site: "app", Kind: "node", Node: "22", Entry: "dist/server.js", Port: 20005, Mem: 512, RootSub: "app"}.Argv()
-	want := []string{"site", "set", "-name", "app", "-root-sub", "app", "-node", "22", "-entry", "dist/server.js", "-port", "20005", "-mem", "512", "-apply"}
+	want := []string{"site", "set", "-name", "app", "-root-sub", "app", "-node", "22", "-entry", "dist/server.js", "-port", "20005", "-mem", "512", "-cpu", "0", "-apply"}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("node: %v %v", got, err)
 	}

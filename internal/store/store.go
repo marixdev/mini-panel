@@ -189,6 +189,8 @@ CREATE INDEX bg_services_site ON bg_services(site_id);`,
 	`ALTER TABLE audit_log ADD COLUMN job TEXT NOT NULL DEFAULT '';
 ALTER TABLE audit_log ADD COLUMN approval_key TEXT NOT NULL DEFAULT '';
 CREATE INDEX audit_log_job ON audit_log(job) WHERE job != '';`,
+	// The CPU an app may use (resource limits of a site).
+	`ALTER TABLE sites ADD COLUMN cpu_pct INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // noForeignKeys, at the start of a migration, runs it with foreign key enforcement off and checks them again afterwards.
@@ -347,15 +349,15 @@ func (s *Store) AddSite(st site.Site) error {
 	}
 	var php, upstream, phpIni any
 	var port, nodeVer, entry, pyVer any
-	mem := 0
+	mem, cpu := 0, 0
 	switch st.Kind {
 	case site.PHP:
 		php = nullStr(st.PHPVersion)
 		phpIni = iniJSON(st.PHPIni)
 	case site.Node:
-		port, nodeVer, entry, mem = appPort(st), nullStr(st.NodeVersion), nullStr(st.Entry), st.MemMB
+		port, nodeVer, entry, mem, cpu = appPort(st), nullStr(st.NodeVersion), nullStr(st.Entry), st.MemMB, st.CPUPct
 	case site.Python:
-		port, pyVer, entry, mem = appPort(st), nullStr(st.PyVersion), nullStr(st.Entry), st.MemMB
+		port, pyVer, entry, mem, cpu = appPort(st), nullStr(st.PyVersion), nullStr(st.Entry), st.MemMB, st.CPUPct
 	case site.Proxy:
 		upstream = nullStr(st.Upstream)
 	}
@@ -365,8 +367,8 @@ func (s *Store) AddSite(st site.Site) error {
 	}
 	defer tx.Rollback()
 	mode := sslModeOf(st)
-	res, err := tx.Exec(`INSERT INTO sites (name, kind, system_user, root_dir, php_version, app_port, node_version, py_version, entry, upstream, tls, ssl_mode, php_ini, mem_mb, www, allow_http, app, php_backend, created_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, st.Name, string(st.Kind), st.User, st.Root, php, port, nodeVer, pyVer, entry, upstream, mode != "", mode, phpIni, mem, st.WWW, st.AllowHTTP, st.App, st.PHPBackend, time.Now().Unix())
+	res, err := tx.Exec(`INSERT INTO sites (name, kind, system_user, root_dir, php_version, app_port, node_version, py_version, entry, upstream, tls, ssl_mode, php_ini, mem_mb, cpu_pct, www, allow_http, app, php_backend, created_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, st.Name, string(st.Kind), st.User, st.Root, php, port, nodeVer, pyVer, entry, upstream, mode != "", mode, phpIni, mem, cpu, st.WWW, st.AllowHTTP, st.App, st.PHPBackend, time.Now().Unix())
 	if err != nil {
 		return wrap(err)
 	}
@@ -544,7 +546,7 @@ func (s *Store) AllocNodePort(lo, hi int) (int, error) {
 
 // load reads sites matching where (a fixed string from this package, never user input) and their hostnames.
 func (s *Store) load(where string, args ...any) ([]site.Site, error) {
-	rows, err := s.db.Query(`SELECT id, name, kind, system_user, root_dir, php_version, app_port, node_version, py_version, entry, upstream, tls, ssl_mode, php_ini, mem_mb, www, allow_http, vhost, speed, webmail, app, app_ready, php_backend
+	rows, err := s.db.Query(`SELECT id, name, kind, system_user, root_dir, php_version, app_port, node_version, py_version, entry, upstream, tls, ssl_mode, php_ini, mem_mb, cpu_pct, www, allow_http, vhost, speed, webmail, app, app_ready, php_backend
 		FROM sites `+where+` ORDER BY name`, args...)
 	if err != nil {
 		return nil, err
@@ -557,7 +559,7 @@ func (s *Store) load(where string, args ...any) ([]site.Site, error) {
 		var kind string
 		var php, up, nodeVer, pyVer, entry, ini sql.NullString
 		var port sql.NullInt64
-		if err := rows.Scan(&id, &st.Name, &kind, &st.User, &st.Root, &php, &port, &nodeVer, &pyVer, &entry, &up, &st.TLS, &st.SSLMode, &ini, &st.MemMB, &st.WWW, &st.AllowHTTP, &st.CustomVhost, &st.Speed, &st.Webmail, &st.App, &st.AppReady, &st.PHPBackend); err != nil {
+		if err := rows.Scan(&id, &st.Name, &kind, &st.User, &st.Root, &php, &port, &nodeVer, &pyVer, &entry, &up, &st.TLS, &st.SSLMode, &ini, &st.MemMB, &st.CPUPct, &st.WWW, &st.AllowHTTP, &st.CustomVhost, &st.Speed, &st.Webmail, &st.App, &st.AppReady, &st.PHPBackend); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -627,19 +629,19 @@ func (s *Store) UpdateSite(st site.Site) error {
 		return fmt.Errorf("site %q: the kind and the account of a site cannot be changed", st.Name)
 	}
 	var php, upstream, phpIni, port, nodeVer, pyVer, entry any
-	mem := 0
+	mem, cpu := 0, 0
 	switch st.Kind {
 	case site.PHP:
 		php, phpIni = nullStr(st.PHPVersion), iniJSON(st.PHPIni)
 	case site.Node:
-		port, nodeVer, entry, mem = appPort(st), nullStr(st.NodeVersion), nullStr(st.Entry), st.MemMB
+		port, nodeVer, entry, mem, cpu = appPort(st), nullStr(st.NodeVersion), nullStr(st.Entry), st.MemMB, st.CPUPct
 	case site.Python:
-		port, pyVer, entry, mem = appPort(st), nullStr(st.PyVersion), nullStr(st.Entry), st.MemMB
+		port, pyVer, entry, mem, cpu = appPort(st), nullStr(st.PyVersion), nullStr(st.Entry), st.MemMB, st.CPUPct
 	case site.Proxy:
 		upstream = nullStr(st.Upstream)
 	}
-	res, err := s.db.Exec(`UPDATE sites SET root_dir = ?, php_version = ?, php_ini = ?, app_port = ?, node_version = ?, py_version = ?, entry = ?, upstream = ?, mem_mb = ?, php_backend = ?
-		WHERE name = ?`, st.Root, php, phpIni, port, nodeVer, pyVer, entry, upstream, mem, st.PHPBackend, st.Name)
+	res, err := s.db.Exec(`UPDATE sites SET root_dir = ?, php_version = ?, php_ini = ?, app_port = ?, node_version = ?, py_version = ?, entry = ?, upstream = ?, mem_mb = ?, cpu_pct = ?, php_backend = ?
+		WHERE name = ?`, st.Root, php, phpIni, port, nodeVer, pyVer, entry, upstream, mem, cpu, st.PHPBackend, st.Name)
 	if err != nil {
 		return wrap(err)
 	}

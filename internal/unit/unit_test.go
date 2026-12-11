@@ -51,3 +51,14 @@ func TestRejectsWrongKindAndBadInput(t *testing.T) {
 		t.Errorf("Name=%q", got)
 	}
 }
+
+func TestCPUQuotaInTheUnit(t *testing.T) {
+	s := nodeSite()
+	if out, err := Node(s, 256); err != nil || strings.Contains(out, "CPUQuota") {
+		t.Fatalf("no limit, no line: %v\n%s", err, out)
+	}
+	s.CPUPct = 150
+	if out, err := Node(s, 256); err != nil || !strings.Contains(out, "CPUQuota=150%\n") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}

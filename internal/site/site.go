@@ -65,6 +65,7 @@ type Site struct {
 	// Settings a person may change later (see settings.go).
 	PHPIni map[string]string // php only: the settings that differ from the defaults; validated against a fixed list
 	MemMB  int               // node and python: memory the app may use in MB; 0 is the default
+	CPUPct int               // node and python: CPU the app may use, in percent of one core (100 is one core); 0 is no limit
 	// The domain choices (see domain.go).
 	WWW       string // WWWOff, WWWBare or WWWWith
 	AllowHTTP bool   // with SSL on, still serve over plain HTTP instead of sending visitors to SSL
@@ -180,6 +181,9 @@ func (s Site) Validate() error {
 		if s.MemMB != 0 && (s.MemMB < 64 || s.MemMB > 8192) {
 			add("memory %d MB must be 0 (the default) or between 64 and 8192", s.MemMB)
 		}
+		if !ValidCPUPct(s.CPUPct) {
+			add("CPU %d%% must be 0 (no limit) or between 5 and 800", s.CPUPct)
+		}
 	case Python:
 		if s.NodePort != 0 && !ValidAppPort(s.NodePort) {
 			add("python port %d must be between 1024 and 65535 and not one that the server itself uses", s.NodePort)
@@ -192,6 +196,9 @@ func (s Site) Validate() error {
 		}
 		if !ValidMemMB(s.MemMB) {
 			add("memory %d MB must be 0 (the default) or between 64 and 8192", s.MemMB)
+		}
+		if !ValidCPUPct(s.CPUPct) {
+			add("CPU %d%% must be 0 (no limit) or between 5 and 800", s.CPUPct)
 		}
 	case Proxy:
 		if u, err := url.Parse(s.Upstream); err != nil || (u.Scheme != "http" && u.Scheme != "https") ||
@@ -267,3 +274,6 @@ func ValidUpstream(u string) bool {
 
 // ValidMemMB reports whether m is 0 (the default) or a memory limit a node app may have.
 func ValidMemMB(m int) bool { return m == 0 || (m >= 64 && m <= 8192) }
+
+// ValidCPUPct reports whether p is 0 (no limit) or a CPU limit an app may have, in percent of one core: systemd's CPUQuota.
+func ValidCPUPct(p int) bool { return p == 0 || (p >= 5 && p <= 800) }

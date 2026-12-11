@@ -148,6 +148,11 @@
         <input id="s-mem" name="mem" type="number" min="64" max="8192" class="field font-mono" value="{{if $o.MemMB}}{{$o.MemMB}}{{end}}">
         <p class="hint">{{T "ov.node.mem.hint"}}</p>
       </div>
+      <div>
+        <label for="s-cpu" class="label">{{T "ov.node.cpu"}}</label>
+        <input id="s-cpu" name="cpu" type="number" min="5" max="800" class="field font-mono" value="{{if $o.CPUPct}}{{$o.CPUPct}}{{end}}">
+        <p class="hint">{{T "ov.node.cpu.hint"}}</p>
+      </div>
     </div>
   </fieldset>
   {{end}}
@@ -175,6 +180,11 @@
         <label for="s-mem" class="label">{{T "ov.node.mem"}}</label>
         <input id="s-mem" name="mem" type="number" min="64" max="8192" class="field font-mono" value="{{if $o.MemMB}}{{$o.MemMB}}{{end}}">
         <p class="hint">{{T "ov.node.mem.hint"}}</p>
+      </div>
+      <div>
+        <label for="s-cpu" class="label">{{T "ov.node.cpu"}}</label>
+        <input id="s-cpu" name="cpu" type="number" min="5" max="800" class="field font-mono" value="{{if $o.CPUPct}}{{$o.CPUPct}}{{end}}">
+        <p class="hint">{{T "ov.node.cpu.hint"}}</p>
       </div>
     </div>
   </fieldset>
