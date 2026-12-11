@@ -145,6 +145,9 @@ func (a *Agent) session(ctx context.Context) error {
 		case TypeRead:
 			go a.read(e, send)
 		case TypeQuery:
+			if state, _ := a.Journal.Lookup(e.Job); state == JobUnknown {
+				a.reconcileJob(e.Job)
+			}
 			state, res := a.Journal.Lookup(e.Job)
 			_ = send(Envelope{Type: TypeStatus, ID: NewID(), Reply: e.ID, Job: e.Job, State: state, Result: res})
 		default:
@@ -278,23 +281,30 @@ func (a *Agent) handle(e Envelope, send func(Envelope) error) {
 // Reconcile settles the jobs that were started and not finished, from the activity log of the machine.
 func (a *Agent) Reconcile() error {
 	for _, job := range a.Journal.Open() {
-		resp, err := a.Call(ctl.Request{Op: "audit.list", Job: job, Limit: 1})
-		if err != nil || !resp.OK {
-			continue
-		}
-		var page struct {
-			Entries []struct {
-				OK    bool   `json:"ok"`
-				Error string `json:"error"`
-			} `json:"entries"`
-		}
-		if json.Unmarshal([]byte(resp.Output), &page) != nil || len(page.Entries) == 0 {
-			continue // not in the log: it may still be running, or never ran; it stays open and the hub sees it unknown
-		}
-		e := page.Entries[0]
-		_ = a.Journal.Finish(job, ctl.Response{OK: e.OK, Error: e.Error})
+		a.reconcileJob(job)
 	}
 	return nil
+}
+
+// reconcileJob looks one open job up in the activity log of the machine and closes it there when the log has it. A job the helper was
+// still running when the agent came back is in the log only once it ends, so this is asked again each time the hub asks about the job,
+// not only at start.
+func (a *Agent) reconcileJob(job string) {
+	resp, err := a.Call(ctl.Request{Op: "audit.list", Job: job, Limit: 1})
+	if err != nil || !resp.OK {
+		return
+	}
+	var page struct {
+		Entries []struct {
+			OK    bool   `json:"ok"`
+			Error string `json:"error"`
+		} `json:"entries"`
+	}
+	if json.Unmarshal([]byte(resp.Output), &page) != nil || len(page.Entries) == 0 {
+		return // not in the log: it may still be running, or never ran; it stays open and the hub sees it unknown
+	}
+	e := page.Entries[0]
+	_ = a.Journal.Finish(job, ctl.Response{OK: e.OK, Error: e.Error})
 }
 
 func osName() string {

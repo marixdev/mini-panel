@@ -846,3 +846,69 @@ func TestHostKeyMustBeConfirmedBeforeAnyPassword(t *testing.T) {
 		t.Error("a bad user name must be refused")
 	}
 }
+
+// The case the first run on two machines showed: the agent is killed while the helper goes on with a long job, the agent comes back
+// at once, and the log has the job only some time later. The hub has to settle it then, not only when the agent connects.
+func TestAJobStillRunningWhenTheAgentReturnsIsSettledLater(t *testing.T) {
+	w := newWorld(t)
+	code, cert := w.join(t, "server-slow")
+	tb, _ := json.Marshal(approval.TrustFile{Version: 1, Node: code.Node, Keys: []approval.Key{{Role: approval.RoleOwner, Pub: w.ownerPb}}})
+	trust, _ := approval.ParseTrust(tb)
+	root := &fakeRoot{trust: trust}
+	j, err := OpenJournal(filepath.Join(t.TempDir(), "agent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer j.Close()
+	started := make(chan struct{})
+	slow := func(r ctl.Request) (ctl.Response, error) {
+		if r.Op == "backup.create" {
+			close(started)
+			select {} // never answers: the agent is stopped
+		}
+		return root.call(r)
+	}
+	ctx1, stop1 := context.WithCancel(context.Background())
+	a1 := &Agent{HubURL: code.URL, Pin: code.Pin, Cert: cert, Journal: j, Call: slow, Version: "test", Heartbeat: 200 * time.Millisecond}
+	go a1.Run(ctx1)
+	waitOnline(t, w.hub, code.Node, true)
+	jctx, jcancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer jcancel()
+	done := make(chan Job, 1)
+	go func() {
+		jb, _ := w.hub.Run(jctx, code.Node, &ctl.Request{Op: "backup.create", Site: "shop"}, nil, time.Minute)
+		done <- jb
+	}()
+	<-started
+	stop1()
+	job := <-done
+	if job.State != JobUnknown {
+		t.Fatalf("a job cut off must be unknown: %s", job.State)
+	}
+	// The agent returns while the helper is still at work: the log does not have the job yet.
+	a2 := &Agent{HubURL: code.URL, Pin: code.Pin, Cert: cert, Journal: j, Call: root.call, Version: "test", Heartbeat: 200 * time.Millisecond}
+	ctx2, stop2 := context.WithCancel(context.Background())
+	defer stop2()
+	go a2.Run(ctx2)
+	waitOnline(t, w.hub, code.Node, true)
+	time.Sleep(600 * time.Millisecond)
+	if jb, _ := w.hub.Store.GetJob(job.ID); jb.State != JobUnknown {
+		t.Fatalf("with nothing in the log it stays unknown: %s", jb.State)
+	}
+	// The helper finishes and the log has the job.
+	root.mu.Lock()
+	root.logged = map[string]bool{job.ID: true}
+	root.mu.Unlock()
+	w.hub.settleEvery = 100 * time.Millisecond
+	deadline := time.Now().Add(8 * time.Second)
+	for {
+		if jb, _ := w.hub.Store.GetJob(job.ID); jb.State == JobSucceeded {
+			return
+		}
+		if time.Now().After(deadline) {
+			jb, _ := w.hub.Store.GetJob(job.ID)
+			t.Fatalf("the job was not settled later: %s", jb.State)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}

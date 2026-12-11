@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -25,16 +26,20 @@ type Hub struct {
 	Log   *log.Logger
 	// Silence is how long a connection may stay quiet before the hub drops it: three heartbeats and a margin when 0.
 	Silence time.Duration
+	// settleEvery is how often a connected machine is asked about jobs that are still unknown; 30 s when 0.
+	settleEvery time.Duration
 
 	mu    sync.Mutex
 	conns map[string]*agentConn // by machine
 }
 
 type agentConn struct {
-	node    string
-	ws      *websocket.Conn
-	mu      sync.Mutex // one writer at a time
-	waiting map[string]chan Envelope
+	settling atomic.Bool  // a settle of this connection is running
+	settleAt atomic.Int64 // when the last one began, unix seconds
+	node     string
+	ws       *websocket.Conn
+	mu       sync.Mutex // one writer at a time
+	waiting  map[string]chan Envelope
 }
 
 func (h *Hub) now() time.Time {
@@ -191,10 +196,23 @@ func (h *Hub) connect(w http.ResponseWriter, r *http.Request) {
 			}
 			_ = c.send(ctx, Envelope{Type: TypePong, ID: NewID(), Reply: e.ID})
 			_ = h.Store.Seen(node, hello.Hello.Version, hello.Hello.OS, string(ops), h.now())
+			// A job that was still running when the agent came back ends later; ask again now and then, not only when it connected.
+			if h.now().Unix()-c.settleAt.Load() >= int64(h.settleInterval().Seconds()) && !c.settling.Load() {
+				if ids, err := h.Store.UnknownJobs(node); err == nil && len(ids) > 0 {
+					go h.settle(ctx, c)
+				}
+			}
 			continue
 		}
 		c.deliver(e)
 	}
+}
+
+func (h *Hub) settleInterval() time.Duration {
+	if h.settleEvery > 0 {
+		return h.settleEvery
+	}
+	return 30 * time.Second
 }
 
 func (h *Hub) silence() time.Duration {
@@ -207,6 +225,11 @@ func (h *Hub) silence() time.Duration {
 // settle asks a machine that just connected what became of its jobs the hub could not see finish. The agent answers from its
 // journal; a job it never got, or that is still open there, stays unknown and is never sent again by itself.
 func (h *Hub) settle(ctx context.Context, c *agentConn) {
+	if !c.settling.CompareAndSwap(false, true) {
+		return
+	}
+	defer c.settling.Store(false)
+	c.settleAt.Store(h.now().Unix())
 	jobs, err := h.Store.UnknownJobs(c.node)
 	if err != nil {
 		h.logf("settle %s: %v", c.node, err)

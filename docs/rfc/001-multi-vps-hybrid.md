@@ -283,7 +283,9 @@ Dữ liệu đầu vào: Phụ lục A. Không dùng `serverIP` và `footer()` c
 
 ### B3. Giai đoạn 3 trên VM
 
-Code xong (commit 9c6e531), chưa chạy trên máy thật. Kiểm: `metrics.batch` đến Hub, kill `mpn-agent` giữa một job dài (vd `backup.create`), rồi khởi động lại agent → job từ `unknown` thành `succeeded`, không chạy lại. Đo RSS của `mpn-agent` và `mpn-hub` trên VPS 1 GB (phần còn thiếu của giai đoạn 0).
+**Đã chạy 2026-12-12** trên 2 VM Ubuntu 24.04 (Hub 2 GB, node 1 GB): `metrics.batch` đến Hub (mẫu thô, rollup 5 phút và 1 giờ, thông tin máy hiện trên trang node). Kill `-9` agent giữa `backup.create` 600 MB: job thành `unknown` sau 0,1 s, agent tự khởi động lại sau 5 s, job thành `succeeded` sau 37 s, đúng 1 bản sao lưu và 1 mục audit (không chạy lại). RSS: `mpn-agent` 36 MB, `mpn-hub` 72 MB. Lần chạy đầu lộ một lỗi: Hub chỉ hỏi job `unknown` lúc agent kết nối, nên job còn chạy lúc đó kẹt `unknown` mãi; nay Hub hỏi lại mỗi 30 giây và agent đối chiếu nhật ký mỗi lần được hỏi.
+
+Trước đó: code xong (commit 9c6e531), chưa chạy trên máy thật. Kiểm: `metrics.batch` đến Hub, kill `mpn-agent` giữa một job dài (vd `backup.create`), rồi khởi động lại agent → job từ `unknown` thành `succeeded`, không chạy lại. Đo RSS của `mpn-agent` và `mpn-hub` trên VPS 1 GB (phần còn thiếu của giai đoạn 0).
 
 ### B4. Giới hạn tài nguyên (hosting plans)
 
