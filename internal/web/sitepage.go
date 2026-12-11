@@ -48,6 +48,10 @@ func siteMenu(r siteRow) []siteTabGroup {
 }
 
 func (s *Server) sitePagesOfOne(mux routeMux) {
+	mux.HandleFunc("GET /sites/{name}/cloudflare-dns", s.auth(s.siteCloudflareDNS))
+	mux.HandleFunc("POST /sites/{name}/cloudflare-dns", s.auth(s.siteCloudflareDNS))
+	mux.HandleFunc("GET /sites/{name}/insights", s.auth(s.pageSpeedInsights))
+	mux.HandleFunc("POST /sites/{name}/insights", s.auth(s.pageSpeedInsights))
 	for _, tab := range []string{"", "/ssl", "/vhost", "/databases", "/backups", "/cron", "/background", "/logs", "/activity", "/email", "/wordpress"} {
 		tab := tab
 		mux.HandleFunc("GET /sites/{name}"+tab, s.auth(func(w http.ResponseWriter, r *http.Request, ss webauth.Session) {

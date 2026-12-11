@@ -141,6 +141,13 @@ var accessRules = map[string]rule{
 	"POST /sites/{name}/cloud/oauth/finish": adminOnly,
 	"POST /sites/{name}/cloud/disconnect":   adminOnly,
 
+	"GET /sites/{name}/cloudflare-dns":  adminOnly,
+	"POST /sites/{name}/cloudflare-dns": adminOnly,
+	"GET /sites/{name}/insights":        onPath(webauth.RoleView),
+	"POST /sites/{name}/insights":       onPath(webauth.RoleManage),
+
+	"GET /sites/{name}/terminal/history": adminOnly,
+
 	// Full: terminal, SSH/SFTP, SSL, domain, vhost.
 	"GET /sites/{name}/terminal":           onPath(webauth.RoleFull),
 	"GET /sites/{name}/terminal/ws":        onPath(webauth.RoleFull),

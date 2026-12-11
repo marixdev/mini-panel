@@ -340,3 +340,16 @@ func (c Client) CreateRecord(ctx context.Context, zoneID string, r Record) (Reco
 	}
 	return made, nil
 }
+
+// UpdateRecord patches the editable fields and leaves record metadata unchanged.
+func (c Client) UpdateRecord(ctx context.Context, zoneID string, r Record) error {
+	if !idRe.MatchString(zoneID) || !idRe.MatchString(r.ID) {
+		return &APIError{Kind: ErrNoZone, Message: "the zone or record id is not valid"}
+	}
+	b := createBody{Type: r.Type, Name: cleanName(r.Name), Content: r.Content, Priority: r.Priority, TTL: r.TTL}
+	if r.Type == "A" || r.Type == "AAAA" || r.Type == "CNAME" {
+		b.Proxied = &r.Proxied
+	}
+	_, err := c.call(ctx, http.MethodPatch, "/zones/"+zoneID+"/dns_records/"+r.ID, nil, b)
+	return err
+}

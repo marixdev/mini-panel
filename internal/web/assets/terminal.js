@@ -54,7 +54,9 @@
   var form = snippets.querySelector('form');
   var titleInput = form.elements.namedItem('snippet-name');
   var commandInput = form.elements.namedItem('snippet-command');
-  var cancel = form.querySelector('[type=reset]');
+  var dialog = snippets.querySelector('dialog');
+  var heading = dialog.querySelector('h2');
+  var formStatus = dialog.querySelector('[data-snippet-form-status]');
   var status = snippets.querySelector('[data-snippet-status]');
   var list = snippets.querySelector('[data-snippet-list]');
   var row = snippets.querySelector('template');
@@ -68,10 +70,18 @@
       !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(command);
   }
 
-  function resetEdit() {
-    editing = null;
-    cancel.hidden = true;
-    status.textContent = '';
+  function openSnippetDialog(item) {
+    if (busy) return;
+    form.reset();
+    formStatus.textContent = '';
+    editing = item ? item.id : null;
+    heading.textContent = item ? heading.dataset.edit : heading.dataset.add;
+    if (item) {
+      titleInput.value = item.title;
+      commandInput.value = item.command;
+    }
+    dialog.showModal();
+    titleInput.focus();
   }
 
   async function requestSnippet(action, item) {
@@ -95,7 +105,7 @@
       renderSnippets(await work());
       return true;
     } catch (_) {
-      status.textContent = snippets.dataset.unavailable;
+      (dialog.open ? formStatus : status).textContent = snippets.dataset.unavailable;
       return false;
     } finally {
       busy = save.disabled = false;
@@ -145,15 +155,10 @@
         term.focus();
       });
       view.querySelector('[data-snippet-edit]').addEventListener('click', function () {
-        if (busy) return;
-        editing = item.id;
-        titleInput.value = item.title;
-        commandInput.value = item.command;
-        cancel.hidden = false;
-        titleInput.focus();
+        openSnippetDialog(item);
       });
       view.querySelector('[data-snippet-delete]').addEventListener('click', async function () {
-        if (await updateSnippets(function () { return requestSnippet('delete', item); }) && editing === item.id) form.reset();
+        await updateSnippets(function () { return requestSnippet('delete', item); });
       });
       rows.append(view);
     });
@@ -161,20 +166,23 @@
     status.textContent = '';
   }
 
-  form.addEventListener('reset', resetEdit);
+  snippets.querySelector('[data-snippet-add]').addEventListener('click', function () { openSnippetDialog(); });
+  dialog.querySelector('[data-snippet-cancel]').addEventListener('click', function () { if (!busy) dialog.close(); });
+  dialog.addEventListener('cancel', function (event) { if (busy) event.preventDefault(); });
+  dialog.addEventListener('close', function () { editing = null; });
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     var title = titleInput.value.trim();
     var command = commandInput.value;
     if (!valid(title, command)) {
-      status.textContent = snippets.dataset.invalid;
+      formStatus.textContent = snippets.dataset.invalid;
       return;
     }
     var item = {
       id: editing || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
       title: title, command: command
     };
-    if (await updateSnippets(function () { return requestSnippet(editing ? 'edit' : 'add', item); })) form.reset();
+    if (await updateSnippets(function () { return requestSnippet(editing ? 'edit' : 'add', item); })) dialog.close();
   });
 
   snippets.addEventListener('toggle', function () { if (snippets.open) refreshSnippets(); });
