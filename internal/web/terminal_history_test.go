@@ -50,7 +50,8 @@ func TestTerminalHistoryExpiresAndRequiresAdministrator(t *testing.T) {
 	path := "/sites/blog/terminal/history"
 	w := do(h, "GET", path, nil, cookie(cookieAdmin))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "git status") ||
-		!strings.Contains(w.Body.String(), "delegate") || strings.Contains(w.Body.String(), "past-command-marker") {
+		!strings.Contains(w.Body.String(), "delegate") || strings.Contains(w.Body.String(), "past-command-marker") ||
+		strings.Contains(w.Body.String(), "tab.terminal-history") {
 		t.Fatalf("administrator history: HTTP %d", w.Code)
 	}
 	token, _ := srv.Sessions.Create("delegate", false)
