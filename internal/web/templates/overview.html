@@ -81,6 +81,13 @@
   </fieldset>
   {{end}}
 
+  <fieldset class="mt-8">
+    <legend class="text-sm font-semibold">{{T "ov.rate.title"}}</legend>
+    <label for="s-rate" class="label mt-3">{{T "ov.rate"}}</label>
+    <input id="s-rate" name="rate" type="number" min="8" max="1048576" class="field max-w-xs font-mono" value="{{if $o.RateKB}}{{$o.RateKB}}{{end}}">
+    <p class="hint">{{T "ov.rate.hint"}}</p>
+  </fieldset>
+
   {{if eq $o.Kind "php"}}
   <fieldset class="mt-8">
     <legend class="text-sm font-semibold">{{T "ov.php.title"}}</legend>

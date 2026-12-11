@@ -64,6 +64,7 @@ type Request struct {
 	Port    int               `json:"port,omitempty"`     // port of a node app
 	Mem     int               `json:"mem,omitempty"`      // memory of a node app in MB, 0 for the default
 	CPU     int               `json:"cpu,omitempty"`      // CPU of a node app in percent of one core, 0 for no limit
+	Rate    int               `json:"rate,omitempty"`     // speed of each download in KB per second, 0 for no limit
 	PHPIni  map[string]string `json:"php_ini,omitempty"`  // PHP settings that differ from the defaults
 	// site.domain: the domain of a site and its www choice. Both are sent every time.
 	Domain string `json:"domain,omitempty"`
@@ -1079,6 +1080,10 @@ func (r Request) setSite() ([]string, error) {
 	default:
 		return nil, fmt.Errorf("unknown kind %q", r.Kind)
 	}
+	if !site.ValidRateKB(r.Rate) {
+		return nil, fmt.Errorf("download speed %d KB/s must be 0 (no limit) or between 8 and 1048576", r.Rate)
+	}
+	a = append(a, "-rate", strconv.Itoa(r.Rate))
 	switch site.Kind(r.Kind) {
 	case site.PHP:
 		if !site.ValidPHPBackend(r.PHPBackend) {

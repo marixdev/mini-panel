@@ -51,6 +51,7 @@ type siteInfo struct {
 	Port          int               `json:"port,omitempty"`
 	MemMB         int               `json:"mem_mb,omitempty"`
 	CPUPct        int               `json:"cpu_pct,omitempty"`
+	RateKB        int               `json:"rate_kb,omitempty"`
 	Upstream      string            `json:"upstream,omitempty"`
 	InstalledPHP  []string          `json:"installed_php"`
 	InstalledNode []string          `json:"installed_node"`
@@ -165,6 +166,7 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 	case site.Proxy:
 		in.Upstream = s.Upstream
 	}
+	in.RateKB = s.RateKB
 	if conf, err := vhost.Render(s, vhost.Options{TLS: s.TLS, CertDir: provision.CertDir(s.Name)}); err == nil {
 		in.Nginx = conf
 	}

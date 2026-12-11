@@ -158,3 +158,11 @@ func TestCPULimitOfAnApp(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestDownloadSpeedOfASite(t *testing.T) {
+	for k, want := range map[int]bool{0: true, 7: false, 8: true, 1048576: true, 1048577: false, -1: false} {
+		if ValidRateKB(k) != want {
+			t.Errorf("%d", k)
+		}
+	}
+}

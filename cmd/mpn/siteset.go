@@ -43,6 +43,7 @@ func siteSet(args []string) {
 	port := fs.Int("port", 0, "port of the app, or 0 for a Unix socket, node and python sites only")
 	mem := fs.Int("mem", 0, "memory the app may use in MB, 0 for the default, node and python sites only")
 	cpu := fs.Int("cpu", 0, "CPU the app may use in percent of one core, 0 for no limit, node and python sites only")
+	rate := fs.Int("rate", 0, "speed of each download in KB per second, 0 for no limit, every kind of site")
 	upstream := fs.String("upstream", "", "http(s) URL, proxy sites only")
 	apply := fs.Bool("apply", false, "make the changes on this machine (Linux, root); otherwise the plan is only printed")
 	r := addRenderFlags(fs)
@@ -139,6 +140,12 @@ func siteSet(args []string) {
 	}
 	if given["cpu"] {
 		cur.CPUPct = *cpu
+	}
+	if given["rate"] {
+		cur.RateKB = *rate
+		if cur.RateKB != old.RateKB {
+			refuseCustomVhost(old, "changing the download speed")
+		}
 	}
 	if given["upstream"] {
 		cur.Upstream = *upstream

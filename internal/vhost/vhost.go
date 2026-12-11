@@ -50,6 +50,9 @@ var tpl = template.Must(template.New("vhost").Funcs(template.FuncMap{"apacheSock
     access_log /var/log/mpn/sites/{{.Site.Name}}/access.log;
     error_log /var/log/mpn/sites/{{.Site.Name}}/error.log;
     location ~ /\.(?!well-known) { deny all; }
+{{- if .Site.RateKB}}
+    limit_rate {{.Site.RateKB}}k;
+{{- end}}
 {{- if .Site.Speed}}
     pagespeed on;
     pagespeed FileCachePath /var/cache/ngx_pagespeed;

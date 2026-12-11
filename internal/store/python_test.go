@@ -113,3 +113,22 @@ func TestTheCPULimitOfAnAppIsStored(t *testing.T) {
 		t.Fatalf("the limit must be removable: %+v", got)
 	}
 }
+
+func TestTheDownloadSpeedOfASiteIsStored(t *testing.T) {
+	s, _ := open(t)
+	app := pySite()
+	app.RateKB = 512
+	if err := s.AddSite(app); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.GetSite("py"); err != nil || got.RateKB != 512 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	app.RateKB = 0
+	if err := s.UpdateSite(app); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetSite("py"); got.RateKB != 0 {
+		t.Fatalf("the limit must be removable: %+v", got)
+	}
+}

@@ -114,3 +114,16 @@ func TestRejectsUnsafeInput(t *testing.T) {
 		t.Error("unsafe cert dir must be rejected")
 	}
 }
+
+func TestLimitRateOnlyWhenTheSiteHasOne(t *testing.T) {
+	s := site.Site{Name: "a", Kind: site.Static, User: "a", Root: "/home/a/htdocs", Hostnames: []string{"a.example.com"}}
+	out, err := Render(s, Options{})
+	if err != nil || strings.Contains(out, "limit_rate") {
+		t.Fatalf("no limit, no line: %v", err)
+	}
+	s.RateKB = 256
+	out, err = Render(s, Options{})
+	if err != nil || !strings.Contains(out, "limit_rate 256k;") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}

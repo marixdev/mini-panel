@@ -40,6 +40,7 @@ type siteInfo struct {
 	Port          int               `json:"port"`
 	MemMB         int               `json:"mem_mb"`
 	CPUPct        int               `json:"cpu_pct"`
+	RateKB        int               `json:"rate_kb"`
 	Upstream      string            `json:"upstream"`
 	InstalledPHP  []string          `json:"installed_php"`
 	InstalledNode []string          `json:"installed_node"`
@@ -141,6 +142,13 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 		if !site.ValidSubdir(req.RootSub) {
 			return req, T("set.err.root")
 		}
+	}
+	if v := get("rate"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || !site.ValidRateKB(n) {
+			return req, T("set.err.rate")
+		}
+		req.Rate = n
 	}
 	switch kind {
 	case site.PHP:
