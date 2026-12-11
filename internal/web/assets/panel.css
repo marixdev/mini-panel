@@ -384,16 +384,6 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
 .command-history-table td { overflow-wrap: anywhere; vertical-align: top; }
 .command-history-table pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .speed-test-container { max-width: 1280px; margin-inline: auto; }
-.speed-hero {
-  background: linear-gradient(135deg, var(--primary), color-mix(in oklch, var(--primary) 88%, var(--primary-foreground)));
-  color: var(--primary-foreground);
-  padding: 3rem 1rem;
-  margin-bottom: 2rem;
-  border-radius: 1rem;
-  text-align: center;
-}
-.speed-hero h1 { font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 800; line-height: 1.15; margin-bottom: 1rem; }
-.speed-hero p { max-width: 50rem; margin-inline: auto; }
 .speed-card {
   background: var(--card);
   border: 1px solid var(--border);
