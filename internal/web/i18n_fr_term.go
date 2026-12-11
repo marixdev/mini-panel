@@ -13,10 +13,10 @@ func init() {
 		"term.loginfail":            "Impossible de se connecter avec le compte du site web. Vérifiez la clé du panneau dans l'onglet SSH/SFTP.",
 		"term.toomany":              "Trop de terminaux ouverts. Fermez-en quelques-uns et réessayez.",
 		"term.snippets":             "Commandes enregistrées",
-		"term.snippets.hint":        "Enregistrées dans ce navigateur pour ce site et ce compte. Insérez la commande à l’invite du shell, vérifiez-la puis appuyez sur Entrée.",
+		"term.snippets.hint":        "Enregistrées sur le serveur pour ce site et ce compte. Insérez la commande à l’invite du shell, vérifiez-la puis appuyez sur Entrée.",
 		"term.snippets.insert":      "Insérer dans le terminal",
 		"term.snippets.invalid":     "Saisissez un nom et une commande sur une ligne sans caractères de contrôle.",
-		"term.snippets.unavailable": "Impossible de lire ou d’enregistrer les commandes dans ce navigateur.",
+		"term.snippets.unavailable": "Impossible de lire ou d’enregistrer les commandes sur le serveur.",
 	} {
 		fr[k] = v
 	}

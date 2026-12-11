@@ -80,7 +80,7 @@
 {{if .SSHEnabled}}
 <link rel="stylesheet" href="{{asset "xterm.css"}}">
 <div class="mb-2 flex flex-wrap items-center justify-between gap-2"><span id="terminal-state" class="badge-gray"></span><span class="hint mt-0">{{T "term.hint"}}</span></div>
-<details id="terminal-snippets" class="card mb-3 p-4" hidden data-account="{{.User}}" data-site="{{.Site.Name}}" data-site-user="{{.Site.User}}"
+<details id="terminal-snippets" class="card mb-3 p-4" hidden data-url="/sites/{{.Site.Name}}/terminal/snippets" data-account="{{.User}}" data-site="{{.Site.Name}}" data-site-user="{{.Site.User}}"
   data-invalid="{{T "term.snippets.invalid"}}" data-unavailable="{{T "term.snippets.unavailable"}}" data-offline="{{T "term.closed"}}">
   <summary class="cursor-pointer font-medium">{{T "term.snippets"}}</summary>
   <p class="hint">{{T "term.snippets.hint"}}</p>

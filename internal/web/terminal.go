@@ -39,6 +39,12 @@ func terminalPolicy(nonce string) string { return stylePolicy(nonce) }
 func (s *Server) terminalPages(mux routeMux) {
 	mux.HandleFunc("GET /sites/{name}/terminal", s.auth(s.terminalPage))
 	mux.HandleFunc("GET /sites/{name}/terminal/ws", s.auth(s.terminalSocket))
+	mux.HandleFunc("GET /sites/{name}/terminal/snippets", s.auth(s.terminalSnippets))
+	writeSnippets := s.auth(s.terminalSnippets)
+	mux.HandleFunc("POST /sites/{name}/terminal/snippets", func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+		writeSnippets(w, r)
+	})
 }
 
 func (s *Server) terminalPage(w http.ResponseWriter, r *http.Request, ss webauth.Session) {

@@ -55,6 +55,7 @@ type Server struct {
 	MaxTerminals      int           // open terminals at once; 8 when 0
 	TermLog           func(event, site string, err error)
 	terms             atomic.Int32
+	snippetsMu        sync.Mutex
 	// PMAPort is the port of the database browser (phpMyAdmin) on this machine, 0 when it is not installed. PMAKey is the
 	// key that its sign-on page proves itself with; the browser is off when the key is shorter than 32 bytes.
 	PMAPort int

@@ -13,10 +13,10 @@ func init() {
 		"term.loginfail":            "Cannot sign in as the website account. Check the panel key in the SSH/SFTP tab.",
 		"term.toomany":              "Too many terminals open. Close some and try again.",
 		"term.snippets":             "Saved commands",
-		"term.snippets.hint":        "Saved in this browser for this website and panel account. Insert at the shell prompt, review the line, then press Enter.",
+		"term.snippets.hint":        "Saved on the server for this website and panel account. Insert at the shell prompt, review the line, then press Enter.",
 		"term.snippets.insert":      "Insert into terminal",
 		"term.snippets.invalid":     "Enter a name and one line of command text without control characters.",
-		"term.snippets.unavailable": "Could not read or save commands in this browser.",
+		"term.snippets.unavailable": "Could not read or save commands on the server.",
 	} {
 		en[k] = v
 	}

@@ -13,10 +13,10 @@ func init() {
 		"term.loginfail":            "ウェブサイトのアカウントでサインインできません。SSH/SFTPタブでパネルキーを確認してください。",
 		"term.toomany":              "開いているターミナルが多すぎます。いくつか閉じてからもう一度お試しください。",
 		"term.snippets":             "保存済みコマンド",
-		"term.snippets.hint":        "このサイトとパネルのアカウントごとにブラウザーへ保存されます。シェルのプロンプトに挿入し、確認してから Enter を押してください。",
+		"term.snippets.hint":        "このサイトとパネルのアカウントごとにサーバーに保存されます。シェルのプロンプトに挿入し、確認してから Enter を押してください。",
 		"term.snippets.insert":      "端末に挿入",
 		"term.snippets.invalid":     "名前と制御文字を含まない1行のコマンドを入力してください。",
-		"term.snippets.unavailable": "ブラウザーでコマンドを読み込みまたは保存できませんでした。",
+		"term.snippets.unavailable": "サーバーでコマンドを読み込みまたは保存できませんでした。",
 	} {
 		ja[k] = v
 	}

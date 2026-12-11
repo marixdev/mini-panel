@@ -13,10 +13,10 @@ func init() {
 		"term.loginfail":            "Hindi makapag-sign in bilang account ng website. Tingnan ang panel key sa tab na SSH/SFTP.",
 		"term.toomany":              "Masyadong maraming terminal ang bukas. Magsara ng ilan at subukang muli.",
 		"term.snippets":             "Mga naka-save na command",
-		"term.snippets.hint":        "Naka-save sa browser na ito para sa website at Panel account na ito. Ilagay sa shell prompt, suriin, at pindutin ang Enter.",
+		"term.snippets.hint":        "Naka-save sa server para sa website at Panel account na ito. Ilagay sa shell prompt, suriin, at pindutin ang Enter.",
 		"term.snippets.insert":      "Ilagay sa terminal",
 		"term.snippets.invalid":     "Maglagay ng pangalan at isang linya ng command na walang control character.",
-		"term.snippets.unavailable": "Hindi mabasa o ma-save ang mga command sa browser na ito.",
+		"term.snippets.unavailable": "Hindi mabasa o ma-save ang mga command sa server.",
 	} {
 		fil[k] = v
 	}

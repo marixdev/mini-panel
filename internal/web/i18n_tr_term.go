@@ -13,10 +13,10 @@ func init() {
 		"term.loginfail":            "Web sitesi hesabıyla oturum açılamıyor. SSH/SFTP sekmesindeki panel anahtarını kontrol edin.",
 		"term.toomany":              "Çok fazla terminal açık. Bazılarını kapatıp tekrar deneyin.",
 		"term.snippets":             "Kayıtlı komutlar",
-		"term.snippets.hint":        "Bu web sitesi ve panel hesabı için tarayıcıya kaydedilir. Kabuk istemine ekleyin, kontrol edin ve Enter’a basın.",
+		"term.snippets.hint":        "Bu web sitesi ve panel hesabı için sunucuya kaydedilir. Kabuk istemine ekleyin, kontrol edin ve Enter’a basın.",
 		"term.snippets.insert":      "Terminale ekle",
 		"term.snippets.invalid":     "Bir ad ve kontrol karakteri içermeyen tek satırlık bir komut girin.",
-		"term.snippets.unavailable": "Bu tarayıcıda komutlar okunamadı veya kaydedilemedi.",
+		"term.snippets.unavailable": "Sunucuda komutlar okunamadı veya kaydedilemedi.",
 	} {
 		tr[k] = v
 	}

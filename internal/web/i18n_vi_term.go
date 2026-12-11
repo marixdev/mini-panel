@@ -13,10 +13,10 @@ func init() {
 		"term.loginfail":            "Không đăng nhập được vào tài khoản của website. Vào tab SSH/SFTP để kiểm tra khóa của bảng điều khiển.",
 		"term.toomany":              "Đang có quá nhiều terminal mở. Hãy đóng bớt rồi thử lại.",
 		"term.snippets":             "Lệnh đã lưu",
-		"term.snippets.hint":        "Lưu trên trình duyệt này cho website và tài khoản Panel hiện tại. Chèn tại dấu nhắc shell, kiểm tra dòng lệnh rồi nhấn Enter.",
+		"term.snippets.hint":        "Lưu trên máy chủ cho website và tài khoản Panel hiện tại. Chèn tại dấu nhắc shell, kiểm tra dòng lệnh rồi nhấn Enter.",
 		"term.snippets.insert":      "Chèn vào Terminal",
 		"term.snippets.invalid":     "Nhập tên và một dòng lệnh không chứa ký tự điều khiển.",
-		"term.snippets.unavailable": "Không đọc hoặc lưu được lệnh trong trình duyệt này.",
+		"term.snippets.unavailable": "Không đọc hoặc lưu được lệnh trên máy chủ.",
 	} {
 		vi[k] = v
 	}

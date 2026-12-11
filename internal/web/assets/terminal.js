@@ -59,19 +59,13 @@
   var list = snippets.querySelector('[data-snippet-list]');
   var row = snippets.querySelector('template');
   var editing = null;
+  var busy = false;
+  var save = form.querySelector('[type=submit]');
 
   function valid(title, command) {
     return typeof title === 'string' && title.trim().length > 0 && title.length <= 80 &&
       typeof command === 'string' && command.trim().length > 0 && command.length <= 2048 &&
       !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(command);
-  }
-
-  function readSnippets() {
-    var saved = JSON.parse(localStorage.getItem(key) || '[]');
-    if (!Array.isArray(saved)) throw new Error('Invalid snippet storage');
-    return saved.filter(function (item) {
-      return item && typeof item.id === 'string' && valid(item.title, item.command);
-    });
   }
 
   function resetEdit() {
@@ -80,16 +74,58 @@
     status.textContent = '';
   }
 
-  function updateSnippets(change) {
+  async function requestSnippet(action, item) {
+    var options = { cache: 'no-store', redirect: 'error' };
+    if (action) {
+      options.method = 'POST';
+      options.body = new URLSearchParams({
+        csrf: box.dataset.csrf, action: action, id: item.id,
+        title: item.title || '', command: item.command || ''
+      });
+    }
+    var response = await fetch(snippets.dataset.url, options);
+    if (!response.ok) throw new Error('Snippet request failed');
+    return response.json();
+  }
+
+  async function updateSnippets(work) {
+    if (busy) return false;
+    busy = save.disabled = true;
     try {
-      var saved = change(readSnippets());
-      localStorage.setItem(key, JSON.stringify(saved));
-      renderSnippets(saved);
+      renderSnippets(await work());
       return true;
     } catch (_) {
       status.textContent = snippets.dataset.unavailable;
       return false;
+    } finally {
+      busy = save.disabled = false;
     }
+  }
+
+  async function refreshSnippets() {
+    await updateSnippets(async function () {
+      var saved = await requestSnippet();
+      var previous;
+      try { previous = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
+      if (!Array.isArray(previous)) return saved;
+      while (previous.length) {
+        var item = previous[previous.length - 1];
+        try {
+          if (item && /^[0-9]{1,10}(-[0-9]{1,10}){3}$/.test(item.id) && valid(item.title, item.command)) {
+            saved = await requestSnippet('add', item);
+          }
+        } catch (error) {
+          renderSnippets(saved);
+          throw error;
+        }
+        previous.pop();
+        try {
+          if (previous.length) localStorage.setItem(key, JSON.stringify(previous));
+          else localStorage.removeItem(key);
+        } catch (_) {}
+      }
+      return saved;
+    });
   }
 
   function renderSnippets(saved) {
@@ -109,16 +145,15 @@
         term.focus();
       });
       view.querySelector('[data-snippet-edit]').addEventListener('click', function () {
+        if (busy) return;
         editing = item.id;
         titleInput.value = item.title;
         commandInput.value = item.command;
         cancel.hidden = false;
         titleInput.focus();
       });
-      view.querySelector('[data-snippet-delete]').addEventListener('click', function () {
-        if (updateSnippets(function (items) {
-          return items.filter(function (current) { return current.id !== item.id; });
-        }) && editing === item.id) form.reset();
+      view.querySelector('[data-snippet-delete]').addEventListener('click', async function () {
+        if (await updateSnippets(function () { return requestSnippet('delete', item); }) && editing === item.id) form.reset();
       });
       rows.append(view);
     });
@@ -127,7 +162,7 @@
   }
 
   form.addEventListener('reset', resetEdit);
-  form.addEventListener('submit', function (event) {
+  form.addEventListener('submit', async function (event) {
     event.preventDefault();
     var title = titleInput.value.trim();
     var command = commandInput.value;
@@ -135,22 +170,13 @@
       status.textContent = snippets.dataset.invalid;
       return;
     }
-    if (updateSnippets(function (items) {
-      if (editing) return items.map(function (item) {
-        return item.id === editing ? { id: editing, title: title, command: command } : item;
-      });
-      var id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
-      return [{ id: id, title: title, command: command }].concat(items);
-    })) form.reset();
+    var item = {
+      id: editing || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+      title: title, command: command
+    };
+    if (await updateSnippets(function () { return requestSnippet(editing ? 'edit' : 'add', item); })) form.reset();
   });
 
-  function refreshSnippets() {
-    try { renderSnippets(readSnippets()); }
-    catch (_) { status.textContent = snippets.dataset.unavailable; }
-  }
   snippets.addEventListener('toggle', function () { if (snippets.open) refreshSnippets(); });
-  window.addEventListener('storage', function (event) {
-    if (event.key === key || event.key === null) refreshSnippets();
-  });
   snippets.hidden = false;
 })();

@@ -13,10 +13,10 @@ func init() {
 		"term.loginfail":            "Não foi possível entrar como a conta do site. Verifique a chave do painel na aba SSH/SFTP.",
 		"term.toomany":              "Há terminais demais abertos. Feche alguns e tente novamente.",
 		"term.snippets":             "Comandos salvos",
-		"term.snippets.hint":        "Salvos neste navegador para este site e esta conta. Insira no prompt, revise a linha e pressione Enter.",
+		"term.snippets.hint":        "Salvos no servidor para este site e esta conta. Insira no prompt, revise a linha e pressione Enter.",
 		"term.snippets.insert":      "Inserir no terminal",
 		"term.snippets.invalid":     "Digite um nome e um comando de uma linha sem caracteres de controle.",
-		"term.snippets.unavailable": "Não foi possível ler ou salvar os comandos neste navegador.",
+		"term.snippets.unavailable": "Não foi possível ler ou salvar os comandos no servidor.",
 	} {
 		pt[k] = v
 	}

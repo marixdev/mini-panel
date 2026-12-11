@@ -13,10 +13,10 @@ func init() {
 		"term.loginfail":            "Anmeldung als Website-Konto nicht möglich. Prüfen Sie den Panel-Schlüssel im Tab „SSH/SFTP“.",
 		"term.toomany":              "Zu viele Terminals geöffnet. Schließen Sie einige und versuchen Sie es erneut.",
 		"term.snippets":             "Gespeicherte Befehle",
-		"term.snippets.hint":        "In diesem Browser für diese Website und dieses Panel-Konto gespeichert. Am Shell-Prompt einfügen, prüfen und Enter drücken.",
+		"term.snippets.hint":        "Auf dem Server für diese Website und dieses Panel-Konto gespeichert. Am Shell-Prompt einfügen, prüfen und Enter drücken.",
 		"term.snippets.insert":      "Ins Terminal einfügen",
 		"term.snippets.invalid":     "Einen Namen und einen einzeiligen Befehl ohne Steuerzeichen eingeben.",
-		"term.snippets.unavailable": "Befehle konnten im Browser nicht gelesen oder gespeichert werden.",
+		"term.snippets.unavailable": "Befehle konnten auf dem Server nicht gelesen oder gespeichert werden.",
 	} {
 		de[k] = v
 	}
