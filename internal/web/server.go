@@ -405,57 +405,61 @@ type view struct {
 	// "full"). It only hides controls; the route rules are what refuse a request.
 	Can func(role string) bool
 	// Admin is true for the administrator's account. It hides server-wide controls on pages that have no website.
-	Admin                             bool
-	Tab                               string
-	TerminalHistory                   []terminalHistoryRow
-	InsightKeyEditable, InsightKeySet bool
-	InsightTargets                    []insightTarget
-	InsightTarget                     insightTarget
-	Insights                          *siteInsights
-	CloudflareDNS                     *siteCloudflareDNS
-	SSHEnabled                        bool
-	KeyStatus                         string
-	SSHHost                           string
-	ServerIP                          string // shown in the header of a site
-	Dom                               *domainView
-	SSL                               *sslView
-	VH                                *vhostView
-	Cron                              *cronView
-	Bg                                *bgView
-	PM2                               *pm2View
-	Deploy                            *deployView
-	Log                               *logView
-	Svc                               *svcView
-	CF                                *cfView
-	SM                                *siteMailView
-	Settings                          *settingsView
-	Users                             *usersView
-	Need2FA                           bool   // the sign-in page asks for the code of the app
-	Pending                           string // the sign-in that waits for it
-	FW                                *fwView
-	Audit                             *auditView
-	Notify                            *notifyView
-	Sec                               *secView
-	Mail                              *mailView
-	Cloud                             *cloudView
-	CloudList                         *cloudListView
-	WP                                *wpView
-	Apps                              []appOption
-	Locales                           []string
-	Mon                               *monView
-	DBs                               []dbRow
-	DBRemote                          *dbRemote
-	DBSet                             *dbSetView
-	Backups                           []backupRow
-	BackupKeep                        int  // how many backups of the site are kept
-	BackupLocal                       int  // how many of them stay on this server
-	BackupCloud                       bool // the copy off the server is on, so the number on this server can be lower
-	SiteNames                         []string
-	PHPVersions                       []string
-	NodeVersions                      []string
-	Result                            *result
-	Confirm                           *confirm
-	Foot                              *footerView
+	Admin                                      bool
+	Tab                                        string
+	TerminalHistory                            []terminalHistoryRow
+	InsightKeyEditable, InsightKeySet          bool
+	InsightTargets                             []insightTarget
+	InsightTarget                              insightTarget
+	Insights                                   *siteInsights
+	SpeedProbe                                 *speedProbe
+	SpeedRegions                               []speedRegion
+	SpeedRan, SpeedMobile, SpeedCanRun         bool
+	SpeedGoogle, SpeedGlobal, SpeedRegionError bool
+	CloudflareDNS                              *siteCloudflareDNS
+	SSHEnabled                                 bool
+	KeyStatus                                  string
+	SSHHost                                    string
+	ServerIP                                   string // shown in the header of a site
+	Dom                                        *domainView
+	SSL                                        *sslView
+	VH                                         *vhostView
+	Cron                                       *cronView
+	Bg                                         *bgView
+	PM2                                        *pm2View
+	Deploy                                     *deployView
+	Log                                        *logView
+	Svc                                        *svcView
+	CF                                         *cfView
+	SM                                         *siteMailView
+	Settings                                   *settingsView
+	Users                                      *usersView
+	Need2FA                                    bool   // the sign-in page asks for the code of the app
+	Pending                                    string // the sign-in that waits for it
+	FW                                         *fwView
+	Audit                                      *auditView
+	Notify                                     *notifyView
+	Sec                                        *secView
+	Mail                                       *mailView
+	Cloud                                      *cloudView
+	CloudList                                  *cloudListView
+	WP                                         *wpView
+	Apps                                       []appOption
+	Locales                                    []string
+	Mon                                        *monView
+	DBs                                        []dbRow
+	DBRemote                                   *dbRemote
+	DBSet                                      *dbSetView
+	Backups                                    []backupRow
+	BackupKeep                                 int  // how many backups of the site are kept
+	BackupLocal                                int  // how many of them stay on this server
+	BackupCloud                                bool // the copy off the server is on, so the number on this server can be lower
+	SiteNames                                  []string
+	PHPVersions                                []string
+	NodeVersions                               []string
+	Result                                     *result
+	Confirm                                    *confirm
+	Foot                                       *footerView
 }
 
 func (s *Server) render(w http.ResponseWriter, status int, v view) {

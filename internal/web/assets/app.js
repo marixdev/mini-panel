@@ -477,3 +477,64 @@ var dnsZone = document.querySelector('[data-dns-zone]');
 if (dnsZone) dnsZone.addEventListener('change', function () {
   if (dnsZone.value) dnsZone.form.requestSubmit();
 });
+
+(function () {
+  var form = document.querySelector('[data-speed-form]');
+  if (!form) return;
+  var run = form.querySelector('button');
+  if (run) {
+    form.addEventListener('submit', function () {
+      run.disabled = true;
+      document.querySelector('[data-speed-loading]').hidden = false;
+    });
+    window.addEventListener('pageshow', function () {
+      run.disabled = false;
+      document.querySelector('[data-speed-loading]').hidden = true;
+    });
+  }
+  var timings = Array.from(document.querySelectorAll('[data-speed-ms]'));
+  var max = Math.max(1, ...timings.map(function (cell) { return Number(cell.dataset.speedMs); }));
+  timings.forEach(function (cell) {
+    var bar = document.createElement('meter');
+    bar.max = max;
+    bar.value = Number(cell.dataset.speedMs);
+    bar.setAttribute('aria-label', cell.textContent);
+    bar.className = 'speed-latency-bar';
+    cell.after(bar);
+  });
+  function saveReport(content, type, name) {
+    var blob = URL.createObjectURL(new Blob(content, { type: type }));
+    var link = document.createElement('a');
+    link.href = blob;
+    link.download = name;
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(blob); }, 1000);
+  }
+  var htmlExport = document.querySelector('[data-speed-export-html]');
+  if (htmlExport) htmlExport.addEventListener('click', function () {
+    var report = document.querySelector('[data-speed-report]');
+    var heading = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Website Speed Test</title>';
+    var style = '<style>body{font:16px system-ui;margin:2rem auto;max-width:72rem;padding:0 1rem}section{margin-bottom:2rem}td,th{padding:.45rem;border-bottom:1px solid #ddd;text-align:left}dd{margin-bottom:.5rem}meter{margin-left:.5rem}</style>';
+    saveReport([heading, style, '<h1>Website Speed Test</h1>', report.outerHTML], 'text/html;charset=utf-8', 'website-speed-test.html');
+  });
+  var download = document.querySelector('[data-speed-export]');
+  if (!download) return;
+  download.addEventListener('click', function () {
+    var rows = [];
+    var report = document.querySelector('[data-speed-report]');
+    report.querySelectorAll('[data-speed-metrics] > div').forEach(function (item) {
+      rows.push([item.querySelector('dt').textContent, item.querySelector('dd').textContent]);
+    });
+    report.querySelectorAll('[data-speed-export-table] tr').forEach(function (row) {
+      rows.push(Array.from(row.cells, function (cell) { return cell.textContent; }));
+    });
+    var csv = rows.map(function (row) {
+      return row.map(function (value) {
+        value = value.trim();
+        if (/^[=+\-@]/.test(value)) value = "'" + value;
+        return '"' + value.replaceAll('"', '""') + '"';
+      }).join(',');
+    }).join('\r\n');
+    saveReport(['\ufeff', csv], 'text/csv;charset=utf-8', 'website-speed-test.csv');
+  });
+})();

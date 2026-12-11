@@ -10,7 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"mpn/internal/ctl"
@@ -19,11 +21,19 @@ import (
 )
 
 type siteInsights struct {
-	Mobile bool
-	Score  float64
-	LCP    string
-	CLS    string
-	TBT    string
+	Mobile                            bool
+	Score                             float64
+	LCP                               string
+	CLS                               string
+	TBT                               string
+	Accessibility, BestPractices, SEO *float64
+	INP, FCP, SpeedIndex              string
+	Opportunities                     []speedOpportunity
+}
+
+type speedOpportunity struct {
+	Name, Value string
+	Savings     float64
 }
 
 const insightEndpoint = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
@@ -81,10 +91,6 @@ func (s *Server) pageSpeedInsights(w http.ResponseWriter, r *http.Request, ss we
 		http.Redirect(w, r, "/pagespeed", http.StatusSeeOther)
 		return
 	}
-	if key == "" {
-		s.show(w, http.StatusOK, ss, v)
-		return
-	}
 
 	var rows []siteRow
 	if msg := s.listText(T, ctl.Request{Op: "site.list"}, &rows); msg != "" {
@@ -114,6 +120,7 @@ func (s *Server) pageSpeedInsights(w http.ResponseWriter, r *http.Request, ss we
 			}
 			target := insightTarget{ID: row.Name + "|" + domain, Domain: domain, URL: scheme + "://" + domain + "/"}
 			v.InsightTargets = append(v.InsightTargets, target)
+			v.SpeedCanRun = v.SpeedCanRun || admin || delegated.RoleOn(row.Name).AtLeast(webauth.RoleManage)
 			if selected == target.ID || (selected == "" && legacy == row.Name && domain == row.Primary()) {
 				v.Site, v.InsightTarget = row, target
 			}
@@ -134,23 +141,46 @@ func (s *Server) pageSpeedInsights(w http.ResponseWriter, r *http.Request, ss we
 			return
 		}
 		defer s.insightRuns.Add(-1)
-		result, err := measureSite(r.Context(), v.InsightTarget.URL, strategy, key)
-		if err != nil {
-			var failure insightFailure
-			if errors.As(err, &failure) {
-				v.Error = T(string(failure))
+		v.SpeedRan = true
+		v.SpeedMobile = strategy == "mobile"
+		v.SpeedGoogle = r.PostFormValue("google") == "yes" && key != ""
+		v.SpeedGlobal = r.PostFormValue("global") == "yes"
+		var probe speedProbe
+		var report siteInsights
+		var probeErr, regionErr, insightErr error
+		var regions []speedRegion
+		var checks sync.WaitGroup
+		checks.Go(func() { probe, probeErr = probeWebsite(r.Context(), v.InsightTarget.URL) })
+		if v.SpeedGoogle {
+			checks.Go(func() { report, insightErr = measureSite(r.Context(), v.InsightTarget.URL, strategy, key) })
+		}
+		if v.SpeedGlobal {
+			checks.Go(func() { regions, regionErr = checkHostRegions(r.Context(), v.InsightTarget.URL) })
+		}
+		checks.Wait()
+		if probeErr == nil {
+			v.SpeedProbe = &probe
+		}
+		v.SpeedRegions = regions
+		v.SpeedRegionError = regionErr != nil
+		if v.SpeedGoogle {
+			if insightErr == nil {
+				v.Insights = &report
 			} else {
-				v.Error = T("site.insights.error")
+				var failure insightFailure
+				if errors.As(insightErr, &failure) {
+					v.Error = T(string(failure))
+				} else {
+					v.Error = T("site.insights.error")
+				}
 			}
-		} else {
-			v.Insights = &result
 		}
 	}
 	s.show(w, http.StatusOK, ss, v)
 }
 
 func measureSite(ctx context.Context, target, strategy, key string) (siteInsights, error) {
-	params := url.Values{"url": {target}, "strategy": {strategy}, "category": {"performance"}}
+	params := url.Values{"url": {target}, "strategy": {strategy}, "category": {"performance", "accessibility", "best-practices", "seo"}}
 	if key != "" {
 		params.Set("key", key)
 	}
@@ -183,7 +213,13 @@ func parseSiteInsights(status int, body io.Reader, strategy string) (siteInsight
 		Lighthouse struct {
 			RuntimeError struct{ Code string }
 			Categories   map[string]struct{ Score *float64 }
-			Audits       map[string]struct{ DisplayValue string }
+			Audits       map[string]struct {
+				Title, DisplayValue string
+				Details             struct {
+					Type             string
+					OverallSavingsMs float64
+				}
+			}
 		} `json:"lighthouseResult"`
 	}
 	if err := json.NewDecoder(io.LimitReader(body, 16<<20)).Decode(&report); err != nil {
@@ -213,10 +249,34 @@ func parseSiteInsights(status int, body io.Reader, strategy string) (siteInsight
 	if score == nil {
 		return siteInsights{}, errors.New("PageSpeed Insights returned no performance score")
 	}
-	points := *score * 100
 	audits := report.Lighthouse.Audits
-	return siteInsights{Mobile: strategy == "mobile", Score: points,
-		LCP: audits["largest-contentful-paint"].DisplayValue,
-		CLS: audits["cumulative-layout-shift"].DisplayValue,
-		TBT: audits["total-blocking-time"].DisplayValue}, nil
+	result := siteInsights{Mobile: strategy == "mobile", Score: *score * 100,
+		LCP:        audits["largest-contentful-paint"].DisplayValue,
+		CLS:        audits["cumulative-layout-shift"].DisplayValue,
+		TBT:        audits["total-blocking-time"].DisplayValue,
+		FCP:        audits["first-contentful-paint"].DisplayValue,
+		SpeedIndex: audits["speed-index"].DisplayValue,
+		INP:        audits["interaction-to-next-paint"].DisplayValue,
+	}
+	scorePoints := func(name string) *float64 {
+		if score := report.Lighthouse.Categories[name].Score; score != nil {
+			points := *score * 100
+			return &points
+		}
+		return nil
+	}
+	result.Accessibility, result.BestPractices, result.SEO = scorePoints("accessibility"), scorePoints("best-practices"), scorePoints("seo")
+	for _, audit := range audits {
+		if audit.Details.Type == "opportunity" && audit.Details.OverallSavingsMs > 0 {
+			result.Opportunities = append(result.Opportunities, speedOpportunity{audit.Title, audit.DisplayValue, audit.Details.OverallSavingsMs})
+		}
+	}
+	sort.Slice(result.Opportunities, func(i, j int) bool {
+		a, b := result.Opportunities[i], result.Opportunities[j]
+		if a.Savings == b.Savings {
+			return a.Name < b.Name
+		}
+		return a.Savings > b.Savings
+	})
+	return result, nil
 }

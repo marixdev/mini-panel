@@ -25,8 +25,8 @@ func TestPageSpeedReportsQuotaAndKeyErrorsSeparately(t *testing.T) {
 			t.Errorf("HTTP %d: got %v, want %v", tc.status, err, tc.want)
 		}
 	}
-	result, err := parseSiteInsights(200, strings.NewReader(`{"lighthouseResult":{"categories":{"performance":{"score":0.91}},"audits":{"largest-contentful-paint":{"displayValue":"1.2 s"}}}}`), "mobile")
-	if err != nil || result.Score != 91 || result.LCP != "1.2 s" || !result.Mobile {
+	result, err := parseSiteInsights(200, strings.NewReader(`{"lighthouseResult":{"categories":{"performance":{"score":0.91},"seo":{"score":0.82}},"audits":{"largest-contentful-paint":{"displayValue":"1.2 s"}}}}`), "mobile")
+	if err != nil || result.Score != 91 || result.SEO == nil || *result.SEO != 82 || result.LCP != "1.2 s" || !result.Mobile {
 		t.Fatalf("report = %+v, %v", result, err)
 	}
 }
@@ -40,7 +40,7 @@ func TestPageSpeedKeyIsSharedAndStaysOnTheServer(t *testing.T) {
 	target := "/pagespeed"
 	locked := do(h, "GET", target, nil, cookie(c)).Body.String()
 	if !strings.Contains(locked, `name="api-key"`) || !strings.Contains(locked, "console.cloud.google.com/apis/credentials") ||
-		strings.Contains(locked, `name="target"`) {
+		!strings.Contains(locked, `name="target"`) {
 		t.Fatal("first visit should show the key form and setup guide")
 	}
 	const key = "AIza-example_test-only-key"

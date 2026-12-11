@@ -1,43 +1,37 @@
 {{define "content"}}
-{{if .Error}}<div role="alert" class="alert-error mb-6">{{.Error}}</div>{{end}}
-<section class="card p-6">
-  <h1 class="h-section">PageSpeed Insights</h1>
-  <p class="hint">{{T "site.insights.hint"}}</p>
-  {{if .InsightKeySet}}
-  <form method="get" class="dns-zone-form mt-4">
-    <label class="label">{{T "site.dns.zone"}}
-      <select name="target" class="field" required>
-        <option value="">{{T "site.insights.choose"}}</option>
-        {{range .InsightTargets}}<option value="{{.ID}}" {{if eq .ID $.InsightTarget.ID}}selected{{end}}>{{.Domain}}</option>{{end}}
-      </select>
-    </label>
-    <button class="btn-sm">{{T "site.insights.choose"}}</button>
-  </form>
-  {{with .InsightTarget.ID}}
-    <p class="my-3 break-all font-mono">{{$.InsightTarget.URL}}</p>
-    {{if call $.Can "manage"}}
-    <form method="post" class="flex flex-wrap gap-2">
-      <input type="hidden" name="csrf" value="{{$.CSRF}}">
-      <input type="hidden" name="target" value="{{.}}">
-      <button class="btn-primary" name="strategy" value="mobile">{{T "site.insights.mobile"}}</button>
-      <button class="btn-secondary" name="strategy" value="desktop">{{T "site.insights.desktop"}}</button>
+<div class="speed-test-container">
+  <header class="speed-hero">
+    <h1>Website Speed Test</h1>
+    <p>{{T "site.speed.intro"}}</p>
+  </header>
+
+  <section class="speed-card">
+    <form method="post" data-speed-form>
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="speed-input-row">
+        <label><span class="sr-only">{{T "site.dns.zone"}}</span>
+          <select name="target" class="speed-target" required {{if not .SpeedCanRun}}disabled{{end}}>
+            <option value="">{{T "site.insights.choose"}}</option>
+            {{range .InsightTargets}}<option value="{{.ID}}" {{if eq .ID $.InsightTarget.ID}}selected{{end}}>{{.Domain}}</option>{{end}}
+          </select>
+        </label>
+        {{if .SpeedCanRun}}<button class="speed-run">{{T "site.speed.run"}}</button>{{end}}
+      </div>
+      {{if .SpeedCanRun}}<div class="speed-options">
+        <label>{{T "site.speed.device"}}
+          <select name="strategy" class="speed-device">
+            <option value="mobile" {{if or (not .SpeedRan) .SpeedMobile}}selected{{end}}>{{T "site.insights.mobile"}}</option>
+            <option value="desktop" {{if and .SpeedRan (not .SpeedMobile)}}selected{{end}}>{{T "site.insights.desktop"}}</option>
+          </select>
+        </label>
+        <label>PageSpeed Insights <input class="speed-switch" type="checkbox" name="google" value="yes" {{if not .InsightKeySet}}disabled{{else if or (not .SpeedRan) .SpeedGoogle}}checked{{end}}></label>
+        <label>CheckHost <input class="speed-switch" type="checkbox" name="global" value="yes" {{if or (not .SpeedRan) .SpeedGlobal}}checked{{end}}></label>
+      </div>{{end}}
     </form>
-    {{end}}
-    <p class="mt-3"><a class="link" href="https://pagespeed.web.dev/?url={{$.InsightTarget.URL | urlquery}}" target="_blank" rel="noopener noreferrer">{{T "site.insights.google"}}</a></p>
-  {{end}}
-  {{else if not .Admin}}
-    <p class="hint mt-3">{{T "site.insights.locked"}}</p>
-  {{end}}
-
-  {{with .Insights}}
-  <dl class="mt-5 grid gap-3 sm:grid-cols-2">
-    <div><dt class="label">{{T "site.insights.score"}} · {{if .Mobile}}{{T "site.insights.mobile"}}{{else}}{{T "site.insights.desktop"}}{{end}}</dt><dd>{{printf "%.0f" .Score}} / 100</dd></div>
-    {{if .LCP}}<div><dt class="label">LCP</dt><dd>{{.LCP}}</dd></div>{{end}}
-    {{if .CLS}}<div><dt class="label">CLS</dt><dd>{{.CLS}}</dd></div>{{end}}
-    {{if .TBT}}<div><dt class="label">TBT</dt><dd>{{.TBT}}</dd></div>{{end}}
-  </dl>
-  {{end}}
-
+    <div class="speed-loading" role="status" data-speed-loading hidden>
+      <span class="speed-spinner" aria-hidden="true"></span>{{T "site.speed.running"}}
+    </div>
+    {{if .Error}}<p role="alert" class="alert-error mt-4">{{.Error}}</p>{{end}}
   {{if and .Admin .InsightKeyEditable}}
   <details class="mt-4" {{if not .InsightKeySet}}open{{end}}>
     <summary class="cursor-pointer">PageSpeed API key{{if .InsightKeySet}} · {{T "site.insights.key.set"}}{{end}}</summary>
@@ -58,5 +52,72 @@
     </div>
   </details>
   {{end}}
-</section>
+  </section>
+
+  {{if .SpeedRan}}
+  <div class="speed-report" data-speed-report>
+    <section class="speed-card">
+      <h2>{{T "site.speed.server"}}</h2>
+      <p class="hint break-all">{{.InsightTarget.URL}}</p>
+      {{with .SpeedProbe}}
+      <dl class="speed-grid" data-speed-metrics>
+        <div><dt>HTTP</dt><dd>{{.Status}}</dd></div>
+        <div><dt>DNS</dt><dd>{{printf "%.0f" .DNS}} ms</dd></div>
+        <div><dt>TTFB</dt><dd>{{printf "%.0f" .TTFB}} ms</dd></div>
+        <div><dt>{{T "site.speed.total"}}</dt><dd>{{printf "%.0f" .Total}} ms</dd></div>
+        <div><dt>{{T "site.speed.bytes"}}</dt><dd>{{if .Truncated}}≥ {{end}}{{.Bytes}} B</dd></div>
+      </dl>
+      {{else}}<p class="hint">{{T "site.speed.probe.error"}}</p>{{end}}
+    </section>
+
+    {{if .SpeedGlobal}}
+    <section class="speed-card">
+      <h2>{{T "site.speed.regions"}}</h2>
+      {{if .SpeedRegions}}<div class="table-wrap mt-3">
+        <table class="tbl" data-speed-export-table>
+          <thead><tr><th>{{T "site.speed.location"}}</th><th>HTTP</th><th>{{T "site.speed.total"}}</th></tr></thead>
+          <tbody>{{range .SpeedRegions}}<tr><td>{{.Location}}</td><td>{{.Status}}</td><td><span data-speed-ms="{{printf "%.0f" .Milliseconds}}">{{printf "%.0f" .Milliseconds}} ms</span></td></tr>{{end}}</tbody>
+        </table>
+      </div>{{end}}
+      {{if .SpeedRegionError}}<p class="hint">{{T "site.speed.regions.error"}}</p>{{end}}
+    </section>
+    {{end}}
+
+    {{with .Insights}}
+    <section class="speed-card">
+      <h2>PageSpeed Insights · {{if .Mobile}}{{T "site.insights.mobile"}}{{else}}{{T "site.insights.desktop"}}{{end}}</h2>
+      <dl class="speed-grid speed-scores" data-speed-metrics>
+        <div><dt>{{T "site.insights.score"}}</dt><dd>{{printf "%.0f" .Score}}</dd></div>
+        {{with .Accessibility}}<div><dt>{{T "site.speed.accessibility"}}</dt><dd>{{printf "%.0f" .}}</dd></div>{{end}}
+        {{with .BestPractices}}<div><dt>{{T "site.speed.practices"}}</dt><dd>{{printf "%.0f" .}}</dd></div>{{end}}
+        {{with .SEO}}<div><dt>SEO</dt><dd>{{printf "%.0f" .}}</dd></div>{{end}}
+      </dl>
+      <h3 class="mt-5">Lighthouse</h3>
+      <dl class="speed-grid" data-speed-metrics>
+        {{if .LCP}}<div><dt>LCP</dt><dd>{{.LCP}}</dd></div>{{end}}
+        {{if .CLS}}<div><dt>CLS</dt><dd>{{.CLS}}</dd></div>{{end}}
+        {{if .TBT}}<div><dt>TBT</dt><dd>{{.TBT}}</dd></div>{{end}}
+        {{if .INP}}<div><dt>INP</dt><dd>{{.INP}}</dd></div>{{end}}
+        {{if .FCP}}<div><dt>FCP</dt><dd>{{.FCP}}</dd></div>{{end}}
+        {{if .SpeedIndex}}<div><dt>Speed Index</dt><dd>{{.SpeedIndex}}</dd></div>{{end}}
+      </dl>
+      {{if .Opportunities}}
+      <h3 class="mt-5">{{T "site.speed.opportunities"}}</h3>
+      <div class="table-wrap mt-3"><table class="tbl" data-speed-export-table>
+        <thead><tr><th>{{T "site.speed.opportunities"}}</th><th>{{T "site.speed.savings"}}</th></tr></thead>
+        <tbody>{{range .Opportunities}}<tr><td>{{.Name}}</td><td>{{if .Value}}{{.Value}}{{else}}{{printf "%.0f" .Savings}} ms{{end}}</td></tr>{{end}}</tbody>
+      </table></div>
+      {{end}}
+    </section>
+    {{end}}
+  </div>
+  <div class="speed-export">
+    <button class="btn-secondary" type="button" data-speed-export>{{T "site.speed.export"}}</button>
+    <button class="btn-secondary" type="button" data-speed-export-html>{{T "site.speed.export.html"}}</button>
+    <a class="link" href="https://pagespeed.web.dev/?url={{.InsightTarget.URL | urlquery}}" target="_blank" rel="noopener noreferrer">{{T "site.insights.google"}}</a>
+  </div>
+  {{else if .InsightTarget.ID}}
+    <p class="mt-3"><a class="link" href="https://pagespeed.web.dev/?url={{.InsightTarget.URL | urlquery}}" target="_blank" rel="noopener noreferrer">{{T "site.insights.google"}}</a></p>
+  {{end}}
+</div>
 {{end}}

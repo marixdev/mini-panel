@@ -22,7 +22,7 @@
 {{template "sshcard" .}}
 {{template "speedcard" .}}
 {{if .Site.Primary}}<section class="card mt-6 p-6">
-  <h2 class="h-section">PageSpeed Insights</h2>
+  <h2 class="h-section">Website Speed Test</h2>
   <p class="hint">{{T "site.insights.hint"}}</p>
   <a class="btn-sm mt-3" href="/pagespeed?site={{.Site.Name}}">{{T "site.insights.open"}}</a>
 </section>{{end}}
@@ -85,15 +85,20 @@
 <section class="card p-6">
   <h2 class="h-section">{{T "term.history"}}</h2>
   <p class="hint">{{T "term.history.retention"}}</p>
-  <ul class="mt-4 space-y-2">
-  {{range .TerminalHistory}}
-    <li class="rounded-lg border border-border p-3">
-      <time datetime="{{.At.UTC.Format "2006-01-02T15:04:05Z"}}">{{.At.UTC.Format "2006-01-02 15:04:05"}} UTC</time>
-      <strong class="ml-2">{{.Actor}}</strong>
-      <pre class="mt-2 overflow-x-auto text-sm">{{.Command}}</pre>
-    </li>
-  {{else}}<li>{{T "term.history.empty"}}</li>{{end}}
-  </ul>
+  <div class="table-wrap mt-4">
+    <table class="tbl command-history-table">
+      <thead><tr><th scope="col">{{T "term.history.date"}}</th><th scope="col">{{T "term.history.user"}}</th><th scope="col">{{T "term.history.command"}}</th></tr></thead>
+      <tbody>
+      {{range .TerminalHistory}}
+        <tr>
+          <td><time datetime="{{.At.UTC.Format "2006-01-02T15:04:05Z"}}">{{.At.UTC.Format "2006-01-02 15:04:05"}} UTC</time></td>
+          <td><strong>{{.Actor}}</strong></td>
+          <td><pre class="text-sm">{{.Command}}</pre></td>
+        </tr>
+      {{else}}<tr><td colspan="3">{{T "term.history.empty"}}</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
 </section>
 {{else if eq .Tab "terminal"}}
 {{if .Admin}}<a class="btn-sm mb-3" href="/sites/{{.Site.Name}}/terminal/history">{{T "term.history"}}</a>{{end}}
