@@ -6,6 +6,18 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-11
+
+### Added
+
+- Add saved commands and administrator-only command history to the website Terminal. History is retained for up to 72 hours.
+- Add shared Cloudflare DNS management, domain registration lookups, and domain expiry warnings in the panel and over Telegram.
+- Add Website Speed Test with server timings, optional CheckHost and Google PageSpeed Insights, and CSV and HTML exports.
+
+### Fixed
+
+- Show all Lighthouse scores correctly, including zero, and align the speed test and command history pages with the Mini Panel interface.
+
 ## [1.3.5] - 2026-12-10
 
 ### Added

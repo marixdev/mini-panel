@@ -6,6 +6,18 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-11
+
+### Bổ sung
+
+- Thêm lệnh đã lưu và lịch sử lệnh dành cho quản trị viên trong Terminal website. Lịch sử được giữ tối đa 72 giờ.
+- Thêm trang quản lý Cloudflare DNS, tra cứu WHOIS và cảnh báo hết hạn tên miền trên panel và Telegram.
+- Thêm Website Speed Test với phép đo từ máy chủ, tùy chọn CheckHost và Google PageSpeed Insights, cùng chức năng xuất CSV và HTML.
+
+### Sửa lỗi
+
+- Hiển thị đúng điểm Lighthouse, kể cả điểm 0, và đồng bộ giao diện kiểm tra tốc độ và lịch sử lệnh với Mini Panel.
+
 ## [1.3.5] - 2026-12-10
 
 ### Mới
