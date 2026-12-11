@@ -1,0 +1,17 @@
+{{define "content"}}
+{{with .Data}}
+<p><a href="/n/{{.Node.ID}}">← {{.Node.Label}}</a></p>
+<h1>Job <code>{{short .Job.ID}}</code></h1>
+<dl class="facts">
+  <dt>Server</dt><dd>{{.Node.Label}}</dd>
+  <dt>Operation</dt><dd>{{.Job.Op}}</dd>
+  <dt>Request</dt><dd><code>{{.Job.Request}}</code></dd>
+  <dt>State</dt><dd><span id="state" class="badge {{.Job.State}}" data-job="{{.Job.ID}}" data-node="{{.Node.ID}}" data-final="{{.Final}}">{{.Job.State}}</span></dd>
+  <dt>Approved by</dt><dd>{{if .Job.SignedBy}}<code>{{.Job.SignedBy}}</code>{{else}}-{{end}}</dd>
+  <dt>Created</dt><dd>{{when .Job.CreatedAt}}</dd>
+</dl>
+<h2>Result</h2>
+<pre id="result" class="out">{{.Job.Result}}</pre>
+{{end}}
+{{end}}
+{{define "scripts"}}<script src="/assets/hub.js"></script>{{end}}

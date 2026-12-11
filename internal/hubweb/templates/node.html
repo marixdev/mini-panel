@@ -1,0 +1,62 @@
+{{define "content"}}
+{{with .Data}}
+<h1>{{.Node.Label}} {{if .Online}}<span class="badge on">online</span>{{else}}<span class="badge off">offline</span>{{end}}</h1>
+<dl class="facts">
+  <dt>System</dt><dd>{{.Node.OS}}</dd>
+  <dt>mpn</dt><dd>{{.Node.Version}}</dd>
+  <dt>Last seen</dt><dd>{{ago .Node.LastSeen}}</dd>
+  {{if .Info.Machine.Cores}}<dt>Machine</dt><dd>{{.Info.Machine.Cores}} core(s), {{printf "%.0f" .Info.Machine.MemTotalMB}} MB memory</dd>{{end}}
+  {{if .Last}}<dt>Now</dt><dd>{{.Last}}{{if .Info.At}} <span class="muted">({{ago .Info.At}})</span>{{end}}</dd>{{end}}
+</dl>
+
+<section class="card">
+<h2>Websites</h2>
+<p><button class="primary" id="load-sites" data-node="{{.Node.ID}}"{{if not .Online}} disabled{{end}}>Load the list</button></p>
+<div id="sites"></div>
+</section>
+
+<section class="card" id="ops" data-node="{{.Node.ID}}" data-sealed="{{.Sealed}}">
+<h2>Run an operation</h2>
+{{if not .Online}}<p class="muted">The server is offline; operations are off until it connects.</p>{{end}}
+{{range .Actions}}
+<form class="op" data-op="{{.Op}}" data-mode="{{.Mode}}">
+  <h3>{{.Label}} {{if eq .Mode "approve"}}<span class="badge wait">needs your approval</span>{{end}}</h3>
+  <input type="hidden" name="op" value="{{.Op}}">
+  {{if .Site}}<label>Site <input name="site" required pattern="[a-z0-9][a-z0-9-]*" maxlength="31" autocomplete="off"></label>{{end}}
+  {{if .Keep}}<label>Keep <input name="keep" type="number" min="1" max="365" value="7" required></label>{{end}}
+  {{if .Purge}}<label class="check"><input type="checkbox" name="purge" value="1"> Also delete the files and the account</label>{{end}}
+  <button class="primary"{{if not $.Data.Online}} disabled{{end}}>{{if eq .Mode "approve"}}Review and sign{{else}}Run{{end}}</button>
+</form>
+{{else}}<p class="muted">This server offers none of these operations.</p>{{end}}
+<p id="op-status" class="muted" role="status"></p>
+</section>
+
+<section class="card">
+<h2>Latest jobs</h2>
+{{if .Jobs}}
+<table class="grid">
+<thead><tr><th>Time</th><th>Operation</th><th>State</th></tr></thead>
+<tbody>{{range .Jobs}}<tr><td>{{when .CreatedAt}}</td><td><a href="/n/{{$.Data.Node.ID}}/job/{{.ID}}">{{.Op}}</a></td><td><span class="badge {{.State}}">{{.State}}</span></td></tr>{{end}}</tbody>
+</table>
+{{else}}<p class="muted">No job on this server yet.</p>{{end}}
+</section>
+
+<dialog id="sign">
+  <form method="dialog" id="sign-form" autocomplete="off">
+    <h2>Approve this request</h2>
+    <p>Server: <strong id="sign-node"></strong></p>
+    <pre id="sign-body" class="out"></pre>
+    <label for="sign-pass">Approval passphrase</label>
+    <input id="sign-pass" type="password" autocomplete="off" required>
+    <p class="muted">The passphrase stays in this page. It opens your key here and signs; the hub never sees it.</p>
+    <p id="sign-error" class="alert" role="alert" hidden></p>
+    <div class="row"><button class="primary" id="sign-go" value="go">Sign and run</button><button id="sign-cancel" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+{{end}}
+{{end}}
+{{define "scripts"}}
+<script src="/assets/argon2.umd.min.js"></script>
+<script src="/assets/signing.js"></script>
+<script src="/assets/hub.js"></script>
+{{end}}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"mpn/internal/ctl"
 	"mpn/internal/monitor"
 	"mpn/internal/notify"
 
@@ -240,6 +241,21 @@ func (s *HubStore) GetNode(id string) (Node, error) {
 func (s *HubStore) Seen(node, version, os, ops string, now time.Time) error {
 	_, err := s.db.Exec(`UPDATE nodes SET last_seen = ?, version = ?, os = ?, ops = ? WHERE id = ? AND state = 'active'`, now.Unix(), version, os, ops, node)
 	return err
+}
+
+// NodeOps returns the operations a machine said it knows in its last hello, with what each one needs there (a policy mode).
+func (s *HubStore) NodeOps(node string) ([]ctl.OpInfo, error) {
+	var raw string
+	if err := s.db.QueryRow(`SELECT ops FROM nodes WHERE id = ?`, node).Scan(&raw); err != nil {
+		return nil, err
+	}
+	var out []ctl.OpInfo
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // Job is a job as the hub keeps it. Request is the request with its secrets taken out (see Redact); the request as sent lives

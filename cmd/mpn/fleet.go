@@ -23,15 +23,17 @@ import (
 	"mpn/internal/ctl"
 	"mpn/internal/executor"
 	"mpn/internal/fleet"
+	"mpn/internal/hubweb"
 	"mpn/internal/installer"
 	"mpn/internal/monitor"
 	"mpn/internal/update"
+	"mpn/internal/webauth"
 )
 
 func fleetUsage() {
 	fmt.Fprintln(os.Stderr, `usage: mpn fleet <command>
   on a machine:  join | leave | status | policy | agent
-  on the hub:    hub install | hub keys | hub serve | hub add | hub code | hub servers | hub jobs | hub revoke`)
+  on the hub:    hub install | hub keys | hub user | hub serve | hub add | hub code | hub servers | hub jobs | hub revoke`)
 	os.Exit(2)
 }
 
@@ -235,6 +237,7 @@ const (
 	hubTLSCert       = installer.FleetHubDir + "/tls.pem"
 	hubTLSKey        = installer.FleetHubDir + "/tls.key"
 	hubDefaultListen = ":2620"
+	hubDefaultWeb    = ":2621" // the pages of the hub, on a port of their own
 )
 
 func runFleetHub(args []string) {
@@ -246,6 +249,8 @@ func runFleetHub(args []string) {
 		hubInstall(args[1:])
 	case "keys":
 		hubKeys(args[1:])
+	case "user":
+		hubUser(args[1:])
 	case "serve":
 		hubServe(args[1:])
 	case "code":
@@ -317,6 +322,7 @@ func hubKeys(args []string) {
 func hubServe(args []string) {
 	fs := flag.NewFlagSet("fleet hub serve", flag.ExitOnError)
 	listen := fs.String("listen", hubDefaultListen, "address of the agents' endpoint")
+	web := fs.String("web", "", "address of the pages of the hub (for example :2621); empty serves no pages")
 	dir := fs.String("dir", installer.FleetHubDir, "folder of the hub")
 	var names hostList
 	fs.Var(&names, "name", "name of the hub in its certificate, repeat for several")
@@ -337,7 +343,51 @@ func hubServe(args []string) {
 	}
 	leaf, _ := fleet.ParseCert(mustRead(hubPath(*dir, hubTLSCert)))
 	log.Printf("hub: agents on %s, key %s", *listen, fleet.PinOf(leaf))
+	if *web != "" {
+		ui := hubweb.New(h, *dir)
+		ui.Sessions.File = ""
+		wsrv := &http.Server{
+			Addr:              *web,
+			Handler:           ui.Handler(),
+			TLSConfig:         &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{tlsCert}},
+			ReadHeaderTimeout: 10 * time.Second,
+			MaxHeaderBytes:    16 << 10,
+		}
+		go func() { log.Printf("hub: pages on %s", *web); fail(wsrv.ListenAndServeTLS("", "")) }()
+	}
 	fail(srv.ListenAndServeTLS("", ""))
+}
+
+// hubUser makes the account of the owner of the pages of the hub: the name and the password come on standard input (two lines), so
+// they are not in a command line. With -2fa it also prints the secret of an authenticator app, once.
+func hubUser(args []string) {
+	fs := flag.NewFlagSet("fleet hub user", flag.ExitOnError)
+	dir := fs.String("dir", installer.FleetHubDir, "folder of the hub")
+	name := fs.String("name", "owner", "name of the account")
+	twofa := fs.Bool("2fa", false, "also turn on the two-step sign-in and print its secret")
+	_ = fs.Parse(args)
+	pw := readSecret()
+	if len(pw) < webauth.MinPasswordLen || len(pw) > 256 {
+		fail(fmt.Errorf("the password needs between %d and 256 characters, on standard input", webauth.MinPasswordLen))
+	}
+	if !webauth.ValidUserName(*name) {
+		fail(errors.New("the name is not valid"))
+	}
+	hash, err := webauth.Hash(pw)
+	fail(err)
+	acct := webauth.Account{User: *name, Hash: hash}
+	secret := ""
+	if *twofa {
+		secret, err = webauth.NewTOTPSecret()
+		fail(err)
+		acct.TOTP = secret
+	}
+	path := hubPath(*dir, hubweb.AccountFile)
+	fail(webauth.SaveAccount(path, acct, -1, -1))
+	fmt.Printf("account %q is ready; sign in at the pages of the hub\n", *name)
+	if secret != "" {
+		fmt.Println("secret of the authenticator app (shown once):", webauth.GroupSecret(secret))
+	}
 }
 
 func mustRead(p string) []byte {

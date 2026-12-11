@@ -1,0 +1,19 @@
+{{define "content"}}
+<h1>Servers</h1>
+{{if .Data}}
+<table class="grid">
+<thead><tr><th>Name</th><th>State</th><th>System</th><th>mpn</th><th>Last seen</th></tr></thead>
+<tbody>
+{{range .Data}}
+<tr>
+  <td>{{if eq .State "active"}}<a href="/n/{{.ID}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</td>
+  <td>{{if eq .State "revoked"}}<span class="badge off">revoked</span>{{else if eq .State "pending"}}<span class="badge wait">waiting to join</span>{{else if .Online}}<span class="badge on">online</span>{{else}}<span class="badge off">offline</span>{{end}}</td>
+  <td>{{.OS}}</td><td>{{.Version}}</td><td>{{ago .LastSeen}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{else}}
+<p class="muted">No server has joined yet. On this machine run <code>mpn fleet hub add</code> or <code>mpn fleet hub code</code>.</p>
+{{end}}
+{{end}}

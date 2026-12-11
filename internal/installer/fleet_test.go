@@ -70,7 +70,7 @@ func TestUninstallRemovesTheFleetAccounts(t *testing.T) {
 
 func TestTheHubRunsAsItsOwnAccount(t *testing.T) {
 	u := hubService(":2620")
-	for _, want := range []string{"User=" + FleetHubUser, "fleet hub serve -listen :2620", "ReadWritePaths=" + FleetHubDir, "NoNewPrivileges=yes"} {
+	for _, want := range []string{"User=" + FleetHubUser, "fleet hub serve -listen :2620 -web :2621", "ReadWritePaths=" + FleetHubDir, "NoNewPrivileges=yes"} {
 		if !strings.Contains(u, want) {
 			t.Errorf("hub unit lacks %s", want)
 		}

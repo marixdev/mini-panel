@@ -373,7 +373,13 @@ func (h *Hub) Nonce(ctx context.Context, node string) (string, error) {
 // Run sends one job and waits for its answer. The job is recorded first; its state follows what the machine says. The request is
 // kept in the database only with its secrets taken out.
 func (h *Hub) Run(ctx context.Context, node string, req *ctl.Request, signed *ctl.Signed, ttl time.Duration) (Job, error) {
-	job := Job{ID: NewID(), Node: node}
+	return h.RunWithID(ctx, node, NewID(), req, signed, ttl)
+}
+
+// RunWithID is Run for a caller that wants to tell somebody the id of the job before it ends. The id must be new: a job of that id
+// that exists already makes this fail before anything is sent. A signed request has the id it was signed for, and id is ignored.
+func (h *Hub) RunWithID(ctx context.Context, node, id string, req *ctl.Request, signed *ctl.Signed, ttl time.Duration) (Job, error) {
+	job := Job{ID: id, Node: node}
 	if signed != nil {
 		job.ID = signed.Job
 		var inner ctl.Request

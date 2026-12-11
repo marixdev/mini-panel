@@ -214,7 +214,7 @@ sequenceDiagram
 | 1 | `internal/approval`; policy theo uid; `approval.nonce`, `fleet.ops`; `job`/`key` trong audit; cờ `mpn root -agent-user` | Không bật fleet thì test cũ pass; test chữ ký và policy | **Xong** (nhánh `feat/fleet-hybrid`) |
 | 2 | `internal/fleet`: kiểm RAM, SSH bootstrap, `mpn fleet join/leave/status/policy/agent`, `mpn fleet hub install/keys/serve/add/code/servers/revoke`, CA, mTLS, WSS, journal, revoke | 2 VM kết nối; test token replay, sai pin, cert revoke, sai host key | **Xong**; đã chạy trên 2 VM Ubuntu 24.04 (Hub 2 GB, máy 1 GB): add qua SSH, join, agent kết nối, từ chối sai host key, revoke ngắt kết nối đang mở, leave, Hub từ chối máy dưới 2 GB. Chưa thử: nhánh cài từ release (release chưa có lệnh fleet), job có chữ ký trên máy thật |
 | 3 | Journal, máy trạng thái job, op đọc, monitoring | Kill agent giữa job → `unknown` → đối chiếu được | **Code xong**, test trong tiến trình pass: `op.read` không qua journal; `metrics.batch` lưu ở Hub (thô 24 giờ, 5 phút 7 ngày, 1 giờ 30 ngày); Hub hỏi lại job `unknown` khi agent kết nối; Hub khởi động lại thì job đang dở thành `unknown`/`expired`; bỏ lỡ 3 heartbeat thì ngắt; `mpn fleet hub jobs`. Chưa chạy trên VM |
-| 4 | Op ghi; khóa duyệt trên trình duyệt; hộp thoại ký; delegation; UI V2 cho Hub | Lấy DB Hub không chạy được op cần ký; chặn IDOR giữa node. **Beta** | Tạm dừng; các quyết định cần chốt ở mục 12, B2 |
+| 4 | Op ghi; khóa duyệt trên trình duyệt; hộp thoại ký; delegation; UI V2 cho Hub | Lấy DB Hub không chạy được op cần ký; chặn IDOR giữa node. **Beta** | **Lõi Beta xong** (`internal/hubweb`, cổng riêng `-web :2621`): đăng nhập + 2FA, danh sách server, trang node, op đọc/ghi, hộp thoại ký, lịch sử job, test IDOR. Còn: delegation Operator, UI V2 đầy đủ (mục 12, B2). Chưa thử trong trình duyệt thật và trên VM |
 | 5 | Terminal, file manager và trình quản lý DB remote (phiên đã ký, mục 12, B5), bulk job có canary | | Chưa |
 | 6 | Installer Agent Only | | Chưa |
 | 7 | Migration và clone website | | Chưa |
@@ -271,6 +271,8 @@ Việc đã bàn nhưng chưa làm, cập nhật 2026-12-10. B1, B4, B5 và B6 c
 **Liên quan fleet:** Hub có thể chạy sau tunnel, và mục 3 áp dụng nguyên cho Hub.
 
 ### B2. Giai đoạn 4
+
+**Cập nhật 2026-12-12:** đã chọn hash-wasm 4.13.0 (`argon2.umd.min.js`, integrity npm khớp), cổng HTTPS riêng, phạm vi lõi Beta. Mã ở `internal/hubweb`; tài khoản Owner tạo bằng `mpn fleet hub user` (không có trang tạo tài khoản, nên không ai chiếm được Hub trống bằng cách vào trước). Script ký (`assets/signing.js`) chạy được trong Node, và test kiểm chữ ký của nó bằng chính `approval.Trust.Verify`. Chưa làm: delegation Operator, mã hóa đầu cuối cho nhóm `secret`.
 
 Tạm dừng ngày 2026-12-10. Cần chốt trước khi làm:
 1. **Crypto trong trình duyệt:** hash-wasm `argon2.umd.min.js` (4.13.0, 30 KB, MIT, integrity npm `sha512-GrWl7wsV…` đã kiểm) cộng WebCrypto (AES-GCM, Ed25519). Phương án khác: Go WebAssembly (~2,7 MB, ~800 KB gzip). Nghiêng về hash-wasm.

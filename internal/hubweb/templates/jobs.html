@@ -1,0 +1,18 @@
+{{define "content"}}
+<h1>Jobs</h1>
+{{if .Data}}
+<table class="grid">
+<thead><tr><th>Time</th><th>Server</th><th>Operation</th><th>State</th><th>Approved by</th></tr></thead>
+<tbody>
+{{range .Data}}
+<tr>
+  <td>{{when .CreatedAt}}</td><td>{{.NodeLabel}}</td>
+  <td><a href="/n/{{.Node}}/job/{{.ID}}">{{.Op}}</a></td>
+  <td><span class="badge {{.State}}">{{.State}}</span></td>
+  <td>{{if .SignedBy}}<code>{{.SignedBy}}</code>{{else}}-{{end}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{else}}<p class="muted">No job yet.</p>{{end}}
+{{end}}

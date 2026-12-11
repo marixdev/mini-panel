@@ -138,7 +138,7 @@ Wants=network-online.target
 [Service]
 User=`+FleetHubUser+`
 Group=`+FleetHubUser+`
-ExecStart=%s fleet hub serve -listen %s
+ExecStart=%s fleet hub serve -listen %s -web :2621
 Restart=on-failure
 RestartSec=2
 AmbientCapabilities=
