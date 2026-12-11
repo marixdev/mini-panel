@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "Bash-Befehle der letzten 72 Stunden. Zeiten in UTC.",
 		"term.history.empty":        "Keine Befehle aufgezeichnet.",
 		"term.history.error":        "Verlauf konnte nicht gelesen werden.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "Domain wird abgefragt…",
+		"site.whois.error":          "Domaindaten konnten nicht geladen werden.",
+		"site.whois.registrar":      "Registrar",
+		"site.whois.created":        "Registriert",
+		"site.whois.expires":        "Läuft ab",
+		"site.whois.updated":        "Aktualisiert",
+		"site.whois.status":         "Status",
+		"site.dns.zone":             "Domain",
+		"site.dns.refresh":          "Aktualisieren",
+		"site.dns.actions":          "Aktionen",
+		"site.dns.proxied":          "Mit Proxy",
+		"site.dns.empty":            "Keine DNS-Einträge.",
 	} {
 		de[k] = v
 	}

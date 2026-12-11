@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "最近 72 小时的 Bash 命令。时间以 UTC 显示。",
 		"term.history.empty":        "暂无命令记录。",
 		"term.history.error":        "无法读取命令历史。",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "正在查询域名注册信息…",
+		"site.whois.error":          "无法获取域名注册信息。",
+		"site.whois.registrar":      "注册商",
+		"site.whois.created":        "注册时间",
+		"site.whois.expires":        "到期时间",
+		"site.whois.updated":        "更新时间",
+		"site.whois.status":         "状态",
+		"site.dns.zone":             "域名",
+		"site.dns.refresh":          "刷新",
+		"site.dns.actions":          "操作",
+		"site.dns.proxied":          "已代理",
+		"site.dns.empty":            "没有 DNS 记录。",
 	} {
 		zh[k] = v
 	}

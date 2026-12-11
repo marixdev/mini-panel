@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "คำสั่ง Bash ในช่วง 72 ชั่วโมงล่าสุด เวลาเป็น UTC",
 		"term.history.empty":        "ยังไม่มีคำสั่งที่บันทึก",
 		"term.history.error":        "อ่านประวัติไม่สำเร็จ",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "กำลังค้นหาข้อมูลโดเมน…",
+		"site.whois.error":          "เรียกข้อมูลการจดทะเบียนโดเมนไม่ได้",
+		"site.whois.registrar":      "ผู้รับจดทะเบียน",
+		"site.whois.created":        "วันที่จดทะเบียน",
+		"site.whois.expires":        "วันหมดอายุ",
+		"site.whois.updated":        "อัปเดตล่าสุด",
+		"site.whois.status":         "สถานะ",
+		"site.dns.zone":             "โดเมน",
+		"site.dns.refresh":          "รีเฟรช",
+		"site.dns.actions":          "การดำเนินการ",
+		"site.dns.proxied":          "ผ่านพร็อกซี",
+		"site.dns.empty":            "ไม่มีระเบียน DNS",
 	} {
 		th[k] = v
 	}

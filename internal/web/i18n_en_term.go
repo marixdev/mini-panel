@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "Commands submitted at the website Bash prompt in the last 72 hours. Times are shown in UTC.",
 		"term.history.empty":        "No commands recorded.",
 		"term.history.error":        "Could not read command history.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "Looking up domain registration…",
+		"site.whois.error":          "Could not retrieve domain registration data.",
+		"site.whois.registrar":      "Registrar",
+		"site.whois.created":        "Registered",
+		"site.whois.expires":        "Expires",
+		"site.whois.updated":        "Updated",
+		"site.whois.status":         "Status",
+		"site.dns.zone":             "Domain",
+		"site.dns.refresh":          "Refresh",
+		"site.dns.actions":          "Actions",
+		"site.dns.proxied":          "Proxied",
+		"site.dns.empty":            "No DNS records.",
 	} {
 		en[k] = v
 	}

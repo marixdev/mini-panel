@@ -19,56 +19,93 @@
   </form>
   {{end}}
   {{else}}
-  <div class="my-4 flex flex-wrap items-center gap-3">
-    {{if .CloudflareDNS.Zones}}<form method="get" class="flex flex-wrap items-end gap-2">
-      <label class="label">Zone<select class="field" name="zone" required>
-        <option value=""></option>
-        {{range .CloudflareDNS.Zones}}<option value="{{.ID}}" {{if eq .ID $.CloudflareDNS.Zone.ID}}selected{{end}}>{{.Name}}</option>{{end}}
-      </select></label>
+  <div class="dns-toolbar">
+    {{if .CloudflareDNS.Zones}}
+    <form method="get" class="dns-zone-form">
+      <label class="label">{{T "site.dns.zone"}}
+        <select class="field" name="zone" required data-dns-zone>
+          <option value="">{{T "site.dns.open"}}</option>
+          {{range .CloudflareDNS.Zones}}<option value="{{.ID}}" {{if eq .ID $.CloudflareDNS.Zone.ID}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+      </label>
       <button class="btn-sm">{{T "site.dns.open"}}</button>
-    </form>{{end}}
-    <form method="post">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button class="btn-sm" name="action" value="disconnect">{{T "site.dns.disconnect"}}</button>
     </form>
+    {{end}}
+    <div class="flex flex-wrap items-center gap-2">
+      <a class="btn-sm" href="/dns{{with .CloudflareDNS.Zone.ID}}?zone={{.}}{{end}}">{{T "site.dns.refresh"}}</a>
+      {{if .CloudflareDNS.Zone.ID}}<button type="button" class="btn-primary" data-dialog-open="dns-add">{{T "site.dns.add"}}</button>{{end}}
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="btn-sm" name="action" value="disconnect">{{T "site.dns.disconnect"}}</button>
+      </form>
+    </div>
   </div>
   {{if .CloudflareDNS.Zone.ID}}
-  <details class="rounded-lg border border-border p-3">
-    <summary class="cursor-pointer">{{T "site.dns.add"}}</summary>
-    <form class="mt-3 grid gap-3" method="post">
+  <div class="table-wrap">
+    <table class="tbl dns-table">
+      <thead><tr>
+        <th>{{T "ov.type"}}</th><th>{{T "bg.field.name"}}</th><th>{{T "site.dns.value"}}</th>
+        <th>TTL</th><th>Cloudflare Proxy</th><th>{{T "site.dns.actions"}}</th>
+      </tr></thead>
+      <tbody>
+      {{range $i, $record := .CloudflareDNS.Records}}
+        <tr>
+          <td data-label="{{T "ov.type"}}"><span class="badge-gray">{{.Type}}</span></td>
+          <td data-label="{{T "bg.field.name"}}" class="break-all font-mono">{{.Name}}</td>
+          <td data-label="{{T "site.dns.value"}}" class="break-all font-mono">{{.Content}}</td>
+          <td data-label="TTL">{{if eq .TTL 1}}Auto{{else}}{{.TTL}}{{end}}</td>
+          <td data-label="Cloudflare Proxy">{{if or (eq .Type "A") (eq .Type "AAAA") (eq .Type "CNAME")}}{{if .Proxied}}<span class="badge-teal">{{T "site.dns.proxied"}}</span>{{else}}<span class="badge-gray">DNS only</span>{{end}}{{else}}–{{end}}</td>
+          <td data-label="{{T "site.dns.actions"}}"><div class="flex flex-wrap gap-2">
+            {{if or (eq .Type "A") (eq .Type "AAAA") (eq .Type "CNAME") (eq .Type "MX") (eq .Type "TXT") (eq .Type "NS")}}
+            <button class="btn-sm" type="button" data-dialog-open="dns-edit-{{$i}}">{{T "fm.edit"}}</button>{{end}}
+            <button class="btn-sm" type="button" data-dialog-open="dns-delete-{{$i}}">{{T "fm.delete.btn"}}</button>
+          </div></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{if not .CloudflareDNS.Records}}<p class="hint mt-3">{{T "site.dns.empty"}}</p>{{end}}
+
+  <dialog id="dns-add" class="fm-dialog" aria-labelledby="dns-add-title">
+    <form class="grid gap-3 p-6" method="post">
+      <h2 class="h-section" id="dns-add-title">{{T "site.dns.add"}}</h2>
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <input type="hidden" name="zone" value="{{.CloudflareDNS.Zone.ID}}">
       <label class="label">{{T "ov.type"}}<select class="field" name="type"><option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option><option>NS</option></select></label>
       {{template "cf-record-fields" .CloudflareDNS.Zone.Name}}
-      <div><button class="btn-primary" name="action" value="create">{{T "fm.save"}}</button></div>
+      <div class="flex flex-wrap gap-2"><button class="btn-primary" name="action" value="create">{{T "fm.save"}}</button><button class="btn-secondary" formmethod="dialog" formnovalidate>{{T "c.cancel"}}</button></div>
     </form>
-  </details>
-  <ul class="mt-4 space-y-2">
-  {{range .CloudflareDNS.Records}}
-    <li>
-      <details class="rounded-lg border border-border p-3">
-        <summary class="cursor-pointer break-all"><strong>{{.Type}}</strong> {{.Name}} · {{.Content}}</summary>
-        {{if or (eq .Type "A") (eq .Type "AAAA") (eq .Type "CNAME") (eq .Type "MX") (eq .Type "TXT") (eq .Type "NS")}}
-        <form class="mt-3 grid gap-3" method="post">
-          <input type="hidden" name="csrf" value="{{$.CSRF}}">
-          <input type="hidden" name="zone" value="{{$.CloudflareDNS.Zone.ID}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="type" value="{{.Type}}">
-          <label class="label">{{T "bg.field.name"}}<input class="field" name="name" value="{{.Name}}" required maxlength="253"></label>
-          <label class="label">{{T "site.dns.value"}}<input class="field" name="content" value="{{.Content}}" required maxlength="4096"></label>
-          <label class="label">TTL<input class="field" name="ttl" type="number" value="{{.TTL}}" min="1" max="86400" required></label>
-          {{if eq .Type "MX"}}<label class="label">{{T "site.dns.priority"}}<input class="field" name="priority" type="number" min="0" max="65535" value="{{.Priority}}" required></label>{{end}}
-          {{if or (eq .Type "A") (eq .Type "AAAA") (eq .Type "CNAME")}}<label><input type="checkbox" name="proxied" value="yes" {{if .Proxied}}checked{{end}}> Cloudflare Proxy</label>{{end}}
-          <div><button class="btn-sm" name="action" value="update">{{T "fm.save"}}</button></div>
-        </form>
-        {{end}}
-        <form class="mt-3 flex flex-wrap items-center gap-2" method="post">
-          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="zone" value="{{$.CloudflareDNS.Zone.ID}}"><input type="hidden" name="id" value="{{.ID}}">
-          <label><input type="checkbox" name="confirm" value="yes" required> {{T "site.dns.confirm"}}</label>
-          <button class="btn-danger" name="action" value="delete">{{T "fm.delete.btn"}}</button>
-        </form>
-      </details>
-    </li>
+  </dialog>
+
+  {{range $i, $record := .CloudflareDNS.Records}}
+    {{if or (eq .Type "A") (eq .Type "AAAA") (eq .Type "CNAME") (eq .Type "MX") (eq .Type "TXT") (eq .Type "NS")}}
+    <dialog id="dns-edit-{{$i}}" class="fm-dialog" aria-labelledby="dns-edit-title-{{$i}}">
+      <form class="grid gap-3 p-6" method="post">
+        <h2 class="h-section" id="dns-edit-title-{{$i}}">{{T "fm.edit"}} · {{.Type}}</h2>
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="zone" value="{{$.CloudflareDNS.Zone.ID}}">
+        <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="type" value="{{.Type}}">
+        <label class="label">{{T "bg.field.name"}}<input class="field" name="name" value="{{.Name}}" required maxlength="253"></label>
+        <label class="label">{{T "site.dns.value"}}<input class="field" name="content" value="{{.Content}}" required maxlength="4096"></label>
+        <label class="label">TTL<input class="field" name="ttl" type="number" value="{{.TTL}}" min="1" max="86400" required></label>
+        {{if eq .Type "MX"}}<label class="label">{{T "site.dns.priority"}}<input class="field" name="priority" type="number" min="0" max="65535" value="{{.Priority}}" required></label>{{end}}
+        {{if or (eq .Type "A") (eq .Type "AAAA") (eq .Type "CNAME")}}<label><input type="checkbox" name="proxied" value="yes" {{if .Proxied}}checked{{end}}> Cloudflare Proxy</label>{{end}}
+        <div class="flex flex-wrap gap-2"><button class="btn-primary" name="action" value="update">{{T "fm.save"}}</button><button class="btn-secondary" formmethod="dialog" formnovalidate>{{T "c.cancel"}}</button></div>
+      </form>
+    </dialog>
+    {{end}}
+    <dialog id="dns-delete-{{$i}}" class="fm-dialog" aria-labelledby="dns-delete-title-{{$i}}">
+      <form class="grid gap-3 p-6" method="post">
+        <h2 class="h-section" id="dns-delete-title-{{$i}}">{{T "site.dns.confirm"}}</h2>
+        <p class="break-all">{{.Type}} · {{.Name}} · {{.Content}}</p>
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="zone" value="{{$.CloudflareDNS.Zone.ID}}"><input type="hidden" name="id" value="{{.ID}}">
+        <input type="hidden" name="confirm" value="yes">
+        <div class="flex flex-wrap gap-2"><button class="btn-secondary" formmethod="dialog" autofocus>{{T "c.cancel"}}</button><button class="btn-danger" name="action" value="delete">{{T "fm.delete.btn"}}</button></div>
+      </form>
+    </dialog>
   {{end}}
-  </ul>
   {{end}}
   {{end}}
 </section>

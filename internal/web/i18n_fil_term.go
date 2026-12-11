@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "Mga utos sa Bash sa nakaraang 72 oras. UTC ang oras.",
 		"term.history.empty":        "Walang naitalang command.",
 		"term.history.error":        "Hindi mabasa ang kasaysayan.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "Hinahanap ang rehistro ng domain…",
+		"site.whois.error":          "Hindi makuha ang datos ng domain.",
+		"site.whois.registrar":      "Registrar",
+		"site.whois.created":        "Nakarehistro",
+		"site.whois.expires":        "Mag-e-expire",
+		"site.whois.updated":        "Na-update",
+		"site.whois.status":         "Status",
+		"site.dns.zone":             "Domain",
+		"site.dns.refresh":          "I-refresh",
+		"site.dns.actions":          "Mga aksyon",
+		"site.dns.proxied":          "May proxy",
+		"site.dns.empty":            "Walang DNS record.",
 	} {
 		fil[k] = v
 	}

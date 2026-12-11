@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "Các lệnh gửi từ dấu nhắc Bash của website trong 72 giờ gần nhất. Thời gian hiển thị theo UTC.",
 		"term.history.empty":        "Chưa có lệnh nào được ghi lại.",
 		"term.history.error":        "Không đọc được lịch sử lệnh.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "Đang tra cứu tên miền…",
+		"site.whois.error":          "Không lấy được dữ liệu đăng ký tên miền.",
+		"site.whois.registrar":      "Nhà đăng ký",
+		"site.whois.created":        "Ngày đăng ký",
+		"site.whois.expires":        "Ngày hết hạn",
+		"site.whois.updated":        "Cập nhật lần cuối",
+		"site.whois.status":         "Trạng thái",
+		"site.dns.zone":             "Tên miền",
+		"site.dns.refresh":          "Làm mới",
+		"site.dns.actions":          "Thao tác",
+		"site.dns.proxied":          "Qua proxy",
+		"site.dns.empty":            "Chưa có bản ghi DNS.",
 	} {
 		vi[k] = v
 	}

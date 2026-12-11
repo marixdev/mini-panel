@@ -6,6 +6,7 @@
 {{- else if eq . "pm2"}}<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M5.5 10h2l1.5-3 2 6 1.5-3h2"/>
 {{- else if eq . "deploy"}}<path d="M10 12V3m-3 3 3-3 3 3M4 12v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3"/>
 {{- else if eq . "logs"}}<path d="M5 3.5h7l3 3v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/><path d="M7 9.5h6M7 12h6M7 14.5h4"/>
+{{- else if eq . "insights"}}<path d="M3 14a7 7 0 0 1 14 0M10 14l3-5"/><circle cx="10" cy="14" r="1"/>
 {{- else if eq . "activity"}}<path d="M2.5 10h3l2-5 3 10 2-5h5"/>
 {{- else if eq . "vhost"}}<path d="M7 6 3 10l4 4M13 6l4 4-4 4M11.5 4l-3 12"/>
 {{- else if eq . "ssl"}}<rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>
@@ -43,9 +44,31 @@ for a moment and tells a screen reader through the status element. */}}
         {{if .ServerIP}}{{template "copychip" (dict "Label" "IP" "Value" .ServerIP)}}{{end}}
       </div>
     </div>
+    <div class="flex flex-wrap gap-2">
     <a class="btn-secondary shrink-0 gap-1.5" href="{{.Site.URL}}" target="_blank" rel="noopener noreferrer">{{T "hd.open"}}<svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-3M11 4h5v5M16 4l-7 7"/></svg></a>
+    {{if .Site.Primary}}<button type="button" class="btn-secondary" data-dialog-open="website-whois">WHOIS</button>{{end}}
+    </div>
   </div>
 </header>
+{{if .Site.Primary}}
+<dialog id="website-whois" class="fm-dialog" aria-labelledby="website-whois-title" data-whois-url="/sites/{{.Site.Name}}/whois" data-loading="{{T "site.whois.loading"}}" data-error="{{T "site.whois.error"}}">
+  <div class="p-6">
+    <h2 id="website-whois-title" class="h-section break-all">WHOIS · {{.Site.Primary}}</h2>
+    <p class="hint" role="status" data-whois-status></p>
+    <dl class="whois-results mt-4">
+      <div hidden><dt>{{T "dm.domain"}}</dt><dd data-whois-field="domain"></dd></div>
+      <div hidden><dt>{{T "site.whois.registrar"}}</dt><dd data-whois-field="registrar"></dd></div>
+      <div hidden><dt>{{T "site.whois.created"}}</dt><dd data-whois-field="created"></dd></div>
+      <div hidden><dt>{{T "site.whois.expires"}}</dt><dd data-whois-field="expires"></dd></div>
+      <div hidden><dt>{{T "site.whois.updated"}}</dt><dd data-whois-field="updated"></dd></div>
+      <div hidden><dt>{{T "site.whois.status"}}</dt><dd data-whois-field="status"></dd></div>
+      <div hidden><dt>Nameserver</dt><dd data-whois-field="nameservers"></dd></div>
+    </dl>
+    <form method="dialog" class="mt-4"><button class="btn-secondary">{{T "c.cancel"}}</button></form>
+  </div>
+</dialog>
+{{end}}
+
 {{end}}
 
 {{/* The side menu of a website, in groups. On a wide screen it is a column that stays in view; on a phone it is closed under the

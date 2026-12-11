@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "Comandos de Bash de las últimas 72 horas. Horas en UTC.",
 		"term.history.empty":        "No hay comandos registrados.",
 		"term.history.error":        "No se pudo leer el historial.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "Consultando el dominio…",
+		"site.whois.error":          "No se pudieron obtener los datos del registro.",
+		"site.whois.registrar":      "Registrador",
+		"site.whois.created":        "Registrado",
+		"site.whois.expires":        "Caduca",
+		"site.whois.updated":        "Actualizado",
+		"site.whois.status":         "Estado",
+		"site.dns.zone":             "Dominio",
+		"site.dns.refresh":          "Actualizar",
+		"site.dns.actions":          "Acciones",
+		"site.dns.proxied":          "Con proxy",
+		"site.dns.empty":            "No hay registros DNS.",
 	} {
 		es[k] = v
 	}

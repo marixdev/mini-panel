@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "Команды Bash за последние 72 часа. Время в UTC.",
 		"term.history.empty":        "Команд пока нет.",
 		"term.history.error":        "Не удалось прочитать историю.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "Поиск сведений о домене…",
+		"site.whois.error":          "Не удалось получить регистрационные данные.",
+		"site.whois.registrar":      "Регистратор",
+		"site.whois.created":        "Зарегистрирован",
+		"site.whois.expires":        "Истекает",
+		"site.whois.updated":        "Обновлён",
+		"site.whois.status":         "Статус",
+		"site.dns.zone":             "Домен",
+		"site.dns.refresh":          "Обновить",
+		"site.dns.actions":          "Действия",
+		"site.dns.proxied":          "Через прокси",
+		"site.dns.empty":            "Нет DNS-записей.",
 	} {
 		ru[k] = v
 	}

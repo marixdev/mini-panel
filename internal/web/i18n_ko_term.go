@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "최근 72시간의 Bash 명령입니다. 시간은 UTC입니다.",
 		"term.history.empty":        "기록된 명령이 없습니다.",
 		"term.history.error":        "기록을 읽을 수 없습니다.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "도메인 등록 정보를 조회하는 중…",
+		"site.whois.error":          "도메인 등록 정보를 가져올 수 없습니다.",
+		"site.whois.registrar":      "등록기관",
+		"site.whois.created":        "등록일",
+		"site.whois.expires":        "만료일",
+		"site.whois.updated":        "수정일",
+		"site.whois.status":         "상태",
+		"site.dns.zone":             "도메인",
+		"site.dns.refresh":          "새로 고침",
+		"site.dns.actions":          "작업",
+		"site.dns.proxied":          "프록시 사용",
+		"site.dns.empty":            "DNS 레코드가 없습니다.",
 	} {
 		ko[k] = v
 	}

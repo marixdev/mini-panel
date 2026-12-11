@@ -409,3 +409,38 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
     footer.closest('.panel-shell').style.setProperty('--panel-footer-height', footer.offsetHeight + 'px');
   }).observe(footer);
 })();
+
+// Shared native dialogs, including the website registration lookup.
+document.addEventListener('click', async function (event) {
+  var button = event.target.closest('[data-dialog-open]');
+  if (!button) return;
+  var dialog = document.getElementById(button.dataset.dialogOpen);
+  if (!dialog || dialog.open) return;
+  dialog.showModal();
+  if (!dialog.dataset.whoisUrl || dialog.dataset.loaded || dialog.dataset.pending) return;
+  var status = dialog.querySelector('[data-whois-status]');
+  dialog.dataset.pending = '1';
+  status.textContent = dialog.dataset.loading;
+  try {
+    var response = await fetch(dialog.dataset.whoisUrl, { cache: 'no-store', redirect: 'error' });
+    if (!response.ok) throw new Error('Domain lookup failed');
+    var details = await response.json();
+    dialog.querySelectorAll('[data-whois-field]').forEach(function (field) {
+      var value = details[field.dataset.whoisField];
+      if (!value || !value.length) return;
+      field.textContent = Array.isArray(value) ? value.join('\n') : value;
+      field.parentElement.hidden = false;
+    });
+    status.textContent = '';
+    dialog.dataset.loaded = '1';
+  } catch (_) {
+    status.textContent = dialog.dataset.error;
+  } finally {
+    delete dialog.dataset.pending;
+  }
+});
+
+var dnsZone = document.querySelector('[data-dns-zone]');
+if (dnsZone) dnsZone.addEventListener('change', function () {
+  if (dnsZone.value) dnsZone.form.requestSubmit();
+});

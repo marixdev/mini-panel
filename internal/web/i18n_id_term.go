@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "Perintah Bash selama 72 jam terakhir. Waktu dalam UTC.",
 		"term.history.empty":        "Belum ada perintah tercatat.",
 		"term.history.error":        "Riwayat tidak dapat dibaca.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "Mencari pendaftaran domain…",
+		"site.whois.error":          "Gagal mengambil data pendaftaran domain.",
+		"site.whois.registrar":      "Pendaftar",
+		"site.whois.created":        "Terdaftar",
+		"site.whois.expires":        "Kedaluwarsa",
+		"site.whois.updated":        "Diperbarui",
+		"site.whois.status":         "Status",
+		"site.dns.zone":             "Domain",
+		"site.dns.refresh":          "Muat ulang",
+		"site.dns.actions":          "Tindakan",
+		"site.dns.proxied":          "Melalui proksi",
+		"site.dns.empty":            "Tidak ada rekaman DNS.",
 	} {
 		id[k] = v
 	}

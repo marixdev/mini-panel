@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "過去72時間の Bash コマンド。時刻は UTC です。",
 		"term.history.empty":        "記録されたコマンドはありません。",
 		"term.history.error":        "履歴を読み込めませんでした。",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "ドメイン登録情報を検索中…",
+		"site.whois.error":          "ドメイン登録情報を取得できませんでした。",
+		"site.whois.registrar":      "レジストラ",
+		"site.whois.created":        "登録日",
+		"site.whois.expires":        "有効期限",
+		"site.whois.updated":        "更新日",
+		"site.whois.status":         "ステータス",
+		"site.dns.zone":             "ドメイン",
+		"site.dns.refresh":          "更新",
+		"site.dns.actions":          "操作",
+		"site.dns.proxied":          "プロキシ経由",
+		"site.dns.empty":            "DNS レコードがありません。",
 	} {
 		ja[k] = v
 	}

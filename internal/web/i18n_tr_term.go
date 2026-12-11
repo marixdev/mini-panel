@@ -45,6 +45,19 @@ func init() {
 		"term.history.retention":    "Son 72 saatin Bash komutları. Saatler UTC olarak gösterilir.",
 		"term.history.empty":        "Kaydedilmiş komut yok.",
 		"term.history.error":        "Geçmiş okunamadı.",
+		"tab.insights":              "PageSpeed Insights",
+		"site.whois.loading":        "Alan adı kaydı aranıyor…",
+		"site.whois.error":          "Alan adı kayıt bilgileri alınamadı.",
+		"site.whois.registrar":      "Kayıt kuruluşu",
+		"site.whois.created":        "Kayıt tarihi",
+		"site.whois.expires":        "Son kullanma",
+		"site.whois.updated":        "Güncellendi",
+		"site.whois.status":         "Durum",
+		"site.dns.zone":             "Alan adı",
+		"site.dns.refresh":          "Yenile",
+		"site.dns.actions":          "İşlemler",
+		"site.dns.proxied":          "Proxy üzerinden",
+		"site.dns.empty":            "DNS kaydı yok.",
 	} {
 		tr[k] = v
 	}

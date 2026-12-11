@@ -39,6 +39,9 @@ func siteMenu(r siteRow) []siteTabGroup {
 		run = append(run, siteTabLink{"background", "/background"})
 	}
 	run = append(run, siteTabLink{"logs", "/logs"}, siteTabLink{"activity", "/activity"})
+	if r.Primary() != "" {
+		run = append(run, siteTabLink{"insights", "/insights"})
+	}
 	return []siteTabGroup{
 		{"site", site},
 		{"data", []siteTabLink{{"databases", "/databases"}, {"backups", "/backups"}}},
@@ -48,6 +51,7 @@ func siteMenu(r siteRow) []siteTabGroup {
 }
 
 func (s *Server) sitePagesOfOne(mux routeMux) {
+	mux.HandleFunc("GET /sites/{name}/whois", s.auth(s.websiteWhois))
 	mux.HandleFunc("GET /sites/{name}/insights", s.auth(s.pageSpeedInsights))
 	mux.HandleFunc("POST /sites/{name}/insights", s.auth(s.pageSpeedInsights))
 	for _, tab := range []string{"", "/ssl", "/vhost", "/databases", "/backups", "/cron", "/background", "/logs", "/activity", "/email", "/wordpress"} {
