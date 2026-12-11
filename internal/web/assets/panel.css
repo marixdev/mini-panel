@@ -378,9 +378,16 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
 
 [data-domain-expiry][hidden], .domain-expiry-warning[hidden] { display: none; }
 
-.command-history-table { table-layout: fixed; }
+.command-history-table { table-layout: fixed; min-width: 800px; }
+.command-history-table th { white-space: normal; overflow-wrap: normal; }
+.command-history-table td:first-child time { white-space: nowrap; }
+.command-history-table td:nth-child(2) { overflow-wrap: normal; word-break: normal; }
 .command-history-table th:nth-child(1) { width: 25%; }
 .command-history-table th:nth-child(2) { width: 22%; }
+@media (max-width: 640px) {
+  .command-history-table th:nth-child(1) { width: 220px; }
+  .command-history-table th:nth-child(2) { width: 140px; }
+}
 .command-history-table td { overflow-wrap: anywhere; vertical-align: top; }
 .command-history-table pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .speed-test-container { max-width: 1280px; margin-inline: auto; }
