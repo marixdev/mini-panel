@@ -16,6 +16,7 @@
     <div><dt class="text-muted-foreground">{{T "ov.user"}}</dt><dd class="mt-0.5 font-mono text-[13px] font-medium">{{.Site.User}}</dd></div>
     <div><dt class="text-muted-foreground">{{T "ov.root"}}</dt><dd class="mt-0.5 font-mono text-[13px] font-medium">{{.Site.Root}}</dd></div>
   </dl>
+  {{if and .Admin .Site.Primary}}<a class="btn-sm mt-3" href="/sites/{{.Site.Name}}/cloudflare-dns">Cloudflare DNS</a>{{end}}
 </section>
 {{end}}
 {{template "appcard" .}}
