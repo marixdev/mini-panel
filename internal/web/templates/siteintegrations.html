@@ -10,6 +10,18 @@
     <button class="btn-secondary" name="strategy" value="desktop">{{T "site.insights.desktop"}}</button>
   </form>
   {{end}}
+  <p class="mt-3"><a class="link" href="https://pagespeed.web.dev/?url={{.Site.URL | urlquery}}" target="_blank" rel="noopener noreferrer">{{T "site.insights.google"}}</a></p>
+  {{if and .Admin .InsightKeyEditable}}
+  <details class="mt-4">
+    <summary class="cursor-pointer">PageSpeed API key{{if .InsightKeySet}} · {{T "site.insights.key.set"}}{{end}}</summary>
+    <form method="post" class="mt-3 grid max-w-lg gap-2">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="label" for="psi-api-key">PageSpeed API key</label>
+      <input id="psi-api-key" name="api-key" class="field" type="password" autocomplete="off" required maxlength="128">
+      <div><button class="btn-sm" name="action" value="save-key">{{T "fm.save"}}</button></div>
+    </form>
+  </details>
+  {{end}}
   {{with .Insights}}
   <dl class="mt-5 grid gap-3 sm:grid-cols-2">
     <div><dt class="label">{{T "site.insights.score"}} · {{if .Mobile}}{{T "site.insights.mobile"}}{{else}}{{T "site.insights.desktop"}}{{end}}</dt><dd>{{printf "%.0f" .Score}} / 100</dd></div>
