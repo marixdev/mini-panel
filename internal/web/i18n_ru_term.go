@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "Оценка производительности",
 
 		"site.insights.error":          "Google не вернул отчёт.",
-		"site.insights.quota":          "Квота PageSpeed исчерпана. Используйте свой ключ API или откройте Google.",
+		"site.insights.quota":          "Квота PageSpeed исчерпана. Используйте свой ключ API.",
 		"site.insights.key.error":      "Проверьте ключ API и права в Google Cloud.",
 		"site.insights.audit.error":    "Lighthouse не завершил измерение.",
-		"site.insights.google":         "Открыть PageSpeed Insights в Google",
 		"site.insights.key.set":        "Сохранено",
 		"site.dns.hint":                "Подключите API-токен с правами Zone Read и DNS Edit для нужных зон.",
 		"site.dns.error":               "Запрос к Cloudflare не выполнен. Проверьте токен и запись.",

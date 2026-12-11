@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "Skor performa",
 
 		"site.insights.error":          "Google tidak mengembalikan laporan.",
-		"site.insights.quota":          "Kuota PageSpeed habis. Gunakan kunci API sendiri atau buka Google.",
+		"site.insights.quota":          "Kuota PageSpeed habis. Gunakan kunci API sendiri.",
 		"site.insights.key.error":      "Periksa kunci API dan izinnya di Google Cloud.",
 		"site.insights.audit.error":    "Lighthouse tidak menyelesaikan pengukuran.",
-		"site.insights.google":         "Buka PageSpeed Insights di Google",
 		"site.insights.key.set":        "Tersimpan",
 		"site.dns.hint":                "Hubungkan token API dengan Zone Read dan DNS Edit untuk zona yang ingin dikelola.",
 		"site.dns.error":               "Permintaan Cloudflare gagal. Periksa token dan rekaman.",

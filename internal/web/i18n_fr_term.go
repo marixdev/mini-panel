@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "Score de performance",
 
 		"site.insights.error":          "Google n’a renvoyé aucun rapport.",
-		"site.insights.quota":          "Le quota PageSpeed est épuisé. Utilisez une clé dédiée ou ouvrez Google.",
+		"site.insights.quota":          "Le quota PageSpeed est épuisé. Utilisez une clé dédiée.",
 		"site.insights.key.error":      "Vérifiez la clé API et les droits dans Google Cloud.",
 		"site.insights.audit.error":    "Lighthouse n’a pas terminé la mesure.",
-		"site.insights.google":         "Ouvrir PageSpeed Insights sur Google",
 		"site.insights.key.set":        "Enregistrée",
 		"site.dns.hint":                "Connectez un jeton API avec les droits Zone Read et DNS Edit pour les zones à gérer.",
 		"site.dns.error":               "Échec de la requête Cloudflare. Vérifiez le jeton et l’enregistrement.",

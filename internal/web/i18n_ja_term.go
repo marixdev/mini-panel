@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "パフォーマンス スコア",
 
 		"site.insights.error":          "Google からレポートが返されませんでした。",
-		"site.insights.quota":          "PageSpeed の割り当てを超えました。専用 API キーを使うか Google で開いてください。",
+		"site.insights.quota":          "PageSpeed の割り当てを超えました。専用 API キーを使ってください。",
 		"site.insights.key.error":      "Google Cloud で API キーと権限を確認してください。",
 		"site.insights.audit.error":    "Lighthouse は測定を完了できませんでした。",
-		"site.insights.google":         "Google の PageSpeed Insights を開く",
 		"site.insights.key.set":        "保存済み",
 		"site.dns.hint":                "管理するゾーンの Zone Read と DNS Edit 権限を持つ API トークンを接続します。",
 		"site.dns.error":               "Cloudflare リクエストに失敗しました。トークンとレコードを確認してください。",

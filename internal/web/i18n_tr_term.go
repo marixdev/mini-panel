@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "Performans puanı",
 
 		"site.insights.error":          "Google rapor döndürmedi.",
-		"site.insights.quota":          "PageSpeed kotası doldu. Kendi API anahtarınızı kullanın veya Google’da açın.",
+		"site.insights.quota":          "PageSpeed kotası doldu. Kendi API anahtarınızı kullanın.",
 		"site.insights.key.error":      "Google Cloud’da API anahtarını ve izinleri kontrol edin.",
 		"site.insights.audit.error":    "Lighthouse ölçümü tamamlayamadı.",
-		"site.insights.google":         "PageSpeed Insights’ı Google’da aç",
 		"site.insights.key.set":        "Kaydedildi",
 		"site.dns.hint":                "Yönetilecek bölgeler için Zone Read ve DNS Edit izinleri olan bir API belirteci bağlayın.",
 		"site.dns.error":               "Cloudflare isteği başarısız. Belirteci ve kaydı kontrol edin.",

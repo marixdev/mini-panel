@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "Puntuación de rendimiento",
 
 		"site.insights.error":          "Google no devolvió un informe.",
-		"site.insights.quota":          "Se agotó la cuota de PageSpeed. Usa una clave propia o abre Google.",
+		"site.insights.quota":          "Se agotó la cuota de PageSpeed. Usa una clave propia.",
 		"site.insights.key.error":      "Comprueba la clave y los permisos en Google Cloud.",
 		"site.insights.audit.error":    "Lighthouse no completó la medición.",
-		"site.insights.google":         "Abrir PageSpeed Insights en Google",
 		"site.insights.key.set":        "Guardada",
 		"site.dns.hint":                "Conecta un token con Zone Read y DNS Edit para las zonas que quieras gestionar.",
 		"site.dns.error":               "Cloudflare no completó la solicitud. Revisa el token y el registro.",

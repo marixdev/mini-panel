@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "คะแนนประสิทธิภาพ",
 
 		"site.insights.error":          "Google ไม่ส่งรายงานกลับมา",
-		"site.insights.quota":          "โควตา PageSpeed หมดแล้ว ใช้คีย์ API ของคุณเองหรือเปิด Google",
+		"site.insights.quota":          "โควตา PageSpeed หมดแล้ว ใช้คีย์ API ของคุณเอง",
 		"site.insights.key.error":      "ตรวจสอบคีย์ API และสิทธิ์ใน Google Cloud",
 		"site.insights.audit.error":    "Lighthouse วัดผลไม่สำเร็จ",
-		"site.insights.google":         "เปิด PageSpeed Insights ใน Google",
 		"site.insights.key.set":        "บันทึกแล้ว",
 		"site.dns.hint":                "เชื่อมต่อโทเค็น API ที่มีสิทธิ์ Zone Read และ DNS Edit สำหรับโซนที่ต้องการจัดการ",
 		"site.dns.error":               "คำขอ Cloudflare ล้มเหลว ตรวจสอบโทเค็นและระเบียน",

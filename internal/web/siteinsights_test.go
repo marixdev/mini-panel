@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -26,7 +27,7 @@ func TestPageSpeedReportsQuotaAndKeyErrorsSeparately(t *testing.T) {
 		}
 	}
 	result, err := parseSiteInsights(200, strings.NewReader(`{"lighthouseResult":{"categories":{"performance":{"score":0.91},"seo":{"score":0.82}},"audits":{"largest-contentful-paint":{"displayValue":"1.2 s"}}}}`), "mobile")
-	if err != nil || result.Score != 91 || result.SEO == nil || *result.SEO != 82 || result.LCP != "1.2 s" || !result.Mobile {
+	if err != nil || result.Score != 91 || result.SEO != "82" || result.LCP != "1.2 s" || !result.Mobile {
 		t.Fatalf("report = %+v, %v", result, err)
 	}
 }
@@ -53,8 +54,8 @@ func TestPageSpeedKeyIsSharedAndStaysOnTheServer(t *testing.T) {
 		t.Fatalf("shared key was not stored: %v", err)
 	}
 	body := do(h, "GET", target+"?site=blog", nil, cookie(c)).Body.String()
-	if strings.Contains(body, key) || !strings.Contains(body, "https://pagespeed.web.dev/?url=") {
-		t.Fatal("page exposed the key or omitted the fallback URL")
+	if strings.Contains(body, key) || strings.Contains(body, "pagespeed.web.dev") {
+		t.Fatal("page exposed the key or retained the external report link")
 	}
 }
 
@@ -75,5 +76,23 @@ func TestGlobalPageSpeedPreservesDelegatedRoles(t *testing.T) {
 	form := url.Values{"csrf": {csrf[1]}, "strategy": {"mobile"}, "target": {"another-site|example.org"}}
 	if w := do(h, "POST", "/pagespeed", form, cookie(sessions["manage"])); w.Code != http.StatusForbidden {
 		t.Fatalf("unassigned website: %d", w.Code)
+	}
+}
+
+func TestPageSpeedDisplaysOptionalScoresAsNumbers(t *testing.T) {
+	report, err := parseSiteInsights(http.StatusOK, strings.NewReader(`{"lighthouseResult":{"categories":{"performance":{"score":1},"accessibility":{"score":0},"best-practices":{"score":0.923},"seo":{"score":0.81}}}}`), "mobile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	newServer().execute(w, view{Page: "pagespeed", SpeedRan: true, Insights: &report})
+	body := w.Body.String()
+	for _, score := range []string{"100", "0", "92", "81"} {
+		if !strings.Contains(body, "<dd>"+score+"</dd>") {
+			t.Errorf("missing rendered score %s", score)
+		}
+	}
+	if strings.Contains(body, "%!f") || strings.Contains(body, "pagespeed.web.dev") {
+		t.Error("the report contains a formatting error or the removed link")
 	}
 }

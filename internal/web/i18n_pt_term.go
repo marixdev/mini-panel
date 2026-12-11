@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "Pontuação de desempenho",
 
 		"site.insights.error":          "O Google não retornou um relatório.",
-		"site.insights.quota":          "A cota do PageSpeed acabou. Use uma chave própria ou abra o Google.",
+		"site.insights.quota":          "A cota do PageSpeed acabou. Use uma chave própria.",
 		"site.insights.key.error":      "Confira a chave da API e as permissões no Google Cloud.",
 		"site.insights.audit.error":    "O Lighthouse não concluiu a medição.",
-		"site.insights.google":         "Abrir PageSpeed Insights no Google",
 		"site.insights.key.set":        "Salva",
 		"site.dns.hint":                "Conecte um token com Zone Read e DNS Edit nas zonas que você quer gerenciar.",
 		"site.dns.error":               "A solicitação à Cloudflare falhou. Verifique o token e o registro.",

@@ -24,10 +24,9 @@ func init() {
 		"site.insights.score":       "Leistungswert",
 
 		"site.insights.error":          "Google hat keinen Bericht geliefert.",
-		"site.insights.quota":          "Das PageSpeed-Kontingent ist erschöpft. Verwenden Sie einen eigenen API-Schlüssel oder öffnen Sie Google.",
+		"site.insights.quota":          "Das PageSpeed-Kontingent ist erschöpft. Verwenden Sie einen eigenen API-Schlüssel.",
 		"site.insights.key.error":      "Prüfen Sie API-Schlüssel und Zugriffsrechte in Google Cloud.",
 		"site.insights.audit.error":    "Lighthouse konnte die Messung nicht abschließen.",
-		"site.insights.google":         "PageSpeed Insights bei Google öffnen",
 		"site.insights.key.set":        "Gespeichert",
 		"site.dns.hint":                "Verbinden Sie ein API-Token mit Zone Read und DNS Edit für die gewünschten Zonen.",
 		"site.dns.error":               "Cloudflare-Anfrage fehlgeschlagen. Token und Eintrag prüfen.",

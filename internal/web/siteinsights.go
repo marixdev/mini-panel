@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,7 +27,7 @@ type siteInsights struct {
 	LCP                               string
 	CLS                               string
 	TBT                               string
-	Accessibility, BestPractices, SEO *float64
+	Accessibility, BestPractices, SEO string
 	INP, FCP, SpeedIndex              string
 	Opportunities                     []speedOpportunity
 }
@@ -258,12 +259,11 @@ func parseSiteInsights(status int, body io.Reader, strategy string) (siteInsight
 		SpeedIndex: audits["speed-index"].DisplayValue,
 		INP:        audits["interaction-to-next-paint"].DisplayValue,
 	}
-	scorePoints := func(name string) *float64 {
+	scorePoints := func(name string) string {
 		if score := report.Lighthouse.Categories[name].Score; score != nil {
-			points := *score * 100
-			return &points
+			return strconv.FormatFloat(*score*100, 'f', 0, 64)
 		}
-		return nil
+		return ""
 	}
 	result.Accessibility, result.BestPractices, result.SEO = scorePoints("accessibility"), scorePoints("best-practices"), scorePoints("seo")
 	for _, audit := range audits {
