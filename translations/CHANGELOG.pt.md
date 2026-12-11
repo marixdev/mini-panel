@@ -6,6 +6,32 @@ Traduzido de [CHANGELOG.md](../CHANGELOG.md) (inglês). Outros idiomas: [English
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-11
+
+### Adicionado
+
+- O Terminal do site ganhou comandos salvos e um histórico de comandos visível apenas para administradores. O histórico é mantido por até 72 horas.
+- Gerenciamento compartilhado de DNS da Cloudflare, consulta de registro de domínios e alertas de expiração de domínio no painel e pelo Telegram.
+- Website Speed Test com medições a partir do servidor, CheckHost e Google PageSpeed Insights opcionais, e exportação em CSV e HTML.
+
+### Corrigido
+
+- Todas as pontuações do Lighthouse são exibidas corretamente, inclusive zero, e as páginas do teste de velocidade e do histórico de comandos seguem a interface do Mini Panel.
+
+## [1.3.5] - 2026-12-10
+
+### Adicionado
+
+- Nova interface V2 do painel com navegação responsiva, cabeçalho e rodapé fixos, atalhos de teclado e logotipos de serviços e distribuições.
+- O menu de notificações do cabeçalho mostra as Atividades recentes.
+- Nomes de host do painel para Cloudflare Tunnel e proxies reversos, independentes da instalação de certificados.
+- Emissão e renovação de certificados do painel via Cloudflare DNS-01, com restauração opcional dos IPs dos visitantes para conexões confiáveis da Cloudflare e de loopback.
+
+### Corrigido
+
+- A opção de certificado personalizado ficou mais clara para Cloudflare Origin CA e cadeias de CA privadas.
+- Os controles de gerenciamento de sites e de instalação de bancos de dados continuam acessíveis no celular.
+
 ## [1.3.4] - 2026-12-08
 
 ### Corrigido

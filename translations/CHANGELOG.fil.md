@@ -6,6 +6,32 @@ Isinalin mula sa [CHANGELOG.md](../CHANGELOG.md) (Ingles). Iba pang wika: [Engli
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-11
+
+### Idinagdag
+
+- May mga naka-save na command at command history na para lang sa mga administrator ang Terminal ng website. Itinatago ang history nang hanggang 72 oras.
+- Shared na pamamahala ng Cloudflare DNS, paghahanap ng domain registration, at babala sa pag-expire ng domain sa panel at sa Telegram.
+- Website Speed Test na may mga sukat mula sa server, opsyonal na CheckHost at Google PageSpeed Insights, at pag-export sa CSV at HTML.
+
+### Mga inayos
+
+- Tama nang naipapakita ang lahat ng Lighthouse score, kasama ang zero, at sumusunod na sa interface ng Mini Panel ang mga page ng speed test at command history.
+
+## [1.3.5] - 2026-12-10
+
+### Idinagdag
+
+- Ang V2 na interface ng panel na may responsive na navigation, nakapirming header at footer, keyboard shortcut, at logo ng mga serbisyo at distribution.
+- Ipinapakita ng notification menu sa header ang mga kamakailang Activity.
+- Mga hostname ng panel para sa Cloudflare Tunnel at reverse proxy, hiwalay sa pag-install ng certificate.
+- Pag-issue at pag-renew ng certificate ng panel gamit ang Cloudflare DNS-01, na may opsyonal na pagbabalik ng IP address ng bisita para sa pinagkakatiwalaang koneksyon mula sa Cloudflare at loopback.
+
+### Mga inayos
+
+- Mas malinaw na ang opsyon ng custom certificate para sa Cloudflare Origin CA at mga private CA chain.
+- Nananatiling magagamit sa mobile ang mga kontrol sa pamamahala ng website at pag-install ng database.
+
 ## [1.3.4] - 2026-12-08
 
 ### Mga inayos

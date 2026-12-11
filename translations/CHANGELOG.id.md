@@ -6,6 +6,32 @@ Diterjemahkan dari [CHANGELOG.md](../CHANGELOG.md) (bahasa Inggris). Bahasa lain
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-11
+
+### Ditambahkan
+
+- Terminal website kini memiliki perintah tersimpan dan riwayat perintah khusus administrator. Riwayat disimpan hingga 72 jam.
+- Pengelolaan DNS Cloudflare bersama, pencarian registrasi domain, dan peringatan domain kedaluwarsa di panel dan melalui Telegram.
+- Website Speed Test dengan pengukuran dari server, CheckHost dan Google PageSpeed Insights opsional, serta ekspor CSV dan HTML.
+
+### Diperbaiki
+
+- Semua skor Lighthouse ditampilkan dengan benar, termasuk nol, dan halaman uji kecepatan serta riwayat perintah kini mengikuti antarmuka Mini Panel.
+
+## [1.3.5] - 2026-12-10
+
+### Ditambahkan
+
+- Antarmuka panel V2 dengan navigasi responsif, header dan footer tetap, pintasan keyboard, serta logo layanan dan distribusi.
+- Menu notifikasi di header menampilkan Aktivitas terbaru.
+- Hostname panel untuk Cloudflare Tunnel dan reverse proxy, terpisah dari pemasangan sertifikat.
+- Penerbitan dan perpanjangan sertifikat panel melalui Cloudflare DNS-01, dengan opsi memulihkan alamat IP pengunjung untuk koneksi Cloudflare dan loopback tepercaya.
+
+### Diperbaiki
+
+- Opsi sertifikat kustom untuk Cloudflare Origin CA dan rantai CA privat kini lebih jelas.
+- Kontrol pengelolaan website dan pemasangan database tetap mudah dijangkau di perangkat seluler.
+
 ## [1.3.4] - 2026-12-08
 
 ### Diperbaiki

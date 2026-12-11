@@ -6,6 +6,32 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-11
+
+### Eklendi
+
+- Web sitesi Terminali'ne kayıtlı komutlar ve yalnızca yöneticilerin görebildiği komut geçmişi eklendi. Geçmiş en fazla 72 saat saklanır.
+- Panelde ve Telegram üzerinden ortak Cloudflare DNS yönetimi, alan adı kayıt sorgulama ve alan adı süre sonu uyarıları.
+- Sunucu ölçümleri, isteğe bağlı CheckHost ve Google PageSpeed Insights ile CSV ve HTML dışa aktarımı sunan Website Speed Test.
+
+### Düzeltildi
+
+- Sıfır dahil tüm Lighthouse puanları doğru gösteriliyor; hız testi ve komut geçmişi sayfaları Mini Panel arayüzüyle uyumlu hâle getirildi.
+
+## [1.3.5] - 2026-12-10
+
+### Eklendi
+
+- Duyarlı gezinme, sabit üst bilgi ve alt bilgi, klavye kısayolları ile hizmet ve dağıtım logolarına sahip V2 panel arayüzü.
+- Üst bilgideki bildirim menüsü son Etkinlik kayıtlarını gösteriyor.
+- Cloudflare Tunnel ve ters proxy'ler için panel ana bilgisayar adları, sertifika kurulumundan bağımsız olarak ayarlanabiliyor.
+- Panel sertifikaları Cloudflare DNS-01 ile verilip yenilenebiliyor; güvenilen Cloudflare ve loopback bağlantıları için ziyaretçi IP adreslerini geri yükleme seçeneği de var.
+
+### Düzeltildi
+
+- Cloudflare Origin CA ve özel CA zincirleri için özel sertifika seçeneği daha anlaşılır hâle getirildi.
+- Web sitesi yönetimi ve veritabanı kurulumu denetimleri mobilde erişilebilir kalıyor.
+
 ## [1.3.4] - 2026-12-08
 
 ### Düzeltildi

@@ -6,6 +6,32 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-11
+
+### Hinzugefügt
+
+- Das Website-Terminal erhält gespeicherte Befehle und einen nur für Administratoren sichtbaren Befehlsverlauf. Der Verlauf wird bis zu 72 Stunden aufbewahrt.
+- Gemeinsame Cloudflare-DNS-Verwaltung, Abfragen der Domainregistrierung sowie Warnungen vor ablaufenden Domains im Panel und über Telegram.
+- Website Speed Test mit Servermessungen, optional CheckHost und Google PageSpeed Insights sowie Export als CSV und HTML.
+
+### Behoben
+
+- Alle Lighthouse-Werte werden korrekt angezeigt, auch der Wert null. Die Seiten für Speed Test und Befehlsverlauf folgen der Mini-Panel-Oberfläche.
+
+## [1.3.5] - 2026-12-10
+
+### Hinzugefügt
+
+- Die V2-Oberfläche des Panels mit responsiver Navigation, fester Kopf- und Fußzeile, Tastenkürzeln sowie Logos für Dienste und Distributionen.
+- Das Benachrichtigungsmenü in der Kopfzeile zeigt die letzten Aktivitäten an.
+- Panel-Hostnamen für Cloudflare Tunnel und Reverse Proxys lassen sich unabhängig von der Zertifikatsinstallation festlegen.
+- Panel-Zertifikate können über Cloudflare DNS-01 ausgestellt und erneuert werden. Optional werden Besucher-IP-Adressen für vertrauenswürdige Cloudflare- und Loopback-Verbindungen wiederhergestellt.
+
+### Behoben
+
+- Die Option für eigene Zertifikate erklärt jetzt deutlicher die Verwendung von Cloudflare Origin CA und privaten CA-Ketten.
+- Die Steuerelemente für die Website-Verwaltung und die Datenbankinstallation bleiben auf Mobilgeräten bedienbar.
+
 ## [1.3.4] - 2026-12-08
 
 ### Behoben

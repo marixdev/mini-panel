@@ -20,7 +20,7 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [1.3.5] - 2026-12-10
 
-### Mới
+### Bổ sung
 
 - Giao diện V2 có menu thích ứng, thanh đầu trang và footer cố định, phím tắt và logo cho dịch vụ, hệ điều hành.
 - Menu thông báo trên thanh đầu trang hiển thị hoạt động gần đây.
