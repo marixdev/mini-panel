@@ -48,6 +48,7 @@ func siteMenu(r siteRow) []siteTabGroup {
 }
 
 func (s *Server) sitePagesOfOne(mux routeMux) {
+	mux.HandleFunc("GET /sites/{name}/whois", s.auth(s.websiteWhois))
 	for _, tab := range []string{"", "/ssl", "/vhost", "/databases", "/backups", "/cron", "/background", "/logs", "/activity", "/email", "/wordpress"} {
 		tab := tab
 		mux.HandleFunc("GET /sites/{name}"+tab, s.auth(func(w http.ResponseWriter, r *http.Request, ss webauth.Session) {

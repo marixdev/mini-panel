@@ -45,4 +45,146 @@
   var refit = function () { try { fit.fit(); } catch (_) {} };
   window.addEventListener('resize', refit);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refit).observe(box);
+
+  var snippets = document.getElementById('terminal-snippets');
+  if (!snippets) return;
+  var key = 'mpn:terminal:snippets:v1:' + JSON.stringify([
+    snippets.dataset.account, snippets.dataset.site, snippets.dataset.siteUser
+  ]);
+  var form = snippets.querySelector('form');
+  var titleInput = form.elements.namedItem('snippet-name');
+  var commandInput = form.elements.namedItem('snippet-command');
+  var dialog = snippets.querySelector('dialog');
+  var heading = dialog.querySelector('h2');
+  var formStatus = dialog.querySelector('[data-snippet-form-status]');
+  var status = snippets.querySelector('[data-snippet-status]');
+  var list = snippets.querySelector('[data-snippet-list]');
+  var row = snippets.querySelector('template');
+  var editing = null;
+  var busy = false;
+  var save = form.querySelector('[type=submit]');
+
+  function valid(title, command) {
+    return typeof title === 'string' && title.trim().length > 0 && title.length <= 80 &&
+      typeof command === 'string' && command.trim().length > 0 && command.length <= 2048 &&
+      !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(command);
+  }
+
+  function openSnippetDialog(item) {
+    if (busy) return;
+    form.reset();
+    formStatus.textContent = '';
+    editing = item ? item.id : null;
+    heading.textContent = item ? heading.dataset.edit : heading.dataset.add;
+    if (item) {
+      titleInput.value = item.title;
+      commandInput.value = item.command;
+    }
+    dialog.showModal();
+    titleInput.focus();
+  }
+
+  async function requestSnippet(action, item) {
+    var options = { cache: 'no-store', redirect: 'error' };
+    if (action) {
+      options.method = 'POST';
+      options.body = new URLSearchParams({
+        csrf: box.dataset.csrf, action: action, id: item.id,
+        title: item.title || '', command: item.command || ''
+      });
+    }
+    var response = await fetch(snippets.dataset.url, options);
+    if (!response.ok) throw new Error('Snippet request failed');
+    return response.json();
+  }
+
+  async function updateSnippets(work) {
+    if (busy) return false;
+    busy = save.disabled = true;
+    try {
+      renderSnippets(await work());
+      return true;
+    } catch (_) {
+      (dialog.open ? formStatus : status).textContent = snippets.dataset.unavailable;
+      return false;
+    } finally {
+      busy = save.disabled = false;
+    }
+  }
+
+  async function refreshSnippets() {
+    await updateSnippets(async function () {
+      var saved = await requestSnippet();
+      var previous;
+      try { previous = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
+      if (!Array.isArray(previous)) return saved;
+      while (previous.length) {
+        var item = previous[previous.length - 1];
+        try {
+          if (item && /^[0-9]{1,10}(-[0-9]{1,10}){3}$/.test(item.id) && valid(item.title, item.command)) {
+            saved = await requestSnippet('add', item);
+          }
+        } catch (error) {
+          renderSnippets(saved);
+          throw error;
+        }
+        previous.pop();
+        try {
+          if (previous.length) localStorage.setItem(key, JSON.stringify(previous));
+          else localStorage.removeItem(key);
+        } catch (_) {}
+      }
+      return saved;
+    });
+  }
+
+  function renderSnippets(saved) {
+    var rows = document.createDocumentFragment();
+    saved.forEach(function (item) {
+      var view = row.content.cloneNode(true);
+      view.querySelector('[data-snippet-name]').textContent = item.title;
+      view.querySelector('[data-snippet-command]').textContent = item.command;
+      view.querySelector('[data-snippet-insert]').addEventListener('click', function () {
+        if (ws.readyState !== WebSocket.OPEN) {
+          status.textContent = snippets.dataset.offline;
+          return;
+        }
+        // Use the terminal paste path, which honors bracketed paste mode. Never append Enter.
+        term.paste(item.command);
+        snippets.open = false;
+        term.focus();
+      });
+      view.querySelector('[data-snippet-edit]').addEventListener('click', function () {
+        openSnippetDialog(item);
+      });
+      view.querySelector('[data-snippet-delete]').addEventListener('click', async function () {
+        await updateSnippets(function () { return requestSnippet('delete', item); });
+      });
+      rows.append(view);
+    });
+    list.replaceChildren(rows);
+    status.textContent = '';
+  }
+
+  snippets.querySelector('[data-snippet-add]').addEventListener('click', function () { openSnippetDialog(); });
+  dialog.querySelector('[data-snippet-cancel]').addEventListener('click', function () { if (!busy) dialog.close(); });
+  dialog.addEventListener('cancel', function (event) { if (busy) event.preventDefault(); });
+  dialog.addEventListener('close', function () { editing = null; });
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    var title = titleInput.value.trim();
+    var command = commandInput.value;
+    if (!valid(title, command)) {
+      formStatus.textContent = snippets.dataset.invalid;
+      return;
+    }
+    var item = {
+      id: editing || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+      title: title, command: command
+    };
+    if (await updateSnippets(function () { return requestSnippet(editing ? 'edit' : 'add', item); })) dialog.close();
+  });
+
+  snippets.addEventListener('toggle', function () { if (snippets.open) refreshSnippets(); });
+  snippets.hidden = false;
 })();

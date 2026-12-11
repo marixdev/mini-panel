@@ -403,9 +403,138 @@ document.querySelectorAll('[data-cld-search]').forEach(function (box) {
 })();
 
 (function () {
-  var footer = document.querySelector('.panel-shell .app-footer');
-  if (!footer || !window.ResizeObserver) return;
-  new ResizeObserver(function () {
-    footer.closest('.panel-shell').style.setProperty('--panel-footer-height', footer.offsetHeight + 'px');
-  }).observe(footer);
+  var shell = document.querySelector('.panel-shell');
+  if (!shell || !window.ResizeObserver) return;
+  var footer = shell.querySelector('.app-footer');
+  var header = shell.querySelector('.app-header');
+  var observer = new ResizeObserver(function () {
+    if (footer) shell.style.setProperty('--panel-footer-height', footer.offsetHeight + 'px');
+    if (header) shell.style.setProperty('--panel-header-height', header.offsetHeight + 'px');
+  });
+  if (footer) observer.observe(footer);
+  if (header) observer.observe(header);
+})();
+
+function loadWebsiteRegistration(dialog) {
+  if (!dialog.registrationRequest) {
+    dialog.registrationRequest = fetch(dialog.dataset.whoisUrl, { cache: 'no-store', redirect: 'error' })
+      .then(function (response) {
+        if (!response.ok) throw new Error('Domain lookup failed');
+        return response.json();
+      })
+      .catch(function (error) {
+        dialog.registrationRequest = null;
+        throw error;
+      });
+  }
+  return dialog.registrationRequest;
+}
+
+var registrationDialog = document.querySelector('[data-whois-url]');
+var domainExpiry = document.querySelector('[data-domain-expiry]');
+if (registrationDialog && domainExpiry) {
+  loadWebsiteRegistration(registrationDialog).then(function (details) {
+    if (!Number.isInteger(details.days)) return;
+    domainExpiry.textContent = details.expired ? domainExpiry.dataset.expired : domainExpiry.dataset.days.replace('COUNT', details.days);
+    domainExpiry.hidden = false;
+    if (details.warning) {
+      var banner = document.querySelector('[data-domain-warning]');
+      banner.textContent = details.expired ? banner.dataset.expired : banner.dataset.days.replace('COUNT', details.days);
+      banner.hidden = false;
+    }
+  }).catch(function () {});
+}
+
+// Shared native dialogs, including the website registration lookup.
+document.addEventListener('click', async function (event) {
+  var button = event.target.closest('[data-dialog-open]');
+  if (!button) return;
+  var dialog = document.getElementById(button.dataset.dialogOpen);
+  if (!dialog || dialog.open) return;
+  dialog.showModal();
+  if (!dialog.dataset.whoisUrl || dialog.dataset.loaded || dialog.dataset.pending) return;
+  var status = dialog.querySelector('[data-whois-status]');
+  dialog.dataset.pending = '1';
+  status.textContent = dialog.dataset.loading;
+  try {
+    var details = await loadWebsiteRegistration(dialog);
+    dialog.querySelectorAll('[data-whois-field]').forEach(function (field) {
+      var value = details[field.dataset.whoisField];
+      if (!value || !value.length) return;
+      field.textContent = Array.isArray(value) ? value.join('\n') : value;
+      field.parentElement.hidden = false;
+    });
+    status.textContent = '';
+    dialog.dataset.loaded = '1';
+  } catch (_) {
+    status.textContent = dialog.dataset.error;
+  } finally {
+    delete dialog.dataset.pending;
+  }
+});
+
+var dnsZone = document.querySelector('[data-dns-zone]');
+if (dnsZone) dnsZone.addEventListener('change', function () {
+  if (dnsZone.value) dnsZone.form.requestSubmit();
+});
+
+(function () {
+  var form = document.querySelector('[data-speed-form]');
+  if (!form) return;
+  var run = form.querySelector('button');
+  if (run) {
+    form.addEventListener('submit', function () {
+      run.disabled = true;
+      document.querySelector('[data-speed-loading]').hidden = false;
+    });
+    window.addEventListener('pageshow', function () {
+      run.disabled = false;
+      document.querySelector('[data-speed-loading]').hidden = true;
+    });
+  }
+  var timings = Array.from(document.querySelectorAll('[data-speed-ms]'));
+  var max = Math.max(1, ...timings.map(function (cell) { return Number(cell.dataset.speedMs); }));
+  timings.forEach(function (cell) {
+    var bar = document.createElement('meter');
+    bar.max = max;
+    bar.value = Number(cell.dataset.speedMs);
+    bar.setAttribute('aria-label', cell.textContent);
+    bar.className = 'speed-latency-bar';
+    cell.after(bar);
+  });
+  function saveReport(content, type, name) {
+    var blob = URL.createObjectURL(new Blob(content, { type: type }));
+    var link = document.createElement('a');
+    link.href = blob;
+    link.download = name;
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(blob); }, 1000);
+  }
+  var htmlExport = document.querySelector('[data-speed-export-html]');
+  if (htmlExport) htmlExport.addEventListener('click', function () {
+    var report = document.querySelector('[data-speed-report]');
+    var heading = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Website Speed Test</title>';
+    var style = '<style>body{font:16px system-ui;margin:2rem auto;max-width:72rem;padding:0 1rem}section{margin-bottom:2rem}td,th{padding:.45rem;border-bottom:1px solid #ddd;text-align:left}dd{margin-bottom:.5rem}meter{margin-left:.5rem}</style>';
+    saveReport([heading, style, '<h1>Website Speed Test</h1>', report.outerHTML], 'text/html;charset=utf-8', 'website-speed-test.html');
+  });
+  var download = document.querySelector('[data-speed-export]');
+  if (!download) return;
+  download.addEventListener('click', function () {
+    var rows = [];
+    var report = document.querySelector('[data-speed-report]');
+    report.querySelectorAll('[data-speed-metrics] > div').forEach(function (item) {
+      rows.push([item.querySelector('dt').textContent, item.querySelector('dd').textContent]);
+    });
+    report.querySelectorAll('[data-speed-export-table] tr').forEach(function (row) {
+      rows.push(Array.from(row.cells, function (cell) { return cell.textContent; }));
+    });
+    var csv = rows.map(function (row) {
+      return row.map(function (value) {
+        value = value.trim();
+        if (/^[=+\-@]/.test(value)) value = "'" + value;
+        return '"' + value.replaceAll('"', '""') + '"';
+      }).join(',');
+    }).join('\r\n');
+    saveReport(['\ufeff', csv], 'text/csv;charset=utf-8', 'website-speed-test.csv');
+  });
 })();

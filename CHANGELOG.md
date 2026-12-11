@@ -6,6 +6,32 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-11
+
+### Added
+
+- Add saved commands and administrator-only command history to the website Terminal. History is retained for up to 72 hours.
+- Add shared Cloudflare DNS management, domain registration lookups, and domain expiry warnings in the panel and over Telegram.
+- Add Website Speed Test with server timings, optional CheckHost and Google PageSpeed Insights, and CSV and HTML exports.
+
+### Fixed
+
+- Show all Lighthouse scores correctly, including zero, and align the speed test and command history pages with the Mini Panel interface.
+
+## [1.3.5] - 2026-12-10
+
+### Added
+
+- Introduce the V2 panel interface with responsive navigation, a fixed header and footer, keyboard shortcuts, and service and distribution logos.
+- Show recent Activity entries in the header notification menu.
+- Add panel hostnames for Cloudflare Tunnel and reverse proxies independently of certificate installation.
+- Offer Cloudflare DNS-01 for panel certificate issuance and renewal, with opt-in restoration of visitor IP addresses for trusted Cloudflare and loopback connections.
+
+### Fixed
+
+- Clarify the custom certificate option for Cloudflare Origin CA and private CA chains.
+- Keep website management and database installation controls accessible on mobile.
+
 ## [1.3.4] - 2026-12-08
 
 ### Fixed

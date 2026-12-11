@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -38,7 +39,14 @@ func terminalPolicy(nonce string) string { return stylePolicy(nonce) }
 
 func (s *Server) terminalPages(mux routeMux) {
 	mux.HandleFunc("GET /sites/{name}/terminal", s.auth(s.terminalPage))
+	mux.HandleFunc("GET /sites/{name}/terminal/history", s.auth(s.terminalHistory))
 	mux.HandleFunc("GET /sites/{name}/terminal/ws", s.auth(s.terminalSocket))
+	mux.HandleFunc("GET /sites/{name}/terminal/snippets", s.auth(s.terminalSnippets))
+	writeSnippets := s.auth(s.terminalSnippets)
+	mux.HandleFunc("POST /sites/{name}/terminal/snippets", func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+		writeSnippets(w, r)
+	})
 }
 
 func (s *Server) terminalPage(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
@@ -116,7 +124,11 @@ func (s *Server) terminalSocket(w http.ResponseWriter, r *http.Request, ss webau
 	}
 	defer conn.CloseNow()
 	conn.SetReadLimit(64 << 10)
-	s.runTerminalText(T, context.WithValue(r.Context(), actorKey{}, s.clientAddr(r)), conn, row, cols, rows)
+	ctx := context.WithValue(r.Context(), actorKey{}, s.clientAddr(r))
+	if s.Sessions.File != "" {
+		ctx = context.WithValue(ctx, terminalActorKey{}, ss.User)
+	}
+	s.runTerminalText(T, ctx, conn, row, cols, rows)
 }
 func (s *Server) runTerminal(parent context.Context, conn *websocket.Conn,
 	row siteRow, cols, rows int) {
@@ -161,8 +173,21 @@ func (s *Server) runTerminalText(T translator, parent context.Context, conn *web
 	}
 	in, err1 := sess.StdinPipe()
 	out, err2 := sess.StdoutPipe()
-	if err1 != nil || err2 != nil || sess.Shell() != nil {
+	if err1 != nil || err2 != nil {
 		fail(T("term.loginfail"), nil)
+		return
+	}
+	actor, _ := parent.Value(terminalActorKey{}).(string)
+	var frames terminalFrameReader
+	start := sess.Shell
+	if actor != "" {
+		if script, prefix := terminalAuditShell(); script != "" {
+			frames.prefix = prefix
+			start = func() error { return sess.Start(script) }
+		}
+	}
+	if err := start(); err != nil {
+		fail(T("term.loginfail"), err)
 		return
 	}
 	s.termLog("open", row, nil)
@@ -202,7 +227,13 @@ func (s *Server) runTerminalText(T translator, parent context.Context, conn *web
 		buf := make([]byte, 32<<10)
 		for {
 			n, err := out.Read(buf)
-			if n > 0 && conn.Write(ctx, websocket.MessageBinary, buf[:n]) != nil {
+			plain := frames.strip(buf[:n], func(command string) {
+				entry := &terminalHistoryRow{At: time.Now(), Site: row.Name, SiteUser: row.User, Actor: actor, Command: command}
+				if _, err := s.updateTerminalHistory(entry); err != nil {
+					log.Print("could not save terminal history: ", err)
+				}
+			})
+			if len(plain) > 0 && conn.Write(ctx, websocket.MessageBinary, plain) != nil {
 				return
 			}
 			if err != nil {
