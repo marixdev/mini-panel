@@ -19,6 +19,7 @@ const (
 	Node   Kind = "node"
 	Proxy  Kind = "proxy"
 	Python Kind = "python"
+	Go     Kind = "go"
 )
 
 // pythonVersionRe matches the minor version of a Python 3 interpreter such as "3.12". Python sites use the interpreters the
@@ -56,15 +57,15 @@ type Site struct {
 	Hostnames   []string // the first one is the primary name
 	PHPVersion  string   // php only
 	PHPBackend  string   // php only: empty/nginx (default) or apache (isolated per-site service)
-	NodePort    int      // node and python: the port the app listens on (named for the first kind that used it); 0 is a Unix socket (UsesSocket)
+	NodePort    int      // node, python and Go: the port the app listens on (named for the first kind that used it); 0 is a Unix socket (UsesSocket)
 	NodeVersion string   // node only, a major version such as "22"
 	PyVersion   string   // python only, a minor version such as "3.12"
-	Entry       string   // node and python: start script relative to Root, such as "server.js"; python also accepts "-m module"
+	Entry       string   // start script or executable relative to Root; Python also accepts "-m module"
 	Upstream    string   // proxy only, an http or https URL
 	TLS         bool     // HTTPS is on; set once a certificate is installed
 	// Settings a person may change later (see settings.go).
 	PHPIni map[string]string // php only: the settings that differ from the defaults; validated against a fixed list
-	MemMB  int               // node and python: memory the app may use in MB; 0 is the default
+	MemMB  int               // memory the app may use in MB; 0 is the default
 	// The domain choices (see domain.go).
 	WWW       string // WWWOff, WWWBare or WWWWith
 	AllowHTTP bool   // with SSL on, still serve over plain HTTP instead of sending visitors to SSL
@@ -174,7 +175,7 @@ func (s Site) Validate() error {
 		if !slices.Contains(NodeVersions, s.NodeVersion) {
 			add("node version %q is not offered", s.NodeVersion)
 		}
-		if !entryRe.MatchString(s.Entry) || strings.Contains(s.Entry, "..") {
+		if !ValidEntry(s.Entry) {
 			add("entry %q must be a relative path to the start script", s.Entry)
 		}
 		if s.MemMB != 0 && (s.MemMB < 64 || s.MemMB > 8192) {
@@ -192,6 +193,19 @@ func (s Site) Validate() error {
 		}
 		if !ValidMemMB(s.MemMB) {
 			add("memory %d MB must be 0 (the default) or between 64 and 8192", s.MemMB)
+		}
+	case Go:
+		if !ValidAppPort(s.NodePort) {
+			add("invalid application port %d", s.NodePort)
+		}
+		if !ValidEntry(s.Entry) {
+			add("entry %q must be a relative path to the executable", s.Entry)
+		}
+		if !ValidMemMB(s.MemMB) {
+			add("memory %d MB must be 0 (the default) or between 64 and 8192", s.MemMB)
+		}
+		if s.App != "" && (s.App != "benix" || s.Entry != "benix-server") {
+			add("invalid Go application preset")
 		}
 	case Proxy:
 		if u, err := url.Parse(s.Upstream); err != nil || (u.Scheme != "http" && u.Scheme != "https") ||
@@ -230,7 +244,7 @@ func AppSocket(name string) string { return AppSocketDir(name) + "/app.sock" }
 // ProxyTarget returns the URL nginx forwards to, or "" for kinds that are not proxied.
 func (s Site) ProxyTarget() string {
 	switch s.Kind {
-	case Node, Python:
+	case Node, Python, Go:
 		if s.UsesSocket() {
 			return "http://unix:" + AppSocket(s.Name) + ":"
 		}

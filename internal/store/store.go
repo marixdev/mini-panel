@@ -185,6 +185,36 @@ CREATE INDEX bg_services_site ON bg_services(site_id);`,
     PRIMARY KEY (site_id, kind)
 );`,
 	`ALTER TABLE sites ADD COLUMN php_backend TEXT NOT NULL DEFAULT '';`,
+	noForeignKeys + `
+CREATE TABLE sites_new (
+    id           INTEGER PRIMARY KEY,
+    name         TEXT NOT NULL UNIQUE,
+    kind         TEXT NOT NULL CHECK (kind IN ('static','php','node','proxy','python','go')),
+    system_user  TEXT NOT NULL UNIQUE,
+    root_dir     TEXT NOT NULL,
+    php_version  TEXT,
+    app_port     INTEGER UNIQUE,
+    node_version TEXT,
+    entry        TEXT,
+    upstream     TEXT,
+    created_at   INTEGER NOT NULL,
+    tls          INTEGER NOT NULL DEFAULT 0,
+    php_ini      TEXT,
+    mem_mb       INTEGER NOT NULL DEFAULT 0,
+    py_version   TEXT,
+    www          TEXT NOT NULL DEFAULT '',
+    allow_http   INTEGER NOT NULL DEFAULT 0,
+    ssl_mode     TEXT NOT NULL DEFAULT '',
+    vhost        TEXT NOT NULL DEFAULT '',
+    speed        INTEGER NOT NULL DEFAULT 0,
+    app          TEXT NOT NULL DEFAULT '',
+    webmail      INTEGER NOT NULL DEFAULT 0,
+    app_ready    INTEGER NOT NULL DEFAULT 0,
+    php_backend  TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO sites_new SELECT id, name, kind, system_user, root_dir, php_version, app_port, node_version, entry, upstream, created_at, tls, php_ini, mem_mb, py_version, www, allow_http, ssl_mode, vhost, speed, app, webmail, app_ready, php_backend FROM sites;
+DROP TABLE sites;
+ALTER TABLE sites_new RENAME TO sites;`,
 }
 
 // noForeignKeys, at the start of a migration, runs it with foreign key enforcement off and checks them again afterwards.
@@ -352,6 +382,8 @@ func (s *Store) AddSite(st site.Site) error {
 		port, nodeVer, entry, mem = appPort(st), nullStr(st.NodeVersion), nullStr(st.Entry), st.MemMB
 	case site.Python:
 		port, pyVer, entry, mem = appPort(st), nullStr(st.PyVersion), nullStr(st.Entry), st.MemMB
+	case site.Go:
+		port, entry, mem = appPort(st), nullStr(st.Entry), st.MemMB
 	case site.Proxy:
 		upstream = nullStr(st.Upstream)
 	}
@@ -631,6 +663,8 @@ func (s *Store) UpdateSite(st site.Site) error {
 		port, nodeVer, entry, mem = appPort(st), nullStr(st.NodeVersion), nullStr(st.Entry), st.MemMB
 	case site.Python:
 		port, pyVer, entry, mem = appPort(st), nullStr(st.PyVersion), nullStr(st.Entry), st.MemMB
+	case site.Go:
+		port, entry, mem = appPort(st), nullStr(st.Entry), st.MemMB
 	case site.Proxy:
 		upstream = nullStr(st.Upstream)
 	}

@@ -120,7 +120,7 @@ func openStore(path string) *store.Store {
 func siteAdd(args []string) {
 	fs := flag.NewFlagSet("site add", flag.ExitOnError)
 	db := fs.String("db", defaultDB, "database path")
-	kind := fs.String("kind", "php", "static, php, node, python or proxy")
+	kind := fs.String("kind", "php", "static, php, node, python, go or proxy")
 	var hosts hostList
 	fs.Var(&hosts, "host", "hostname, repeat for aliases (the first is primary)")
 	var s site.Site
@@ -134,6 +134,7 @@ func siteAdd(args []string) {
 	fs.StringVar(&s.Entry, "entry", "", "start script relative to the root (default server.js for node, app.py for python)")
 	fs.IntVar(&s.NodePort, "port", 0, "node or python app port; 0 means a Unix socket, or a free port with -use-port")
 	usePort := fs.Bool("use-port", false, "node or python: listen on a free TCP port on 127.0.0.1 instead of a Unix socket")
+	fs.StringVar(&s.App, "preset", "", "managed application preset for a Go site")
 	fs.StringVar(&s.Upstream, "upstream", "", "http(s) URL, proxy sites only")
 	r := addRenderFlags(fs)
 	_ = fs.Parse(args)
@@ -148,6 +149,10 @@ func siteAdd(args []string) {
 	st := openStore(*db)
 	defer st.Close()
 	switch s.Kind {
+	case site.Go:
+		if s.Entry == "" {
+			s.Entry = "app"
+		}
 	case site.Node:
 		if s.Entry == "" {
 			s.Entry = "server.js"
@@ -162,7 +167,7 @@ func siteAdd(args []string) {
 	}
 	// From 1.2.0 an app listens on a Unix socket unless a port is asked for (-port N). On the RHEL family it keeps a port: nginx
 	// there runs as httpd_t, and connecting to a socket of an app in another domain needs a policy of its own, not written yet.
-	if (s.Kind == site.Node || s.Kind == site.Python) && s.NodePort == 0 && (*usePort || distro.IsEL()) {
+	if s.NodePort == 0 && (s.Kind == site.Go || ((s.Kind == site.Node || s.Kind == site.Python) && (*usePort || distro.IsEL()))) {
 		p, err := st.AllocNodePort(nodePortLo, nodePortHi)
 		fail(err)
 		s.NodePort = p
@@ -217,6 +222,8 @@ func siteList(args []string) {
 			detail = fmt.Sprintf("node %s %s", s.NodeVersion, listensOn(s))
 		case site.Python:
 			detail = fmt.Sprintf("python %s %s", s.PyVersion, listensOn(s))
+		case site.Go:
+			detail = listensOn(s)
 		case site.Proxy:
 			detail = s.Upstream
 		}
@@ -272,6 +279,12 @@ func printArtifacts(s site.Site, r renderFlags) error {
 		fmt.Printf("# --- %s%s.conf\n%s", distro.PHPPoolDir(s.PHPVersion), s.Name, provision.PHPPool(s, provision.Options{Profile: p}))
 	case site.Node:
 		u, err := unit.Node(s, *r.nodeMem)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("# --- /etc/systemd/system/%s\n%s", unit.Name(s), u)
+	case site.Go:
+		u, err := unit.Go(s, *r.nodeMem)
 		if err != nil {
 			return err
 		}
