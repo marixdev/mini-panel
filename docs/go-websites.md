@@ -29,3 +29,14 @@ The website and API share the domain. For `benix.app`, the report endpoint is
 SQLite data lives in `/home/<website-account>/.benix/benix.sqlite`. The Go app
 starts with a new database. After changing the primary hostname, apply the
 website again so Benix uses the updated origin for share links.
+
+### Benchmark this VPS
+
+Choose **Benix → Run benchmark** to measure CPU, memory and disk. The panel
+runs the official Benix CLI in a temporary, unprivileged service with networking
+disabled. The disk test uses the filesystem backing /var/lib. No Benix website is required to run a test. Results are visible in the
+current panel session for 30 minutes.
+
+To share the result, select a Benix website with HTTPS enabled and choose
+**Publish result**. This sends the selected report to that site's local API and
+returns a public report link. Run results are not submitted automatically.

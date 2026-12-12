@@ -15,6 +15,7 @@ import (
 	"mpn/internal/audit"
 	"mpn/internal/background"
 	"mpn/internal/backup"
+	"mpn/internal/benix"
 	"mpn/internal/cfdns"
 	"mpn/internal/cloudprov"
 	"mpn/internal/cloudsync"
@@ -34,30 +35,31 @@ import (
 )
 
 type Request struct {
-	PM2Bin     string   `json:"pm2_bin,omitempty"`
-	PM2Home    string   `json:"pm2_home,omitempty"`
-	PM2Action  string   `json:"pm2_action,omitempty"`
-	PM2ID      int      `json:"pm2_id,omitempty"`
-	Op         string   `json:"op"`
-	Site       string   `json:"site,omitempty"`
-	Name       string   `json:"name,omitempty"` // a database name
-	Kind       string   `json:"kind,omitempty"`
-	User       string   `json:"user,omitempty"`
-	Hosts      []string `json:"hosts,omitempty"`
-	PHP        string   `json:"php,omitempty"`
-	PHPBackend string   `json:"php_backend,omitempty"`
-	Node       string   `json:"node,omitempty"`
-	Python     string   `json:"python,omitempty"` // a python site's interpreter, such as 3.12
-	Entry      string   `json:"entry,omitempty"`
-	Upstream   string   `json:"upstream,omitempty"`
-	Purge      bool     `json:"purge,omitempty"`
-	Backup     string   `json:"backup,omitempty"` // a backup name, or "latest"
-	Files      bool     `json:"files,omitempty"`
-	All        bool     `json:"all,omitempty"`
-	Databases  []string `json:"databases,omitempty"`
-	Keep       int      `json:"keep,omitempty"`
-	Enable     bool     `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
-	Password   string   `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
+	BenixReport string   `json:"benix_report,omitempty"`
+	PM2Bin      string   `json:"pm2_bin,omitempty"`
+	PM2Home     string   `json:"pm2_home,omitempty"`
+	PM2Action   string   `json:"pm2_action,omitempty"`
+	PM2ID       int      `json:"pm2_id,omitempty"`
+	Op          string   `json:"op"`
+	Site        string   `json:"site,omitempty"`
+	Name        string   `json:"name,omitempty"` // a database name
+	Kind        string   `json:"kind,omitempty"`
+	User        string   `json:"user,omitempty"`
+	Hosts       []string `json:"hosts,omitempty"`
+	PHP         string   `json:"php,omitempty"`
+	PHPBackend  string   `json:"php_backend,omitempty"`
+	Node        string   `json:"node,omitempty"`
+	Python      string   `json:"python,omitempty"` // a python site's interpreter, such as 3.12
+	Entry       string   `json:"entry,omitempty"`
+	Upstream    string   `json:"upstream,omitempty"`
+	Purge       bool     `json:"purge,omitempty"`
+	Backup      string   `json:"backup,omitempty"` // a backup name, or "latest"
+	Files       bool     `json:"files,omitempty"`
+	All         bool     `json:"all,omitempty"`
+	Databases   []string `json:"databases,omitempty"`
+	Keep        int      `json:"keep,omitempty"`
+	Enable      bool     `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
+	Password    string   `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
 	// site.set: the settings of a site. All of those that belong to its kind are sent every time, so what a form shows is what is stored.
 	RootSub string            `json:"root_sub,omitempty"` // web root below htdocs; empty is htdocs itself
 	Port    int               `json:"port,omitempty"`     // port of a node app
@@ -178,6 +180,8 @@ type Request struct {
 // site.sslcustom, and nothing otherwise. It never appears in the argument list, in the log, or in the answer.
 func (r Request) Stdin() string {
 	switch {
+	case r.Op == "benix.publish":
+		return r.BenixReport
 	case r.Op == "site.access" && r.Enable:
 		return r.Password + "\n"
 	case r.Op == "mail.boxadd", r.Op == "mail.boxpasswd":
@@ -241,6 +245,7 @@ const maxCertText = 16 << 10
 
 // writes lists the operations that change the machine. Everything else only reads.
 var writes = map[string]bool{
+	"benix.run": true, "benix.publish": true,
 	"site.add": true, "site.apply": true, "site.remove": true, "site.access": true, "site.panelkey": true, "site.set": true, "site.domain": true,
 	"site.ssl": true, "site.sslcustom": true, "site.csr": true, "site.ssloff": true, "site.sslredirect": true, // where the certificate comes from
 	"site.vhostset": true, "site.vhostreset": true, "site.speed": true, // the nginx configuration of a site
@@ -348,6 +353,16 @@ func (r Request) Argv() ([]string, error) {
 	switch r.Op {
 	case "site.list":
 		return []string{"site", "list", "-json"}, nil
+	case "benix.run":
+		return []string{"benix"}, nil
+	case "benix.publish":
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		if _, err := benix.Parse([]byte(r.BenixReport)); err != nil {
+			return nil, err
+		}
+		return []string{"benix", "-site", r.Site}, nil
 	case "site.add":
 		return r.addSite()
 	case "site.pm2list", "site.pm2action":

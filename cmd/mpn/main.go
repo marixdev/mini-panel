@@ -36,6 +36,8 @@ func main() {
 		runTune(os.Args[2:])
 	case "plan":
 		runPlan(os.Args[2:])
+	case "benix":
+		runBenix(os.Args[2:])
 	case "site":
 		runSite(os.Args[2:])
 	case "db":

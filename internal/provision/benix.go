@@ -3,11 +3,12 @@ package provision
 import (
 	"fmt"
 
+	"mpn/internal/benix"
 	"mpn/internal/installer"
 	"mpn/internal/site"
 )
 
-const BenixVersion = "2.0.1"
+const BenixVersion = benix.Version
 
 // Download and write under the website account. The script never runs the
 // downloaded executable. systemd starts it with the same unprivileged identity.

@@ -8,6 +8,47 @@
     <a class="btn-primary" href="/sites/new?kind=go&amp;preset=benix">{{T "benix.deploy"}}</a>
   </div>
   {{if .Error}}<p role="alert" class="alert-error mt-5">{{.Error}}</p>{{end}}
+  <section id="benchmark" class="card mt-6 p-5">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="h-section">{{T "benix.benchmark"}}</h2>
+        <p class="mt-1 text-sm text-muted-foreground">{{T "benix.local"}}</p>
+      </div>
+      <form method="post" action="/benix/run">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="btn-primary">{{T "benix.run"}}</button>
+      </form>
+    </div>
+    {{with .BenixResult}}
+    <div class="mt-5">
+      <p class="text-sm">{{.Report.System.OS}} · {{.Report.System.Arch}} · Benix {{.Report.Version}}</p>
+      <div class="table-wrap mt-3">
+        <table class="table">
+          <thead><tr><th>{{T "benix.metric"}}</th><th>{{T "benix.value"}}</th></tr></thead>
+          <tbody>{{range .Report.Metrics}}
+            <tr><td>{{.Group}} · {{.Name}}</td><td>{{if .Error}}{{.Error}}{{else}}{{printf "%.2f" .Value}} {{.Unit}}{{end}}</td></tr>
+          {{end}}</tbody>
+        </table>
+      </div>
+      {{if .URL}}
+      <p class="mt-4 text-sm"><a class="link" href="{{.URL}}">{{T "benix.public"}}</a></p>
+      {{else if $.BenixTargets}}
+      <form method="post" action="/benix/publish" class="mt-4 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="result" value="{{.ID}}">
+        <div><label for="benix-site" class="label">{{T "f.hosts"}}</label>
+          <select id="benix-site" name="site" class="field" required>
+            {{range $.BenixTargets}}<option value="{{.Name}}">{{.Primary}}</option>{{end}}
+          </select>
+        </div>
+        <button class="btn-secondary"{{if .Busy}} disabled{{end}}>{{T "benix.publish"}}</button>
+      </form>
+      {{else}}
+      <p class="mt-4 text-sm text-muted-foreground">{{T "benix.needs.https"}}</p>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
   <div class="mt-6 grid gap-4">
     {{range .Sites}}
     <article class="card p-5">
