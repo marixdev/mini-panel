@@ -305,6 +305,8 @@ Trước đó: code xong (commit 9c6e531), chưa chạy trên máy thật. Kiể
 
 **Thứ tự:** (1) CPU/RAM cho Node/Python/nền + `limit_rate`; (2) PHP qua pool, đo đĩa và cảnh báo; (3) thực thi quota. Op mới xếp vào nhóm `site` của policy (mục 4). "Gói" định nghĩa ở Hub và áp xuống node làm sau giai đoạn 4.
 
+**Tiến độ (2026-12-12):** bước 1 xong: `CPUQuota` cho app Node/Python (`site set -cpu`) và service nền (cột CPU), `limit_rate` (`site set -rate`). Bước 2 xong một phần: số PHP worker theo site (`site set -php-children`, tức `pm.max_children`), hạn mức đĩa theo site (`site set -disk`; đo mỗi giờ, cảnh báo Telegram khi vượt, không chặn). `memory_limit` và `request_terminate_timeout` đã có sẵn trong cài đặt PHP. Chưa làm: số DB, dung lượng DB, inode, traffic theo tháng, thực thi quota, "gói" ở Hub. Chưa thử trên VM.
+
 ### B5. Trình quản lý DB bằng Go
 
 phpMyAdmin và Adminer vẫn là tùy chọn cài.
