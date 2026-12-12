@@ -75,7 +75,7 @@ func siteSet(args []string) {
 	onlyFor("node", site.Node)
 	onlyFor("python", site.Python)
 	for _, f := range []string{"entry", "port", "mem"} {
-		onlyFor(f, site.Node, site.Python)
+		onlyFor(f, site.Node, site.Python, site.Go)
 	}
 	onlyFor("upstream", site.Proxy)
 
@@ -195,7 +195,7 @@ func portHolder(st interface {
 		return "", err
 	}
 	for _, s := range all {
-		if s.Name != self && (s.Kind == site.Node || s.Kind == site.Python) && s.NodePort == port {
+		if s.Name != self && (s.Kind == site.Node || s.Kind == site.Python || s.Kind == site.Go) && s.NodePort == port {
 			return s.Name, nil
 		}
 	}

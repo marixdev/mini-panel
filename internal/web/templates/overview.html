@@ -25,6 +25,20 @@
   </div>
 </section>
 
+{{if and .Admin (eq .Site.Kind "go")}}
+<section class="card mt-4 p-6">
+  <h2 class="h-section">{{T "kind.go"}}</h2>
+  <p class="mt-2 font-mono text-sm">{{$o.Entry}} · 127.0.0.1:{{$o.Port}}</p>
+  {{if ne .Site.App "benix"}}<p class="hint">{{T "go.run.hint"}}</p>{{end}}
+  <form method="post" action="/sites/apply" class="mt-4">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="site" value="{{.Site.Name}}">
+    <input type="hidden" name="back" value="/sites/{{.Site.Name}}">
+    <button class="btn-secondary">{{T "benix.apply"}}</button>
+  </form>
+</section>
+{{end}}
+
 {{with .Dom}}
 {{if call $.Can "full"}}<form method="post" action="/sites/{{$.Site.Name}}/domain" class="card mt-4 p-6" autocomplete="off">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -122,6 +136,25 @@
       </div>
     </details>
     <p class="hint">{{T "ov.php.note"}}</p>
+  </fieldset>
+  {{end}}
+
+  {{if eq $o.Kind "go"}}
+  <fieldset class="mt-8">
+    <legend class="text-sm font-semibold">{{T "kind.go"}}</legend>
+    <div class="mt-3 grid gap-4 sm:grid-cols-2">
+      {{if ne $.Site.App "benix"}}
+      <div>
+        <label for="s-entry" class="label">{{T "f.entry"}}</label>
+        <input id="s-entry" name="entry" class="field font-mono" value="{{$o.Entry}}" maxlength="120" spellcheck="false" required>
+      </div>
+      {{end}}
+      <div>
+        <label for="s-mem" class="label">{{T "ov.node.mem"}}</label>
+        <input id="s-mem" name="mem" type="number" min="64" max="8192" class="field font-mono" value="{{if $o.MemMB}}{{$o.MemMB}}{{end}}">
+        <p class="hint">{{T "ov.node.mem.hint"}}</p>
+      </div>
+    </div>
   </fieldset>
   {{end}}
 

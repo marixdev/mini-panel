@@ -120,7 +120,7 @@ func running(s site.Site) (bool, string) {
 			}
 		}
 		return true, label
-	case site.Node, site.Python:
+	case site.Node, site.Python, site.Go:
 		out, _ := sh(3*time.Second, "systemctl", "is-active", unit.Name(s))
 		return out == "active", unit.Name(s)
 	}
@@ -161,6 +161,8 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 		in.NodeVer, in.Entry, in.Port, in.MemMB = s.NodeVersion, s.Entry, s.NodePort, s.MemMB
 	case site.Python:
 		in.PyVer, in.Entry, in.Port, in.MemMB = s.PyVersion, s.Entry, s.NodePort, s.MemMB
+	case site.Go:
+		in.Entry, in.Port, in.MemMB = s.Entry, s.NodePort, s.MemMB
 	case site.Proxy:
 		in.Upstream = s.Upstream
 	}

@@ -21,10 +21,11 @@ import (
 )
 
 type Server struct {
-	Account  func() (webauth.Account, error) // read on every login, so a new password applies at once
-	Sessions *webauth.Sessions
-	Throttle *webauth.Throttle
-	Hosts    []string // names the panel answers to, besides localhost; any other Host header is refused
+	benixResults benixResults
+	Account      func() (webauth.Account, error) // read on every login, so a new password applies at once
+	Sessions     *webauth.Sessions
+	Throttle     *webauth.Throttle
+	Hosts        []string // names the panel answers to, besides localhost; any other Host header is refused
 	// HostsFile lists more such names, one per line. It is read while the panel runs, so a name added by the SSL page is
 	// accepted at once.
 	HostsFile      string
@@ -375,9 +376,13 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, ss webauth.Sessi
 }
 
 type view struct {
+	BenixResult                                 *benixResult
+	BenixTargets                                []siteRow
 	Page, User, CSRF, Error, Title, Nav, Kind   string
 	SetupLocked                                 bool // the setup page was opened without the key of the setup link
 	Sites                                       []siteRow
+	BenixPreset                                 bool
+	BenixVersion                                string
 	SiteQuery                                   string
 	Kinds                                       []string
 	Reserved                                    string

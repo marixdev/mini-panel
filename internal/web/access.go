@@ -199,11 +199,14 @@ var accessRules = map[string]rule{
 	"GET /activity.csv":     rule{min: webauth.RoleView, src: "query", field: "site", anySite: true},
 
 	// Server-wide pages and the creation and removal of websites: administrator only.
-	"GET /sites/new":     adminOnly,
-	"POST /sites/add":    adminOnly,
-	"POST /sites/apply":  adminOnly,
-	"GET /sites/remove":  adminOnly,
-	"POST /sites/remove": adminOnly,
+	"POST /benix/run":     adminOnly,
+	"POST /benix/publish": adminOnly,
+	"GET /benix":          adminOnly,
+	"GET /sites/new":      adminOnly,
+	"POST /sites/add":     adminOnly,
+	"POST /sites/apply":   adminOnly,
+	"GET /sites/remove":   adminOnly,
+	"POST /sites/remove":  adminOnly,
 	// Delegated accounts: the administrator only. A delegated user cannot manage the accounts, including their own.
 	"GET /users":                           adminOnly,
 	"POST /users/create":                   adminOnly,

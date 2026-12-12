@@ -138,3 +138,22 @@ func TestPersistsAndVersioned(t *testing.T) {
 		t.Error("a newer schema must be refused")
 	}
 }
+
+func TestGoSiteAndBenixPresetRoundTrip(t *testing.T) {
+	st, _ := open(t)
+	native := site.Site{
+		Name: "benix-app", Kind: site.Go, User: "benix-app", Root: "/home/benix-app/htdocs",
+		Hostnames: []string{"benix.app"}, NodePort: 20000, Entry: "benix-server", App: "benix",
+	}
+	if err := st.AddSite(native); err != nil {
+		t.Fatal(err)
+	}
+	native.MemMB = 128
+	if err := st.UpdateSite(native); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetSite(native.Name)
+	if err != nil || !reflect.DeepEqual(got, native) {
+		t.Fatalf("got %+v, err %v; want %+v", got, err, native)
+	}
+}
