@@ -26,37 +26,39 @@ import (
 // siteInfo is what the overview of a site shows. It is read by the root helper, because the size of a home directory and the
 // state of a service are not for the unprivileged web process to look at.
 type siteInfo struct {
-	Name          string            `json:"name"`
-	Kind          string            `json:"kind"`
-	User          string            `json:"user"`
-	Hostnames     []string          `json:"hostnames"`
-	Root          string            `json:"root"`
-	RootSub       string            `json:"root_sub"`
-	RootOutside   bool              `json:"root_outside"` // the root is not below htdocs (made by hand); it cannot be changed here
-	TLS           bool              `json:"tls"`
-	CertExpiry    int64             `json:"cert_expiry,omitempty"`
-	Running       bool              `json:"running"`
-	RunDetail     string            `json:"run_detail,omitempty"`
-	DiskBytes     int64             `json:"disk_bytes"`
-	DiskCut       bool              `json:"disk_cut,omitempty"`
-	LastBackup    string            `json:"last_backup,omitempty"`
-	PHPBackend    string            `json:"php_backend"`
-	PHPVersion    string            `json:"php_version,omitempty"`
-	PHPValues     map[string]string `json:"php_values,omitempty"` // every setting with the value that runs
-	PHPSet        map[string]string `json:"php_set,omitempty"`    // the settings the site changed
-	PHPMemory     int               `json:"php_memory_default,omitempty"`
-	NodeVer       string            `json:"node_version,omitempty"`
-	PyVer         string            `json:"python_version,omitempty"`
-	Entry         string            `json:"entry,omitempty"`
-	Port          int               `json:"port,omitempty"`
-	MemMB         int               `json:"mem_mb,omitempty"`
-	CPUPct        int               `json:"cpu_pct,omitempty"`
-	RateKB        int               `json:"rate_kb,omitempty"`
-	Upstream      string            `json:"upstream,omitempty"`
-	InstalledPHP  []string          `json:"installed_php"`
-	InstalledNode []string          `json:"installed_node"`
-	InstalledPy   []string          `json:"installed_python"`
-	Nginx         string            `json:"nginx"`
+	Name               string            `json:"name"`
+	Kind               string            `json:"kind"`
+	User               string            `json:"user"`
+	Hostnames          []string          `json:"hostnames"`
+	Root               string            `json:"root"`
+	RootSub            string            `json:"root_sub"`
+	RootOutside        bool              `json:"root_outside"` // the root is not below htdocs (made by hand); it cannot be changed here
+	TLS                bool              `json:"tls"`
+	CertExpiry         int64             `json:"cert_expiry,omitempty"`
+	Running            bool              `json:"running"`
+	RunDetail          string            `json:"run_detail,omitempty"`
+	DiskBytes          int64             `json:"disk_bytes"`
+	DiskCut            bool              `json:"disk_cut,omitempty"`
+	LastBackup         string            `json:"last_backup,omitempty"`
+	PHPBackend         string            `json:"php_backend"`
+	PHPVersion         string            `json:"php_version,omitempty"`
+	PHPValues          map[string]string `json:"php_values,omitempty"` // every setting with the value that runs
+	PHPSet             map[string]string `json:"php_set,omitempty"`    // the settings the site changed
+	PHPMemory          int               `json:"php_memory_default,omitempty"`
+	NodeVer            string            `json:"node_version,omitempty"`
+	PyVer              string            `json:"python_version,omitempty"`
+	Entry              string            `json:"entry,omitempty"`
+	Port               int               `json:"port,omitempty"`
+	MemMB              int               `json:"mem_mb,omitempty"`
+	CPUPct             int               `json:"cpu_pct,omitempty"`
+	RateKB             int               `json:"rate_kb,omitempty"`
+	PHPChildren        int               `json:"php_children,omitempty"`
+	PHPChildrenDefault int               `json:"php_children_default,omitempty"`
+	Upstream           string            `json:"upstream,omitempty"`
+	InstalledPHP       []string          `json:"installed_php"`
+	InstalledNode      []string          `json:"installed_node"`
+	InstalledPy        []string          `json:"installed_python"`
+	Nginx              string            `json:"nginx"`
 }
 
 func sh(timeout time.Duration, name string, args ...string) (string, error) {
@@ -155,6 +157,7 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 	case site.PHP:
 		in.PHPBackend = s.PHPBackend
 		in.PHPVersion, in.PHPSet, in.PHPMemory = s.PHPVersion, s.PHPIni, p.PHPMemoryLimitMB
+		in.PHPChildren, in.PHPChildrenDefault = s.PHPChildren, p.PHPMaxChildren
 		in.PHPValues = map[string]string{}
 		for _, k := range site.PHPSettings("") {
 			in.PHPValues[k.Name] = s.PHPValue(k.Name, p.PHPMemoryLimitMB)

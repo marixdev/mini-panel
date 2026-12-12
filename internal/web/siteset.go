@@ -15,37 +15,39 @@ import (
 
 // siteInfo is the answer of "mpn site info": what the overview of a site shows.
 type siteInfo struct {
-	Name          string            `json:"name"`
-	Kind          string            `json:"kind"`
-	User          string            `json:"user"`
-	Hostnames     []string          `json:"hostnames"`
-	Root          string            `json:"root"`
-	RootSub       string            `json:"root_sub"`
-	RootOutside   bool              `json:"root_outside"`
-	TLS           bool              `json:"tls"`
-	CertExpiry    int64             `json:"cert_expiry"`
-	Running       bool              `json:"running"`
-	RunDetail     string            `json:"run_detail"`
-	DiskBytes     int64             `json:"disk_bytes"`
-	DiskCut       bool              `json:"disk_cut"`
-	LastBackup    string            `json:"last_backup"`
-	PHPBackend    string            `json:"php_backend"`
-	PHPVersion    string            `json:"php_version"`
-	PHPValues     map[string]string `json:"php_values"`
-	PHPSet        map[string]string `json:"php_set"`
-	PHPMemory     int               `json:"php_memory_default"`
-	NodeVer       string            `json:"node_version"`
-	PyVer         string            `json:"python_version"`
-	Entry         string            `json:"entry"`
-	Port          int               `json:"port"`
-	MemMB         int               `json:"mem_mb"`
-	CPUPct        int               `json:"cpu_pct"`
-	RateKB        int               `json:"rate_kb"`
-	Upstream      string            `json:"upstream"`
-	InstalledPHP  []string          `json:"installed_php"`
-	InstalledNode []string          `json:"installed_node"`
-	InstalledPy   []string          `json:"installed_python"`
-	Nginx         string            `json:"nginx"`
+	Name               string            `json:"name"`
+	Kind               string            `json:"kind"`
+	User               string            `json:"user"`
+	Hostnames          []string          `json:"hostnames"`
+	Root               string            `json:"root"`
+	RootSub            string            `json:"root_sub"`
+	RootOutside        bool              `json:"root_outside"`
+	TLS                bool              `json:"tls"`
+	CertExpiry         int64             `json:"cert_expiry"`
+	Running            bool              `json:"running"`
+	RunDetail          string            `json:"run_detail"`
+	DiskBytes          int64             `json:"disk_bytes"`
+	DiskCut            bool              `json:"disk_cut"`
+	LastBackup         string            `json:"last_backup"`
+	PHPBackend         string            `json:"php_backend"`
+	PHPVersion         string            `json:"php_version"`
+	PHPValues          map[string]string `json:"php_values"`
+	PHPSet             map[string]string `json:"php_set"`
+	PHPMemory          int               `json:"php_memory_default"`
+	PHPChildren        int               `json:"php_children"`
+	PHPChildrenDefault int               `json:"php_children_default"`
+	NodeVer            string            `json:"node_version"`
+	PyVer              string            `json:"python_version"`
+	Entry              string            `json:"entry"`
+	Port               int               `json:"port"`
+	MemMB              int               `json:"mem_mb"`
+	CPUPct             int               `json:"cpu_pct"`
+	RateKB             int               `json:"rate_kb"`
+	Upstream           string            `json:"upstream"`
+	InstalledPHP       []string          `json:"installed_php"`
+	InstalledNode      []string          `json:"installed_node"`
+	InstalledPy        []string          `json:"installed_python"`
+	Nginx              string            `json:"nginx"`
 }
 
 // phpField is one PHP setting as the form shows it.
@@ -157,6 +159,13 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 			return req, T("set.err.backend")
 		}
 		req.PHP = get("php")
+		if v := get("php_children"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || !site.ValidPHPChildren(n) {
+				return req, T("set.err.children")
+			}
+			req.Children = n
+		}
 		if !site.ValidPHPVersion(req.PHP) || !slices.Contains(withCurrent(info.InstalledPHP, info.PHPVersion), req.PHP) {
 			return req, T("set.err.php", req.PHP)
 		}

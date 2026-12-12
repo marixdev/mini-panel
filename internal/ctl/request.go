@@ -60,12 +60,13 @@ type Request struct {
 	Enable     bool     `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
 	Password   string   `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
 	// site.set: the settings of a site. All of those that belong to its kind are sent every time, so what a form shows is what is stored.
-	RootSub string            `json:"root_sub,omitempty"` // web root below htdocs; empty is htdocs itself
-	Port    int               `json:"port,omitempty"`     // port of a node app
-	Mem     int               `json:"mem,omitempty"`      // memory of a node app in MB, 0 for the default
-	CPU     int               `json:"cpu,omitempty"`      // CPU of a node app in percent of one core, 0 for no limit
-	Rate    int               `json:"rate,omitempty"`     // speed of each download in KB per second, 0 for no limit
-	PHPIni  map[string]string `json:"php_ini,omitempty"`  // PHP settings that differ from the defaults
+	RootSub  string            `json:"root_sub,omitempty"`     // web root below htdocs; empty is htdocs itself
+	Port     int               `json:"port,omitempty"`         // port of a node app
+	Mem      int               `json:"mem,omitempty"`          // memory of a node app in MB, 0 for the default
+	CPU      int               `json:"cpu,omitempty"`          // CPU of a node app in percent of one core, 0 for no limit
+	Children int               `json:"php_children,omitempty"` // PHP workers of a php site, 0 for the default of the machine
+	Rate     int               `json:"rate,omitempty"`         // speed of each download in KB per second, 0 for no limit
+	PHPIni   map[string]string `json:"php_ini,omitempty"`      // PHP settings that differ from the defaults
 	// site.domain: the domain of a site and its www choice. Both are sent every time.
 	Domain string `json:"domain,omitempty"`
 	WWW    string `json:"www,omitempty"` // "", "bare" or "www"
@@ -1103,7 +1104,10 @@ func (r Request) setSite() ([]string, error) {
 		if err := site.ValidatePHPIni(r.PHPIni); err != nil {
 			return nil, err
 		}
-		a = append(a, "-php", r.PHP, "-ini-reset")
+		if !site.ValidPHPChildren(r.Children) {
+			return nil, fmt.Errorf("PHP workers %d must be 0 (the default) or between 1 and 64", r.Children)
+		}
+		a = append(a, "-php", r.PHP, "-php-children", strconv.Itoa(r.Children), "-ini-reset")
 		keys := make([]string, 0, len(r.PHPIni))
 		for k := range r.PHPIni {
 			keys = append(keys, k)

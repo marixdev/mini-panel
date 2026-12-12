@@ -6,6 +6,7 @@ import (
 
 	"mpn/internal/installer"
 	"mpn/internal/site"
+	"mpn/internal/tune"
 )
 
 func phpSite(ver string, ini map[string]string) site.Site {
@@ -165,5 +166,17 @@ func TestAChangeOfKindIsNotAPlan(t *testing.T) {
 	bad := phpSite("8.4", map[string]string{"open_basedir": "/"})
 	if _, err := ChangePlan(phpSite("8.4", nil), bad, opts); err == nil {
 		t.Error("settings that are not on the list must not become a plan")
+	}
+}
+
+func TestPoolUsesTheWorkersOfTheSiteOrTheMachine(t *testing.T) {
+	o := Options{Profile: tune.Profile{PHPMaxChildren: 12, PHPMemoryLimitMB: 256}}
+	if out := PHPPool(phpSite("8.4", nil), o); !strings.Contains(out, "pm.max_children = 12\n") {
+		t.Errorf("the machine's value stands:\n%s", out)
+	}
+	s := phpSite("8.4", nil)
+	s.PHPChildren = 3
+	if out := PHPPool(s, o); !strings.Contains(out, "pm.max_children = 3\n") || strings.Contains(out, "pm.max_children = 12") {
+		t.Errorf("the value of the site wins:\n%s", out)
 	}
 }

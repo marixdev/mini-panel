@@ -14,7 +14,11 @@ func PHPPool(s site.Site, o Options) string {
 	if s.Apache() {
 		socket = site.ApachePHPSocket(s.Name)
 	}
-	text := o.Profile.PHPPoolWith(s.Name, s.User, socket, s.PHPPoolLines(o.Profile.PHPMemoryLimitMB), s.RequestSeconds())
+	prof := o.Profile
+	if s.PHPChildren > 0 {
+		prof.PHPMaxChildren = s.PHPChildren
+	}
+	text := prof.PHPPoolWith(s.Name, s.User, socket, s.PHPPoolLines(o.Profile.PHPMemoryLimitMB), s.RequestSeconds())
 	if s.Apache() {
 		text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = "+s.User, 1)
 		text = strings.Replace(text, "listen.group = "+distro.WebUser(), "listen.group = "+s.User+"\nlisten.mode = 0600", 1)

@@ -43,6 +43,7 @@ func siteSet(args []string) {
 	port := fs.Int("port", 0, "port of the app, or 0 for a Unix socket, node and python sites only")
 	mem := fs.Int("mem", 0, "memory the app may use in MB, 0 for the default, node and python sites only")
 	cpu := fs.Int("cpu", 0, "CPU the app may use in percent of one core, 0 for no limit, node and python sites only")
+	children := fs.Int("php-children", 0, "PHP workers the site may run at once (pm.max_children), 0 for the default of the machine, php sites only")
 	rate := fs.Int("rate", 0, "speed of each download in KB per second, 0 for no limit, every kind of site")
 	upstream := fs.String("upstream", "", "http(s) URL, proxy sites only")
 	apply := fs.Bool("apply", false, "make the changes on this machine (Linux, root); otherwise the plan is only printed")
@@ -76,6 +77,7 @@ func siteSet(args []string) {
 	}
 	onlyFor("node", site.Node)
 	onlyFor("python", site.Python)
+	onlyFor("php-children", site.PHP)
 	for _, f := range []string{"entry", "port", "mem", "cpu"} {
 		onlyFor(f, site.Node, site.Python)
 	}
@@ -96,6 +98,9 @@ func siteSet(args []string) {
 	}
 	if given["php"] {
 		cur.PHPVersion = *php
+	}
+	if given["php-children"] {
+		cur.PHPChildren = *children
 	}
 	if *iniReset {
 		cur.PHPIni = nil

@@ -2,6 +2,7 @@ package ctl
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,14 +28,14 @@ func TestSiteInfoIsAReadAndNeedsAValidSite(t *testing.T) {
 func TestSettingsOfAPhpSiteBecomeFlagsInAFixedOrder(t *testing.T) {
 	got, err := Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.3", RootSub: "public",
 		PHPIni: map[string]string{"memory_limit": "512M", "display_errors": "On", "post_max_size": "128M"}}.Argv()
-	want := []string{"site", "set", "-name", "blog", "-root-sub", "public", "-rate", "0", "-php", "8.3", "-ini-reset",
+	want := []string{"site", "set", "-name", "blog", "-root-sub", "public", "-rate", "0", "-php", "8.3", "-php-children", "0", "-ini-reset",
 		"-ini", "display_errors=On", "-ini", "memory_limit=512M", "-ini", "post_max_size=128M", "-apply"}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%v\n%v\n%v", got, want, err)
 	}
 	// no settings at all means "forget what was set"
 	got, _ = Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.4"}.Argv()
-	if !reflect.DeepEqual(got, []string{"site", "set", "-name", "blog", "-root-sub", "", "-rate", "0", "-php", "8.4", "-ini-reset", "-apply"}) {
+	if !reflect.DeepEqual(got, []string{"site", "set", "-name", "blog", "-root-sub", "", "-rate", "0", "-php", "8.4", "-php-children", "0", "-ini-reset", "-apply"}) {
 		t.Errorf("%v", got)
 	}
 }
@@ -113,6 +114,18 @@ func TestSettingsOfOtherKinds(t *testing.T) {
 	for _, bad := range []string{"", "ftp://x", "http://", "javascript:1", "http://a;b", "http://a b", "http://a\"b", "http://a$b", "http://a{b}"} {
 		if _, err := (Request{Op: "site.set", Site: "p", Kind: "proxy", Upstream: bad}).Argv(); err == nil {
 			t.Errorf("upstream %q must be refused", bad)
+		}
+	}
+}
+
+func TestPhpWorkersAreCheckedAndPassedOn(t *testing.T) {
+	got, err := Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.4", Children: 5}.Argv()
+	if err != nil || !slices.Contains(got, "-php-children") || !slices.Contains(got, "5") {
+		t.Errorf("%v %v", got, err)
+	}
+	for _, n := range []int{-1, 65, 1000} {
+		if _, err := (Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.4", Children: n}).Argv(); err == nil {
+			t.Errorf("%d workers must be refused", n)
 		}
 	}
 }

@@ -97,6 +97,9 @@
       <option value="apache"{{if eq $o.PHPBackend "apache"}} selected{{end}}>Apache hybrid</option>
     </select>
     <p class="hint">{{T "ov.php.backend.hint"}}</p>
+    <label for="s-children" class="label mt-3">{{T "ov.php.children"}}</label>
+    <input id="s-children" name="php_children" type="number" min="1" max="64" class="field max-w-xs font-mono" value="{{if $o.PHPChildren}}{{$o.PHPChildren}}{{end}}" placeholder="{{$o.PHPChildrenDefault}}">
+    <p class="hint">{{T "ov.php.children.hint" $o.PHPChildrenDefault}}</p>
     <label for="s-php" class="label mt-3">{{T "ov.php.version"}}</label>
     <select id="s-php" name="php" class="field max-w-xs">{{range $v := $o.PHPVersions}}<option{{if eq $v $o.PHPVersion}} selected{{end}}>{{$v}}</option>{{end}}</select>
     <p class="hint">{{T "ov.php.notinstalled"}}</p>

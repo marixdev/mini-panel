@@ -63,10 +63,11 @@ type Site struct {
 	Upstream    string   // proxy only, an http or https URL
 	TLS         bool     // HTTPS is on; set once a certificate is installed
 	// Settings a person may change later (see settings.go).
-	PHPIni map[string]string // php only: the settings that differ from the defaults; validated against a fixed list
-	MemMB  int               // node and python: memory the app may use in MB; 0 is the default
-	CPUPct int               // node and python: CPU the app may use, in percent of one core (100 is one core); 0 is no limit
-	RateKB int               // every kind: the speed of each download in KB per second (nginx limit_rate); 0 is no limit
+	PHPIni      map[string]string // php only: the settings that differ from the defaults; validated against a fixed list
+	MemMB       int               // node and python: memory the app may use in MB; 0 is the default
+	CPUPct      int               // node and python: CPU the app may use, in percent of one core (100 is one core); 0 is no limit
+	PHPChildren int               // php only: pm.max_children of the pool of the site; 0 is the value of the machine
+	RateKB      int               // every kind: the speed of each download in KB per second (nginx limit_rate); 0 is no limit
 	// The domain choices (see domain.go).
 	WWW       string // WWWOff, WWWBare or WWWWith
 	AllowHTTP bool   // with SSL on, still serve over plain HTTP instead of sending visitors to SSL
@@ -153,6 +154,9 @@ func (s Site) Validate() error {
 	}
 	if s.PHPBackend != "" && (s.Kind != PHP || !ValidPHPBackend(s.PHPBackend)) {
 		add("PHP backend must be nginx or apache and belongs to PHP sites only")
+	}
+	if !ValidPHPChildren(s.PHPChildren) || (s.PHPChildren != 0 && s.Kind != PHP) {
+		add("PHP workers %d must be 0 (the default) or between 1 and 64, and belong to PHP sites only", s.PHPChildren)
 	}
 	if !ValidRateKB(s.RateKB) {
 		add("download speed %d KB/s must be 0 (no limit) or between 8 and 1048576", s.RateKB)
@@ -281,6 +285,9 @@ func ValidMemMB(m int) bool { return m == 0 || (m >= 64 && m <= 8192) }
 
 // ValidRateKB reports whether k is 0 (no limit) or a speed limit for each download of a site, in KB per second.
 func ValidRateKB(k int) bool { return k == 0 || (k >= 8 && k <= 1048576) }
+
+// ValidPHPChildren reports whether n is 0 (the value of the machine) or a number of PHP workers a site may have at once.
+func ValidPHPChildren(n int) bool { return n == 0 || (n >= 1 && n <= 64) }
 
 // ValidCPUPct reports whether p is 0 (no limit) or a CPU limit an app may have, in percent of one core: systemd's CPUQuota.
 func ValidCPUPct(p int) bool { return p == 0 || (p >= 5 && p <= 800) }
