@@ -55,9 +55,10 @@ func Run(ctx context.Context) ([]byte, error) {
 	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
 		return nil, errors.New("Benix requires Linux amd64 or arm64")
 	}
-	// /run is outside the service's private /tmp mount. The dynamic user
+	// Stage the CLI outside private /tmp and mounts such as /run that may be noexec.
+	// The dynamic user
 	// can traverse this directory and run the CLI, but cannot write into it.
-	dir, err := os.MkdirTemp("/run", "mpn-benix-")
+	dir, err := os.MkdirTemp("/usr/local/lib", "mpn-benix-")
 	if err != nil {
 		return nil, err
 	}
