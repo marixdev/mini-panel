@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "Invalid name: %s.",
 		"bg.err.args":          "Invalid arguments: %s.",
 		"bg.err.memory":        "Invalid memory limit: %s.",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "CPU limit",
+		"bg.field.cpu.hint":    "0 for no limit, or 5 to 800 percent of one core (100 is one full core). The service is slowed down, not stopped, when it asks for more.",
+		"bg.err.cpu":           "Invalid CPU limit: %s.",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "Invalid service.",
 	} {
 		en[k] = v

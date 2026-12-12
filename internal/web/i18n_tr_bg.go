@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "Geçersiz ad: %s.",
 		"bg.err.args":          "Geçersiz argümanlar: %s.",
 		"bg.err.memory":        "Geçersiz bellek sınırı: %s.",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "CPU sınırı",
+		"bg.field.cpu.hint":    "0 sınır yok demektir, ya da bir çekirdeğin yüzde 5 ile 800 arası (100 tam bir çekirdek). Servis daha fazlasını isterse durdurulmaz, yavaşlatılır.",
+		"bg.err.cpu":           "Geçersiz CPU sınırı: %s.",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "Geçersiz hizmet.",
 	} {
 		tr[k] = v

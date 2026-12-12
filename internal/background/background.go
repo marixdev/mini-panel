@@ -37,6 +37,8 @@ type Service struct {
 	Args     string `json:"args"`
 	Enabled  bool   `json:"enabled"`
 	MemoryMB int    `json:"memory_mb"`
+	// CPUPct is the CPU the service may use in percent of one core, 0 for no limit (systemd CPUQuota).
+	CPUPct int `json:"cpu_pct"`
 	// LimitMB is the limit a service without its own limit gets (DefaultMemoryMB of the slice). It is filled in when the
 	// unit is written or the tab is shown, and the store does not keep it.
 	LimitMB int    `json:"limit_mb,omitempty"`
@@ -113,6 +115,7 @@ type Input struct {
 	Args     string `json:"args"`
 	Enabled  bool   `json:"enabled"`
 	MemoryMB int    `json:"memory_mb"`
+	CPUPct   int    `json:"cpu_pct"`
 }
 
 // nameRe allows letters, digits, a space, underscore, dot and dash, and the name starts with a letter or digit.
@@ -137,6 +140,14 @@ func ValidName(name string) error {
 func ValidMemory(mb int) error {
 	if mb != 0 && (mb < MinMemoryMB || mb > MaxMemoryMB) {
 		return fmt.Errorf("the memory limit must be 0 (none) or between %d and %d MB", MinMemoryMB, MaxMemoryMB)
+	}
+	return nil
+}
+
+// ValidCPU checks a CPU limit in percent of one core. 0 means no limit.
+func ValidCPU(p int) error {
+	if !site.ValidCPUPct(p) {
+		return fmt.Errorf("the CPU limit must be 0 (none) or between 5 and 800 percent")
 	}
 	return nil
 }
@@ -250,7 +261,10 @@ func ValidService(kind site.Kind, in Input) error {
 	if err := ValidArgs(kind, args); err != nil {
 		return err
 	}
-	return ValidMemory(in.MemoryMB)
+	if err := ValidMemory(in.MemoryMB); err != nil {
+		return err
+	}
+	return ValidCPU(in.CPUPct)
 }
 
 // Supported refuses the kinds that cannot run a background service: a static site has no runtime, and a proxy only forwards.
@@ -354,7 +368,7 @@ func Unit(s site.Site, svc Service) (string, error) {
 	if err := s.Validate(); err != nil {
 		return "", err
 	}
-	if err := ValidService(s.Kind, Input{Name: svc.Name, Args: svc.Args, Enabled: svc.Enabled, MemoryMB: svc.MemoryMB}); err != nil {
+	if err := ValidService(s.Kind, Input{Name: svc.Name, Args: svc.Args, Enabled: svc.Enabled, MemoryMB: svc.MemoryMB, CPUPct: svc.CPUPct}); err != nil {
 		return "", err
 	}
 	args, err := ParseArgs(svc.Args)
@@ -399,6 +413,9 @@ func Unit(s site.Site, svc Service) (string, error) {
 	lines = append(lines, "Slice="+SliceName)
 	if mb := EffectiveMemoryMB(svc.MemoryMB, svc.LimitMB); mb > 0 {
 		lines = append(lines, fmt.Sprintf("MemoryMax=%dM", mb), fmt.Sprintf("MemorySwapMax=%dM", mb/4))
+	}
+	if svc.CPUPct > 0 {
+		lines = append(lines, fmt.Sprintf("CPUQuota=%d%%", svc.CPUPct))
 	}
 	lines = append(lines, "", "[Install]", "WantedBy=multi-user.target", "")
 	return strings.Join(lines, "\n"), nil

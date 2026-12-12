@@ -61,6 +61,8 @@ func TestABackgroundRequestThatIsNotValidIsRefusedBeforeAnythingRuns(t *testing.
 		"an absolute path":     {Op: "site.bgadd", Site: "shop", BgName: "q", BgArgs: "/usr/bin/x", BgEnabled: true},
 		"a dot dot path":       {Op: "site.bgadd", Site: "shop", BgName: "q", BgArgs: "../x.js", BgEnabled: true},
 		"memory too small":     {Op: "site.bgadd", Site: "shop", BgName: "q", BgArgs: "w.js", BgMemoryMB: 1},
+		"cpu too small":        {Op: "site.bgadd", Site: "shop", BgName: "q", BgArgs: "w.js", BgCPU: 2},
+		"cpu too large":        {Op: "site.bgadd", Site: "shop", BgName: "q", BgArgs: "w.js", BgCPU: 900},
 		"service zero":         {Op: "site.bgdel", Site: "shop", BgID: 0},
 		"negative service":     {Op: "site.bgrestart", Site: "shop", BgID: -3},
 		"service zero on set":  {Op: "site.bgset", Site: "shop", BgID: 0, BgName: "q", BgArgs: "w.js"},

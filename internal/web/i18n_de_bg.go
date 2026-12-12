@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "Ungültiger Name: %s.",
 		"bg.err.args":          "Ungültige Argumente: %s.",
 		"bg.err.memory":        "Ungültiges Speicherlimit: %s.",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "CPU-Limit",
+		"bg.field.cpu.hint":    "0 für kein Limit, oder 5 bis 800 Prozent eines Kerns (100 ist ein ganzer Kern). Der Dienst wird gebremst, nicht gestoppt, wenn er mehr verlangt.",
+		"bg.err.cpu":           "Ungültiges CPU-Limit: %s.",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "Ungültiger Dienst.",
 	} {
 		de[k] = v

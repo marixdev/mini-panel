@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "Nombre no válido: %s.",
 		"bg.err.args":          "Argumentos no válidos: %s.",
 		"bg.err.memory":        "Límite de memoria no válido: %s.",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "Límite de CPU",
+		"bg.field.cpu.hint":    "0 para sin límite, o de 5 a 800 por ciento de un núcleo (100 es un núcleo completo). El servicio se ralentiza, no se detiene, si pide más.",
+		"bg.err.cpu":           "Límite de CPU no válido: %s.",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "Servicio no válido.",
 	} {
 		es[k] = v

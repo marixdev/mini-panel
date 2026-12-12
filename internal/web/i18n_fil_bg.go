@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "Di-wastong pangalan: %s.",
 		"bg.err.args":          "Di-wastong mga argument: %s.",
 		"bg.err.memory":        "Di-wastong limitasyon sa memory: %s.",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "Limitasyon ng CPU",
+		"bg.field.cpu.hint":    "0 para walang limitasyon, o 5 hanggang 800 porsiyento ng isang core (100 ang isang buong core). Pinapabagal, hindi itinitigil, ang serbisyo kapag humingi ito ng higit.",
+		"bg.err.cpu":           "Di-wastong limitasyon ng CPU: %s.",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "Di-wastong service.",
 	} {
 		fil[k] = v

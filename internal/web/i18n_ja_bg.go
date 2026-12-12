@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "名前が無効です: %s。",
 		"bg.err.args":          "引数が無効です: %s。",
 		"bg.err.memory":        "メモリ制限が無効です: %s。",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "CPU 上限",
+		"bg.field.cpu.hint":    "0 は無制限、または 1 コアの 5〜800 パーセント(100 で 1 コア分)。上限を超えて求めた場合、サービスは停止せず遅くなります。",
+		"bg.err.cpu":           "CPU 上限が正しくありません: %s。",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "サービスが無効です。",
 	} {
 		ja[k] = v

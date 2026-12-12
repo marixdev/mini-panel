@@ -86,6 +86,16 @@ func bgForm(T translator, r *http.Request) (background.Input, string) {
 		}
 		in.MemoryMB = n
 	}
+	if m := strings.TrimSpace(r.PostFormValue("cpu_pct")); m != "" {
+		n, err := strconv.Atoi(m)
+		if err != nil {
+			return in, T("bg.err.cpu", m)
+		}
+		in.CPUPct = n
+	}
+	if err := background.ValidCPU(in.CPUPct); err != nil {
+		return in, T("bg.err.cpu", err.Error())
+	}
 	if err := background.ValidName(in.Name); err != nil {
 		return in, T("bg.err.name", err.Error())
 	}
@@ -109,7 +119,7 @@ func (s *Server) addBg(w http.ResponseWriter, r *http.Request, ss webauth.Sessio
 		if problem != "" {
 			return ctl.Request{}, problem
 		}
-		return ctl.Request{Op: "site.bgadd", Site: row.Name, BgName: in.Name, BgArgs: in.Args, BgEnabled: in.Enabled, BgMemoryMB: in.MemoryMB}, ""
+		return ctl.Request{Op: "site.bgadd", Site: row.Name, BgName: in.Name, BgArgs: in.Args, BgEnabled: in.Enabled, BgMemoryMB: in.MemoryMB, BgCPU: in.CPUPct}, ""
 	})
 }
 
@@ -124,7 +134,7 @@ func (s *Server) editBg(w http.ResponseWriter, r *http.Request, ss webauth.Sessi
 		if problem != "" {
 			return ctl.Request{}, problem
 		}
-		return ctl.Request{Op: "site.bgset", Site: row.Name, BgID: id, BgName: in.Name, BgArgs: in.Args, BgEnabled: in.Enabled, BgMemoryMB: in.MemoryMB}, ""
+		return ctl.Request{Op: "site.bgset", Site: row.Name, BgID: id, BgName: in.Name, BgArgs: in.Args, BgEnabled: in.Enabled, BgMemoryMB: in.MemoryMB, BgCPU: in.CPUPct}, ""
 	})
 }
 
@@ -148,7 +158,7 @@ func (s *Server) toggleBg(w http.ResponseWriter, r *http.Request, ss webauth.Ses
 		}
 		for _, sv := range list {
 			if sv.ID == id {
-				return ctl.Request{Op: "site.bgset", Site: row.Name, BgID: id, BgName: sv.Name, BgArgs: sv.Args, BgEnabled: r.PostFormValue("on") == "1", BgMemoryMB: sv.MemoryMB}, ""
+				return ctl.Request{Op: "site.bgset", Site: row.Name, BgID: id, BgName: sv.Name, BgArgs: sv.Args, BgEnabled: r.PostFormValue("on") == "1", BgMemoryMB: sv.MemoryMB, BgCPU: sv.CPUPct}, ""
 			}
 		}
 		return ctl.Request{}, T("bg.err.id")

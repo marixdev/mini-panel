@@ -191,6 +191,8 @@ ALTER TABLE audit_log ADD COLUMN approval_key TEXT NOT NULL DEFAULT '';
 CREATE INDEX audit_log_job ON audit_log(job) WHERE job != '';`,
 	// The CPU an app may use (resource limits of a site).
 	`ALTER TABLE sites ADD COLUMN cpu_pct INTEGER NOT NULL DEFAULT 0;`,
+	// The CPU a background service may use.
+	`ALTER TABLE bg_services ADD COLUMN cpu_pct INTEGER NOT NULL DEFAULT 0;`,
 	// The speed of each download of a site.
 	`ALTER TABLE sites ADD COLUMN rate_kb INTEGER NOT NULL DEFAULT 0;`,
 }

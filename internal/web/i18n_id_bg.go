@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "Nama tidak valid: %s.",
 		"bg.err.args":          "Argumen tidak valid: %s.",
 		"bg.err.memory":        "Batas memori tidak valid: %s.",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "Batas CPU",
+		"bg.field.cpu.hint":    "0 untuk tanpa batas, atau 5 sampai 800 persen dari satu core (100 adalah satu core penuh). Layanan diperlambat, bukan dihentikan, jika meminta lebih.",
+		"bg.err.cpu":           "Batas CPU tidak valid: %s.",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "Layanan tidak valid.",
 	} {
 		id[k] = v

@@ -90,6 +90,7 @@ type Request struct {
 	BgArgs     string `json:"bg_args,omitempty"`
 	BgEnabled  bool   `json:"bg_enabled,omitempty"`
 	BgMemoryMB int    `json:"bg_memory_mb,omitempty"`
+	BgCPU      int    `json:"bg_cpu,omitempty"` // CPU of the service in percent of one core, 0 for no limit
 	// The firewall. Client is the address of the person, so a rule that would block it is refused.
 	FwAction  string `json:"fw_action,omitempty"`
 	FwProto   string `json:"fw_proto,omitempty"`
@@ -219,7 +220,8 @@ func (r Request) Stdin() string {
 			Args     string `json:"args"`
 			Enabled  bool   `json:"enabled"`
 			MemoryMB int    `json:"memory_mb"`
-		}{r.BgName, r.BgArgs, r.BgEnabled, r.BgMemoryMB})
+			CPUPct   int    `json:"cpu_pct"`
+		}{r.BgName, r.BgArgs, r.BgEnabled, r.BgMemoryMB, r.BgCPU})
 		return string(b)
 	case r.Op == "cloud.connect":
 		b, _ := json.Marshal(struct {
@@ -317,6 +319,9 @@ func checkBgInput(r Request) error {
 		return err
 	}
 	if err := background.ValidMemory(r.BgMemoryMB); err != nil {
+		return err
+	}
+	if err := background.ValidCPU(r.BgCPU); err != nil {
 		return err
 	}
 	args, err := background.ParseArgs(r.BgArgs)

@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "名称无效：%s。",
 		"bg.err.args":          "参数无效：%s。",
 		"bg.err.memory":        "内存限制无效：%s。",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "CPU 限制",
+		"bg.field.cpu.hint":    "0 表示不限制,或为单个核心的 5 到 800 百分比(100 为一个完整核心)。服务需要更多时会被减速,而不是被停止。",
+		"bg.err.cpu":           "CPU 限制无效:%s。",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "后台服务无效。",
 	} {
 		zh[k] = v

@@ -315,3 +315,16 @@ func TestUnitUsesTheSliceAndTheDefaultLimit(t *testing.T) {
 		t.Errorf("a limit of its own wins:\n%s", own)
 	}
 }
+
+func TestUnitHasACPUQuotaOnlyWhenSet(t *testing.T) {
+	out, err := Unit(nodeSite(), Service{ID: 1, Name: "bot", Args: "bot.js", Enabled: true, CPUPct: 50})
+	if err != nil || !strings.Contains(out, "CPUQuota=50%\n") {
+		t.Fatalf("CPUQuota missing: %v\n%s", err, out)
+	}
+	if out, _ = Unit(nodeSite(), Service{ID: 1, Name: "bot", Args: "bot.js", Enabled: true}); strings.Contains(out, "CPUQuota") {
+		t.Errorf("no limit, no CPUQuota:\n%s", out)
+	}
+	if _, err := Unit(nodeSite(), Service{ID: 1, Name: "bot", Args: "bot.js", Enabled: true, CPUPct: 3}); err == nil {
+		t.Error("3% must be refused")
+	}
+}

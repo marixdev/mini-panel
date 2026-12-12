@@ -105,3 +105,25 @@ func TestBgServicesGoWithTheSite(t *testing.T) {
 		t.Errorf("rows left after the site was deleted: %d %v", n, err)
 	}
 }
+
+func TestBgServiceKeepsItsCPULimit(t *testing.T) {
+	s, _ := open(t)
+	if err := s.AddSite(nodeSite()); err != nil {
+		t.Fatal(err)
+	}
+	in := bgIn("bot")
+	in.CPUPct = 40
+	if err := s.AddBgService("api", site.Node, 1, in); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.BgServices("api"); len(list) != 1 || list[0].CPUPct != 40 {
+		t.Fatalf("stored %+v", list)
+	}
+	in.CPUPct = 0
+	if err := s.UpdateBgService("api", site.Node, 1, in); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.BgServices("api"); list[0].CPUPct != 0 {
+		t.Fatalf("not cleared %+v", list)
+	}
+}

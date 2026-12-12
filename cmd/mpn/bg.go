@@ -70,7 +70,7 @@ func runBg(args []string) {
 			return
 		}
 		for _, v := range list {
-			fmt.Printf("%d\t%s\t%v\t%d\t%s\t%s\n", v.ID, v.Name, v.Enabled, v.MemoryMB, v.Args, v.State)
+			fmt.Printf("%d\t%s\t%v\t%d\t%d\t%s\t%s\n", v.ID, v.Name, v.Enabled, v.MemoryMB, v.CPUPct, v.Args, v.State)
 		}
 		return
 	case "restart":
@@ -113,7 +113,7 @@ func runBg(args []string) {
 		n, err := st.NextBgServiceID()
 		fail(err)
 		*id = n
-		list = append(list, background.Service{ID: n, Name: in.Name, Args: in.Args, Enabled: in.Enabled, MemoryMB: in.MemoryMB})
+		list = append(list, background.Service{ID: n, Name: in.Name, Args: in.Args, Enabled: in.Enabled, MemoryMB: in.MemoryMB, CPUPct: in.CPUPct})
 	case "set":
 		if !hasBg(list, *id) {
 			fail(fmt.Errorf("site %q has no background service %d", s.Name, *id))
@@ -121,7 +121,7 @@ func runBg(args []string) {
 		fail(background.ValidService(s.Kind, in))
 		for i := range list {
 			if list[i].ID == *id {
-				list[i] = background.Service{ID: *id, Name: in.Name, Args: in.Args, Enabled: in.Enabled, MemoryMB: in.MemoryMB}
+				list[i] = background.Service{ID: *id, Name: in.Name, Args: in.Args, Enabled: in.Enabled, MemoryMB: in.MemoryMB, CPUPct: in.CPUPct}
 			}
 		}
 	case "remove":

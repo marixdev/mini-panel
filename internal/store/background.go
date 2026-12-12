@@ -10,7 +10,7 @@ import (
 
 // BgServices lists the background services of a site in the order they were made.
 func (s *Store) BgServices(site string) ([]background.Service, error) {
-	rows, err := s.db.Query(`SELECT b.id, b.name, b.args, b.enabled, b.memory_mb FROM bg_services b JOIN sites s ON s.id = b.site_id WHERE s.name = ? ORDER BY b.id`, site)
+	rows, err := s.db.Query(`SELECT b.id, b.name, b.args, b.enabled, b.memory_mb, b.cpu_pct FROM bg_services b JOIN sites s ON s.id = b.site_id WHERE s.name = ? ORDER BY b.id`, site)
 	if err != nil {
 		return nil, err
 	}
@@ -18,7 +18,7 @@ func (s *Store) BgServices(site string) ([]background.Service, error) {
 	out := []background.Service{}
 	for rows.Next() {
 		var v background.Service
-		if err := rows.Scan(&v.ID, &v.Name, &v.Args, &v.Enabled, &v.MemoryMB); err != nil {
+		if err := rows.Scan(&v.ID, &v.Name, &v.Args, &v.Enabled, &v.MemoryMB, &v.CPUPct); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
@@ -59,7 +59,7 @@ func (s *Store) AddBgService(site string, kind sitepkg.Kind, id int64, in backgr
 	if n >= background.MaxServices {
 		return fmt.Errorf("a site may have at most %d background services", background.MaxServices)
 	}
-	if _, err := tx.Exec(`INSERT INTO bg_services (id, site_id, name, args, enabled, memory_mb, created_at) VALUES (?,?,?,?,?,?,?)`, id, siteID, in.Name, in.Args, in.Enabled, in.MemoryMB, time.Now().Unix()); err != nil {
+	if _, err := tx.Exec(`INSERT INTO bg_services (id, site_id, name, args, enabled, memory_mb, cpu_pct, created_at) VALUES (?,?,?,?,?,?,?,?)`, id, siteID, in.Name, in.Args, in.Enabled, in.MemoryMB, in.CPUPct, time.Now().Unix()); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -70,7 +70,7 @@ func (s *Store) UpdateBgService(site string, kind sitepkg.Kind, id int64, in bac
 	if err := background.ValidService(kind, in); err != nil {
 		return err
 	}
-	res, err := s.db.Exec(`UPDATE bg_services SET name = ?, args = ?, enabled = ?, memory_mb = ? WHERE id = ? AND site_id = (SELECT id FROM sites WHERE name = ?)`, in.Name, in.Args, in.Enabled, in.MemoryMB, id, site)
+	res, err := s.db.Exec(`UPDATE bg_services SET name = ?, args = ?, enabled = ?, memory_mb = ?, cpu_pct = ? WHERE id = ? AND site_id = (SELECT id FROM sites WHERE name = ?)`, in.Name, in.Args, in.Enabled, in.MemoryMB, in.CPUPct, id, site)
 	if err != nil {
 		return err
 	}

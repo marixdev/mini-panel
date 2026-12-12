@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "이름이 올바르지 않습니다: %s.",
 		"bg.err.args":          "인수가 올바르지 않습니다: %s.",
 		"bg.err.memory":        "메모리 제한이 올바르지 않습니다: %s.",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "CPU 제한",
+		"bg.field.cpu.hint":    "0은 제한 없음, 또는 코어 1개의 5~800퍼센트(100이 코어 1개 전체)입니다. 더 요구하면 서비스는 멈추지 않고 느려집니다.",
+		"bg.err.cpu":           "CPU 제한이 올바르지 않습니다: %s.",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "올바르지 않은 서비스입니다.",
 	} {
 		ko[k] = v

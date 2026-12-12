@@ -50,6 +50,11 @@ func init() {
 		"bg.err.name":          "Tên không hợp lệ: %s.",
 		"bg.err.args":          "Tham số không hợp lệ: %s.",
 		"bg.err.memory":        "Giới hạn bộ nhớ không hợp lệ: %s.",
+		"bg.col.cpu":           "CPU",
+		"bg.field.cpu":         "Giới hạn CPU",
+		"bg.field.cpu.hint":    "0 là không giới hạn, hoặc từ 5 đến 800 phần trăm của một nhân (100 là một nhân đầy đủ). Dịch vụ bị làm chậm chứ không bị dừng khi cần nhiều hơn.",
+		"bg.err.cpu":           "Giới hạn CPU không hợp lệ: %s.",
+		"bg.cpu.pct":           "%d%%",
 		"bg.err.id":            "Dịch vụ không hợp lệ.",
 	} {
 		vi[k] = v
