@@ -28,14 +28,14 @@ func TestSiteInfoIsAReadAndNeedsAValidSite(t *testing.T) {
 func TestSettingsOfAPhpSiteBecomeFlagsInAFixedOrder(t *testing.T) {
 	got, err := Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.3", RootSub: "public",
 		PHPIni: map[string]string{"memory_limit": "512M", "display_errors": "On", "post_max_size": "128M"}}.Argv()
-	want := []string{"site", "set", "-name", "blog", "-root-sub", "public", "-rate", "0", "-php", "8.3", "-php-children", "0", "-ini-reset",
+	want := []string{"site", "set", "-name", "blog", "-root-sub", "public", "-rate", "0", "-disk", "0", "-php", "8.3", "-php-children", "0", "-ini-reset",
 		"-ini", "display_errors=On", "-ini", "memory_limit=512M", "-ini", "post_max_size=128M", "-apply"}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%v\n%v\n%v", got, want, err)
 	}
 	// no settings at all means "forget what was set"
 	got, _ = Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.4"}.Argv()
-	if !reflect.DeepEqual(got, []string{"site", "set", "-name", "blog", "-root-sub", "", "-rate", "0", "-php", "8.4", "-php-children", "0", "-ini-reset", "-apply"}) {
+	if !reflect.DeepEqual(got, []string{"site", "set", "-name", "blog", "-root-sub", "", "-rate", "0", "-disk", "0", "-php", "8.4", "-php-children", "0", "-ini-reset", "-apply"}) {
 		t.Errorf("%v", got)
 	}
 }
@@ -78,7 +78,7 @@ func TestPhpSettingsThatAreNotOnTheListAreRefused(t *testing.T) {
 
 func TestSettingsOfOtherKinds(t *testing.T) {
 	got, err := Request{Op: "site.set", Site: "app", Kind: "node", Node: "22", Entry: "dist/server.js", Port: 20005, Mem: 512, RootSub: "app"}.Argv()
-	want := []string{"site", "set", "-name", "app", "-root-sub", "app", "-rate", "0", "-node", "22", "-entry", "dist/server.js", "-port", "20005", "-mem", "512", "-cpu", "0", "-apply"}
+	want := []string{"site", "set", "-name", "app", "-root-sub", "app", "-rate", "0", "-disk", "0", "-node", "22", "-entry", "dist/server.js", "-port", "20005", "-mem", "512", "-cpu", "0", "-apply"}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("node: %v %v", got, err)
 	}
@@ -108,7 +108,7 @@ func TestSettingsOfOtherKinds(t *testing.T) {
 		}
 	}
 	got, err = Request{Op: "site.set", Site: "p", Kind: "proxy", Upstream: "https://127.0.0.1:3000"}.Argv()
-	if err != nil || !reflect.DeepEqual(got, []string{"site", "set", "-name", "p", "-rate", "0", "-upstream", "https://127.0.0.1:3000", "-apply"}) {
+	if err != nil || !reflect.DeepEqual(got, []string{"site", "set", "-name", "p", "-rate", "0", "-disk", "0", "-upstream", "https://127.0.0.1:3000", "-apply"}) {
 		t.Errorf("proxy: %v %v", got, err)
 	}
 	for _, bad := range []string{"", "ftp://x", "http://", "javascript:1", "http://a;b", "http://a b", "http://a\"b", "http://a$b", "http://a{b}"} {
@@ -126,6 +126,18 @@ func TestPhpWorkersAreCheckedAndPassedOn(t *testing.T) {
 	for _, n := range []int{-1, 65, 1000} {
 		if _, err := (Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.4", Children: n}).Argv(); err == nil {
 			t.Errorf("%d workers must be refused", n)
+		}
+	}
+}
+
+func TestDiskLimitIsCheckedAndPassedOn(t *testing.T) {
+	got, err := Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.4", Disk: 2048}.Argv()
+	if err != nil || !slices.Contains(got, "-disk") || !slices.Contains(got, "2048") {
+		t.Errorf("%v %v", got, err)
+	}
+	for _, n := range []int{-1, 5, 99999999} {
+		if _, err := (Request{Op: "site.set", Site: "blog", Kind: "php", PHP: "8.4", Disk: n}).Argv(); err == nil {
+			t.Errorf("%d MB must be refused", n)
 		}
 	}
 }

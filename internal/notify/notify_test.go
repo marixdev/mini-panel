@@ -251,3 +251,21 @@ func TestRulesAreChecked(t *testing.T) {
 		t.Error("rules do not survive JSON")
 	}
 }
+
+func TestASiteOverItsDiskLimitIsAProblemOnlyWhileItIs(t *testing.T) {
+	var w Watcher
+	r := DefaultRules()
+	now := time.Unix(1000, 0)
+	over := Readings{SiteDisks: []SiteDisk{{Site: "shop", UsedMB: 600, LimitMB: 500}, {Site: "blog", UsedMB: 10, LimitMB: 500}, {Site: "free", UsedMB: 9999}}}
+	if out := w.Check(now, "srv", "en", r, over); len(out) != 0 {
+		t.Fatalf("seen once is not told: %v", out)
+	}
+	out := w.Check(now.Add(time.Minute), "srv", "en", r, over)
+	if len(out) != 1 || !strings.Contains(out[0], "shop") || !strings.Contains(out[0], "600") || !strings.Contains(out[0], "500") {
+		t.Fatalf("only the site over its limit is told: %v", out)
+	}
+	ok := Readings{SiteDisks: []SiteDisk{{Site: "shop", UsedMB: 100, LimitMB: 500}}}
+	if out = w.Check(now.Add(2*time.Minute), "srv", "en", r, ok); len(out) != 1 || !strings.Contains(out[0], "solved") {
+		t.Fatalf("solved: %v", out)
+	}
+}

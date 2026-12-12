@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +30,8 @@ type machine struct {
 	sitesDown []notify.Down
 	certsAt   time.Time
 	certs     []notify.Cert
+	diskAt    time.Time
+	siteDisks []notify.SiteDisk
 }
 
 func newMachine(db string) *machine {
@@ -83,7 +86,22 @@ func (m *machine) read(now time.Time) notify.Readings {
 			}
 		}
 	}
-	r.SitesDown, r.Certs = m.sitesDown, m.certs
+	if now.Sub(m.diskAt) >= time.Hour {
+		m.diskAt, m.siteDisks = now, nil
+		for _, s := range sites {
+			if s.DiskMB <= 0 {
+				continue
+			}
+			if out, err := exec.Command("du", "-sb", "--apparent-size", "/home/"+s.User).Output(); err == nil {
+				if f := strings.Fields(string(out)); len(f) > 0 {
+					if n, err := strconv.ParseInt(f[0], 10, 64); err == nil {
+						m.siteDisks = append(m.siteDisks, notify.SiteDisk{Site: s.Name, UsedMB: int(n >> 20), LimitMB: s.DiskMB})
+					}
+				}
+			}
+		}
+	}
+	r.SitesDown, r.Certs, r.SiteDisks = m.sitesDown, m.certs, m.siteDisks
 	return r
 }
 

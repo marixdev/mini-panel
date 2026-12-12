@@ -43,6 +43,7 @@ type siteInfo struct {
 	MemMB              int               `json:"mem_mb"`
 	CPUPct             int               `json:"cpu_pct"`
 	RateKB             int               `json:"rate_kb"`
+	DiskMB             int               `json:"disk_mb"`
 	Upstream           string            `json:"upstream"`
 	InstalledPHP       []string          `json:"installed_php"`
 	InstalledNode      []string          `json:"installed_node"`
@@ -144,6 +145,13 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 		if !site.ValidSubdir(req.RootSub) {
 			return req, T("set.err.root")
 		}
+	}
+	if v := get("disk_mb"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || !site.ValidDiskMB(n) {
+			return req, T("set.err.disk")
+		}
+		req.Disk = n
 	}
 	if v := get("rate"); v != "" {
 		n, err := strconv.Atoi(v)

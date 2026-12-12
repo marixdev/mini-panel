@@ -65,6 +65,7 @@ type Request struct {
 	Mem      int               `json:"mem,omitempty"`          // memory of a node app in MB, 0 for the default
 	CPU      int               `json:"cpu,omitempty"`          // CPU of a node app in percent of one core, 0 for no limit
 	Children int               `json:"php_children,omitempty"` // PHP workers of a php site, 0 for the default of the machine
+	Disk     int               `json:"disk_mb,omitempty"`      // disk limit of the site in MB, 0 for no limit
 	Rate     int               `json:"rate,omitempty"`         // speed of each download in KB per second, 0 for no limit
 	PHPIni   map[string]string `json:"php_ini,omitempty"`      // PHP settings that differ from the defaults
 	// site.domain: the domain of a site and its www choice. Both are sent every time.
@@ -1090,6 +1091,10 @@ func (r Request) setSite() ([]string, error) {
 		return nil, fmt.Errorf("download speed %d KB/s must be 0 (no limit) or between 8 and 1048576", r.Rate)
 	}
 	a = append(a, "-rate", strconv.Itoa(r.Rate))
+	if !site.ValidDiskMB(r.Disk) {
+		return nil, fmt.Errorf("disk limit %d MB must be 0 (no limit) or between 16 and 10485760", r.Disk)
+	}
+	a = append(a, "-disk", strconv.Itoa(r.Disk))
 	switch site.Kind(r.Kind) {
 	case site.PHP:
 		if !site.ValidPHPBackend(r.PHPBackend) {

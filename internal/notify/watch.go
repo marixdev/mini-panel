@@ -10,9 +10,16 @@ type Readings struct {
 	CPU, Mem, Load float64
 	Uptime         time.Duration
 	Disks          []DiskUse
-	Down           []Down // services that should run and do not
-	SitesDown      []Down // websites that do not answer
-	Certs          []Cert // certificates that end soon
+	Down           []Down     // services that should run and do not
+	SitesDown      []Down     // websites that do not answer
+	Certs          []Cert     // certificates that end soon
+	SiteDisks      []SiteDisk // websites that have a disk limit, with what they use
+}
+
+// SiteDisk is the disk a website uses, and its limit, both in MB.
+type SiteDisk struct {
+	Site            string
+	UsedMB, LimitMB int
 }
 
 type DiskUse struct {
@@ -47,6 +54,13 @@ func (w *Watcher) Check(now time.Time, name, lang string, r Rules, in Readings) 
 		for _, d := range in.Disks {
 			if d.Pct >= float64(r.Disk) {
 				seen = append(seen, Problem{"disk:" + d.Mount, Msg(lang, "disk", Escape(d.Mount), d.Pct)})
+			}
+		}
+	}
+	if r.Resources {
+		for _, d := range in.SiteDisks {
+			if d.LimitMB > 0 && d.UsedMB > d.LimitMB {
+				seen = append(seen, Problem{"sitedisk:" + d.Site, Msg(lang, "sitedisk", Escape(d.Site), d.UsedMB, d.LimitMB)})
 			}
 		}
 	}

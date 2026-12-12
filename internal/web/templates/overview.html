@@ -82,6 +82,13 @@
   {{end}}
 
   <fieldset class="mt-8">
+    <legend class="text-sm font-semibold">{{T "ov.disk.title"}}</legend>
+    <label for="s-disk" class="label mt-3">{{T "ov.disk.limit"}}</label>
+    <input id="s-disk" name="disk_mb" type="number" min="16" max="10485760" class="field max-w-xs font-mono" value="{{if $o.DiskMB}}{{$o.DiskMB}}{{end}}">
+    <p class="hint">{{T "ov.disk.limit.hint"}}</p>
+  </fieldset>
+
+  <fieldset class="mt-8">
     <legend class="text-sm font-semibold">{{T "ov.rate.title"}}</legend>
     <label for="s-rate" class="label mt-3">{{T "ov.rate"}}</label>
     <input id="s-rate" name="rate" type="number" min="8" max="1048576" class="field max-w-xs font-mono" value="{{if $o.RateKB}}{{$o.RateKB}}{{end}}">
