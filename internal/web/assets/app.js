@@ -513,9 +513,12 @@ if (dnsZone) dnsZone.addEventListener('change', function () {
   var htmlExport = document.querySelector('[data-speed-export-html]');
   if (htmlExport) htmlExport.addEventListener('click', function () {
     var report = document.querySelector('[data-speed-report]');
-    var heading = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Website Speed Test</title>';
+    var title = document.querySelector('main h1');
+    var exportTitle = document.createElement('title');
+    exportTitle.textContent = title.textContent;
+    var heading = '<!doctype html><html lang="' + document.documentElement.lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' + exportTitle.outerHTML;
     var style = '<style>body{font:16px system-ui;margin:2rem auto;max-width:72rem;padding:0 1rem}section{margin-bottom:2rem}td,th{padding:.45rem;border-bottom:1px solid #ddd;text-align:left}dd{margin-bottom:.5rem}meter{margin-left:.5rem}</style>';
-    saveReport([heading, style, '<h1>Website Speed Test</h1>', report.outerHTML], 'text/html;charset=utf-8', 'website-speed-test.html');
+    saveReport([heading, style, title.outerHTML, report.outerHTML], 'text/html;charset=utf-8', 'website-speed-test.html');
   });
   var download = document.querySelector('[data-speed-export]');
   if (!download) return;

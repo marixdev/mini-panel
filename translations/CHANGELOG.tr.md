@@ -6,6 +6,10 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 
 ## [Unreleased]
 
+## [1.3.7] - 2026-12-12
+
+- Cloudflare DNS kurulumu ve web sitesi hız testi, panelin desteklediği tüm dillere çevrildi.
+
 ## [1.3.6] - 2026-12-11
 
 ### Eklendi

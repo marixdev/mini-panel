@@ -6,6 +6,10 @@ Diterjemahkan dari [CHANGELOG.md](../CHANGELOG.md) (bahasa Inggris). Bahasa lain
 
 ## [Unreleased]
 
+## [1.3.7] - 2026-12-12
+
+- Penyiapan Cloudflare DNS dan uji kecepatan situs kini diterjemahkan ke semua bahasa panel.
+
 ## [1.3.6] - 2026-12-11
 
 ### Ditambahkan

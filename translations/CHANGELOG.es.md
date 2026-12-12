@@ -6,6 +6,10 @@ Traducido de [CHANGELOG.md](../CHANGELOG.md) (inglés). Otros idiomas: [English]
 
 ## [Unreleased]
 
+## [1.3.7] - 2026-12-12
+
+- La configuración de Cloudflare DNS y la prueba de velocidad web están traducidas a todos los idiomas del panel.
+
 ## [1.3.6] - 2026-12-11
 
 ### Añadido

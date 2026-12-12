@@ -94,6 +94,10 @@ func init() {
 		"site.speed.savings":           "Estimated savings",
 		"site.speed.export":            "Export CSV",
 		"site.speed.export.html":       "Export HTML",
+		"site.insights.key":            "PageSpeed API key",
+		"site.dns.token":               "API token",
+		"site.insights.credentials":    "Credentials",
+		"site.speed.index":             "Speed Index",
 	} {
 		en[k] = v
 	}

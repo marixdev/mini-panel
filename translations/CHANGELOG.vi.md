@@ -6,6 +6,10 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [Unreleased]
 
+## [1.3.7] - 2026-12-12
+
+- Bản địa hóa màn hình thiết lập Cloudflare DNS và công cụ kiểm tra tốc độ website cho tất cả ngôn ngữ của Mini Panel.
+
 ## [1.3.6] - 2026-12-11
 
 ### Bổ sung

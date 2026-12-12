@@ -6,6 +6,10 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 
 ## [Unreleased]
 
+## [1.3.7] - 2026-12-12
+
+- Die Einrichtung von Cloudflare DNS und der Website-Geschwindigkeitstest sind in allen Panel-Sprachen verfügbar.
+
 ## [1.3.6] - 2026-12-11
 
 ### Hinzugefügt

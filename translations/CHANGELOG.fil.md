@@ -6,6 +6,10 @@ Isinalin mula sa [CHANGELOG.md](../CHANGELOG.md) (Ingles). Iba pang wika: [Engli
 
 ## [Unreleased]
 
+## [1.3.7] - 2026-12-12
+
+- Isinalin ang pag-set up ng Cloudflare DNS at ang pagsubok sa bilis ng website sa lahat ng wika ng panel.
+
 ## [1.3.6] - 2026-12-11
 
 ### Idinagdag

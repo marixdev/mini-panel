@@ -6,6 +6,12 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.3.7] - 2026-12-12
+
+### Fixed
+
+- Translate Cloudflare DNS setup and Website Speed Test across all panel languages.
+
 ## [1.3.6] - 2026-12-11
 
 ### Added

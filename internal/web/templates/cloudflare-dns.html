@@ -6,7 +6,7 @@
   {{if not .CloudflareDNS.Configured}}
   <form method="post" class="mt-4 grid max-w-lg gap-2">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="label" for="cf-dns-token">API token</label>
+    <label class="label" for="cf-dns-token">{{T "site.dns.token"}}</label>
     <input class="field" id="cf-dns-token" name="token" type="password" required autocomplete="off" maxlength="128">
     <div><button class="btn-primary" name="action" value="connect">{{T "site.dns.connect"}}</button></div>
   </form>

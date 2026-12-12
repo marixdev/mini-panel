@@ -34,10 +34,10 @@
     {{if .Error}}<p role="alert" class="alert-error mt-4">{{.Error}}</p>{{end}}
   {{if and .Admin .InsightKeyEditable}}
   <details class="mt-4" {{if not .InsightKeySet}}open{{end}}>
-    <summary class="cursor-pointer">PageSpeed API key{{if .InsightKeySet}} · {{T "site.insights.key.set"}}{{end}}</summary>
+    <summary class="cursor-pointer">{{T "site.insights.key"}}{{if .InsightKeySet}} · {{T "site.insights.key.set"}}{{end}}</summary>
     <form method="post" class="mt-3 grid max-w-lg gap-2">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <label class="label" for="psi-api-key">PageSpeed API key</label>
+      <label class="label" for="psi-api-key">{{T "site.insights.key"}}</label>
       <input id="psi-api-key" name="api-key" class="field" type="password" autocomplete="off" required maxlength="128">
       <div><button class="btn-primary" name="action" value="save-key">{{T "fm.save"}}</button></div>
     </form>
@@ -45,7 +45,7 @@
       <h2 class="h-section">{{T "site.insights.guide"}}</h2>
       <ol class="mt-3 ml-5 list-decimal space-y-2">
         <li><a class="link" href="https://console.cloud.google.com/apis/library/pagespeedonline.googleapis.com" target="_blank" rel="noopener noreferrer">Google Cloud Console</a> · {{T "site.insights.guide.enable"}}</li>
-        <li><a class="link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">Credentials</a> · {{T "site.insights.guide.create"}}</li>
+        <li><a class="link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">{{T "site.insights.credentials"}}</a> · {{T "site.insights.guide.create"}}</li>
         <li>{{T "site.insights.guide.restrict"}}</li>
         <li>{{T "site.insights.guide.save"}}</li>
       </ol>
@@ -99,7 +99,7 @@
         {{if .TBT}}<div><dt>TBT</dt><dd>{{.TBT}}</dd></div>{{end}}
         {{if .INP}}<div><dt>INP</dt><dd>{{.INP}}</dd></div>{{end}}
         {{if .FCP}}<div><dt>FCP</dt><dd>{{.FCP}}</dd></div>{{end}}
-        {{if .SpeedIndex}}<div><dt>Speed Index</dt><dd>{{.SpeedIndex}}</dd></div>{{end}}
+        {{if .SpeedIndex}}<div><dt>{{T "site.speed.index"}}</dt><dd>{{.SpeedIndex}}</dd></div>{{end}}
       </dl>
       {{if .Opportunities}}
       <h3 class="mt-5">{{T "site.speed.opportunities"}}</h3>

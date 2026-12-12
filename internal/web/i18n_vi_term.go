@@ -94,6 +94,10 @@ func init() {
 		"site.speed.savings":           "Thời gian tiết kiệm ước tính",
 		"site.speed.export":            "Xuất CSV",
 		"site.speed.export.html":       "Xuất HTML",
+		"site.insights.key":            "Khóa API PageSpeed",
+		"site.dns.token":               "Token API",
+		"site.insights.credentials":    "Thông tin xác thực",
+		"site.speed.index":             "Chỉ số tốc độ",
 	} {
 		vi[k] = v
 	}
