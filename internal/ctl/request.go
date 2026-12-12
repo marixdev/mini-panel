@@ -982,6 +982,16 @@ func (r Request) addSite() ([]string, error) {
 		if r.Python != "" {
 			a = append(a, "-python", r.Python)
 		}
+	case site.Go:
+		s.App = r.App
+		if s.Entry == "" {
+			s.Entry = "app"
+		}
+		s.NodePort = 20000
+		a = append(a, "-entry", s.Entry)
+		if s.App != "" {
+			a = append(a, "-preset", s.App)
+		}
 	case site.Proxy:
 		a = append(a, "-upstream", s.Upstream)
 	}
@@ -1049,7 +1059,7 @@ func (r Request) setSite() ([]string, error) {
 	}
 	a := []string{"site", "set", "-name", r.Site}
 	switch site.Kind(r.Kind) {
-	case site.Static, site.PHP, site.Node, site.Python:
+	case site.Static, site.PHP, site.Node, site.Python, site.Go:
 		if !site.ValidSubdir(r.RootSub) {
 			return nil, fmt.Errorf("web root %q: use folder names of letters, digits, '.', '_' and '-', separated by '/'", r.RootSub)
 		}
@@ -1105,6 +1115,11 @@ func (r Request) setSite() ([]string, error) {
 			return nil, fmt.Errorf("memory %d MB must be 0 (the default) or between 64 and 8192", r.Mem)
 		}
 		a = append(a, "-python", r.Python, "-entry", r.Entry, "-port", strconv.Itoa(r.Port), "-mem", strconv.Itoa(r.Mem))
+	case site.Go:
+		if !site.ValidEntry(r.Entry) || !site.ValidAppPort(r.Port) || !site.ValidMemMB(r.Mem) {
+			return nil, fmt.Errorf("invalid Go entry, port, or memory limit")
+		}
+		a = append(a, "-entry", r.Entry, "-port", strconv.Itoa(r.Port), "-mem", strconv.Itoa(r.Mem))
 	case site.Proxy:
 		if !site.ValidUpstream(r.Upstream) {
 			return nil, fmt.Errorf("upstream %q must be a plain http or https URL", r.Upstream)

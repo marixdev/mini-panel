@@ -6,6 +6,11 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+### Added
+
+- Add a Go / Linux binary website type with a systemd service and an nginx reverse proxy.
+- Deploy Benix from a dedicated panel page with the website and API on one domain.
+
 ## [1.3.7] - 2026-12-12
 
 ### Fixed

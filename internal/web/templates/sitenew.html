@@ -1,6 +1,6 @@
 {{define "content"}}
 <div class="mx-auto max-w-3xl">
-  <h1 class="h-page">{{T "new.title"}}{{if .Kind}} · {{T (printf "kind.%s" .Kind)}}{{end}}</h1>
+  <h1 class="h-page">{{T "new.title"}}{{if .BenixPreset}} · Benix{{else if .Kind}} · {{T (printf "kind.%s" .Kind)}}{{end}}</h1>
   {{if not .Kind}}
   <p class="mt-1 text-sm text-muted-foreground">{{T "new.sub"}}</p>
   <div class="mt-6 grid gap-4 sm:grid-cols-2">
@@ -17,10 +17,11 @@
   <form method="post" action="/sites/add" autocomplete="off" class="card mt-6 p-6">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="kind" value="{{.Kind}}">
+    {{if .BenixPreset}}<input type="hidden" name="preset" value="benix">{{end}}
     <div class="grid gap-5 sm:grid-cols-2">
       <div{{if eq .Kind "static"}} class="sm:col-span-2"{{end}}>
         <label for="f-hosts" class="label">{{T "f.hosts"}}</label>
-        <input id="f-hosts" name="hosts" class="field" required placeholder="example.com" data-hosts autofocus>
+        <input id="f-hosts" name="hosts" class="field" required placeholder="example.com" {{if .BenixPreset}}value="benix.app"{{end}} data-hosts autofocus>
         <p class="hint">{{T "f.hosts.hint"}}</p>
       </div>
       {{if eq .Kind "php"}}
@@ -61,6 +62,16 @@
         <input id="f-entry" name="entry" class="field" value="app.py">
         <p class="hint">{{T "ov.python.entry.hint"}}</p>
       </div>
+      {{else if eq .Kind "go"}}
+      <div class="sm:col-span-2">
+        {{if .BenixPreset}}
+        <p class="hint">{{T "benix.intro" .BenixVersion}}</p>
+        {{else}}
+        <label for="f-entry" class="label">{{T "f.entry"}}</label>
+        <input id="f-entry" name="entry" class="field font-mono" value="app" required>
+        <p class="hint">{{T "new.go.entry"}}</p>
+        {{end}}
+      </div>
       {{else if eq .Kind "proxy"}}
       <div>
         <label for="f-up" class="label">{{T "f.upstream"}}</label>
@@ -70,17 +81,17 @@
       <div>
         <label for="f-user" class="label">{{T "f.user"}}</label>
         <input id="f-user" name="user" class="field font-mono" pattern="[a-z_][a-z0-9_-]{0,31}" data-user data-reserved="{{.Reserved}}">
-        <p class="hint">{{T "f.user.hint"}}</p>
+        {{if not .BenixPreset}}<p class="hint">{{T "f.user.hint"}}</p>{{end}}
       </div>
-      <div>
+      {{if not .BenixPreset}}<div>
         <label for="f-pass" class="label">{{T "f.password"}}</label>
         <input id="f-pass" name="password" class="field font-mono" minlength="12" maxlength="64" placeholder="{{T "f.password.empty"}}" value="{{.Password}}" data-password>
         <button type="button" class="link mt-1 text-sm" data-gen-password="f-pass">{{T "f.password.gen"}}</button>
         <p class="hint">{{T "f.password.hint"}}</p>
-      </div>
+      </div>{{end}}
     </div>
     <div class="mt-6 flex items-center justify-between">
-      <a class="btn-secondary" href="/sites/new">{{T "new.back"}}</a>
+      <a class="btn-secondary" href="{{if .BenixPreset}}/benix{{else}}/sites/new{{end}}">{{T "new.back"}}</a>
       <button class="btn-primary px-6">{{T "new.create"}}</button>
     </div>
   </form>

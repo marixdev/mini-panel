@@ -199,6 +199,7 @@ var accessRules = map[string]rule{
 	"GET /activity.csv":     rule{min: webauth.RoleView, src: "query", field: "site", anySite: true},
 
 	// Server-wide pages and the creation and removal of websites: administrator only.
+	"GET /benix":         adminOnly,
 	"GET /sites/new":     adminOnly,
 	"POST /sites/add":    adminOnly,
 	"POST /sites/apply":  adminOnly,

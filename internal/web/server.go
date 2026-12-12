@@ -378,6 +378,8 @@ type view struct {
 	Page, User, CSRF, Error, Title, Nav, Kind   string
 	SetupLocked                                 bool // the setup page was opened without the key of the setup link
 	Sites                                       []siteRow
+	BenixPreset                                 bool
+	BenixVersion                                string
 	SiteQuery                                   string
 	Kinds                                       []string
 	Reserved                                    string

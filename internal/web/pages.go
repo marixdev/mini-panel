@@ -12,6 +12,7 @@ import (
 	"mpn/internal/apps"
 	"mpn/internal/ctl"
 	"mpn/internal/dbadmin"
+	"mpn/internal/provision"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )
@@ -171,6 +172,7 @@ func (s *Server) show(w http.ResponseWriter, status int, ss webauth.Session, v v
 }
 
 func (s *Server) sitePages(mux routeMux) {
+	mux.HandleFunc("GET /benix", s.auth(s.benixPage))
 	mux.HandleFunc("GET /sites/new", s.auth(s.newSitePage))
 	mux.HandleFunc("POST /sites/add", s.auth(s.addSite))
 	mux.HandleFunc("POST /sites/apply", s.auth(s.applySite))
@@ -221,7 +223,7 @@ func splitHosts(v string) []string {
 	return strings.FieldsFunc(v, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
 }
 
-var siteKinds = []string{"php", "node", "python", "static", "proxy"}
+var siteKinds = []string{"php", "node", "python", "go", "static", "proxy"}
 
 // installedPHP and installedNode are the versions the form may offer: the ones on this machine, or every known one when the
 // server was not told where to look (a test, or a build that does not know the machine).
@@ -249,7 +251,11 @@ func (s *Server) newSitePage(w http.ResponseWriter, r *http.Request, ss webauth.
 		}
 		v.Kind = k
 	}
-	if v.Kind != "" {
+	if v.Kind == "go" && r.URL.Query().Get("preset") == "benix" {
+		v.BenixPreset = true
+		v.BenixVersion = provision.BenixVersion
+	}
+	if v.Kind != "" && !v.BenixPreset {
 		// Filled in by the server, so the form has a password even if the script does not run.
 		v.Password, _ = dbadmin.NewPassword()
 	}
@@ -327,18 +333,6 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 			return
 		}
 	}
-	password := r.PostFormValue("password")
-	if password == "" {
-		var err error
-		if password, err = dbadmin.NewPassword(); err != nil {
-			nothing(err.Error())
-			return
-		}
-	}
-	if !dbadmin.ValidPassword(password) {
-		nothing(T("err.password"))
-		return
-	}
 	// A name or an account that another website already holds is refused here, before anything is created, so that no
 	// half-made site is left behind.
 	var rows []siteRow
@@ -356,6 +350,27 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 				return
 			}
 		}
+	}
+	preset := r.PostFormValue("kind") == "go" && r.PostFormValue("preset") == "benix"
+	if preset {
+		res := s.runText(r, T, T("act.site.create", name),
+			ctl.Request{Op: "site.add", Site: name, User: user, Kind: "go", Hosts: hosts, Entry: "benix-server", App: "benix"},
+			ctl.Request{Op: "site.apply", Site: name})
+		res.Back = "/benix"
+		s.finish(w, r, res)
+		return
+	}
+	password := r.PostFormValue("password")
+	if password == "" {
+		var err error
+		if password, err = dbadmin.NewPassword(); err != nil {
+			nothing(err.Error())
+			return
+		}
+	}
+	if !dbadmin.ValidPassword(password) {
+		nothing(T("err.password"))
+		return
 	}
 	res := s.runText(r, T, T("act.site.create", name),
 		ctl.Request{Op: "site.add", Site: name, User: user, Kind: r.PostFormValue("kind"), Hosts: hosts, PHP: r.PostFormValue("php"),

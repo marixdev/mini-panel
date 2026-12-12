@@ -1,0 +1,34 @@
+{{define "content"}}
+<div class="mx-auto max-w-4xl">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="h-page">Benix</h1>
+      <p class="mt-1 text-sm text-muted-foreground">{{T "benix.intro" .BenixVersion}}</p>
+    </div>
+    <a class="btn-primary" href="/sites/new?kind=go&amp;preset=benix">{{T "benix.deploy"}}</a>
+  </div>
+  {{if .Error}}<p role="alert" class="alert-error mt-5">{{.Error}}</p>{{end}}
+  <div class="mt-6 grid gap-4">
+    {{range .Sites}}
+    <article class="card p-5">
+      <h2 class="h-section">{{.Primary}}</h2>
+      <p class="mt-1 text-sm text-muted-foreground">{{.Detail}} · /api/v2</p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a class="btn-secondary" href="/sites/{{.Name}}">{{T "sites.manage"}}</a>
+        <a class="btn-secondary" href="/sites/{{.Name}}/ssl">SSL</a>
+        <a class="btn-secondary" href="/sites/{{.Name}}/logs">{{T "tab.logs"}}</a>
+        <form method="post" action="/sites/apply">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="site" value="{{.Name}}">
+          <input type="hidden" name="back" value="/benix">
+          <button class="btn-secondary">{{T "benix.apply"}}</button>
+        </form>
+      </div>
+    </article>
+    {{else}}
+    {{if not .Error}}<p class="card p-5 text-muted-foreground">{{T "benix.empty"}}</p>{{end}}
+    {{end}}
+  </div>
+  <p class="mt-4 text-sm text-muted-foreground">{{T "benix.dns"}} <a class="link" href="/dns">{{T "page.cloudflare-dns"}}</a></p>
+</div>
+{{end}}

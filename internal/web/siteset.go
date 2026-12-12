@@ -199,6 +199,21 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 				return req, T("set.err.mem")
 			}
 		}
+	case site.Go:
+		req.Entry, req.Port = get("entry"), info.Port
+		if row.App == "benix" {
+			req.Entry = info.Entry
+		}
+		if !site.ValidEntry(req.Entry) {
+			return req, T("set.err.entry")
+		}
+		if m := get("mem"); m != "" {
+			v, err := strconv.Atoi(m)
+			if err != nil || !site.ValidMemMB(v) {
+				return req, T("set.err.mem")
+			}
+			req.Mem = v
+		}
 	case site.Proxy:
 		req.Upstream = get("upstream")
 		if !site.ValidUpstream(req.Upstream) {

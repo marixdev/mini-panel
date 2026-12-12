@@ -189,7 +189,7 @@ fi`
 	case site.PHP:
 		// The master stays only while another pool still uses this PHP version.
 		plan = append(plan, installer.Step{Name: "php-fpm pool", Actions: dropPHPPoolActions(s, s.PHPVersion)})
-	case site.Node, site.Python:
+	case site.Node, site.Python, site.Go:
 		plan = append(plan, installer.Step{Name: string(s.Kind) + " service", Actions: []installer.Action{
 			installer.Run("systemctl", "disable", "--now", unit.Name(s)),
 			installer.Run("rm", "-f", "/etc/systemd/system/"+unit.Name(s)),
@@ -261,6 +261,29 @@ func Plan(s site.Site, o Options) (installer.Plan, error) {
 			// Not "enable --now": a unit that is already running would keep its old version, port and memory limit.
 			installer.Run("systemctl", "restart", unit.Name(s)),
 		}})
+	case site.Go:
+		mem := o.NodeMemMB
+		if s.MemMB > 0 {
+			mem = s.MemMB
+		}
+		content, err := unit.Go(s, mem)
+		if err != nil {
+			return nil, err
+		}
+		if s.App == "benix" {
+			plan = append(plan, benixInstall(s))
+		}
+		actions := []installer.Action{
+			installer.WriteFile("/etc/systemd/system/"+unit.Name(s), content, 0o644),
+			installer.Run("systemctl", "daemon-reload"),
+			installer.Run("systemctl", "enable", unit.Name(s)),
+			installer.Run("systemctl", "restart", unit.Name(s)),
+		}
+		if s.App == "benix" {
+			actions = append(actions, benixHealth(s))
+		}
+		plan = append(plan, installer.Step{Name: "go service", Actions: actions})
+
 	case site.Python:
 		mem := o.NodeMemMB
 		if s.MemMB > 0 {
