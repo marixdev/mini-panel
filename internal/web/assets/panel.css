@@ -454,3 +454,5 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
 .speed-latency-bar::-webkit-meter-bar { background: var(--muted); border-color: var(--border); }
 .speed-latency-bar::-webkit-meter-optimum-value { background: var(--primary); }
 .speed-latency-bar::-moz-meter-bar { background: var(--primary); }
+
+.benix-output { max-height: 20rem; }

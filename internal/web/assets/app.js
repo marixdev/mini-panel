@@ -1,5 +1,5 @@
 // The only script of the panel: theme switch, copy buttons, and the helpers of the "add a website" form.
-// Nothing is fetched and nothing is sent. Without the script the form still works: the server then picks the account
+// Without the script the website form still works: the server then picks the account
 // name from the domain and makes a random password itself.
 
 var SECOND_LEVEL = ['co', 'com', 'net', 'org', 'gov', 'edu', 'ac'];
@@ -540,4 +540,39 @@ if (dnsZone) dnsZone.addEventListener('change', function () {
     }).join('\r\n');
     saveReport(['\ufeff', csv], 'text/csv;charset=utf-8', 'website-speed-test.csv');
   });
+})();
+
+(function () {
+  var output = document.querySelector('[data-benix-progress]');
+  if (!output) return;
+  var elapsed = document.querySelector('[data-benix-elapsed]');
+  var url = '/benix/progress?id=' + encodeURIComponent(output.dataset.benixProgress);
+  function poll() {
+    fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (response) {
+        if (response.redirected || response.status === 404 || response.status === 401 || response.status === 403) {
+          window.location.reload();
+          return null;
+        }
+        if (!response.ok) throw new Error('Benix progress request failed');
+        return response.json();
+      })
+      .then(function (progress) {
+        if (!progress) return;
+        if (output.textContent !== progress.log) {
+          var atBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 20;
+          output.textContent = progress.log;
+          if (atBottom) output.scrollTop = output.scrollHeight;
+        }
+        if (elapsed && Number.isFinite(progress.elapsed)) {
+          var minutes = Math.floor(progress.elapsed / 60);
+          var seconds = progress.elapsed % 60;
+          elapsed.textContent = String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+        }
+        if (progress.running) window.setTimeout(poll, 1200);
+        else window.location.reload();
+      })
+      .catch(function () { window.setTimeout(poll, 3000); });
+  }
+  poll();
 })();

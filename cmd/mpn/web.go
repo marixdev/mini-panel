@@ -198,6 +198,9 @@ func webServe(args []string) {
 			}
 			return c.Close()
 		},
+		CallBenixProgress: func(r ctl.Request, progress func(string)) (ctl.Response, error) {
+			return ctl.CallBenixProgress(*socket, r, 10*time.Minute, progress)
+		},
 		Call: func(r ctl.Request) (ctl.Response, error) {
 			return ctl.Call(*socket, r, 25*time.Minute)
 		},

@@ -173,6 +173,7 @@ func (s *Server) show(w http.ResponseWriter, status int, ss webauth.Session, v v
 
 func (s *Server) sitePages(mux routeMux) {
 	mux.HandleFunc("GET /benix", s.auth(s.benixPage))
+	mux.HandleFunc("GET /benix/progress", s.auth(s.benixProgress))
 	mux.HandleFunc("POST /benix/run", s.auth(s.benixRun))
 	mux.HandleFunc("POST /benix/publish", s.auth(s.benixPublish))
 	mux.HandleFunc("GET /sites/new", s.auth(s.newSitePage))

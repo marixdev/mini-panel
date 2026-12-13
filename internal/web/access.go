@@ -201,6 +201,7 @@ var accessRules = map[string]rule{
 	// Server-wide pages and the creation and removal of websites: administrator only.
 	"POST /benix/run":     adminOnly,
 	"POST /benix/publish": adminOnly,
+	"GET /benix/progress": adminOnly,
 	"GET /benix":          adminOnly,
 	"GET /sites/new":      adminOnly,
 	"POST /sites/add":     adminOnly,

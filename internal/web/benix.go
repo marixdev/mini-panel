@@ -2,6 +2,7 @@ package web
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -23,6 +24,8 @@ type benixResult struct {
 	Busy     bool
 	Running  bool
 	RunError string
+	Log      string
+	Started  time.Time
 }
 
 type benixResults struct {
@@ -67,9 +70,20 @@ func (b *benixResults) start(session string, result benixResult) bool {
 	return true
 }
 
+func (b *benixResults) appendLog(session, id, line string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	r, ok := b.pending[session]
+	if ok && r.ID == id && r.Running && len(r.Log)+len(line) < 32<<10 {
+		r.Log += line + "\n"
+		b.pending[session] = r
+	}
+}
+
 func (b *benixResults) complete(session string, result benixResult) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	result.Log = b.pending[session].Log
 	b.pending[session] = result
 	b.running = false
 }
@@ -105,25 +119,47 @@ func (s *Server) benixPage(w http.ResponseWriter, r *http.Request, ss webauth.Se
 	v := view{Page: "benix", Sites: sites, Error: err, BenixVersion: benix.Version}
 	if result, ok := s.benixResults.result(ss.CSRF); ok {
 		v.BenixResult = &result
-		if result.Running {
-			w.Header().Set("Refresh", "5")
-		}
 		v.BenixTargets = slices.DeleteFunc(slices.Clone(sites), func(row siteRow) bool { return !row.TLS })
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	s.show(w, http.StatusOK, ss, v)
 }
 
+func (s *Server) benixProgress(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	w.Header().Set("Cache-Control", "no-store")
+	result, ok := s.benixResults.result(ss.CSRF)
+	if !ok || result.ID != r.URL.Query().Get("id") {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(struct {
+		Log     string `json:"log"`
+		Running bool   `json:"running"`
+		Elapsed int64  `json:"elapsed"`
+	}{result.Log, result.Running, int64(time.Since(result.Started) / time.Second)})
+}
+
 func (s *Server) benixRun(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
 	T := translatorForWriter(w)
-	result := benixResult{ID: rand.Text(), Expires: time.Now().Add(30 * time.Minute), Running: true}
+	now := time.Now()
+	result := benixResult{ID: rand.Text(), Started: now, Expires: now.Add(30 * time.Minute), Running: true}
 	if !s.benixResults.start(ss.CSRF, result) {
 		s.refuseTo(w, ss, "/benix", T("benix.run"), T("benix.running"))
 		return
 	}
 	request := ctl.Request{Op: "benix.run", Actor: s.clientAddr(r)}
 	go func() {
-		answer, err := s.askText(T, request)
+		var answer ctl.Response
+		var err error
+		if s.CallBenixProgress != nil {
+			id := result.ID
+			answer, err = s.CallBenixProgress(request, func(line string) {
+				s.benixResults.appendLog(ss.CSRF, id, line)
+			})
+		} else {
+			answer, err = s.askText(T, request)
+		}
 		switch {
 		case err != nil:
 			result.RunError = T("err.helper", err.Error())

@@ -33,7 +33,8 @@ type Server struct {
 	Secure         bool // the panel is reached over HTTPS: sets the Secure cookie flag and HSTS
 	TrustProxy     bool // take the client address from X-Real-IP, which the local nginx sets
 	// Call sends a request to the root helper. The web side has no other way to change anything.
-	Call func(ctl.Request) (ctl.Response, error)
+	Call              func(ctl.Request) (ctl.Response, error)
+	CallBenixProgress func(ctl.Request, func(string)) (ctl.Response, error)
 	// UserExists says whether the machine already has an account with that name; the system's user database when nil.
 	UserExists func(string) bool
 	// LoginCheck says whether the panel can log in as that account with its own key; nil means it is not checked.

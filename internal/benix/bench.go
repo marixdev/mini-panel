@@ -52,7 +52,7 @@ type Report struct {
 func Parse(raw []byte) (Report, error) {
 	var report Report
 	if len(raw) > MaxReport || json.Unmarshal(raw, &report) != nil ||
-		report.Schema != 2 || len(report.Metrics) == 0 || len(report.Metrics) > 96 || len(report.Network) > 20 {
+		report.Schema != 2 || (len(report.Metrics) == 0 && len(report.Network) == 0) || len(report.Metrics) > 96 || len(report.Network) > 20 {
 		return Report{}, errors.New("invalid Benix report")
 	}
 	return report, nil
@@ -60,7 +60,7 @@ func Parse(raw []byte) (Report, error) {
 
 // Run downloads a pinned release, then runs it in an ephemeral unprivileged
 // service. Network measurements go to the benchmark endpoints. The report stays local.
-func Run(ctx context.Context) ([]byte, error) {
+func Run(ctx context.Context, progress func(string)) ([]byte, error) {
 	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
 		return nil, errors.New("Benix requires Linux amd64 or arm64")
 	}
@@ -74,14 +74,98 @@ func Run(ctx context.Context) ([]byte, error) {
 	defer os.RemoveAll(dir)
 	asset := "benix-linux-" + runtime.GOARCH
 	bin := filepath.Join(dir, "benix")
+	progress("Benix " + BenchmarkVersion + " · downloading and verifying CLI")
 	if err := download(ctx, asset, bin); err != nil {
 		return nil, err
 	}
 	if err := os.Chmod(dir, 0o755); err != nil {
 		return nil, err
 	}
-	// Measure the filesystem backing /var/lib, even on hosts where /tmp is RAM.
-	state := filepath.Base(dir)
+	type phase struct {
+		name  string
+		flags []string
+	}
+	phases := []phase{
+		{"CPU", []string{"--only", "cpu"}},
+		{"Memory", []string{"--only", "memory"}},
+		{"Disk · direct I/O (fio)", []string{"--only", "disk", "--fio"}},
+		{"Network · HTTP", []string{"--only", "network", "--network-auto"}},
+	}
+	if _, err := exec.LookPath("iperf3"); err == nil {
+		phases = append(phases, phase{"Network · TCP (iperf3)", []string{"--only", "network", "--iperf3", "speedtest.sin1.sg.leaseweb.net:5201"}})
+	}
+	var merged map[string]json.RawMessage
+	metrics := make([]json.RawMessage, 0)
+	var network []json.RawMessage
+	for idx, phase := range phases {
+		progress("▶ " + phase.name)
+		out, err := runPhase(ctx, bin, fmt.Sprintf("%s-%d", filepath.Base(dir), idx), phase.flags)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", phase.name, err)
+		}
+		report, err := Parse(out)
+		if err != nil {
+			return nil, err
+		}
+		if report.Version != BenchmarkVersion {
+			return nil, fmt.Errorf("expected Benix %s, got %s", BenchmarkVersion, report.Version)
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(out, &fields); err != nil {
+			return nil, err
+		}
+		if merged == nil {
+			merged = fields
+		}
+		var values []json.RawMessage
+		if err := json.Unmarshal(fields["metrics"], &values); err != nil {
+			return nil, err
+		}
+		metrics = append(metrics, values...)
+		if raw := fields["network"]; len(raw) != 0 {
+			var points []json.RawMessage
+			if err := json.Unmarshal(raw, &points); err != nil {
+				return nil, err
+			}
+			network = append(network, points...)
+		}
+		for _, m := range report.Metrics {
+			if m.Error != "" {
+				progress(fmt.Sprintf("  %s: %s", m.Name, m.Error))
+				continue
+			}
+			if m.Unit == "B/s" {
+				m.Value, m.Unit = m.Value/1e6, "MB/s"
+			}
+			progress(fmt.Sprintf("  %s: %.2f %s", m.Name, m.Value, m.Unit))
+		}
+		for _, point := range report.Network {
+			progress(fmt.Sprintf("  %s %s · ↓ %s · ↑ %s %s", point.Server, point.Location, networkRate(point.Download), networkRate(point.Upload), point.Error))
+		}
+	}
+	merged["metrics"], _ = json.Marshal(metrics)
+	if len(network) > 0 {
+		merged["network"], _ = json.Marshal(network)
+	}
+	out, err := json.Marshal(merged)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := Parse(out); err != nil {
+		return nil, err
+	}
+	progress("✓ Benix " + BenchmarkVersion)
+	return out, nil
+}
+
+func networkRate(rate *float64) string {
+	if rate == nil {
+		return "—"
+	}
+	return fmt.Sprintf("%.2f Mbps", *rate*8/1e6)
+}
+
+func runPhase(ctx context.Context, bin, state string, flags []string) ([]byte, error) {
 	unit := state + ".service"
 	defer os.RemoveAll(filepath.Join("/var/lib", state))
 	defer os.RemoveAll(filepath.Join("/var/lib/private", state))
@@ -89,10 +173,8 @@ func Run(ctx context.Context) ([]byte, error) {
 		"--property=DynamicUser=yes", "--property=PrivateTmp=yes",
 		"--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict", "--property=ProtectHome=yes",
 		"--property=StateDirectory=" + state, "--property=StateDirectoryMode=0700",
-		"--property=RuntimeMaxSec=420", bin, "--json", "--quiet", "--fio", "--network-auto", "--disk-dir=" + filepath.Join("/var/lib", state)}
-	if _, err := exec.LookPath("iperf3"); err == nil {
-		args = append(args, "--iperf3", "speedtest.sin1.sg.leaseweb.net:5201")
-	}
+		"--property=RuntimeMaxSec=420", bin, "--json", "--quiet", "--disk-dir=" + filepath.Join("/var/lib", state)}
+	args = append(args, flags...)
 	cmd := exec.CommandContext(ctx, "systemd-run", args...)
 	out, err := cmd.Output()
 	if err != nil {
@@ -106,13 +188,6 @@ func Run(ctx context.Context) ([]byte, error) {
 			return nil, fmt.Errorf("Benix benchmark: %w: %.1024s", err, exit.Stderr)
 		}
 		return nil, fmt.Errorf("Benix benchmark: %w", err)
-	}
-	report, err := Parse(out)
-	if err != nil {
-		return nil, err
-	}
-	if report.Version != BenchmarkVersion {
-		return nil, fmt.Errorf("expected Benix %s, got %s", BenchmarkVersion, report.Version)
 	}
 	return out, nil
 }

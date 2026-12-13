@@ -174,6 +174,8 @@ type Request struct {
 	To        string        `json:"to,omitempty"`
 	Limit     int           `json:"limit,omitempty"`
 	Offset    int           `json:"offset,omitempty"`
+
+	BenixProgress bool `json:"benix_progress,omitempty"`
 }
 
 // Stdin returns what the request sends to mpn on standard input: the password of site.access, the certificate and key of

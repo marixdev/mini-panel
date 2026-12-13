@@ -1,6 +1,8 @@
 package web
 
 import (
+	"mpn/internal/ctl"
+	"net/http"
 	"net/url"
 	"reflect"
 	"regexp"
@@ -75,5 +77,41 @@ func TestBenixBenchmarkStaysPrivateUntilExplicitPublish(t *testing.T) {
 	do(h, "POST", "/benix/publish", form, cookie(session))
 	if len(helper.ops()) != before {
 		t.Fatal("published the same result again")
+	}
+}
+
+func TestBenixProgressAvailableBeforeReport(t *testing.T) {
+	started := make(chan struct{})
+	finish := make(chan struct{})
+	defer close(finish)
+	h, _, session, csrf := setupWith(t, appAnswers("[]"), func(s *Server) {
+		s.CallBenixProgress = func(_ ctl.Request, progress func(string)) (ctl.Response, error) {
+			progress("▶ Disk · direct I/O (fio)")
+			close(started)
+			<-finish
+			return ctl.Response{OK: true, Output: `{"schema":2,"metrics":[{"group":"disk","name":"I/O latency","value":10,"unit":"us"}]}`}, nil
+		}
+	})
+	run := do(h, http.MethodPost, "/benix/run", url.Values{"csrf": {csrf}}, cookie(session))
+	if run.Code != http.StatusSeeOther {
+		t.Fatalf("start status: %d", run.Code)
+	}
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("benchmark did not start")
+	}
+	page := do(h, http.MethodGet, "/benix", nil, cookie(session))
+	match := regexp.MustCompile(`data-benix-progress="([^"]+)"`).FindStringSubmatch(page.Body.String())
+	if len(match) != 2 {
+		t.Fatal("missing progress console")
+	}
+	output := do(h, http.MethodGet, "/benix/progress?id="+match[1], nil, cookie(session))
+	if output.Code != http.StatusOK || !strings.Contains(output.Body.String(), "direct I/O") || !strings.Contains(output.Body.String(), `"running":true`) {
+		t.Fatalf("progress: %d %s", output.Code, output.Body.String())
+	}
+	wrong := do(h, http.MethodGet, "/benix/progress?id=wrong", nil, cookie(session))
+	if wrong.Code != http.StatusNotFound {
+		t.Fatalf("wrong run status: %d", wrong.Code)
 	}
 }

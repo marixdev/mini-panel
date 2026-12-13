@@ -20,7 +20,11 @@
       </form>
     </div>
     {{with .BenixResult}}
-    {{if .Running}}<p class="mt-5" role="status">{{T "benix.running"}}</p>
+    {{if or .Running .Log}}
+    <pre class="benix-output mt-5 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm" tabindex="0" aria-label="Benix output"{{if .Running}} data-benix-progress="{{.ID}}"{{end}}>{{.Log}}</pre>
+    {{end}}
+    {{if .Running}}<p class="mt-3 text-sm text-muted-foreground" role="status">{{T "benix.running"}}</p><time class="text-sm tabular-nums" data-benix-elapsed>00:00</time>
+    <noscript><a class="link" href="/benix#benchmark">Benix ↻</a></noscript>
     {{else if .RunError}}<p class="alert-error mt-5" role="alert">{{.RunError}}</p>
     {{else}}
     <div class="mt-5">

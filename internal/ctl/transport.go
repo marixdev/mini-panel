@@ -1,6 +1,7 @@
 package ctl
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -20,9 +21,10 @@ import (
 )
 
 type Response struct {
-	OK     bool   `json:"ok"`
-	Output string `json:"output,omitempty"`
-	Error  string `json:"error,omitempty"`
+	Progress string `json:"progress,omitempty"`
+	OK       bool   `json:"ok"`
+	Output   string `json:"output,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 // Runner runs mpn with an argument list that Request.Argv has already checked.
@@ -125,7 +127,14 @@ func (s *Server) handle(c net.Conn) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), s.Timeout)
 	defer cancel()
-	out, err := s.Runner.Run(ctx, argv, req.Stdin())
+	var out string
+	if runner, ok := s.Runner.(ExecRunner); ok && req.Op == "benix.run" && req.BenixProgress {
+		out, err = runner.runProgress(ctx, append(argv, "-progress"), func(line string) {
+			reply(Response{Progress: line})
+		})
+	} else {
+		out, err = s.Runner.Run(ctx, argv, req.Stdin())
+	}
 	if s.Log != nil {
 		s.Log(argv, err)
 	}
@@ -176,24 +185,45 @@ func Listen(path, group string) (net.Listener, error) {
 
 // Call sends one request to the helper's socket and waits up to timeout for the answer.
 func Call(socket string, r Request, timeout time.Duration) (Response, error) {
+	return call(socket, r, timeout, nil)
+}
+
+func CallBenixProgress(socket string, r Request, timeout time.Duration, progress func(string)) (Response, error) {
+	r.BenixProgress = true
+	return call(socket, r, timeout, progress)
+}
+
+func call(socket string, r Request, timeout time.Duration, progress func(string)) (Response, error) {
 	c, err := net.DialTimeout("unix", socket, 5*time.Second)
 	if err != nil {
 		return Response{}, fmt.Errorf("the root helper is not reachable: %w", err)
 	}
 	defer c.Close()
-	return CallConn(c, r, timeout)
+	return callConn(c, r, timeout, progress)
 }
 
 func CallConn(c net.Conn, r Request, timeout time.Duration) (Response, error) {
+	return callConn(c, r, timeout, nil)
+}
+
+func callConn(c net.Conn, r Request, timeout time.Duration, progress func(string)) (Response, error) {
 	_ = c.SetDeadline(time.Now().Add(timeout))
 	if err := json.NewEncoder(c).Encode(r); err != nil {
 		return Response{}, err
 	}
-	var resp Response
-	if err := json.NewDecoder(io.LimitReader(c, maxResponse)).Decode(&resp); err != nil {
-		return Response{}, fmt.Errorf("no valid answer from the root helper: %w", err)
+	decoder := json.NewDecoder(io.LimitReader(c, maxResponse))
+	for {
+		var resp Response
+		if err := decoder.Decode(&resp); err != nil {
+			return Response{}, fmt.Errorf("no valid answer from the root helper: %w", err)
+		}
+		if resp.Progress == "" {
+			return resp, nil
+		}
+		if progress != nil {
+			progress(resp.Progress)
+		}
 	}
-	return resp, nil
 }
 
 // ExecRunner runs the mpn binary with a clean environment and keeps at most Max bytes of what it prints.
@@ -203,14 +233,43 @@ type ExecRunner struct {
 }
 
 func (e ExecRunner) Run(ctx context.Context, argv []string, stdin string) (string, error) {
-	cmd := exec.CommandContext(ctx, e.Binary, argv...)
-	cmd.Env = []string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root", "LANG=C.UTF-8"}
+	cmd := e.command(ctx, argv)
 	cmd.Stdin = strings.NewReader(stdin)
 	w := &capWriter{max: e.Max}
 	cmd.Stdout, cmd.Stderr = w, w
-	cmd.WaitDelay = 5 * time.Second
 	err := cmd.Run()
 	return w.String(), err
+}
+
+func (e ExecRunner) command(ctx context.Context, argv []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, e.Binary, argv...)
+	cmd.Env = []string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root", "LANG=C.UTF-8"}
+	cmd.WaitDelay = 5 * time.Second
+	return cmd
+}
+
+func (e ExecRunner) runProgress(ctx context.Context, argv []string, progress func(string)) (string, error) {
+	cmd := e.command(ctx, argv)
+	out := &capWriter{max: e.Max}
+	cmd.Stdout = out
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return "", err
+	}
+	if err := cmd.Start(); err != nil {
+		return "", err
+	}
+	scanner := bufio.NewScanner(stderr)
+	for scanner.Scan() {
+		if line := scanner.Text(); line != "" {
+			progress(line)
+		}
+	}
+	if scanner.Err() != nil {
+		_ = stderr.Close()
+	}
+	err = cmd.Wait()
+	return out.String(), errors.Join(err, scanner.Err())
 }
 
 // capWriter keeps the first max bytes and swallows the rest, so a noisy command can neither fill memory nor block.
