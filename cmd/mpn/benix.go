@@ -18,7 +18,7 @@ func runBenix(args []string) {
 	name := fs.String("site", "", "publish to the named Benix site")
 	fs.Parse(args)
 	requireLinuxRoot()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 	if *name == "" {
 		report, err := benix.Run(ctx)

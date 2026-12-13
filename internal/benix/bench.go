@@ -22,13 +22,21 @@ import (
 )
 
 const Version = "2.0.1"
+const BenchmarkVersion = "2.0.3-preview"
 const MaxReport = 48 << 10
 
 var reportID = regexp.MustCompile(`^[a-f0-9]{32}$`)
 
 type Metric struct {
-	Group, Name, Unit, Error string
-	Value                    float64
+	Group, Name, Unit, Method, Error string
+	Value                            float64
+}
+
+type NetworkPoint struct {
+	Server, Location, Method, Error string
+	Download                        *float64 `json:"download_bps"`
+	Upload                          *float64 `json:"upload_bps"`
+	Latency                         *float64 `json:"latency_ms"`
 }
 
 type Report struct {
@@ -38,19 +46,20 @@ type Report struct {
 		OS, Arch string
 	}
 	Metrics []Metric
+	Network []NetworkPoint
 }
 
 func Parse(raw []byte) (Report, error) {
 	var report Report
 	if len(raw) > MaxReport || json.Unmarshal(raw, &report) != nil ||
-		report.Schema != 2 || len(report.Metrics) == 0 || len(report.Metrics) > 96 {
+		report.Schema != 2 || len(report.Metrics) == 0 || len(report.Metrics) > 96 || len(report.Network) > 20 {
 		return Report{}, errors.New("invalid Benix report")
 	}
 	return report, nil
 }
 
 // Run downloads a pinned release, then runs it in an ephemeral unprivileged
-// service with network access disabled. No site or public API is needed.
+// service. Network measurements go to the benchmark endpoints. The report stays local.
 func Run(ctx context.Context) ([]byte, error) {
 	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
 		return nil, errors.New("Benix requires Linux amd64 or arm64")
@@ -76,11 +85,15 @@ func Run(ctx context.Context) ([]byte, error) {
 	unit := state + ".service"
 	defer os.RemoveAll(filepath.Join("/var/lib", state))
 	defer os.RemoveAll(filepath.Join("/var/lib/private", state))
-	cmd := exec.CommandContext(ctx, "systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--unit="+unit,
-		"--property=DynamicUser=yes", "--property=PrivateNetwork=yes", "--property=PrivateTmp=yes",
+	args := []string{"--quiet", "--pipe", "--wait", "--collect", "--unit=" + unit,
+		"--property=DynamicUser=yes", "--property=PrivateTmp=yes",
 		"--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict", "--property=ProtectHome=yes",
-		"--property=StateDirectory="+state, "--property=StateDirectoryMode=0700",
-		"--property=RuntimeMaxSec=45", bin, "--json", "--quiet", "--disk-dir="+filepath.Join("/var/lib", state))
+		"--property=StateDirectory=" + state, "--property=StateDirectoryMode=0700",
+		"--property=RuntimeMaxSec=420", bin, "--json", "--quiet", "--fio", "--network-auto", "--disk-dir=" + filepath.Join("/var/lib", state)}
+	if _, err := exec.LookPath("iperf3"); err == nil {
+		args = append(args, "--iperf3", "speedtest.sin1.sg.leaseweb.net:5201")
+	}
+	cmd := exec.CommandContext(ctx, "systemd-run", args...)
 	out, err := cmd.Output()
 	if err != nil {
 		if ctx.Err() != nil {
@@ -94,33 +107,27 @@ func Run(ctx context.Context) ([]byte, error) {
 		}
 		return nil, fmt.Errorf("Benix benchmark: %w", err)
 	}
-	if _, err := Parse(out); err != nil {
+	report, err := Parse(out)
+	if err != nil {
 		return nil, err
+	}
+	if report.Version != BenchmarkVersion {
+		return nil, fmt.Errorf("expected Benix %s, got %s", BenchmarkVersion, report.Version)
 	}
 	return out, nil
 }
 
 func download(ctx context.Context, asset, path string) error {
-	const base = "https://github.com/marixdev/benix/releases/download/v" + Version + "/"
-	client := &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if req.URL.Scheme != "https" || len(via) >= 5 {
-			return errors.New("invalid Benix release redirect")
-		}
-		return nil
+	const base = "https://preview.benix.app/downloads/"
+	const amd64 = "25f850495e5e2393f333a5ea55492818618787c7dc36631e72181cdaccc7d896"
+	const arm64 = "78b86172a2c339b95fe9f47ffc8c830e506f5d52441274877febcdf2a24fe948"
+	expected, err := checksum([]byte(amd64+"  benix-linux-amd64\n"+arm64+"  benix-linux-arm64\n"), asset)
+	if err != nil {
+		return err
+	}
+	client := &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
 	}}
-	manifest, err := get(ctx, client, base+"SHA256SUMS")
-	if err != nil {
-		return err
-	}
-	sums, readErr := io.ReadAll(io.LimitReader(manifest, 64<<10))
-	manifest.Close()
-	if readErr != nil {
-		return readErr
-	}
-	want, err := checksum(sums, asset)
-	if err != nil {
-		return err
-	}
 	res, err := get(ctx, client, base+asset)
 	if err != nil {
 		return err
@@ -136,7 +143,7 @@ func download(ctx context.Context, asset, path string) error {
 	if err := errors.Join(copyErr, f.Close()); err != nil {
 		return err
 	}
-	if size > maxAsset || !bytes.Equal(hash.Sum(nil), want) {
+	if size > maxAsset || !bytes.Equal(hash.Sum(nil), expected) {
 		return errors.New("Benix CLI checksum mismatch")
 	}
 	return os.Chmod(path, 0o755)

@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBenixDeployUsesGoWithoutEnablingSSH(t *testing.T) {
@@ -26,7 +27,7 @@ func TestBenixDeployUsesGoWithoutEnablingSSH(t *testing.T) {
 }
 
 func TestBenixBenchmarkStaysPrivateUntilExplicitPublish(t *testing.T) {
-	const raw = `{"schema":2,"version":"2.0.1","system":{"os":"Linux","arch":"amd64"},"metrics":[{"group":"cpu","name":"sha256","value":42,"unit":"MiB/s"}]}`
+	const raw = `{"schema":2,"version":"2.0.1","system":{"os":"Linux","arch":"amd64"},"metrics":[{"group":"cpu","name":"sha256","value":42,"unit":"MiB/s"},{"group":"disk","name":"Sequential write average","value":338000000,"unit":"B/s"}],"network":[{"server":"Singapore","download_bps":25000000}]}`
 	h, helper, session, csrf := setupWith(t, byOp(map[string]string{
 		"benix.run":     raw,
 		"site.list":     `[{"name":"benix-app","kind":"go","app":"benix","tls":true,"hostnames":["benix.app"]}]`,
@@ -36,12 +37,22 @@ func TestBenixBenchmarkStaysPrivateUntilExplicitPublish(t *testing.T) {
 	if run.Code != 303 {
 		t.Fatalf("run: %d %s", run.Code, run.Body)
 	}
-	if got := helper.ops(); !reflect.DeepEqual(got, []string{"benix.run"}) {
-		t.Fatalf("benchmark published automatically: %v", got)
+	var body string
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		page := do(h, "GET", "/benix", nil, cookie(session))
+		body = page.Body.String()
+		if strings.Contains(body, "42.00 MiB/s") {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
-	page := do(h, "GET", "/benix", nil, cookie(session))
-	body := page.Body.String()
-	if !strings.Contains(body, "42.00 MiB/s") || strings.Contains(body, "https://benix.app/r/") {
+	for _, op := range helper.ops() {
+		if op == "benix.publish" {
+			t.Fatal("benchmark published automatically")
+		}
+	}
+	if !strings.Contains(body, "42.00 MiB/s") || !strings.Contains(body, "338.00 MB/s") || !strings.Contains(body, "200.00 Mbps") || strings.Contains(body, "https://benix.app/r/") {
 		t.Fatalf("unexpected preview")
 	}
 	match := regexp.MustCompile(`name="result" value="([^"]+)"`).FindStringSubmatch(body)

@@ -2,6 +2,7 @@ package web
 
 import (
 	"crypto/rand"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -14,17 +15,20 @@ import (
 )
 
 type benixResult struct {
-	ID      string
-	Report  benix.Report
-	Raw     string
-	Expires time.Time
-	URL     string
-	Busy    bool
+	ID       string
+	Report   benix.Report
+	Raw      string
+	Expires  time.Time
+	URL      string
+	Busy     bool
+	Running  bool
+	RunError string
 }
 
 type benixResults struct {
 	mu      sync.Mutex
 	pending map[string]benixResult
+	running bool
 }
 
 func (b *benixResults) result(session string) (benixResult, bool) {
@@ -34,9 +38,12 @@ func (b *benixResults) result(session string) (benixResult, bool) {
 	return r, ok && time.Now().Before(r.Expires)
 }
 
-func (b *benixResults) remember(session string, result benixResult) {
+func (b *benixResults) start(session string, result benixResult) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.running {
+		return false
+	}
 	if b.pending == nil {
 		b.pending = make(map[string]benixResult)
 	}
@@ -56,13 +63,22 @@ func (b *benixResults) remember(session string, result benixResult) {
 		delete(b.pending, oldest)
 	}
 	b.pending[session] = result
+	b.running = true
+	return true
+}
+
+func (b *benixResults) complete(session string, result benixResult) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.pending[session] = result
+	b.running = false
 }
 
 func (b *benixResults) beginPublish(session, id string) (benixResult, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	r, ok := b.pending[session]
-	if !ok || r.ID != id || r.Busy || r.URL != "" || !time.Now().Before(r.Expires) {
+	if !ok || r.ID != id || r.Running || r.RunError != "" || r.Busy || r.URL != "" || !time.Now().Before(r.Expires) {
 		return benixResult{}, false
 	}
 	r.Busy = true
@@ -89,6 +105,9 @@ func (s *Server) benixPage(w http.ResponseWriter, r *http.Request, ss webauth.Se
 	v := view{Page: "benix", Sites: sites, Error: err, BenixVersion: benix.Version}
 	if result, ok := s.benixResults.result(ss.CSRF); ok {
 		v.BenixResult = &result
+		if result.Running {
+			w.Header().Set("Refresh", "5")
+		}
 		v.BenixTargets = slices.DeleteFunc(slices.Clone(sites), func(row siteRow) bool { return !row.TLS })
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -97,23 +116,31 @@ func (s *Server) benixPage(w http.ResponseWriter, r *http.Request, ss webauth.Se
 
 func (s *Server) benixRun(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
 	T := translatorForWriter(w)
-	answer, err := s.askText(T, ctl.Request{Op: "benix.run", Actor: s.clientAddr(r)})
-	if err != nil {
-		s.refuseTo(w, ss, "/benix", T("benix.run"), T("err.helper", err.Error()))
+	result := benixResult{ID: rand.Text(), Expires: time.Now().Add(30 * time.Minute), Running: true}
+	if !s.benixResults.start(ss.CSRF, result) {
+		s.refuseTo(w, ss, "/benix", T("benix.run"), T("benix.running"))
 		return
 	}
-	if !answer.OK {
-		s.refuseTo(w, ss, "/benix", T("benix.run"), plainErrorText(T, answer.Error))
-		return
-	}
-	report, err := benix.Parse([]byte(answer.Output))
-	if err != nil {
-		s.refuseTo(w, ss, "/benix", T("benix.run"), err.Error())
-		return
-	}
-	s.benixResults.remember(ss.CSRF, benixResult{
-		ID: rand.Text(), Raw: answer.Output, Report: report, Expires: time.Now().Add(30 * time.Minute),
-	})
+	request := ctl.Request{Op: "benix.run", Actor: s.clientAddr(r)}
+	go func() {
+		answer, err := s.askText(T, request)
+		switch {
+		case err != nil:
+			result.RunError = T("err.helper", err.Error())
+		case !answer.OK:
+			result.RunError = plainErrorText(T, answer.Error)
+		default:
+			result.Report, err = benix.Parse([]byte(answer.Output))
+			if err != nil {
+				result.RunError = err.Error()
+			} else {
+				result.Raw = answer.Output
+			}
+		}
+		result.Running = false
+		result.Expires = time.Now().Add(30 * time.Minute)
+		s.benixResults.complete(ss.CSRF, result)
+	}()
 	http.Redirect(w, r, "/benix#benchmark", http.StatusSeeOther)
 }
 
@@ -138,4 +165,94 @@ func (s *Server) benixPublish(w http.ResponseWriter, r *http.Request, ss webauth
 		return
 	}
 	http.Redirect(w, r, "/benix#benchmark", http.StatusSeeOther)
+}
+
+type benixSequential struct {
+	Label  string
+	Values []string
+}
+
+type benixDiskBlock struct {
+	Label  string
+	Values []string
+}
+
+func (r benixResult) diskValues(names ...string) []string {
+	values := make([]string, len(names))
+	for i, name := range names {
+		values[i] = "—"
+		for _, metric := range r.Report.Metrics {
+			if metric.Group == "disk" && metric.Name == name {
+				values[i] = benixValue(metric)
+				break
+			}
+		}
+	}
+	return values
+}
+
+func (r benixResult) Sequential() []benixSequential {
+	rows := make([]benixSequential, 0, 2)
+	for _, direction := range []string{"write", "read"} {
+		name := "Sequential " + direction
+		rows = append(rows, benixSequential{"benix.seq." + direction, r.diskValues(name+" average", name+" run 1", name+" run 2", name+" run 3")})
+	}
+	return rows
+}
+
+func (r benixResult) DiskBlocks() []benixDiskBlock {
+	var rows []benixDiskBlock
+	for _, block := range []string{"4 KiB", "64 KiB", "512 KiB", "1024 KiB"} {
+		label := block
+		if block == "1024 KiB" {
+			label = "1 MiB"
+		}
+		rows = append(rows, benixDiskBlock{label, r.diskValues(block+" read IOPS", block+" write IOPS", block+" read bandwidth", block+" write bandwidth")})
+	}
+	return rows
+}
+
+func (r benixResult) DiskLatency() string { return r.diskValues("I/O latency")[0] }
+
+type benixDisplayMetric struct{ Group, Name, Value, Method string }
+
+func (r benixResult) OtherMetrics() []benixDisplayMetric {
+	var rows []benixDisplayMetric
+	for _, m := range r.Report.Metrics {
+		if m.Group == "disk" && m.Error == "" && m.Name != "Random read IOPS" && m.Name != "Sequential write" && m.Name != "Sequential read" {
+			continue
+		}
+		rows = append(rows, benixDisplayMetric{m.Group, m.Name, benixValue(m), m.Method})
+	}
+	return rows
+}
+
+func benixValue(m benix.Metric) string {
+	if m.Error != "" {
+		return m.Error
+	}
+	if m.Unit == "B/s" {
+		return fmt.Sprintf("%.2f MB/s", m.Value/1e6)
+	}
+	return fmt.Sprintf("%.2f %s", m.Value, m.Unit)
+}
+
+type benixNetworkRow struct{ Server, Location, Download, Upload, Latency, Method, Error string }
+
+func (r benixResult) NetworkRows() []benixNetworkRow {
+	rate := func(value *float64) string {
+		if value == nil {
+			return "—"
+		}
+		return fmt.Sprintf("%.2f Mbps", *value*8/1e6)
+	}
+	var rows []benixNetworkRow
+	for _, point := range r.Report.Network {
+		latency := "—"
+		if point.Latency != nil {
+			latency = fmt.Sprintf("%.2f ms", *point.Latency)
+		}
+		rows = append(rows, benixNetworkRow{point.Server, point.Location, rate(point.Download), rate(point.Upload), latency, point.Method, point.Error})
+	}
+	return rows
 }
