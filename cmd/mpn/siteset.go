@@ -45,6 +45,8 @@ func siteSet(args []string) {
 	cpu := fs.Int("cpu", 0, "CPU the app may use in percent of one core, 0 for no limit, node and python sites only")
 	children := fs.Int("php-children", 0, "PHP workers the site may run at once (pm.max_children), 0 for the default of the machine, php sites only")
 	disk := fs.Int("disk", 0, "disk the site may use in MB, 0 for no limit; an alert is sent when it is over, every kind of site")
+	maxDBs := fs.Int("max-dbs", 0, "databases the site may have, 0 for no limit; creating one more is refused, every kind of site")
+	dbSize := fs.Int("db-size", 0, "size each database of the site may reach in MB, 0 for no limit; an alert is sent when one is over, every kind of site")
 	rate := fs.Int("rate", 0, "speed of each download in KB per second, 0 for no limit, every kind of site")
 	upstream := fs.String("upstream", "", "http(s) URL, proxy sites only")
 	apply := fs.Bool("apply", false, "make the changes on this machine (Linux, root); otherwise the plan is only printed")
@@ -155,6 +157,12 @@ func siteSet(args []string) {
 	}
 	if given["disk"] {
 		cur.DiskMB = *disk
+	}
+	if given["max-dbs"] {
+		cur.MaxDBs = *maxDBs
+	}
+	if given["db-size"] {
+		cur.DBSizeMB = *dbSize
 	}
 	if given["upstream"] {
 		cur.Upstream = *upstream

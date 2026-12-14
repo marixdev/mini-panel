@@ -45,6 +45,8 @@ type siteInfo struct {
 	RateKB             int               `json:"rate_kb"`
 	DiskMB             int               `json:"disk_mb"`
 	Upstream           string            `json:"upstream"`
+	MaxDBs             int               `json:"max_dbs"`
+	DBSizeMB           int               `json:"db_size_mb"`
 	InstalledPHP       []string          `json:"installed_php"`
 	InstalledNode      []string          `json:"installed_node"`
 	InstalledPy        []string          `json:"installed_python"`
@@ -152,6 +154,20 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 			return req, T("set.err.disk")
 		}
 		req.Disk = n
+	}
+	if v := get("max_dbs"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || !site.ValidMaxDBs(n) {
+			return req, T("set.err.maxdbs")
+		}
+		req.MaxDBs = n
+	}
+	if v := get("db_size_mb"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || !site.ValidDBSizeMB(n) {
+			return req, T("set.err.dbsize")
+		}
+		req.DBSizeMB = n
 	}
 	if v := get("rate"); v != "" {
 		n, err := strconv.Atoi(v)

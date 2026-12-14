@@ -52,6 +52,8 @@ type siteInfo struct {
 	MemMB              int               `json:"mem_mb,omitempty"`
 	CPUPct             int               `json:"cpu_pct,omitempty"`
 	DiskMB             int               `json:"disk_mb,omitempty"`
+	MaxDBs             int               `json:"max_dbs,omitempty"`
+	DBSizeMB           int               `json:"db_size_mb,omitempty"`
 	RateKB             int               `json:"rate_kb,omitempty"`
 	PHPChildren        int               `json:"php_children,omitempty"`
 	PHPChildrenDefault int               `json:"php_children_default,omitempty"`
@@ -172,6 +174,7 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 	}
 	in.RateKB = s.RateKB
 	in.DiskMB = s.DiskMB
+	in.MaxDBs, in.DBSizeMB = s.MaxDBs, s.DBSizeMB
 	if conf, err := vhost.Render(s, vhost.Options{TLS: s.TLS, CertDir: provision.CertDir(s.Name)}); err == nil {
 		in.Nginx = conf
 	}

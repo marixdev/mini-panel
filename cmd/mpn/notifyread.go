@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"mpn/internal/backup"
+	"mpn/internal/dbadmin"
 	"mpn/internal/monitor"
 	"mpn/internal/notify"
 	"mpn/internal/site"
@@ -32,6 +33,7 @@ type machine struct {
 	certs     []notify.Cert
 	diskAt    time.Time
 	siteDisks []notify.SiteDisk
+	dbSizes   []notify.DBSize
 }
 
 func newMachine(db string) *machine {
@@ -87,7 +89,7 @@ func (m *machine) read(now time.Time) notify.Readings {
 		}
 	}
 	if now.Sub(m.diskAt) >= time.Hour {
-		m.diskAt, m.siteDisks = now, nil
+		m.diskAt, m.siteDisks, m.dbSizes = now, nil, m.measureDBs(sites)
 		for _, s := range sites {
 			if s.DiskMB <= 0 {
 				continue
@@ -101,8 +103,63 @@ func (m *machine) read(now time.Time) notify.Readings {
 			}
 		}
 	}
-	r.SitesDown, r.Certs, r.SiteDisks = m.sitesDown, m.certs, m.siteDisks
+	r.SitesDown, r.Certs, r.SiteDisks, r.DBSizes = m.sitesDown, m.certs, m.siteDisks, m.dbSizes
 	return r
+}
+
+// measureDBs reads the size of every database of the sites that have a database size limit. A server that cannot be reached is
+// skipped: no reading is better than a wrong one.
+func (m *machine) measureDBs(sites []site.Site) []notify.DBSize {
+	limits := map[string]int{}
+	for _, s := range sites {
+		if s.DBSizeMB > 0 {
+			limits[s.Name] = s.DBSizeMB
+		}
+	}
+	if len(limits) == 0 {
+		return nil
+	}
+	st, err := store.Open(m.db)
+	if err != nil {
+		return nil
+	}
+	dbs, err := st.ListDatabases("")
+	st.Close()
+	if err != nil {
+		return nil
+	}
+	var out []notify.DBSize
+	for _, d := range dbs {
+		limit, ok := limits[d.Site]
+		if !ok || !dbadmin.ValidName(d.Name) {
+			continue
+		}
+		var run dbadmin.Runner
+		var q string
+		if d.Engine == dbadmin.EnginePostgres {
+			psql, perr := pgPsql()
+			if perr != nil {
+				continue
+			}
+			run = dbadmin.PGRunner{Psql: psql}
+			q = fmt.Sprintf("SELECT pg_database_size('%s');\n", d.Name)
+		} else {
+			client, cerr := dbadmin.Detect()
+			if cerr != nil {
+				continue
+			}
+			run = dbadmin.ExecRunner{Client: client}
+			q = fmt.Sprintf("SELECT COALESCE(SUM(data_length+index_length),0) FROM information_schema.tables WHERE table_schema = '%s';\n", d.Name)
+		}
+		raw, rerr := run.Run(q)
+		if rerr != nil {
+			continue
+		}
+		if n, perr := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); perr == nil {
+			out = append(out, notify.DBSize{Name: d.Name, Site: d.Site, UsedMB: int(n >> 20), LimitMB: limit})
+		}
+	}
+	return out
 }
 
 func unitState(u string) string {

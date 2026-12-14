@@ -14,6 +14,14 @@ type Readings struct {
 	SitesDown      []Down     // websites that do not answer
 	Certs          []Cert     // certificates that end soon
 	SiteDisks      []SiteDisk // websites that have a disk limit, with what they use
+	DBSizes        []DBSize   // databases of websites that have a database size limit, with what they use
+}
+
+// DBSize is the size of one database, and the limit of its site, both in MB.
+type DBSize struct {
+	Name            string
+	Site            string
+	UsedMB, LimitMB int
 }
 
 // SiteDisk is the disk a website uses, and its limit, both in MB.
@@ -61,6 +69,11 @@ func (w *Watcher) Check(now time.Time, name, lang string, r Rules, in Readings) 
 		for _, d := range in.SiteDisks {
 			if d.LimitMB > 0 && d.UsedMB > d.LimitMB {
 				seen = append(seen, Problem{"sitedisk:" + d.Site, Msg(lang, "sitedisk", Escape(d.Site), d.UsedMB, d.LimitMB)})
+			}
+		}
+		for _, d := range in.DBSizes {
+			if d.LimitMB > 0 && d.UsedMB > d.LimitMB {
+				seen = append(seen, Problem{"dbsize:" + d.Name, Msg(lang, "dbsize", Escape(d.Name), Escape(d.Site), d.UsedMB, d.LimitMB)})
 			}
 		}
 	}

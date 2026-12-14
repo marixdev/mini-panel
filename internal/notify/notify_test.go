@@ -269,3 +269,21 @@ func TestASiteOverItsDiskLimitIsAProblemOnlyWhileItIs(t *testing.T) {
 		t.Fatalf("solved: %v", out)
 	}
 }
+
+func TestADatabaseOverItsSizeLimitIsAProblemOnlyWhileItIs(t *testing.T) {
+	var w Watcher
+	r := DefaultRules()
+	now := time.Unix(1000, 0)
+	over := Readings{DBSizes: []DBSize{{Name: "shop_db", Site: "shop", UsedMB: 300, LimitMB: 200}, {Name: "blog", Site: "blog", UsedMB: 10, LimitMB: 200}, {Name: "free", Site: "free", UsedMB: 9999}}}
+	if out := w.Check(now, "srv", "en", r, over); len(out) != 0 {
+		t.Fatalf("seen once is not told: %v", out)
+	}
+	out := w.Check(now.Add(time.Minute), "srv", "en", r, over)
+	if len(out) != 1 || !strings.Contains(out[0], "shop_db") || !strings.Contains(out[0], "300") || !strings.Contains(out[0], "200") {
+		t.Fatalf("only the database over its limit is told: %v", out)
+	}
+	ok := Readings{DBSizes: []DBSize{{Name: "shop_db", Site: "shop", UsedMB: 50, LimitMB: 200}}}
+	if out = w.Check(now.Add(2*time.Minute), "srv", "en", r, ok); len(out) != 1 || !strings.Contains(out[0], "solved") {
+		t.Fatalf("solved: %v", out)
+	}
+}

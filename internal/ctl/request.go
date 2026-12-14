@@ -66,6 +66,8 @@ type Request struct {
 	CPU      int               `json:"cpu,omitempty"`          // CPU of a node app in percent of one core, 0 for no limit
 	Children int               `json:"php_children,omitempty"` // PHP workers of a php site, 0 for the default of the machine
 	Disk     int               `json:"disk_mb,omitempty"`      // disk limit of the site in MB, 0 for no limit
+	MaxDBs   int               `json:"max_dbs,omitempty"`      // databases the site may have, 0 for no limit
+	DBSizeMB int               `json:"db_size_mb,omitempty"`   // size each database of the site may reach in MB, 0 for no limit
 	Rate     int               `json:"rate,omitempty"`         // speed of each download in KB per second, 0 for no limit
 	PHPIni   map[string]string `json:"php_ini,omitempty"`      // PHP settings that differ from the defaults
 	// site.domain: the domain of a site and its www choice. Both are sent every time.
@@ -1095,6 +1097,14 @@ func (r Request) setSite() ([]string, error) {
 		return nil, fmt.Errorf("disk limit %d MB must be 0 (no limit) or between 16 and 10485760", r.Disk)
 	}
 	a = append(a, "-disk", strconv.Itoa(r.Disk))
+	if !site.ValidMaxDBs(r.MaxDBs) {
+		return nil, fmt.Errorf("database count %d must be 0 (no limit) or between 1 and 100", r.MaxDBs)
+	}
+	a = append(a, "-max-dbs", strconv.Itoa(r.MaxDBs))
+	if !site.ValidDBSizeMB(r.DBSizeMB) {
+		return nil, fmt.Errorf("database size limit %d MB must be 0 (no limit) or between 16 and 10485760", r.DBSizeMB)
+	}
+	a = append(a, "-db-size", strconv.Itoa(r.DBSizeMB))
 	switch site.Kind(r.Kind) {
 	case site.PHP:
 		if !site.ValidPHPBackend(r.PHPBackend) {

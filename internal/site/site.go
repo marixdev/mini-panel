@@ -68,6 +68,8 @@ type Site struct {
 	CPUPct      int               // node and python: CPU the app may use, in percent of one core (100 is one core); 0 is no limit
 	PHPChildren int               // php only: pm.max_children of the pool of the site; 0 is the value of the machine
 	DiskMB      int               // every kind: the disk the site may use in MB, checked every hour with an alert; 0 is no limit
+	MaxDBs      int               // every kind: the number of databases the site may have; 0 is no limit
+	DBSizeMB    int               // every kind: the size each database of the site may reach in MB, checked every hour with an alert; 0 is no limit
 	RateKB      int               // every kind: the speed of each download in KB per second (nginx limit_rate); 0 is no limit
 	// The domain choices (see domain.go).
 	WWW       string // WWWOff, WWWBare or WWWWith
@@ -161,6 +163,12 @@ func (s Site) Validate() error {
 	}
 	if !ValidDiskMB(s.DiskMB) {
 		add("disk limit %d MB must be 0 (no limit) or between 16 and 10485760", s.DiskMB)
+	}
+	if !ValidMaxDBs(s.MaxDBs) {
+		add("database count %d must be 0 (no limit) or between 1 and 100", s.MaxDBs)
+	}
+	if !ValidDBSizeMB(s.DBSizeMB) {
+		add("database size limit %d MB must be 0 (no limit) or between 16 and 10485760", s.DBSizeMB)
 	}
 	if !ValidRateKB(s.RateKB) {
 		add("download speed %d KB/s must be 0 (no limit) or between 8 and 1048576", s.RateKB)
@@ -295,6 +303,12 @@ func ValidPHPChildren(n int) bool { return n == 0 || (n >= 1 && n <= 64) }
 
 // ValidDiskMB reports whether m is 0 (no limit) or a disk limit a site may have, in MB.
 func ValidDiskMB(m int) bool { return m == 0 || (m >= 16 && m <= 10485760) }
+
+// ValidMaxDBs reports whether n is 0 (no limit) or a number of databases a site may have.
+func ValidMaxDBs(n int) bool { return n == 0 || (n >= 1 && n <= 100) }
+
+// ValidDBSizeMB reports whether m is 0 (no limit) or a size limit for each database of a site, in MB.
+func ValidDBSizeMB(m int) bool { return m == 0 || (m >= 16 && m <= 10485760) }
 
 // ValidCPUPct reports whether p is 0 (no limit) or a CPU limit an app may have, in percent of one core: systemd's CPUQuota.
 func ValidCPUPct(p int) bool { return p == 0 || (p >= 5 && p <= 800) }

@@ -95,6 +95,20 @@ func dbAdd(args []string) {
 	if other := dbadmin.CloserOwner(*name, *siteName, names); other != "" {
 		fail(fmt.Errorf("the name %q is among the names of the site %q; choose another one for %q", *name, other, *siteName))
 	}
+	if s, gerr := st.GetSite(*siteName); gerr == nil && s.MaxDBs > 0 {
+		cur, lerr := st.ListDatabases(*siteName)
+		fail(lerr)
+		// a stale record of this very name is replaced below, so it does not count as one more
+		n := 0
+		for _, d := range cur {
+			if d.Name != *name {
+				n++
+			}
+		}
+		if n >= s.MaxDBs {
+			fail(fmt.Errorf("site %q already has %d database(s) and its limit is %d; raise it with: mpn site set -name %s -max-dbs N -apply", *siteName, n, s.MaxDBs, *siteName))
+		}
+	}
 	if !*apply {
 		fmt.Printf("would create database %q and user %q for site %q, with all privileges on that database only and a generated password\n(dry run: add -apply to do it)\n", *name, *name, *siteName)
 		return

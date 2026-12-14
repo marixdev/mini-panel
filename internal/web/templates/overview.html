@@ -89,6 +89,16 @@
   </fieldset>
 
   <fieldset class="mt-8">
+    <legend class="text-sm font-semibold">{{T "ov.db.title"}}</legend>
+    <label for="s-maxdbs" class="label mt-3">{{T "ov.db.max"}}</label>
+    <input id="s-maxdbs" name="max_dbs" type="number" min="1" max="100" class="field max-w-xs font-mono" value="{{if $o.MaxDBs}}{{$o.MaxDBs}}{{end}}">
+    <p class="hint">{{T "ov.db.max.hint"}}</p>
+    <label for="s-dbsize" class="label mt-3">{{T "ov.db.size"}}</label>
+    <input id="s-dbsize" name="db_size_mb" type="number" min="16" max="10485760" class="field max-w-xs font-mono" value="{{if $o.DBSizeMB}}{{$o.DBSizeMB}}{{end}}">
+    <p class="hint">{{T "ov.db.size.hint"}}</p>
+  </fieldset>
+
+  <fieldset class="mt-8">
     <legend class="text-sm font-semibold">{{T "ov.rate.title"}}</legend>
     <label for="s-rate" class="label mt-3">{{T "ov.rate"}}</label>
     <input id="s-rate" name="rate" type="number" min="8" max="1048576" class="field max-w-xs font-mono" value="{{if $o.RateKB}}{{$o.RateKB}}{{end}}">
