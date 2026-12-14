@@ -6,6 +6,16 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.3.8] - 2026-12-14
+
+### Added
+
+- Add a Go / Linux binary website type with a systemd service and an nginx reverse proxy.
+
+### Security
+
+- Update Go and runtime dependencies to patched releases.
+
 ## [1.3.7] - 2026-12-12
 
 ### Fixed

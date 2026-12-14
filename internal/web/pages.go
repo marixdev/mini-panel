@@ -221,7 +221,7 @@ func splitHosts(v string) []string {
 	return strings.FieldsFunc(v, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
 }
 
-var siteKinds = []string{"php", "node", "python", "static", "proxy"}
+var siteKinds = []string{"php", "node", "python", "go", "static", "proxy"}
 
 // installedPHP and installedNode are the versions the form may offer: the ones on this machine, or every known one when the
 // server was not told where to look (a test, or a build that does not know the machine).
@@ -327,18 +327,6 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 			return
 		}
 	}
-	password := r.PostFormValue("password")
-	if password == "" {
-		var err error
-		if password, err = dbadmin.NewPassword(); err != nil {
-			nothing(err.Error())
-			return
-		}
-	}
-	if !dbadmin.ValidPassword(password) {
-		nothing(T("err.password"))
-		return
-	}
 	// A name or an account that another website already holds is refused here, before anything is created, so that no
 	// half-made site is left behind.
 	var rows []siteRow
@@ -356,6 +344,18 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 				return
 			}
 		}
+	}
+	password := r.PostFormValue("password")
+	if password == "" {
+		var err error
+		if password, err = dbadmin.NewPassword(); err != nil {
+			nothing(err.Error())
+			return
+		}
+	}
+	if !dbadmin.ValidPassword(password) {
+		nothing(T("err.password"))
+		return
 	}
 	res := s.runText(r, T, T("act.site.create", name),
 		ctl.Request{Op: "site.add", Site: name, User: user, Kind: r.PostFormValue("kind"), Hosts: hosts, PHP: r.PostFormValue("php"),
