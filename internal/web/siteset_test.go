@@ -157,6 +157,10 @@ func TestSettingsAreRefusedBeforeTheHelperIsAskedAndExplainedInVietnamese(t *tes
 		"root going up":        {url.Values{"root_sub": {"../etc"}}, "Thư mục con"},
 		"root hidden":          {url.Values{"root_sub": {".ssh"}}, "Thư mục con"},
 		"root with a space":    {url.Values{"root_sub": {"a b"}}, "Thư mục con"},
+		"zero databases":       {url.Values{"max_dbs": {"0"}}, "Số cơ sở dữ liệu"},
+		"negative databases":   {url.Values{"max_dbs": {"-1"}}, "Số cơ sở dữ liệu"},
+		"too many databases":   {url.Values{"max_dbs": {"101"}}, "Số cơ sở dữ liệu"},
+		"databases in words":   {url.Values{"max_dbs": {"abc"}}, "Số cơ sở dữ liệu"},
 	} {
 		h, f, ck, tok := setupWith(t, answersFor(blogList, phpInfo()), nil)
 		form := phpForm(c.form)

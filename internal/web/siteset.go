@@ -157,7 +157,8 @@ func (s *Server) settingsRequest(r *http.Request, row siteRow, info siteInfo) (c
 	}
 	if v := get("max_dbs"); v != "" {
 		n, err := strconv.Atoi(v)
-		if err != nil || !site.ValidMaxDBs(n) {
+		// Blank means no limit; 0 is not accepted here so the form agrees with its own message (blank or 1-100).
+		if err != nil || n < 1 || !site.ValidMaxDBs(n) {
 			return req, T("set.err.maxdbs")
 		}
 		req.MaxDBs = n

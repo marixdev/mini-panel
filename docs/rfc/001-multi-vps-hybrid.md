@@ -305,7 +305,9 @@ Trước đó: code xong (commit 9c6e531), chưa chạy trên máy thật. Kiể
 
 **Thứ tự:** (1) CPU/RAM cho Node/Python/nền + `limit_rate`; (2) PHP qua pool, đo đĩa và cảnh báo; (3) thực thi quota. Op mới xếp vào nhóm `site` của policy (mục 4). "Gói" định nghĩa ở Hub và áp xuống node làm sau giai đoạn 4.
 
-**Tiến độ (2026-12-12):** bước 1 xong: `CPUQuota` cho app Node/Python (`site set -cpu`) và service nền (cột CPU), `limit_rate` (`site set -rate`). Bước 2 xong một phần: số PHP worker theo site (`site set -php-children`, tức `pm.max_children`), hạn mức đĩa theo site (`site set -disk`; đo mỗi giờ, cảnh báo Telegram khi vượt, không chặn). `memory_limit` và `request_terminate_timeout` đã có sẵn trong cài đặt PHP. Chưa làm: số DB, dung lượng DB, inode, traffic theo tháng, thực thi quota, "gói" ở Hub. Chưa thử trên VM.
+**Tiến độ (2026-12-12):** bước 1 xong: `CPUQuota` cho app Node/Python (`site set -cpu`) và service nền (cột CPU), `limit_rate` (`site set -rate`). Bước 2 xong một phần: số PHP worker theo site (`site set -php-children`, tức `pm.max_children`), hạn mức đĩa theo site (`site set -disk`; đo mỗi giờ, cảnh báo Telegram khi vượt, không chặn). `memory_limit` và `request_terminate_timeout` đã có sẵn trong cài đặt PHP. 
+
+**Tiến độ (2026-12-17):** xong thêm số DB theo site (`site set -max-dbs`, chặn khi tạo DB thứ N+1) và dung lượng DB theo site (`site set -db-size`; đo mỗi giờ qua `dbadmin`, cảnh báo Telegram khi vượt, không chặn, không có quota phía MariaDB). Đã thử các form Overview mới trên một VM Linode tạm (đã xóa): lưu đúng giá trị, giá trị ngoài khoảng bị từ chối (400) kèm thông báo và giữ nguyên giá trị cũ, giới hạn số DB được thực thi. Form web từ chối `max_dbs=0` cho khớp thông báo (để trống hoặc 1–100); CLI và `ctl` vẫn dùng `0` để bỏ giới hạn. Chưa làm: inode, traffic theo tháng, thực thi quota, "gói" ở Hub.
 
 ### B5. Trình quản lý DB bằng Go
 
