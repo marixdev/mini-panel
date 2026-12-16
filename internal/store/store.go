@@ -175,7 +175,7 @@ CREATE TABLE notify_chats (
 );
 CREATE INDEX bg_services_site ON bg_services(site_id);`,
 	// The server a database lives on: MariaDB/MySQL (the records made before there was a choice) or PostgreSQL.
-	`ALTER TABLE databases ADD COLUMN engine TEXT NOT NULL DEFAULT 'mysql';`,
+	addDatabaseEngine,
 	// A website's own Redis or Memcached: one small server per site, on a socket only that site's account can open.
 	`CREATE TABLE site_caches (
     site_id    INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
@@ -219,6 +219,8 @@ ALTER TABLE sites_new RENAME TO sites;`,
 
 // noForeignKeys, at the start of a migration, runs it with foreign key enforcement off and checks them again afterwards.
 const noForeignKeys = "-- mpn:no-foreign-keys"
+
+const addDatabaseEngine = `ALTER TABLE databases ADD COLUMN engine TEXT NOT NULL DEFAULT 'mysql';`
 
 var schemaVersion = len(migrations)
 
@@ -308,8 +310,28 @@ func (s *Store) runMigration(i int) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(migrations[i]); err != nil {
-		return err
+	migration := migrations[i]
+	if migration == addDatabaseEngine {
+		// Some preview builds added this column before the release migration was recorded.
+		// Only accept the expected definition so an unrelated column cannot hide schema drift.
+		var columnType, defaultValue string
+		var notNull int
+		err := tx.QueryRow(`SELECT type, "notnull", COALESCE(dflt_value, '') FROM pragma_table_info('databases') WHERE name = 'engine'`).
+			Scan(&columnType, &notNull, &defaultValue)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+		case err != nil:
+			return err
+		case !strings.EqualFold(columnType, "TEXT") || notNull != 1 || defaultValue != "'mysql'":
+			return fmt.Errorf("existing databases.engine has an incompatible definition (type %q, notnull %d, default %q)", columnType, notNull, defaultValue)
+		default:
+			migration = ""
+		}
+	}
+	if migration != "" {
+		if _, err := tx.Exec(migration); err != nil {
+			return err
+		}
 	}
 	if strings.HasPrefix(migrations[i], noForeignKeys) {
 		var table string
