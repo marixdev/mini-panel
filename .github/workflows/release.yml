@@ -131,11 +131,9 @@ jobs:
           python3 .github/scripts/telegram-release.py "${{ steps.version.outputs.version }}" release-notes.md \
             "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.version.outputs.tag }}"
 
-      - name: Post to Mini Panel forum
+      - name: Synchronize release with Mini Panel forum
         if: github.ref_type == 'tag'
         continue-on-error: true
         env:
           NODEBB_RELEASE_TOKEN: ${{ secrets.NODEBB_RELEASE_TOKEN }}
-        run: |
-          python3 .github/scripts/nodebb-release.py "${{ steps.version.outputs.version }}" release-notes.md \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.version.outputs.tag }}"
+        run: python3 .github/scripts/nodebb-release.py "${{ steps.version.outputs.tag }}"

@@ -1,0 +1,24 @@
+name: Sync forum release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Mini Panel release tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synchronize existing or new release topic
+        env:
+          NODEBB_RELEASE_TOKEN: ${{ secrets.NODEBB_RELEASE_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 .github/scripts/nodebb-release.py "$RELEASE_TAG"

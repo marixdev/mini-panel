@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Publish release notes to News & Releases on the Mini Panel forum."""
+"""Ask the Mini Panel NodeBB plugin to synchronize a published release."""
 
 import json
 import os
-from pathlib import Path
 import re
 import sys
+import time
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 FORUM = "https://forum.mpanel.biz"
-CATEGORY = 1
+ENDPOINT = FORUM + "/api/v3/plugins/mini-panel-releases/sync"
+RETRYABLE = {429, 500, 502, 503, 504}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -18,68 +19,43 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def api(opener, token, path, payload=None):
+def synchronize(tag, token):
+    opener = build_opener(NoRedirect)
     request = Request(
-        FORUM + path,
-        data=None if payload is None else json.dumps(payload).encode(),
+        ENDPOINT,
+        data=json.dumps({"tag": tag}).encode("utf-8"),
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     )
-    with opener.open(request, timeout=30) as response:
-        return json.load(response)
-
-
-def existing_topic(opener, token, title):
-    page = 1
-    while True:
-        data = api(opener, token, f"/api/category/{CATEGORY}?page={page}")
-        for topic in data["topics"]:
-            if topic.get("title") == title:
-                return topic["tid"]
-        next_page = data["pagination"]["next"]
-        if not next_page["active"]:
-            return None
-        if next_page["page"] <= page:
-            raise ValueError("invalid category pagination")
-        page = next_page["page"]
+    for attempt in range(3):
+        try:
+            with opener.open(request, timeout=55) as response:
+                result = json.load(response)
+            if result.get("tag") != tag or type(result.get("tid")) is not int or result["tid"] <= 0:
+                sys.exit("nodebb: invalid synchronization response")
+            return result["tid"]
+        except HTTPError as error:
+            if error.code not in RETRYABLE or attempt == 2:
+                sys.exit(f"nodebb: plugin returned HTTP {error.code}")
+        except (URLError, TimeoutError, OSError):
+            if attempt == 2:
+                sys.exit("nodebb: synchronization timed out; the plugin will retry on its next poll")
+        except (ValueError, TypeError, AttributeError):
+            sys.exit("nodebb: invalid synchronization response")
+        time.sleep(3 * (attempt + 1))
 
 
 def main():
-    if len(sys.argv) != 4:
-        sys.exit("usage: nodebb-release.py VERSION NOTES_FILE RELEASE_URL")
-    version, notes_file, url = sys.argv[1:]
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        sys.exit("nodebb: expected a stable release version")
-    if url != f"https://github.com/marixdev/mini-panel/releases/tag/v{version}":
-        sys.exit("nodebb: unexpected release URL")
-    notes = Path(notes_file).read_text(encoding="utf-8").strip()
-    if not notes:
-        sys.exit("nodebb: release notes are empty")
-    title = f"Mini Panel v{version}"
-    payload = {
-        "cid": CATEGORY,
-        "title": title,
-        "content": f"{notes}\n\n[Release on GitHub]({url}) · `mpn update -apply`",
-    }
+    if len(sys.argv) != 2 or not re.fullmatch(r"v\d+\.\d+\.\d+", sys.argv[1]):
+        sys.exit("usage: nodebb-release.py vMAJOR.MINOR.PATCH")
+    tag = sys.argv[1]
     if os.environ.get("DRY_RUN") == "1":
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        print(json.dumps({"tag": tag}))
         return
     token = os.environ.get("NODEBB_RELEASE_TOKEN", "").strip().lstrip("\ufeff").strip()
     if not token:
         sys.exit("nodebb: NODEBB_RELEASE_TOKEN is missing")
-
-    opener = build_opener(NoRedirect)
-    try:
-        tid = existing_topic(opener, token, title)
-        if tid is not None:
-            print(f"Release topic already exists: {FORUM}/topic/{tid}")
-            return
-        response = api(opener, token, "/api/v3/topics", payload)
-        tid = int(response["response"]["tid"])
-    except HTTPError as error:
-        sys.exit(f"nodebb: HTTP {error.code}; check the token and category permissions")
-    except (URLError, OSError, ValueError, TypeError, KeyError):
-        sys.exit("nodebb: could not verify the post; check the forum before rerunning")
-    print(f"Posted {FORUM}/topic/{tid}")
+    tid = synchronize(tag, token)
+    print(f"Release synchronized: {FORUM}/topic/{tid}")
 
 
 if __name__ == "__main__":
