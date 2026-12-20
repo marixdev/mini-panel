@@ -29,4 +29,5 @@ jobs:
               print("\n[How to change a website type](https://mpanel.biz/websites/overview-tab/)")
           PY
             python3 .github/scripts/nodebb-release.py "$version" "$RUNNER_TEMP/release-notes.md" "https://github.com/$GITHUB_REPOSITORY/releases/tag/v$version"
+            sleep 25
           done

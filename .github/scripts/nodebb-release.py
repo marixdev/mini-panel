@@ -76,7 +76,11 @@ def main():
         response = api(opener, token, "/api/v3/topics", payload)
         tid = int(response["response"]["tid"])
     except HTTPError as error:
-        sys.exit(f"nodebb: HTTP {error.code}; check the token and category permissions")
+        try:
+            message = json.load(error).get("status", {}).get("message", "")
+        except (ValueError, AttributeError):
+            message = ""
+        sys.exit(f"nodebb: HTTP {error.code}: {str(message)[:240]!r}")
     except (URLError, OSError, ValueError, TypeError, KeyError):
         sys.exit("nodebb: could not verify the post; check the forum before rerunning")
     print(f"Posted {FORUM}/topic/{tid}")
