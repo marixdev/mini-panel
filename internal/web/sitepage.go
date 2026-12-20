@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"slices"
 
 	"mpn/internal/access"
 	"mpn/internal/apps"
@@ -80,6 +81,7 @@ func (s *Server) sitePagesOfOne(mux routeMux) {
 	mux.HandleFunc("POST /sites/{name}/ssl/csr", s.auth(s.sslCSR))
 	mux.HandleFunc("POST /sites/{name}/ssl/off", s.auth(s.sslOff))
 	mux.HandleFunc("POST /sites/{name}/ssl/redirect", s.auth(s.sslRedirect))
+	mux.HandleFunc("POST /sites/{name}/kind", s.auth(s.changeSiteKind))
 	mux.HandleFunc("POST /sites/{name}/settings", s.auth(s.saveSettings))
 	mux.HandleFunc("POST /sites/{name}/speed", s.auth(s.saveSpeed))
 	mux.HandleFunc("POST /sites/{name}/webmail", s.auth(s.saveWebmail))
@@ -166,6 +168,10 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		v.Deploy = &deployView{}
 		v.Error = s.listText(T, ctl.Request{Op: "site.deployinfo", Site: row.Name}, v.Deploy)
 	case "overview":
+		v.Kinds = siteKinds
+		if want := r.URL.Query().Get("change_kind"); want != row.Kind && slices.Contains(siteKinds, want) {
+			v.ChangeKind = want
+		}
 		v.Dom = newDomainView(row)
 		var e string
 		if v.Over, e = s.loadOverviewText(T, row); e != "" {

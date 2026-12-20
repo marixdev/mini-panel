@@ -115,6 +115,9 @@ func (r Request) AuditDetail() string {
 		if r.Files {
 			add("files", "yes")
 		}
+	case "site.kind":
+		add("from", r.FromKind)
+		add("to", r.Kind)
 	case "site.set":
 		if len(r.PHPIni) > 0 {
 			keys := make([]string, 0, len(r.PHPIni))

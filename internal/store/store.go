@@ -654,6 +654,18 @@ func (s *Store) UpdateSite(st site.Site) error {
 	if old.Kind != st.Kind || old.User != st.User {
 		return fmt.Errorf("site %q: the kind and the account of a site cannot be changed", st.Name)
 	}
+	return s.updateSiteSettings(st, old.Kind)
+}
+
+// ChangeSiteKind updates the existing row, keeping its identity and dependent records.
+func (s *Store) ChangeSiteKind(st site.Site, from site.Kind) error {
+	if err := st.Validate(); err != nil {
+		return err
+	}
+	return s.updateSiteSettings(st, from)
+}
+
+func (s *Store) updateSiteSettings(st site.Site, from site.Kind) error {
 	var php, upstream, phpIni, port, nodeVer, pyVer, entry any
 	mem := 0
 	switch st.Kind {
@@ -668,8 +680,8 @@ func (s *Store) UpdateSite(st site.Site) error {
 	case site.Proxy:
 		upstream = nullStr(st.Upstream)
 	}
-	res, err := s.db.Exec(`UPDATE sites SET root_dir = ?, php_version = ?, php_ini = ?, app_port = ?, node_version = ?, py_version = ?, entry = ?, upstream = ?, mem_mb = ?, php_backend = ?
-		WHERE name = ?`, st.Root, php, phpIni, port, nodeVer, pyVer, entry, upstream, mem, st.PHPBackend, st.Name)
+	res, err := s.db.Exec(`UPDATE sites SET kind = ?, root_dir = ?, php_version = ?, php_ini = ?, app_port = ?, node_version = ?, py_version = ?, entry = ?, upstream = ?, mem_mb = ?, php_backend = ?
+		WHERE name = ? AND kind = ? AND system_user = ?`, st.Kind, st.Root, php, phpIni, port, nodeVer, pyVer, entry, upstream, mem, st.PHPBackend, st.Name, from, st.User)
 	if err != nil {
 		return wrap(err)
 	}

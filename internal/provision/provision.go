@@ -15,10 +15,11 @@ import (
 )
 
 type Options struct {
-	Profile   tune.Profile
-	TLS       bool
-	CertDir   string // default /etc/mpn/certs/<name>
-	NodeMemMB int    // MemoryMax for node apps, 0 for no cap
+	RecoverKind bool // restoring a previous configuration after a failed kind change
+	Profile     tune.Profile
+	TLS         bool
+	CertDir     string // default /etc/mpn/certs/<name>
+	NodeMemMB   int    // MemoryMax for node apps, 0 for no cap
 }
 
 // LogDir holds a site's nginx logs. It belongs to root and not to the site user: nginx's master process (root) opens
@@ -380,7 +381,10 @@ func ChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 		next = append(next, apacheStop(old))
 	}
 
-	if old.Kind != site.PHP || cur.Kind != site.PHP || old.PHPVersion == cur.PHPVersion {
+	if old.Kind != cur.Kind {
+		return changeKindPlan(old, cur, next, o.RecoverKind), nil
+	}
+	if old.Kind != site.PHP || old.PHPVersion == cur.PHPVersion {
 		return next, nil
 	}
 	for si, st := range next {

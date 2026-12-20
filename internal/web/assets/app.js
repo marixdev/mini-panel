@@ -541,3 +541,20 @@ if (dnsZone) dnsZone.addEventListener('change', function () {
     saveReport(['\ufeff', csv], 'text/csv;charset=utf-8', 'website-speed-test.csv');
   });
 })();
+
+(function () {
+  var form = document.querySelector('[data-kind-change]');
+  if (!form) return;
+  var button = form.querySelector('button[type="submit"]');
+  var progress = form.querySelector('[data-kind-progress]');
+  form.addEventListener('submit', function () {
+    form.setAttribute('aria-busy', 'true');
+    button.disabled = true;
+    progress.hidden = false;
+  });
+  window.addEventListener('pageshow', function () {
+    form.removeAttribute('aria-busy');
+    button.disabled = false;
+    progress.hidden = true;
+  });
+})();

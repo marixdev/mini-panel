@@ -375,6 +375,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, ss webauth.Sessi
 }
 
 type view struct {
+	ChangeKind                                  string
 	Page, User, CSRF, Error, Title, Nav, Kind   string
 	SetupLocked                                 bool // the setup page was opened without the key of the setup link
 	Sites                                       []siteRow

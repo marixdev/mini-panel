@@ -2,6 +2,12 @@ package web
 
 func init() {
 	for k, v := range map[string]string{
+		"kind.change":      "Change website type",
+		"kind.target":      "New website type",
+		"kind.configure":   "Configure",
+		"kind.change.hint": "Prepare the application files first. Static deployment pauses when you switch away from Static.",
+		"kind.change.port": "Leave blank to use the default socket or an automatically assigned port.",
+
 		"kind.go":      "Go / Linux binary",
 		"new.desc.go":  "Run a compiled Go or other Linux HTTP application as a website service.",
 		"new.go.entry": "Path to the executable within the website root. The app listens on 127.0.0.1 using the PORT environment variable.",

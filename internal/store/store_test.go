@@ -157,3 +157,32 @@ func TestGoSiteRoundTrip(t *testing.T) {
 		t.Fatalf("got %+v, err %v; want %+v", got, err, native)
 	}
 }
+
+func TestChangeSiteKindPreservesSiteAndItsCronJobs(t *testing.T) {
+	st, _ := open(t)
+	old := phpSite("blog", "blog.example.com")
+	old.TLS, old.SSLMode = true, site.SSLLetsEncrypt
+	if err := st.AddSite(old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddCronJob(old.Name, "0 * * * *", "echo hourly"); err != nil {
+		t.Fatal(err)
+	}
+
+	next := old
+	next.Kind, next.PHPVersion, next.NodeVersion, next.NodePort, next.Entry = site.Node, "", "22", 20000, "server.js"
+	if err := st.ChangeSiteKind(next, site.Static); err == nil {
+		t.Fatal("accepted stale source kind")
+	}
+	if err := st.ChangeSiteKind(next, old.Kind); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetSite(old.Name)
+	if err != nil || !reflect.DeepEqual(got, next) {
+		t.Fatalf("got %+v, err %v; want %+v", got, err, next)
+	}
+	jobs, err := st.CronJobs(old.Name)
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("cron jobs lost: %v, %v", jobs, err)
+	}
+}

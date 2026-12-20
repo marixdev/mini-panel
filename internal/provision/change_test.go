@@ -157,11 +157,51 @@ func TestMovingToAnotherPhpVersionDropsTheOldPoolAfterTheNewOneWasTested(t *test
 	}
 }
 
-func TestAChangeOfKindIsNotAPlan(t *testing.T) {
-	if _, err := ChangePlan(phpSite("8.4", nil), base(site.Static), opts); err != nil {
-		// A different kind is refused by the store before this point; the plan itself just makes the site as it now is.
-		t.Logf("kind change: %v", err)
+func TestChangeKindPlansCoverEachPair(t *testing.T) {
+	node := base(site.Node)
+	node.NodeVersion, node.Entry = "22", "server.js"
+	python := base(site.Python)
+	python.PyVersion, python.Entry = "3.12", "app.py"
+	goSite := base(site.Go)
+	goSite.Entry, goSite.NodePort = "app", 20000
+	proxy := base(site.Proxy)
+	proxy.Upstream = "http://127.0.0.1:8080"
+	kinds := []site.Site{base(site.Static), phpSite("8.4", nil), node, python, goSite, proxy}
+	for _, from := range kinds {
+		for _, to := range kinds {
+			if from.Kind == to.Kind {
+				continue
+			}
+			t.Run(string(from.Kind)+"-to-"+string(to.Kind), func(t *testing.T) {
+				plan, err := ChangePlan(from, to, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				check, nginx, retire := -1, -1, -1
+				for i, step := range plan {
+					switch step.Name {
+					case "welcome page":
+						t.Fatal("conversion would install a starter file")
+					case "Check target application":
+						check = i
+					case "nginx vhost":
+						nginx = i
+					case "Retire application service", "Retire PHP pool":
+						retire = i
+					}
+				}
+				if nginx < 0 || (appKind(to.Kind) && (check < 0 || check >= nginx)) {
+					t.Fatalf("invalid activation order: %v", plan)
+				}
+				if (from.Kind == site.PHP || (appKind(from.Kind) && !appKind(to.Kind))) && retire <= nginx {
+					t.Fatalf("old runtime must be retired after nginx switches: %v", plan)
+				}
+			})
+		}
 	}
+}
+
+func TestInvalidSettingsCannotBecomeAPlan(t *testing.T) {
 	bad := phpSite("8.4", map[string]string{"open_basedir": "/"})
 	if _, err := ChangePlan(phpSite("8.4", nil), bad, opts); err == nil {
 		t.Error("settings that are not on the list must not become a plan")

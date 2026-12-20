@@ -261,3 +261,31 @@ func TestAHelperFailureWhileSavingIsExplainedAndSaysTheOldConfigurationStays(t *
 		t.Errorf("%s", body)
 	}
 }
+
+func TestWebsiteKindChangeUsesOverviewAndRejectsStaleForm(t *testing.T) {
+	h, helper, ck, csrf := setupWith(t, byOp(map[string]string{
+		"site.list": nodeList, "site.info": nodeInfo, "site.kind": "website changed",
+	}), nil)
+	page := do(h, "GET", "/sites/app?change_kind=go", nil, cookie(ck))
+	if page.Code != 200 || !strings.Contains(page.Body.String(), `action="/sites/app/kind"`) ||
+		!strings.Contains(page.Body.String(), `name="from_kind" value="node"`) {
+		t.Fatalf("conversion form missing: %d %s", page.Code, page.Body.String())
+	}
+	form := url.Values{"csrf": {csrf}, "kind": {"go"}, "from_kind": {"static"}, "entry": {"app"}}
+	if r := do(h, "POST", "/sites/app/kind", form, cookie(ck)); r.Code != 400 {
+		t.Fatalf("stale form status: %d", r.Code)
+	}
+	form.Set("from_kind", "node")
+	do(h, "POST", "/sites/app/kind", form, cookie(ck))
+	for _, req := range helper.reqs {
+		if req.Op != "site.kind" {
+			continue
+		}
+		args, err := req.Argv()
+		if err != nil || !strings.Contains(strings.Join(args, " "), "-kind go -from-kind node") || req.Port != 0 {
+			t.Fatalf("unexpected conversion request: %+v %v %v", req, args, err)
+		}
+		return
+	}
+	t.Fatal("the helper did not receive the conversion")
+}

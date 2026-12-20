@@ -42,6 +42,8 @@ type Request struct {
 	Site       string   `json:"site,omitempty"`
 	Name       string   `json:"name,omitempty"` // a database name
 	Kind       string   `json:"kind,omitempty"`
+	FromKind   string   `json:"from_kind,omitempty"`
+	KeepRoot   bool     `json:"keep_root,omitempty"`
 	User       string   `json:"user,omitempty"`
 	Hosts      []string `json:"hosts,omitempty"`
 	PHP        string   `json:"php,omitempty"`
@@ -241,7 +243,7 @@ const maxCertText = 16 << 10
 
 // writes lists the operations that change the machine. Everything else only reads.
 var writes = map[string]bool{
-	"site.add": true, "site.apply": true, "site.remove": true, "site.access": true, "site.panelkey": true, "site.set": true, "site.domain": true,
+	"site.add": true, "site.apply": true, "site.remove": true, "site.access": true, "site.panelkey": true, "site.set": true, "site.kind": true, "site.domain": true,
 	"site.ssl": true, "site.sslcustom": true, "site.csr": true, "site.ssloff": true, "site.sslredirect": true, // where the certificate comes from
 	"site.vhostset": true, "site.vhostreset": true, "site.speed": true, // the nginx configuration of a site
 	"site.cronadd": true, "site.cronset": true, "site.crondel": true, // the scheduled jobs of a site
@@ -381,7 +383,7 @@ func (r Request) Argv() ([]string, error) {
 			return nil, err
 		}
 		return []string{"site", "info", "-name", r.Site}, nil
-	case "site.set":
+	case "site.set", "site.kind":
 		return r.setSite()
 	case "site.log":
 		if err := requireSite(r.Site); err != nil {
@@ -1054,12 +1056,25 @@ func (r Request) setSite() ([]string, error) {
 		return nil, err
 	}
 	a := []string{"site", "set", "-name", r.Site}
+	if r.Op == "site.kind" {
+		switch site.Kind(r.FromKind) {
+		case site.Static, site.PHP, site.Node, site.Python, site.Go, site.Proxy:
+		default:
+			return nil, fmt.Errorf("unknown source kind %q", r.FromKind)
+		}
+		if r.Kind == r.FromKind {
+			return nil, fmt.Errorf("choose a different website type")
+		}
+		a = append(a, "-kind", r.Kind, "-from-kind", r.FromKind)
+	}
 	switch site.Kind(r.Kind) {
 	case site.Static, site.PHP, site.Node, site.Python, site.Go:
 		if !site.ValidSubdir(r.RootSub) {
 			return nil, fmt.Errorf("web root %q: use folder names of letters, digits, '.', '_' and '-', separated by '/'", r.RootSub)
 		}
-		a = append(a, "-root-sub", r.RootSub)
+		if r.Op != "site.kind" || !r.KeepRoot {
+			a = append(a, "-root-sub", r.RootSub)
+		}
 	case site.Proxy:
 	default:
 		return nil, fmt.Errorf("unknown kind %q", r.Kind)
@@ -1112,7 +1127,7 @@ func (r Request) setSite() ([]string, error) {
 		}
 		a = append(a, "-python", r.Python, "-entry", r.Entry, "-port", strconv.Itoa(r.Port), "-mem", strconv.Itoa(r.Mem))
 	case site.Go:
-		if !site.ValidEntry(r.Entry) || !site.ValidAppPort(r.Port) || !site.ValidMemMB(r.Mem) {
+		if !site.ValidEntry(r.Entry) || (!site.ValidAppPort(r.Port) && !(r.Op == "site.kind" && r.Port == 0)) || !site.ValidMemMB(r.Mem) {
 			return nil, fmt.Errorf("invalid Go entry, port, or memory limit")
 		}
 		a = append(a, "-entry", r.Entry, "-port", strconv.Itoa(r.Port), "-mem", strconv.Itoa(r.Mem))

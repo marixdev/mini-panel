@@ -4,11 +4,18 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"golang.org/x/sys/unix"
 	"maps"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"mpn/internal/distro"
+	"mpn/internal/installer"
 	"mpn/internal/provision"
 	"mpn/internal/site"
 	"mpn/internal/tune"
@@ -31,6 +38,9 @@ func siteSet(args []string) {
 	fs := flag.NewFlagSet("site set", flag.ExitOnError)
 	db := fs.String("db", defaultDB, "database path")
 	name := fs.String("name", "", "site name")
+	target := fs.String("kind", "", "change the site to a different kind")
+	from := fs.String("from-kind", "", "expected current kind")
+
 	rootSub := fs.String("root-sub", "", "web root below htdocs, for example public; empty is htdocs itself")
 	backend := fs.String("php-backend", "", "nginx or apache (experimental isolated PHP backend)")
 	php := fs.String("php", "", "PHP version, php sites only")
@@ -50,8 +60,17 @@ func siteSet(args []string) {
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 
 	if *apply {
+		requireLinuxRoot()
 		var cpus, swap int
 		detectHost(fs, r.ram, &cpus, &swap)
+	}
+	if *apply {
+		if !site.ValidName(*name) {
+			fail(errors.New("invalid site name"))
+		}
+		lock, err := lockSiteSettings(*name)
+		fail(err)
+		defer lock.Close()
 	}
 	st := openStore(*db)
 	defer st.Close()
@@ -59,6 +78,19 @@ func siteSet(args []string) {
 	fail(err)
 	cur := old
 	cur.PHPIni = maps.Clone(old.PHPIni)
+	if *from != "" && *from != string(old.Kind) {
+		fail(errors.New("website type changed since the form was opened"))
+	}
+	changing := *target != ""
+	if changing {
+		if site.Kind(*target) == old.Kind {
+			fail(errors.New("choose a different website type"))
+		}
+		refuseCustomVhost(old, "changing the website type")
+		cur.Kind = site.Kind(*target)
+		cur.PHPVersion, cur.PHPBackend, cur.NodeVersion, cur.PyVersion, cur.Entry, cur.Upstream = "", "", "", "", "", ""
+		cur.PHPIni, cur.NodePort, cur.MemMB = nil, 0, 0
+	}
 
 	onlyFor := func(flagName string, kinds ...site.Kind) {
 		if given[flagName] && !slices.Contains(kinds, cur.Kind) {
@@ -117,6 +149,11 @@ func siteSet(args []string) {
 	if given["entry"] {
 		cur.Entry = *entry
 	}
+	if changing && *port == 0 && (cur.Kind == site.Go || (distro.IsEL() && (cur.Kind == site.Node || cur.Kind == site.Python))) {
+		p, err := st.AllocNodePort(nodePortLo, nodePortHi)
+		fail(err)
+		*port, given["port"] = p, true
+	}
 	if given["port"] && *port == 0 && distro.IsEL() {
 		fail(errors.New("on the RHEL family an app listens on a port; give -port with a number"))
 	}
@@ -140,32 +177,91 @@ func siteSet(args []string) {
 		cur.Upstream = *upstream
 	}
 	fail(cur.Validate())
-	if cur.Kind == site.PHP && cur.PHPVersion != old.PHPVersion && !slices.Contains(site.InstalledPHP(), cur.PHPVersion) {
+	if cur.Kind == site.PHP && (changing || cur.PHPVersion != old.PHPVersion) && !slices.Contains(site.InstalledPHP(), cur.PHPVersion) {
 		fail(fmt.Errorf("php %s is not installed on this machine; install it first with: mpn plan -php %s -apply", cur.PHPVersion, cur.PHPVersion))
 	}
-	if cur.Kind == site.Node && cur.NodeVersion != old.NodeVersion && !slices.Contains(site.InstalledNode(unit.NodeRoot), cur.NodeVersion) {
+	if cur.Kind == site.Node && (changing || cur.NodeVersion != old.NodeVersion) && !slices.Contains(site.InstalledNode(unit.NodeRoot), cur.NodeVersion) {
 		fail(fmt.Errorf("node %s is not installed on this machine; install it first with: mpn plan -node %s -apply", cur.NodeVersion, cur.NodeVersion))
 	}
-	if cur.Kind == site.Python && cur.PyVersion != old.PyVersion && !slices.Contains(site.InstalledPython("/usr/bin"), cur.PyVersion) {
+	if cur.Kind == site.Python && (changing || cur.PyVersion != old.PyVersion) && !slices.Contains(site.InstalledPython("/usr/bin"), cur.PyVersion) {
 		fail(fmt.Errorf("python %s is not installed on this machine; install the package python%s (and python%s-venv) first", cur.PyVersion, cur.PyVersion, cur.PyVersion))
 	}
 
+	if changing && *apply {
+		fail(provision.CheckKindEntry(cur))
+		if cur.NodePort != 0 && cur.NodePort != old.NodePort {
+			listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", cur.NodePort))
+			if err != nil {
+				fail(fmt.Errorf("application port %d is unavailable: %w", cur.NodePort, err))
+			}
+			fail(listener.Close())
+		}
+	}
 	if old.Apache() && !cur.Apache() {
 		fmt.Println("# WARNING: nginx does not read .htaccess; migrate rewrite and access-control rules before switching.")
 	}
-	plan, err := provision.ChangePlan(old, cur, provision.Options{
-		Profile: tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1}),
-		TLS:     *r.tls, CertDir: *r.certDir, NodeMemMB: *r.nodeMem,
-	})
+	options := provision.Options{Profile: tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1}), TLS: *r.tls, CertDir: *r.certDir, NodeMemMB: *r.nodeMem}
+	plan, err := provision.ChangePlan(old, cur, options)
 	fail(err)
 	bg, err := st.BgServices(cur.Name)
 	fail(err)
 	bgSteps, err := bgVersionPlan(old, cur, bg)
 	fail(err)
 	plan = append(plan, bgSteps...)
+	var recoveryBgSteps installer.Plan
+	if changing {
+		recoveryBgSteps, err = bgVersionPlan(cur, old, bg)
+		fail(err)
+	}
 	if !*apply {
 		fmt.Print(plan)
 		fmt.Println("# dry run: nothing was changed. With -apply the files are made and then the settings are stored.")
+		return
+	}
+	if changing {
+		// Runtime commands have side effects beyond the executor's file rollback.
+		deployUnit := "mpn-deploy-" + old.Name + ".service"
+		oldApp := old.Kind == site.Node || old.Kind == site.Python || old.Kind == site.Go
+		activeApp := oldApp && out(3*time.Second, "systemctl", "is-active", unit.Name(old)) == "active"
+		enabledApp := oldApp && out(3*time.Second, "systemctl", "is-enabled", unit.Name(old)) == "enabled"
+		activeDeploy := old.Kind == site.Static && out(3*time.Second, "systemctl", "is-active", deployUnit) == "active"
+		enabledDeploy := old.Kind == site.Static && out(3*time.Second, "systemctl", "is-enabled", deployUnit) == "enabled"
+		if activeDeploy || enabledDeploy {
+			err = exec.Command("systemctl", "disable", "--now", deployUnit).Run()
+		}
+		if err == nil {
+			err = runPlanQuiet(plan)
+		}
+		if err == nil {
+			err = st.ChangeSiteKind(cur, old.Kind)
+		}
+		if err != nil {
+			options.RecoverKind = true
+			recovery, restoreErr := provision.ChangePlan(cur, old, options)
+			if restoreErr == nil {
+				recovery = append(recovery, recoveryBgSteps...)
+				restoreErr = runPlanQuiet(recovery)
+			}
+			if restoreErr == nil && oldApp {
+				if !enabledApp {
+					restoreErr = exec.Command("systemctl", "disable", unit.Name(old)).Run()
+				}
+				if !activeApp {
+					restoreErr = errors.Join(restoreErr, exec.Command("systemctl", "stop", unit.Name(old)).Run())
+				}
+			}
+			if enabledDeploy {
+				restoreErr = errors.Join(restoreErr, exec.Command("systemctl", "enable", deployUnit).Run())
+			}
+			if activeDeploy {
+				restoreErr = errors.Join(restoreErr, exec.Command("systemctl", "start", deployUnit).Run())
+			}
+			if restoreErr != nil {
+				fail(fmt.Errorf("%w; runtime recovery failed: %v", err, restoreErr))
+			}
+			fail(fmt.Errorf("%w; restored previous website type", err))
+		}
+		fmt.Printf("website %q changed from %s to %s\n", cur.Name, old.Kind, cur.Kind)
 		return
 	}
 	if err := runPlanQuiet(plan); err != nil {
@@ -200,4 +296,20 @@ func portHolder(st interface {
 		}
 	}
 	return "", nil
+}
+
+func lockSiteSettings(name string) (*os.File, error) {
+	dir := "/run/mpn-site-settings"
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(dir, name+".lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("cannot lock settings for %q: %w", name, err)
+	}
+	return f, nil
 }

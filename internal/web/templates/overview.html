@@ -74,6 +74,91 @@
 </form>{{end}}
 {{end}}
 
+{{if and .Admin $o}}
+<section id="change-kind" class="card mt-4 p-6">
+  <h2 class="h-section">{{T "kind.change"}}</h2>
+  <p class="hint">{{T (printf "kind.%s" .Site.Kind)}}</p>
+  {{if not .ChangeKind}}
+  <form method="get" action="/sites/{{.Site.Name}}#change-kind" class="mt-4 flex flex-wrap items-end gap-3">
+    <div>
+      <label class="label" for="change-kind-target">{{T "kind.target"}}</label>
+      <select id="change-kind-target" class="field" name="change_kind" required>
+        {{range .Kinds}}{{if ne . $.Site.Kind}}<option value="{{.}}">{{T (printf "kind.%s" .)}}</option>{{end}}{{end}}
+      </select>
+    </div>
+    <button class="btn-secondary">{{T "kind.configure"}}</button>
+  </form>
+  {{else}}
+  {{$kind := .ChangeKind}}
+  <form method="post" action="/sites/{{.Site.Name}}/kind" class="mt-4 space-y-4" data-kind-change>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="kind" value="{{$kind}}">
+    <input type="hidden" name="from_kind" value="{{.Site.Kind}}">
+    <p class="text-sm font-medium">{{T (printf "kind.%s" .Site.Kind)}} → {{T (printf "kind.%s" $kind)}}</p>
+    <p class="hint">{{T "kind.change.hint"}}</p>
+    {{if and (ne $kind "proxy") (not $o.RootOutside)}}
+    <div>
+      <label class="label" for="kind-root">{{T "ov.root.sub"}}</label>
+      <input id="kind-root" name="root_sub" class="field font-mono" value="{{$o.RootSub}}">
+    </div>
+    {{end}}
+    {{if eq $kind "php"}}
+    <div>
+      <label class="label" for="kind-php">{{T "f.php"}}</label>
+      <select id="kind-php" name="php" class="field" required>
+        <option value=""></option>
+        {{range $o.InstalledPHP}}<option value="{{.}}">{{.}}</option>{{end}}
+      </select>
+      <p class="hint">{{T "ov.php.notinstalled"}}</p>
+    </div>
+    {{else if eq $kind "node"}}
+    <div>
+      <label class="label" for="kind-node">{{T "f.node"}}</label>
+      <select id="kind-node" name="node" class="field" required>
+        <option value=""></option>
+        {{range $o.InstalledNode}}<option value="{{.}}">{{.}}</option>{{end}}
+      </select>
+    </div>
+    {{else if eq $kind "python"}}
+    <div>
+      <label class="label" for="kind-python">{{T "ov.python.version"}}</label>
+      <select id="kind-python" name="python" class="field" required>
+        <option value=""></option>
+        {{range $o.InstalledPy}}<option value="{{.}}">{{.}}</option>{{end}}
+      </select>
+      <p class="hint">{{T "ov.python.notinstalled"}}</p>
+    </div>
+    {{else if eq $kind "proxy"}}
+    <div>
+      <label class="label" for="kind-upstream">{{T "f.upstream"}}</label>
+      <input id="kind-upstream" name="upstream" class="field font-mono" type="url" required>
+    </div>
+    {{end}}
+    {{if or (eq $kind "node") (eq $kind "python") (eq $kind "go")}}
+    <div>
+      <label class="label" for="kind-entry">{{T "f.entry"}}</label>
+      <input id="kind-entry" name="entry" class="field font-mono" value="{{if eq $kind "node"}}server.js{{else if eq $kind "python"}}app.py{{else}}app{{end}}" required>
+      {{if eq $kind "python"}}<p class="hint">{{T "ov.python.entry.hint"}}</p>{{end}}
+    </div>
+    <div>
+      <label class="label" for="kind-port">{{T "ov.node.port"}}</label>
+      <input id="kind-port" name="port" class="field font-mono" type="number" min="1024" max="65535">
+      <p class="hint">{{T "kind.change.port"}}</p>
+    </div>
+    <div>
+      <label class="label" for="kind-mem">{{T "ov.node.mem"}}</label>
+      <input id="kind-mem" name="mem" class="field font-mono" type="number" min="64" max="8192">
+    </div>
+    {{end}}
+    <div class="flex flex-wrap gap-3">
+      <button class="btn-primary" type="submit">{{T "kind.change"}}<span hidden data-kind-progress aria-hidden="true"> …</span></button>
+      <a href="/sites/{{.Site.Name}}#change-kind" class="btn-secondary">{{T "new.back"}}</a>
+    </div>
+  </form>
+  {{end}}
+</section>
+{{end}}
+
 {{if call .Can "manage"}}<form method="post" action="/sites/{{.Site.Name}}/settings" class="card mt-4 p-6" autocomplete="off">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <h2 class="h-section">{{T "ov.settings"}}</h2>
