@@ -6,6 +6,8 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.3.9] - 2026-12-20
+
 ### Added
 
 - Administrators can change an existing website between any supported type from Overview. Mini Panel keeps the site account and data and restores the previous configuration if the conversion fails.
