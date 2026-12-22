@@ -18,6 +18,20 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 		t.Skip("named-checkconf is not installed")
 	}
 	dir := t.TempDir()
+	cache := dir
+	var userArgs []string
+	if os.Getenv("MPN_DNS_BIND_SYSTEM_PATHS") == "1" {
+		dir, err = os.MkdirTemp("/etc/bind", "mpn-ci-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(dir) })
+		if err := os.Chmod(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		cache = "/var/cache/bind"
+		userArgs = []string{"-u", "bind"}
+	}
 	state := localdns.State{Zones: []localdns.Zone{
 		{Name: "example.test", NS: "ns1.example.test", SecondaryNS: "ns2.example.net", Secondary: "192.0.2.20", Serial: 3, Records: []localdns.Record{
 			{Name: "ns1", Type: "A", Value: "192.0.2.10", TTL: 3600},
@@ -35,8 +49,8 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config = []byte(strings.Replace(string(config), "/var/cache/bind", dir, 1))
-	if err := os.WriteFile(path, config, 0600); err != nil {
+	config = []byte(strings.Replace(string(config), "/var/cache/bind", cache, 1))
+	if err := os.WriteFile(path, config, 0644); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := exec.Command(check, "-z", path).CombinedOutput(); err != nil {
@@ -59,7 +73,7 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 	conf := strings.Replace(string(config), "listen-on { any; };", "listen-on { 127.0.0.1; };", 1)
 	conf = strings.Replace(conf, "listen-on-v6 { any; };", "listen-on-v6 { none; };", 1)
 	conf = strings.Replace(conf, "primaries { 192.0.2.15; };", "primaries { 127.0.0.1 port 1; };", 1)
-	if err := os.WriteFile(path, []byte(conf), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(conf), 0644); err != nil {
 		t.Fatal(err)
 	}
 	log, err := os.Create(filepath.Join(dir, "named.log"))
@@ -67,7 +81,7 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer log.Close()
-	server := exec.Command(named, "-g", "-n", "1", "-p", port, "-c", path)
+	server := exec.Command(named, append([]string{"-g", "-n", "1", "-p", port, "-c", path}, userArgs...)...)
 	server.Stdout, server.Stderr = log, log
 	if err := server.Start(); err != nil {
 		t.Fatal(err)
