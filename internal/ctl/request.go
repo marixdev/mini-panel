@@ -21,6 +21,7 @@ import (
 	"mpn/internal/cron"
 	"mpn/internal/dbadmin"
 	"mpn/internal/firewall"
+	"mpn/internal/localdns"
 	"mpn/internal/malware"
 	"mpn/internal/notify"
 	"mpn/internal/panelssl"
@@ -34,32 +35,33 @@ import (
 )
 
 type Request struct {
-	PM2Bin     string   `json:"pm2_bin,omitempty"`
-	PM2Home    string   `json:"pm2_home,omitempty"`
-	PM2Action  string   `json:"pm2_action,omitempty"`
-	PM2ID      int      `json:"pm2_id,omitempty"`
-	Op         string   `json:"op"`
-	Site       string   `json:"site,omitempty"`
-	Name       string   `json:"name,omitempty"` // a database name
-	Kind       string   `json:"kind,omitempty"`
-	FromKind   string   `json:"from_kind,omitempty"`
-	KeepRoot   bool     `json:"keep_root,omitempty"`
-	User       string   `json:"user,omitempty"`
-	Hosts      []string `json:"hosts,omitempty"`
-	PHP        string   `json:"php,omitempty"`
-	PHPBackend string   `json:"php_backend,omitempty"`
-	Node       string   `json:"node,omitempty"`
-	Python     string   `json:"python,omitempty"` // a python site's interpreter, such as 3.12
-	Entry      string   `json:"entry,omitempty"`
-	Upstream   string   `json:"upstream,omitempty"`
-	Purge      bool     `json:"purge,omitempty"`
-	Backup     string   `json:"backup,omitempty"` // a backup name, or "latest"
-	Files      bool     `json:"files,omitempty"`
-	All        bool     `json:"all,omitempty"`
-	Databases  []string `json:"databases,omitempty"`
-	Keep       int      `json:"keep,omitempty"`
-	Enable     bool     `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
-	Password   string   `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
+	DNSChange  *localdns.Change `json:"dns_change,omitempty"`
+	PM2Bin     string           `json:"pm2_bin,omitempty"`
+	PM2Home    string           `json:"pm2_home,omitempty"`
+	PM2Action  string           `json:"pm2_action,omitempty"`
+	PM2ID      int              `json:"pm2_id,omitempty"`
+	Op         string           `json:"op"`
+	Site       string           `json:"site,omitempty"`
+	Name       string           `json:"name,omitempty"` // a database name
+	Kind       string           `json:"kind,omitempty"`
+	FromKind   string           `json:"from_kind,omitempty"`
+	KeepRoot   bool             `json:"keep_root,omitempty"`
+	User       string           `json:"user,omitempty"`
+	Hosts      []string         `json:"hosts,omitempty"`
+	PHP        string           `json:"php,omitempty"`
+	PHPBackend string           `json:"php_backend,omitempty"`
+	Node       string           `json:"node,omitempty"`
+	Python     string           `json:"python,omitempty"` // a python site's interpreter, such as 3.12
+	Entry      string           `json:"entry,omitempty"`
+	Upstream   string           `json:"upstream,omitempty"`
+	Purge      bool             `json:"purge,omitempty"`
+	Backup     string           `json:"backup,omitempty"` // a backup name, or "latest"
+	Files      bool             `json:"files,omitempty"`
+	All        bool             `json:"all,omitempty"`
+	Databases  []string         `json:"databases,omitempty"`
+	Keep       int              `json:"keep,omitempty"`
+	Enable     bool             `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
+	Password   string           `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
 	// site.set: the settings of a site. All of those that belong to its kind are sent every time, so what a form shows is what is stored.
 	RootSub string            `json:"root_sub,omitempty"` // web root below htdocs; empty is htdocs itself
 	Port    int               `json:"port,omitempty"`     // port of a node app
@@ -180,6 +182,9 @@ type Request struct {
 // site.sslcustom, and nothing otherwise. It never appears in the argument list, in the log, or in the answer.
 func (r Request) Stdin() string {
 	switch {
+	case r.Op == "localdns.change":
+		b, _ := json.Marshal(r.DNSChange)
+		return string(b)
 	case r.Op == "site.access" && r.Enable:
 		return r.Password + "\n"
 	case r.Op == "mail.boxadd", r.Op == "mail.boxpasswd":
@@ -248,6 +253,7 @@ var writes = map[string]bool{
 	"site.vhostset": true, "site.vhostreset": true, "site.speed": true, // the nginx configuration of a site
 	"site.cronadd": true, "site.cronset": true, "site.crondel": true, // the scheduled jobs of a site
 	"site.pm2action": true, "site.deploysetup": true, "site.deployrollback": true, "site.bgadd": true, "site.bgset": true, "site.bgdel": true, "site.bgrestart": true, // the background services of a site
+	"localdns.enable": true, "localdns.disable": true, "localdns.change": true,
 	"firewall.enable": true, "firewall.disable": true, "firewall.add": true, "firewall.del": true,
 	"port.set": true, "port.finish": true, "port.cancel": true, // the ports of SSH, the panel, phpMyAdmin and the web mail
 	"security.waf": true, "security.f2b": true, "security.unban": true, // ModSecurity with the OWASP rules, and fail2ban
@@ -275,7 +281,7 @@ var writes = map[string]bool{
 	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
 
 // hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
 var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
@@ -348,6 +354,21 @@ func (r Request) Argv() ([]string, error) {
 		return nil, err
 	}
 	switch r.Op {
+	case "localdns.status":
+		if r.Name == "" {
+			return []string{"localdns", "status"}, nil
+		}
+		if !localdns.ValidZoneName(r.Name) {
+			return nil, fmt.Errorf("invalid Local DNS zone")
+		}
+		return []string{"localdns", "status", r.Name}, nil
+	case "localdns.enable", "localdns.disable":
+		return []string{"localdns", strings.TrimPrefix(r.Op, "localdns.")}, nil
+	case "localdns.change":
+		if r.DNSChange == nil || len(r.Stdin()) > 16<<10 {
+			return nil, fmt.Errorf("invalid Local DNS change")
+		}
+		return []string{"localdns", "change"}, nil
 	case "site.list":
 		return []string{"site", "list", "-json"}, nil
 	case "site.add":

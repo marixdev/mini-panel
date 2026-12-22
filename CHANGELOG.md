@@ -6,6 +6,10 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+### Added
+
+- Add optional authoritative BIND9 DNS with primary and secondary zones. The DNS menu keeps Cloudflare and Local DNS in separate tabs.
+
 ## [1.3.9] - 2026-12-20
 
 ### Added

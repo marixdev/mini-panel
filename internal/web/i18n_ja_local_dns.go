@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "ローカル DNS",
+		"dns.local.hint":          "BIND9 でこのサーバーから権威 DNS ゾーンを提供します。",
+		"dns.local.running":       "BIND9 は稼働中です。",
+		"dns.local.stopped":       "BIND9 は有効ですが停止しています。",
+		"dns.local.disabled":      "ローカル DNS は無効です。",
+		"dns.local.setup":         "BIND9 と関連ツールをインストールし、TCP と UDP のポート 53 を空けてください。",
+		"dns.local.enable":        "ローカル DNS を開始",
+		"dns.local.disable":       "ローカル DNS を停止",
+		"dns.local.disablehint":   "ゾーン設定は保持されます。委任済みドメインは名前解決できなくなる場合があります。",
+		"dns.local.zones":         "DNS ゾーン",
+		"dns.local.zone":          "ゾーンのドメイン",
+		"dns.local.invalid":       "DNS フォームが無効です。",
+		"dns.local.primary":       "プライマリサーバーの IP",
+		"dns.local.primaryrole":   "プライマリゾーン",
+		"dns.local.secondaryrole": "セカンダリゾーン",
+		"dns.local.ns":            "プライマリネームサーバー",
+		"dns.local.secondaryns":   "セカンダリネームサーバー",
+		"dns.local.nsaddress":     "ネームサーバーの IP（ゾーン内の場合）",
+		"dns.local.transfer":      "このセカンダリ IP へのゾーン転送を許可",
+		"dns.local.readonly":      "このゾーンはプライマリからレコードを取得します。レコードはプライマリで編集してください。",
+		"dns.local.delegation":    "レジストラで委任を変更する前に、ネームサーバーがポート 53 で応答することを確認してください。",
+		"dns.local.name":          "名前",
+		"dns.local.type":          "種類",
+		"dns.local.value":         "値",
+		"dns.local.actions":       "操作",
+		"dns.local.edit":          "編集",
+		"dns.local.save":          "レコードを保存",
+		"dns.local.cancel":        "キャンセル",
+		"dns.local.add":           "レコードを追加",
+		"dns.local.delete":        "レコードを削除",
+		"dns.local.confirmdelete": "レコードの削除を確認",
+		"dns.local.deletezone":    "ゾーンを削除",
+		"dns.local.confirmzone":   "ゾーンの削除を確認",
+		"dns.local.manage":        "管理",
+		"dns.local.create":        "ゾーンを作成",
+		"dns.local.empty":         "ローカルゾーンはまだありません。",
+		"dns.local.emptyrecords":  "カスタムレコードはまだありません。",
+	} {
+		ja[k] = v
+	}
+}

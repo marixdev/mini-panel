@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "Yerel DNS",
+		"dns.local.hint":          "BIND9 ile bu sunucudan yetkili DNS bölgeleri sunun.",
+		"dns.local.running":       "BIND9 çalışıyor.",
+		"dns.local.stopped":       "BIND9 etkin ancak durmuş.",
+		"dns.local.disabled":      "Yerel DNS devre dışı.",
+		"dns.local.setup":         "BIND9 ve yardımcı araçlarını yükleyin, ardından TCP ve UDP 53 numaralı bağlantı noktasını boşaltın.",
+		"dns.local.enable":        "Yerel DNS’yi başlat",
+		"dns.local.disable":       "Yerel DNS’yi durdur",
+		"dns.local.disablehint":   "Bölge ayarları saklanır. Yetkilendirilen alan adları çözümlenemeyebilir.",
+		"dns.local.zones":         "DNS bölgeleri",
+		"dns.local.zone":          "Bölgenin alan adı",
+		"dns.local.invalid":       "DNS formu geçersiz.",
+		"dns.local.primary":       "Birincil sunucu IP’si",
+		"dns.local.primaryrole":   "Birincil bölge",
+		"dns.local.secondaryrole": "İkincil bölge",
+		"dns.local.ns":            "Birincil ad sunucusu",
+		"dns.local.secondaryns":   "İkincil ad sunucusu",
+		"dns.local.nsaddress":     "Ad sunucusu IP’si (bölge içindeyse)",
+		"dns.local.transfer":      "Bu ikincil IP’ye bölge aktarımına izin ver",
+		"dns.local.readonly":      "Bu bölge kayıtları birincil sunucudan alır. Kayıtları birincil sunucuda düzenleyin.",
+		"dns.local.delegation":    "Kayıt kuruluşunda yetkilendirmeyi değiştirmeden önce ad sunucularının 53 numaralı bağlantı noktasından yanıt verdiğini doğrulayın.",
+		"dns.local.name":          "Ad",
+		"dns.local.type":          "Tür",
+		"dns.local.value":         "Değer",
+		"dns.local.actions":       "İşlemler",
+		"dns.local.edit":          "Düzenle",
+		"dns.local.save":          "Kaydı kaydet",
+		"dns.local.cancel":        "İptal",
+		"dns.local.add":           "Kayıt ekle",
+		"dns.local.delete":        "Kaydı sil",
+		"dns.local.confirmdelete": "Kayıt silmeyi onayla",
+		"dns.local.deletezone":    "Bölgeyi sil",
+		"dns.local.confirmzone":   "Bölge silmeyi onayla",
+		"dns.local.manage":        "Yönet",
+		"dns.local.create":        "Bölge oluştur",
+		"dns.local.empty":         "Henüz yerel bölge yok.",
+		"dns.local.emptyrecords":  "Henüz özel kayıt yok.",
+	} {
+		tr[k] = v
+	}
+}

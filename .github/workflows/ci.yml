@@ -36,6 +36,12 @@ jobs:
           go test -count=1 ./...
           sudo env "PATH=$PATH" "GOCACHE=$(go env GOCACHE)" "GOMODCACHE=$(go env GOMODCACHE)" go test -count=1 ./internal/safedir
 
+      - name: Test Local DNS with BIND9
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bind9 bind9-dnsutils
+          MPN_DNS_REQUIRE_LISTENER=1 go test -count=1 ./cmd/mpn -run TestLocalDNSConfigAndAuthoritativeAnswer
+
       - name: Known vulnerabilities
         run: |
           # v1.1.4 (x/tools 0.29) panics on code built with Go 1.27.

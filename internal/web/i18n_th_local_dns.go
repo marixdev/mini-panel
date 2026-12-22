@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "DNS ภายในเครื่อง",
+		"dns.local.hint":          "ให้บริการโซน DNS แบบมีอำนาจจากเซิร์ฟเวอร์นี้ด้วย BIND9",
+		"dns.local.running":       "BIND9 กำลังทำงาน",
+		"dns.local.stopped":       "เปิดใช้ BIND9 แล้วแต่บริการหยุดอยู่",
+		"dns.local.disabled":      "ปิดใช้งาน DNS ภายในเครื่องอยู่",
+		"dns.local.setup":         "ติดตั้ง BIND9 และเครื่องมือ จากนั้นตรวจสอบว่าพอร์ต 53 ทั้ง TCP และ UDP พร้อมใช้งาน",
+		"dns.local.enable":        "เริ่ม DNS ภายในเครื่อง",
+		"dns.local.disable":       "หยุด DNS ภายในเครื่อง",
+		"dns.local.disablehint":   "ระบบจะเก็บการตั้งค่าโซนไว้ โดเมนที่มอบหมายไว้อาจค้นหาไม่ได้",
+		"dns.local.zones":         "โซน DNS",
+		"dns.local.zone":          "โดเมนของโซน",
+		"dns.local.invalid":       "แบบฟอร์ม DNS ไม่ถูกต้อง",
+		"dns.local.primary":       "IP เซิร์ฟเวอร์หลัก",
+		"dns.local.primaryrole":   "โซนหลัก",
+		"dns.local.secondaryrole": "โซนรอง",
+		"dns.local.ns":            "เนมเซิร์ฟเวอร์หลัก",
+		"dns.local.secondaryns":   "เนมเซิร์ฟเวอร์รอง",
+		"dns.local.nsaddress":     "IP เนมเซิร์ฟเวอร์ (หากอยู่ภายในโซน)",
+		"dns.local.transfer":      "อนุญาตให้ถ่ายโอนโซนไปยัง IP รองนี้",
+		"dns.local.readonly":      "โซนนี้รับระเบียนจากเซิร์ฟเวอร์หลัก โปรดแก้ไขระเบียนที่เซิร์ฟเวอร์หลัก",
+		"dns.local.delegation":    "ตรวจสอบว่าเนมเซิร์ฟเวอร์ตอบผ่านพอร์ต 53 ก่อนเปลี่ยนการมอบหมายที่ผู้รับจดทะเบียน",
+		"dns.local.name":          "ชื่อ",
+		"dns.local.type":          "ประเภท",
+		"dns.local.value":         "ค่า",
+		"dns.local.actions":       "การดำเนินการ",
+		"dns.local.edit":          "แก้ไข",
+		"dns.local.save":          "บันทึกระเบียน",
+		"dns.local.cancel":        "ยกเลิก",
+		"dns.local.add":           "เพิ่มระเบียน",
+		"dns.local.delete":        "ลบระเบียน",
+		"dns.local.confirmdelete": "ยืนยันการลบระเบียน",
+		"dns.local.deletezone":    "ลบโซน",
+		"dns.local.confirmzone":   "ยืนยันการลบโซน",
+		"dns.local.manage":        "จัดการ",
+		"dns.local.create":        "สร้างโซน",
+		"dns.local.empty":         "ยังไม่มีโซนภายในเครื่อง",
+		"dns.local.emptyrecords":  "ยังไม่มีระเบียนที่กำหนดเอง",
+	} {
+		th[k] = v
+	}
+}

@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "DNS local",
+		"dns.local.hint":          "Publica zonas DNS autoritativas desde este servidor con BIND9.",
+		"dns.local.running":       "BIND9 está en ejecución.",
+		"dns.local.stopped":       "BIND9 está habilitado, pero detenido.",
+		"dns.local.disabled":      "El DNS local está deshabilitado.",
+		"dns.local.setup":         "Instala BIND9 y sus utilidades y deja libre el puerto 53 en TCP y UDP.",
+		"dns.local.enable":        "Iniciar DNS local",
+		"dns.local.disable":       "Detener DNS local",
+		"dns.local.disablehint":   "Se conserva la configuración de las zonas. Los dominios delegados pueden dejar de resolverse.",
+		"dns.local.zones":         "Zonas DNS",
+		"dns.local.zone":          "Dominio de la zona",
+		"dns.local.invalid":       "Formulario DNS no válido.",
+		"dns.local.primary":       "IP del servidor primario",
+		"dns.local.primaryrole":   "Zona primaria",
+		"dns.local.secondaryrole": "Zona secundaria",
+		"dns.local.ns":            "Servidor de nombres primario",
+		"dns.local.secondaryns":   "Servidor de nombres secundario",
+		"dns.local.nsaddress":     "IP del servidor de nombres (si está dentro de la zona)",
+		"dns.local.transfer":      "Permitir la transferencia de zona a esta IP secundaria",
+		"dns.local.readonly":      "Esta zona recibe los registros del servidor primario. Edítalos en el servidor primario.",
+		"dns.local.delegation":    "Comprueba que los servidores de nombres respondan en el puerto 53 antes de cambiar la delegación en tu registrador.",
+		"dns.local.name":          "Nombre",
+		"dns.local.type":          "Tipo",
+		"dns.local.value":         "Valor",
+		"dns.local.actions":       "Acciones",
+		"dns.local.edit":          "Editar",
+		"dns.local.save":          "Guardar registro",
+		"dns.local.cancel":        "Cancelar",
+		"dns.local.add":           "Añadir registro",
+		"dns.local.delete":        "Eliminar registro",
+		"dns.local.confirmdelete": "Confirmar eliminación del registro",
+		"dns.local.deletezone":    "Eliminar zona",
+		"dns.local.confirmzone":   "Confirmar eliminación de la zona",
+		"dns.local.manage":        "Gestionar",
+		"dns.local.create":        "Crear zona",
+		"dns.local.empty":         "Aún no hay zonas locales.",
+		"dns.local.emptyrecords":  "Aún no hay registros personalizados.",
+	} {
+		es[k] = v
+	}
+}

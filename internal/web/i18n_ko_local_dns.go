@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "로컬 DNS",
+		"dns.local.hint":          "BIND9로 이 서버에서 권한 있는 DNS 영역을 제공합니다.",
+		"dns.local.running":       "BIND9가 실행 중입니다.",
+		"dns.local.stopped":       "BIND9가 활성화되어 있지만 중지되었습니다.",
+		"dns.local.disabled":      "로컬 DNS가 비활성화되어 있습니다.",
+		"dns.local.setup":         "BIND9와 관련 도구를 설치한 후 TCP 및 UDP 53번 포트를 사용할 수 있도록 하세요.",
+		"dns.local.enable":        "로컬 DNS 시작",
+		"dns.local.disable":       "로컬 DNS 중지",
+		"dns.local.disablehint":   "영역 설정은 보존됩니다. 위임된 도메인은 확인이 중단될 수 있습니다.",
+		"dns.local.zones":         "DNS 영역",
+		"dns.local.zone":          "영역 도메인",
+		"dns.local.invalid":       "잘못된 DNS 양식입니다.",
+		"dns.local.primary":       "기본 서버 IP",
+		"dns.local.primaryrole":   "기본 영역",
+		"dns.local.secondaryrole": "보조 영역",
+		"dns.local.ns":            "기본 네임서버",
+		"dns.local.secondaryns":   "보조 네임서버",
+		"dns.local.nsaddress":     "네임서버 IP(영역 내부인 경우)",
+		"dns.local.transfer":      "이 보조 IP로 영역 전송 허용",
+		"dns.local.readonly":      "이 영역은 기본 서버에서 레코드를 받습니다. 기본 서버에서 레코드를 편집하세요.",
+		"dns.local.delegation":    "등록기관에서 위임을 변경하기 전에 네임서버가 53번 포트에서 응답하는지 확인하세요.",
+		"dns.local.name":          "이름",
+		"dns.local.type":          "유형",
+		"dns.local.value":         "값",
+		"dns.local.actions":       "작업",
+		"dns.local.edit":          "편집",
+		"dns.local.save":          "레코드 저장",
+		"dns.local.cancel":        "취소",
+		"dns.local.add":           "레코드 추가",
+		"dns.local.delete":        "레코드 삭제",
+		"dns.local.confirmdelete": "레코드 삭제 확인",
+		"dns.local.deletezone":    "영역 삭제",
+		"dns.local.confirmzone":   "영역 삭제 확인",
+		"dns.local.manage":        "관리",
+		"dns.local.create":        "영역 생성",
+		"dns.local.empty":         "로컬 영역이 없습니다.",
+		"dns.local.emptyrecords":  "사용자 지정 레코드가 없습니다.",
+	} {
+		ko[k] = v
+	}
+}

@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "Lokal na DNS",
+		"dns.local.hint":          "Maghatid ng authoritative DNS zone mula sa server na ito gamit ang BIND9.",
+		"dns.local.running":       "Tumatakbo ang BIND9.",
+		"dns.local.stopped":       "Naka-enable ang BIND9 pero nakahinto.",
+		"dns.local.disabled":      "Naka-disable ang lokal na DNS.",
+		"dns.local.setup":         "I-install ang BIND9 at mga utility nito, at tiyaking walang gumagamit sa TCP at UDP port 53.",
+		"dns.local.enable":        "Simulan ang lokal na DNS",
+		"dns.local.disable":       "Ihinto ang lokal na DNS",
+		"dns.local.disablehint":   "Mananatili ang mga setting ng zone. Maaaring hindi na ma-resolve ang mga nakadelegang domain.",
+		"dns.local.zones":         "Mga DNS zone",
+		"dns.local.zone":          "Domain ng zone",
+		"dns.local.invalid":       "Hindi wasto ang DNS form.",
+		"dns.local.primary":       "IP ng pangunahing server",
+		"dns.local.primaryrole":   "Pangunahing zone",
+		"dns.local.secondaryrole": "Pangalawang zone",
+		"dns.local.ns":            "Pangunahing nameserver",
+		"dns.local.secondaryns":   "Pangalawang nameserver",
+		"dns.local.nsaddress":     "IP ng nameserver (kung nasa loob ito ng zone)",
+		"dns.local.transfer":      "Payagan ang paglilipat ng zone sa pangalawang IP na ito",
+		"dns.local.readonly":      "Kinukuha ng zone na ito ang mga record mula sa pangunahing server. Doon i-edit ang mga record.",
+		"dns.local.delegation":    "Tiyaking tumutugon ang mga nameserver sa port 53 bago baguhin ang delegation sa registrar.",
+		"dns.local.name":          "Pangalan",
+		"dns.local.type":          "Uri",
+		"dns.local.value":         "Halaga",
+		"dns.local.actions":       "Mga aksyon",
+		"dns.local.edit":          "I-edit",
+		"dns.local.save":          "I-save ang record",
+		"dns.local.cancel":        "Kanselahin",
+		"dns.local.add":           "Magdagdag ng record",
+		"dns.local.delete":        "Tanggalin ang record",
+		"dns.local.confirmdelete": "Kumpirmahin ang pagtanggal ng record",
+		"dns.local.deletezone":    "Tanggalin ang zone",
+		"dns.local.confirmzone":   "Kumpirmahin ang pagtanggal ng zone",
+		"dns.local.manage":        "Pamahalaan",
+		"dns.local.create":        "Gumawa ng zone",
+		"dns.local.empty":         "Wala pang lokal na zone.",
+		"dns.local.emptyrecords":  "Wala pang pasadyang record.",
+	} {
+		fil[k] = v
+	}
+}

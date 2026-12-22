@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "Локальный DNS",
+		"dns.local.hint":          "Обслуживайте авторитетные зоны DNS на этом сервере с помощью BIND9.",
+		"dns.local.running":       "BIND9 работает.",
+		"dns.local.stopped":       "BIND9 включён, но остановлен.",
+		"dns.local.disabled":      "Локальный DNS отключён.",
+		"dns.local.setup":         "Установите BIND9 и его утилиты и освободите порт 53 для TCP и UDP.",
+		"dns.local.enable":        "Запустить локальный DNS",
+		"dns.local.disable":       "Остановить локальный DNS",
+		"dns.local.disablehint":   "Конфигурация зон сохранится. Делегированные домены могут перестать разрешаться.",
+		"dns.local.zones":         "Зоны DNS",
+		"dns.local.zone":          "Домен зоны",
+		"dns.local.invalid":       "Некорректная форма DNS.",
+		"dns.local.primary":       "IP основного сервера",
+		"dns.local.primaryrole":   "Основная зона",
+		"dns.local.secondaryrole": "Вторичная зона",
+		"dns.local.ns":            "Основной сервер имён",
+		"dns.local.secondaryns":   "Вторичный сервер имён",
+		"dns.local.nsaddress":     "IP сервера имён (если он находится внутри зоны)",
+		"dns.local.transfer":      "Разрешить передачу зоны на этот вторичный IP",
+		"dns.local.readonly":      "Эта зона получает записи с основного сервера. Редактируйте записи на основном сервере.",
+		"dns.local.delegation":    "Убедитесь, что серверы имён отвечают на порту 53, прежде чем менять делегирование у регистратора.",
+		"dns.local.name":          "Имя",
+		"dns.local.type":          "Тип",
+		"dns.local.value":         "Значение",
+		"dns.local.actions":       "Действия",
+		"dns.local.edit":          "Редактировать",
+		"dns.local.save":          "Сохранить запись",
+		"dns.local.cancel":        "Отмена",
+		"dns.local.add":           "Добавить запись",
+		"dns.local.delete":        "Удалить запись",
+		"dns.local.confirmdelete": "Подтвердить удаление записи",
+		"dns.local.deletezone":    "Удалить зону",
+		"dns.local.confirmzone":   "Подтвердить удаление зоны",
+		"dns.local.manage":        "Управлять",
+		"dns.local.create":        "Создать зону",
+		"dns.local.empty":         "Локальных зон пока нет.",
+		"dns.local.emptyrecords":  "Пользовательских записей пока нет.",
+	} {
+		ru[k] = v
+	}
+}

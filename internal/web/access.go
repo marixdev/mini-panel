@@ -143,6 +143,8 @@ var accessRules = map[string]rule{
 	"POST /sites/{name}/cloud/disconnect":   adminOnly,
 
 	"GET /sites/{name}/cloudflare-dns": adminOnly,
+	"GET /dns/local":                   adminOnly,
+	"POST /dns/local":                  adminOnly,
 	"GET /dns":                         adminOnly,
 	"POST /dns":                        adminOnly,
 	"GET /sites/{name}/whois":          onPath(webauth.RoleView),

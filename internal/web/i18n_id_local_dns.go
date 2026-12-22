@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "DNS lokal",
+		"dns.local.hint":          "Layani zona DNS otoritatif dari server ini dengan BIND9.",
+		"dns.local.running":       "BIND9 sedang berjalan.",
+		"dns.local.stopped":       "BIND9 aktif, tetapi sedang berhenti.",
+		"dns.local.disabled":      "DNS lokal dinonaktifkan.",
+		"dns.local.setup":         "Pasang BIND9 dan utilitasnya, lalu pastikan port 53 TCP dan UDP tersedia.",
+		"dns.local.enable":        "Jalankan DNS lokal",
+		"dns.local.disable":       "Hentikan DNS lokal",
+		"dns.local.disablehint":   "Konfigurasi zona akan disimpan. Domain yang didelegasikan mungkin gagal diresolusi.",
+		"dns.local.zones":         "Zona DNS",
+		"dns.local.zone":          "Domain zona",
+		"dns.local.invalid":       "Formulir DNS tidak valid.",
+		"dns.local.primary":       "IP server primer",
+		"dns.local.primaryrole":   "Zona primer",
+		"dns.local.secondaryrole": "Zona sekunder",
+		"dns.local.ns":            "Server nama primer",
+		"dns.local.secondaryns":   "Server nama sekunder",
+		"dns.local.nsaddress":     "IP server nama (jika berada di dalam zona)",
+		"dns.local.transfer":      "Izinkan transfer zona ke IP sekunder ini",
+		"dns.local.readonly":      "Zona ini menerima rekaman dari server primer. Ubah rekaman pada server primer.",
+		"dns.local.delegation":    "Pastikan server nama merespons di port 53 sebelum mengubah delegasi pada registrar.",
+		"dns.local.name":          "Nama",
+		"dns.local.type":          "Jenis",
+		"dns.local.value":         "Nilai",
+		"dns.local.actions":       "Tindakan",
+		"dns.local.edit":          "Edit",
+		"dns.local.save":          "Simpan rekaman",
+		"dns.local.cancel":        "Batal",
+		"dns.local.add":           "Tambah rekaman",
+		"dns.local.delete":        "Hapus rekaman",
+		"dns.local.confirmdelete": "Konfirmasi penghapusan rekaman",
+		"dns.local.deletezone":    "Hapus zona",
+		"dns.local.confirmzone":   "Konfirmasi penghapusan zona",
+		"dns.local.manage":        "Kelola",
+		"dns.local.create":        "Buat zona",
+		"dns.local.empty":         "Belum ada zona lokal.",
+		"dns.local.emptyrecords":  "Belum ada rekaman khusus.",
+	} {
+		id[k] = v
+	}
+}

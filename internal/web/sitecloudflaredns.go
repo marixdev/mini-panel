@@ -28,6 +28,8 @@ type siteCloudflareDNS struct {
 }
 
 func (s *Server) dnsPages(mux routeMux) {
+	mux.HandleFunc("GET /dns/local", s.auth(s.localDNS))
+	mux.HandleFunc("POST /dns/local", s.auth(s.localDNS))
 	mux.HandleFunc("GET /dns", s.auth(s.cloudflareDNS))
 	write := s.auth(s.cloudflareDNS)
 	mux.HandleFunc("POST /dns", func(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "Lokales DNS",
+		"dns.local.hint":          "Autoritative DNS-Zonen mit BIND9 auf diesem Server bereitstellen.",
+		"dns.local.running":       "BIND9 läuft.",
+		"dns.local.stopped":       "BIND9 ist aktiviert, aber angehalten.",
+		"dns.local.disabled":      "Lokales DNS ist deaktiviert.",
+		"dns.local.setup":         "BIND9 und die Hilfsprogramme installieren und TCP- sowie UDP-Port 53 freigeben.",
+		"dns.local.enable":        "Lokales DNS starten",
+		"dns.local.disable":       "Lokales DNS stoppen",
+		"dns.local.disablehint":   "Die Zonenkonfiguration bleibt erhalten. Delegierte Domains können unerreichbar werden.",
+		"dns.local.zones":         "DNS-Zonen",
+		"dns.local.zone":          "Domain der Zone",
+		"dns.local.invalid":       "Ungültiges DNS-Formular.",
+		"dns.local.primary":       "IP des Primärservers",
+		"dns.local.primaryrole":   "Primäre Zone",
+		"dns.local.secondaryrole": "Sekundäre Zone",
+		"dns.local.ns":            "Primärer Nameserver",
+		"dns.local.secondaryns":   "Sekundärer Nameserver",
+		"dns.local.nsaddress":     "Nameserver-IP (bei Nameservern innerhalb der Zone)",
+		"dns.local.transfer":      "Zonentransfer an diese Sekundär-IP erlauben",
+		"dns.local.readonly":      "Diese Zone bezieht ihre Einträge vom Primärserver. Einträge dort bearbeiten.",
+		"dns.local.delegation":    "Vor der Delegation beim Registrar prüfen, ob die Nameserver auf Port 53 antworten.",
+		"dns.local.name":          "Name",
+		"dns.local.type":          "Typ",
+		"dns.local.value":         "Wert",
+		"dns.local.actions":       "Aktionen",
+		"dns.local.edit":          "Bearbeiten",
+		"dns.local.save":          "Eintrag speichern",
+		"dns.local.cancel":        "Abbrechen",
+		"dns.local.add":           "Eintrag hinzufügen",
+		"dns.local.delete":        "Eintrag löschen",
+		"dns.local.confirmdelete": "Löschen des Eintrags bestätigen",
+		"dns.local.deletezone":    "Zone löschen",
+		"dns.local.confirmzone":   "Löschen der Zone bestätigen",
+		"dns.local.manage":        "Verwalten",
+		"dns.local.create":        "Zone erstellen",
+		"dns.local.empty":         "Noch keine lokalen Zonen.",
+		"dns.local.emptyrecords":  "Noch keine eigenen Einträge.",
+	} {
+		de[k] = v
+	}
+}

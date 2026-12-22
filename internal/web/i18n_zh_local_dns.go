@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "本地 DNS",
+		"dns.local.hint":          "通过 BIND9 在此服务器上托管权威 DNS 区域。",
+		"dns.local.running":       "BIND9 正在运行。",
+		"dns.local.stopped":       "BIND9 已启用，但未运行。",
+		"dns.local.disabled":      "本地 DNS 已禁用。",
+		"dns.local.setup":         "请先安装 BIND9 及其工具，并确保 TCP 和 UDP 的 53 端口可用。",
+		"dns.local.enable":        "启动本地 DNS",
+		"dns.local.disable":       "停止本地 DNS",
+		"dns.local.disablehint":   "区域配置会保留，已委派的域名可能无法解析。",
+		"dns.local.zones":         "DNS 区域",
+		"dns.local.zone":          "区域域名",
+		"dns.local.invalid":       "DNS 表单无效。",
+		"dns.local.primary":       "主服务器 IP",
+		"dns.local.primaryrole":   "主区域",
+		"dns.local.secondaryrole": "辅助区域",
+		"dns.local.ns":            "主名称服务器",
+		"dns.local.secondaryns":   "辅助名称服务器",
+		"dns.local.nsaddress":     "名称服务器 IP（名称服务器在区域内时填写）",
+		"dns.local.transfer":      "允许向此辅助 IP 传送区域",
+		"dns.local.readonly":      "此区域从主服务器获取记录。请在主服务器上编辑记录。",
+		"dns.local.delegation":    "在注册商处更新委派前，请验证名称服务器能在 53 端口响应。",
+		"dns.local.name":          "名称",
+		"dns.local.type":          "类型",
+		"dns.local.value":         "值",
+		"dns.local.actions":       "操作",
+		"dns.local.edit":          "编辑",
+		"dns.local.save":          "保存记录",
+		"dns.local.cancel":        "取消",
+		"dns.local.add":           "添加记录",
+		"dns.local.delete":        "删除记录",
+		"dns.local.confirmdelete": "确认删除记录",
+		"dns.local.deletezone":    "删除区域",
+		"dns.local.confirmzone":   "确认删除区域",
+		"dns.local.manage":        "管理",
+		"dns.local.create":        "创建区域",
+		"dns.local.empty":         "暂无本地区域。",
+		"dns.local.emptyrecords":  "暂无自定义记录。",
+	} {
+		zh[k] = v
+	}
+}

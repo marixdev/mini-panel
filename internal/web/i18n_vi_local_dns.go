@@ -1,0 +1,45 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"page.local-dns":          "DNS cục bộ",
+		"dns.local.hint":          "Phục vụ các zone DNS có thẩm quyền trên máy chủ này bằng BIND9.",
+		"dns.local.running":       "BIND9 đang chạy.",
+		"dns.local.stopped":       "BIND9 đã được bật nhưng đang dừng.",
+		"dns.local.disabled":      "DNS cục bộ đang tắt.",
+		"dns.local.setup":         "Giải phóng cổng TCP và UDP 53. Mini Panel sẽ cài BIND9 nếu cần trên Debian và Ubuntu.",
+		"dns.local.enable":        "Bật DNS cục bộ",
+		"dns.local.disable":       "Tắt DNS cục bộ",
+		"dns.local.disablehint":   "Cấu hình các zone được giữ cho lần bật sau. Các tên miền đã trỏ về máy chủ này có thể mất phân giải.",
+		"dns.local.zones":         "Danh sách zone DNS",
+		"dns.local.zone":          "Tên miền của zone",
+		"dns.local.invalid":       "Biểu mẫu DNS không hợp lệ.",
+		"dns.local.primary":       "IP máy chủ DNS chính",
+		"dns.local.primaryrole":   "Zone chính",
+		"dns.local.secondaryrole": "Zone phụ",
+		"dns.local.ns":            "Nameserver chính",
+		"dns.local.secondaryns":   "Nameserver phụ",
+		"dns.local.nsaddress":     "IP của nameserver (nếu nameserver thuộc zone)",
+		"dns.local.transfer":      "Cho phép chuyển zone tới IP máy chủ phụ này",
+		"dns.local.readonly":      "Zone này nhận bản ghi từ máy chủ chính. Hãy sửa bản ghi trên máy chủ chính.",
+		"dns.local.delegation":    "Kiểm tra các nameserver có trả lời trên cổng 53 trước khi đổi ủy quyền ở nhà đăng ký.",
+		"dns.local.name":          "Tên",
+		"dns.local.type":          "Loại",
+		"dns.local.value":         "Giá trị",
+		"dns.local.actions":       "Thao tác",
+		"dns.local.edit":          "Sửa",
+		"dns.local.save":          "Lưu bản ghi",
+		"dns.local.cancel":        "Hủy",
+		"dns.local.add":           "Thêm bản ghi",
+		"dns.local.delete":        "Xóa bản ghi",
+		"dns.local.confirmdelete": "Xác nhận xóa bản ghi",
+		"dns.local.deletezone":    "Xóa zone",
+		"dns.local.confirmzone":   "Xác nhận xóa zone",
+		"dns.local.manage":        "Quản lý",
+		"dns.local.create":        "Tạo zone",
+		"dns.local.empty":         "Chưa có zone cục bộ.",
+		"dns.local.emptyrecords":  "Chưa có bản ghi tùy chỉnh.",
+	} {
+		vi[k] = v
+	}
+}
