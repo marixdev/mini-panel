@@ -36,3 +36,20 @@ func TestAgentNamedConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestPrepareDirRepairsRestrictedPermissions(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "named-config")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareDir(dir, os.Getuid(), os.Getgid()); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0750 {
+		t.Fatalf("directory permissions = %o, want 750", got)
+	}
+}

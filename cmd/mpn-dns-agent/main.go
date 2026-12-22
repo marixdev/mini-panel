@@ -152,12 +152,25 @@ func replaceFile(dest string, data []byte, mode os.FileMode, gid int) (err error
 	return os.Rename(f.Name(), dest)
 }
 
+// Apply the final mode explicitly because the caller may use a restrictive umask.
+func prepareDir(path string, uid, gid int) error {
+	if err := os.MkdirAll(path, 0750); err != nil {
+		return err
+	}
+	if err := os.Chown(path, uid, gid); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0750)
+}
+
 func (p platform) join(e localdns.Enrollment) error {
 	if err := e.Validate(); err != nil {
 		return err
 	}
 	// A new primary gets its own cache, including BIND's dynamic zone database.
-	p.cache = filepath.Join(p.cache, "mpn-dns-agent", e.Catalog, e.Primary)
+	cacheRoot := filepath.Join(p.cache, "mpn-dns-agent")
+	catalogDir := filepath.Join(cacheRoot, e.Catalog)
+	p.cache = filepath.Join(catalogDir, e.Primary)
 	config, err := e.AgentConfig(p.cache, p.pidFile)
 	if err != nil {
 		return err
@@ -177,8 +190,10 @@ func (p platform) join(e localdns.Enrollment) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Chown(p.dir, 0, gid); err != nil {
-		return err
+	for _, dir := range []string{p.dir, cacheRoot, catalogDir} {
+		if err := prepareDir(dir, 0, gid); err != nil {
+			return err
+		}
 	}
 	account, err := user.Lookup(p.account)
 	if err != nil {
@@ -188,10 +203,7 @@ func (p platform) join(e localdns.Enrollment) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(p.cache, 0750); err != nil {
-		return err
-	}
-	if err := os.Chown(p.cache, uid, gid); err != nil {
+	if err := prepareDir(p.cache, uid, gid); err != nil {
 		return err
 	}
 	final := filepath.Join(p.dir, "named.conf")
