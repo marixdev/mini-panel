@@ -35,7 +35,7 @@ Use the separate `mpn-dns-agent` release binary on the secondary. The agent supp
 4. In **DNS → Local DNS → Manage** on the primary, set the zone’s secondary nameserver and enter the same secondary IP in the transfer field. BIND publishes matching zones to that agent’s catalog. The secondary picks up added or removed zones and transfers records automatically. Edit records on the primary.
 5. Compare the SOA serial and records returned by both servers before delegating at the registrar. `mpn-dns-agent status` checks the service on the secondary. Use `journalctl -u mpn-dns-agent` for transfer diagnostics.
 
-The agent uses BIND's native catalog and zone transfers authenticated with TSIG. Zones already transferred can continue to serve during a primary outage until their SOA expiry. Existing BIND services that are enabled or active must be migrated separately before the agent takes port 53.
+The agent uses BIND's native catalog and zone transfers authenticated with TSIG. Zones already transferred can continue to serve during a primary outage until the relevant SOA expiry. Existing BIND services that are enabled or active must be migrated separately before the agent takes port 53.
 
 To disconnect a secondary, first change the affected delegations if necessary. Run `sudo mpn localdns agent-revoke SECONDARY_IP` on the primary to revoke its catalog and transfer access. Run `sudo mpn-dns-agent stop` on the secondary to stop serving its locally cached zones.
 

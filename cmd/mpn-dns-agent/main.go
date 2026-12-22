@@ -100,6 +100,11 @@ func (p platform) ensureBIND() (result error) {
 		return err
 	}
 
+	if p.install[0] == "apt-get" {
+		if err := command("apt-get", "update"); err != nil {
+			return err
+		}
+	}
 	// The distro must not start its default configuration while installing the package.
 	// Only remove masks created by this invocation.
 	defer func() { result = errors.Join(result, command("systemctl", "daemon-reload")) }()
@@ -265,7 +270,11 @@ func run(args []string) error {
 	if os.Geteuid() != 0 {
 		return fmt.Errorf("run this command as root")
 	}
-	lock, err := os.OpenFile("/run/lock/mpn-dns-agent.lock", os.O_CREATE|os.O_RDWR, 0600)
+	const lockDir = "/run/mpn-dns-agent-admin"
+	if err := os.MkdirAll(lockDir, 0700); err != nil {
+		return err
+	}
+	lock, err := os.OpenFile(filepath.Join(lockDir, "lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return err
 	}
@@ -287,7 +296,7 @@ func run(args []string) error {
 		if err := dnsPlatform(distro.IsEL()).join(e); err != nil {
 			return err
 		}
-		fmt.Printf("DNS agent joined %s at %s\n", e.Catalog, e.Primary)
+		fmt.Printf("DNS agent started for catalog %s at %s\n", e.Catalog, e.Primary)
 	case "stop":
 		return command("systemctl", "disable", "--now", service)
 	default:
