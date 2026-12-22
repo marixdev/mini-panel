@@ -365,6 +365,12 @@ dl.dashboard-list dt { color: var(--muted-foreground); }
 .local-zone-role { display: block; margin-top: .25rem; color: var(--muted-foreground); font-size: .8125rem; }
 .local-zone-manage { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
 
+.local-zone-detail h2, .local-record-value { overflow-wrap: anywhere; }
+.local-record-value { display: block; margin-top: .25rem; }
+.local-zone-section { border-top: 1px solid var(--border); padding-top: .75rem; }
+.local-zone-section > summary { cursor: pointer; font-weight: 600; padding: .625rem 0; }
+#record-form { scroll-margin-top: 5rem; }
+
 .dns-table td { overflow-wrap: anywhere; }
 
 @media (max-width: 700px) {

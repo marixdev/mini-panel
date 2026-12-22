@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "Pamahalaan",
 		"dns.local.create":        "Gumawa ng zone",
 		"dns.local.empty":         "Wala pang lokal na zone.",
+		"dns.local.records":       "Mga DNS record",
+		"dns.local.editrecord":    "I-edit ang record",
+		"dns.local.settings":      "Mga nameserver at paglilipat ng zone",
 		"dns.local.emptyrecords":  "Wala pang pasadyang record.",
 	} {
 		fil[k] = v

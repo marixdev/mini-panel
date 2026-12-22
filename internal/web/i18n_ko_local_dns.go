@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "관리",
 		"dns.local.create":        "영역 생성",
 		"dns.local.empty":         "로컬 영역이 없습니다.",
+		"dns.local.records":       "DNS 레코드",
+		"dns.local.editrecord":    "레코드 편집",
+		"dns.local.settings":      "네임서버 및 영역 전송",
 		"dns.local.emptyrecords":  "사용자 지정 레코드가 없습니다.",
 	} {
 		ko[k] = v

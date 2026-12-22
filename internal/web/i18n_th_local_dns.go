@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "จัดการ",
 		"dns.local.create":        "สร้างโซน",
 		"dns.local.empty":         "ยังไม่มีโซนภายในเครื่อง",
+		"dns.local.records":       "ระเบียน DNS",
+		"dns.local.editrecord":    "แก้ไขระเบียน",
+		"dns.local.settings":      "เนมเซิร์ฟเวอร์และการถ่ายโอนโซน",
 		"dns.local.emptyrecords":  "ยังไม่มีระเบียนที่กำหนดเอง",
 	} {
 		th[k] = v

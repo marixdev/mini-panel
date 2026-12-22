@@ -2,6 +2,7 @@
 <nav class="site-tabs mb-6" aria-label="DNS"><a class="btn-sm" href="/dns">Cloudflare</a><a class="btn-sm" href="/dns/local" aria-current="page">Local DNS</a></nav>
 {{if .Error}}<div role="alert" class="alert-error mb-6"><span>{{.Error}}</span></div>{{end}}
 {{$dns := .LocalDNS}}
+{{if not $dns.Zone}}
 <section class="card p-6">
   <h2 class="h-section">Local DNS</h2>
   <p class="hint">{{T "dns.local.hint"}}</p>
@@ -19,58 +20,68 @@
   </form>
   {{end}}
 </section>
+{{end}}
 {{if $dns.Enabled}}
 {{with $dns.Zone}}
-<section class="card p-6 mt-6">
-  <a class="link" href="/dns/local">{{T "dns.local.zones"}}</a>
+<section class="card p-6 local-zone-detail">
+  <a class="link" href="/dns/local">← {{T "dns.local.zones"}}</a>
   <h2 class="h-section mt-3">{{.Name}}</h2>
+  {{if not $dns.Running}}<p class="hint">{{T "dns.local.stopped"}}</p>{{end}}
+  <p class="hint">{{if .Primary}}{{T "dns.local.secondaryrole"}}{{else}}{{T "dns.local.primaryrole"}}{{end}} · SOA {{.Serial}}</p>
   {{if .Primary}}
-    <p>{{T "dns.local.primary"}} {{.Primary}}</p>
+    <p class="mt-4">{{T "dns.local.primary"}} · {{.Primary}}</p>
     <p class="hint">{{T "dns.local.readonly"}}</p>
   {{else}}
-    <p>NS · {{.NS}}{{if .SecondaryNS}}, {{.SecondaryNS}}{{end}}</p>
-    {{with .Secondary}}<p>AXFR · {{.}}</p>{{end}}
-    <p class="hint">{{T "dns.local.delegation"}}</p>
-    <div class="table-wrap mt-4">
-      <table class="tbl dns-table">
-        <thead><tr><th>{{T "dns.local.name"}}</th><th>{{T "dns.local.type"}}</th><th>{{T "dns.local.value"}}</th><th>TTL</th><th>{{T "dns.local.actions"}}</th></tr></thead>
-        <tbody>{{range $i, $r := .Records}}
-          <tr><td>{{$r.Name}}</td><td>{{$r.Type}}</td><td>{{$r.Value}}</td><td>{{$r.TTL}}</td><td>
-            <a class="btn-sm" href="/dns/local?zone={{$dns.Zone.Name}}&amp;edit={{$i}}#record-form">{{T "dns.local.edit"}}</a>
-          </td></tr>
-        {{else}}<tr><td colspan="5">{{T "dns.local.emptyrecords"}}</td></tr>{{end}}</tbody>
-      </table>
-    </div>
-    <form method="post" id="record-form" class="mt-4 grid max-w-lg gap-2">
-      <input type="hidden" name="csrf" value="{{$.CSRF}}">
-      <input type="hidden" name="zone" value="{{.Name}}">
-      <input type="hidden" name="serial" value="{{.Serial}}">
-      {{if $dns.Edit}}<input type="hidden" name="index" value="{{$dns.Index}}">{{end}}
-      <label class="label">{{T "dns.local.name"}}<input class="field" name="name" value="{{with $dns.Edit}}{{.Name}}{{else}}@{{end}}" maxlength="254" required></label>
-      <label class="label">{{T "dns.local.type"}}
-        <select class="field" name="type">
-          {{range $kind := (dnsRecordTypes)}}<option {{with $dns.Edit}}{{if eq .Type $kind}}selected{{end}}{{end}}>{{$kind}}</option>{{end}}
-        </select>
-      </label>
-      <label class="label">{{T "dns.local.value"}}<input class="field" name="value" value="{{with $dns.Edit}}{{.Value}}{{end}}" maxlength="255" required></label>
-      <label class="label">TTL<input class="field" name="ttl" type="number" min="0" max="2147483647" value="{{with $dns.Edit}}{{.TTL}}{{else}}3600{{end}}" required></label>
-      <div>{{if $dns.Edit}}<button class="btn-primary" name="action" value="edit">{{T "dns.local.save"}}</button>
-      <a class="btn-sm" href="/dns/local?zone={{.Name}}">{{T "dns.local.cancel"}}</a>
-      {{else}}<button class="btn-primary" name="action" value="add">{{T "dns.local.add"}}</button>{{end}}</div>
-    </form>
-    {{if $dns.Edit}}
-    <details class="mt-4"><summary>{{T "dns.local.delete"}}</summary>
-      <form method="post" class="mt-3">
+    <h3 class="h-section mt-6">{{T "dns.local.records"}}</h3>
+    <details class="mt-4 local-zone-section" id="record-form" {{if or $dns.Edit $dns.Add}}open{{end}}>
+      <summary>{{if $dns.Edit}}{{T "dns.local.editrecord"}}{{else}}{{T "dns.local.add"}}{{end}}</summary>
+      <form method="post" class="mt-4 grid max-w-lg gap-2">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <input type="hidden" name="zone" value="{{.Name}}">
         <input type="hidden" name="serial" value="{{.Serial}}">
-        <input type="hidden" name="index" value="{{$dns.Index}}">
-        <button class="btn-sm" name="action" value="delete">{{T "dns.local.confirmdelete"}}</button>
+        {{if $dns.Edit}}<input type="hidden" name="index" value="{{$dns.Index}}">{{end}}
+        <label class="label">{{T "dns.local.name"}}<input class="field" name="name" value="{{with $dns.Record}}{{.Name}}{{else}}@{{end}}" maxlength="254" required></label>
+        <label class="label">{{T "dns.local.type"}}
+          <select class="field" name="type">
+            {{range $kind := (dnsRecordTypes)}}<option {{with $dns.Record}}{{if eq .Type $kind}}selected{{end}}{{end}}>{{$kind}}</option>{{end}}
+          </select>
+        </label>
+        <label class="label">{{T "dns.local.value"}}<input class="field" name="value" value="{{with $dns.Record}}{{.Value}}{{end}}" maxlength="255" required></label>
+        <label class="label">TTL<input class="field" name="ttl" type="number" min="0" max="2147483647" value="{{with $dns.Record}}{{.TTL}}{{else}}3600{{end}}" required></label>
+        <div>{{if $dns.Edit}}<button class="btn-primary" name="action" value="edit">{{T "dns.local.save"}}</button>
+        <a class="btn-sm" href="/dns/local?zone={{.Name}}">{{T "dns.local.cancel"}}</a>
+        {{else}}<button class="btn-primary" name="action" value="add">{{T "dns.local.add"}}</button>{{end}}</div>
       </form>
+      {{if $dns.Edit}}
+      <details class="mt-4"><summary>{{T "dns.local.delete"}}</summary>
+        <form method="post" class="mt-3">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="zone" value="{{.Name}}">
+          <input type="hidden" name="serial" value="{{.Serial}}">
+          <input type="hidden" name="index" value="{{$dns.Index}}">
+          <button class="btn-sm" name="action" value="delete">{{T "dns.local.confirmdelete"}}</button>
+        </form>
+      </details>
+      {{end}}
     </details>
-    {{end}}
+    {{if .Records}}
+    <ul class="local-zone-list mt-4" role="list">
+      {{range $i, $r := .Records}}
+      <li class="local-zone-row">
+        <div class="local-zone-summary">
+          <span class="local-zone-name">{{$r.Type}} · {{$r.Name}}</span>
+          <span class="local-record-value">{{$r.Value}}</span>
+          <span class="local-zone-role">TTL {{$r.TTL}}</span>
+        </div>
+        <a class="btn-sm local-zone-manage" href="/dns/local?zone={{$dns.Zone.Name}}&amp;edit={{$i}}#record-form">{{T "dns.local.edit"}}</a>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}<p class="hint mt-3">{{T "dns.local.emptyrecords"}}</p>{{end}}
   {{end}}
-  <details class="mt-6"><summary>{{T "dns.local.edit"}} · NS</summary>
+  <details class="mt-6 local-zone-section">
+    <summary>{{T "dns.local.settings"}}</summary>
+    {{if not .Primary}}<p class="hint mt-3">{{T "dns.local.delegation"}}</p>{{end}}
     <form method="post" class="mt-3 grid max-w-lg gap-2">
       <input type="hidden" name="csrf" value="{{$.CSRF}}">
       <input type="hidden" name="zone" value="{{.Name}}">
@@ -85,7 +96,7 @@
       <div><button class="btn-sm" name="action" value="settings">{{T "dns.local.edit"}}</button></div>
     </form>
   </details>
-  <details class="mt-6"><summary>{{T "dns.local.deletezone"}}</summary>
+  <details class="mt-6 local-zone-section"><summary>{{T "dns.local.deletezone"}}</summary>
     <form method="post" class="mt-3">
       <input type="hidden" name="csrf" value="{{$.CSRF}}">
       <input type="hidden" name="zone" value="{{.Name}}">

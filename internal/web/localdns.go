@@ -13,9 +13,11 @@ import (
 
 type localDNSView struct {
 	localdns.State
-	Zone  *localdns.Zone
-	Edit  *localdns.Record
-	Index int
+	Zone   *localdns.Zone
+	Edit   *localdns.Record
+	Record *localdns.Record
+	Add    bool
+	Index  int
 }
 
 func (s *Server) localDNS(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
@@ -77,6 +79,8 @@ func (s *Server) localDNS(w http.ResponseWriter, r *http.Request, ss webauth.Ses
 					return
 				}
 				c.Record = localdns.Record{Name: r.PostForm.Get("name"), Type: r.PostForm.Get("type"), Value: r.PostForm.Get("value"), TTL: uint32(ttl)}
+				d.Record = &c.Record
+				d.Add = action == "add"
 			}
 			if action == "edit" || action == "delete" {
 				index, err := strconv.Atoi(r.PostForm.Get("index"))
@@ -85,6 +89,9 @@ func (s *Server) localDNS(w http.ResponseWriter, r *http.Request, ss webauth.Ses
 					return
 				}
 				c.Index = index
+				if action == "edit" {
+					d.Edit, d.Index = &c.Record, index
+				}
 			}
 			req.Op, req.DNSChange = "localdns.change", c
 		default:
@@ -118,10 +125,11 @@ func (s *Server) localDNS(w http.ResponseWriter, r *http.Request, ss webauth.Ses
 			break
 		}
 	}
-	if d.Zone != nil {
+	if d.Zone != nil && r.Method == http.MethodGet {
 		index, err := strconv.Atoi(r.URL.Query().Get("edit"))
 		if err == nil && index >= 0 && index < len(d.Zone.Records) {
 			d.Edit, d.Index = &d.Zone.Records[index], index
+			d.Record = d.Edit
 		}
 	}
 	s.show(w, http.StatusOK, ss, v)

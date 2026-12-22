@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "管理",
 		"dns.local.create":        "创建区域",
 		"dns.local.empty":         "暂无本地区域。",
+		"dns.local.records":       "DNS 记录",
+		"dns.local.editrecord":    "编辑记录",
+		"dns.local.settings":      "名称服务器与区域传送",
 		"dns.local.emptyrecords":  "暂无自定义记录。",
 	} {
 		zh[k] = v

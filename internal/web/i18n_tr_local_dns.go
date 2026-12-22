@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "Yönet",
 		"dns.local.create":        "Bölge oluştur",
 		"dns.local.empty":         "Henüz yerel bölge yok.",
+		"dns.local.records":       "DNS kayıtları",
+		"dns.local.editrecord":    "Kaydı düzenle",
+		"dns.local.settings":      "Ad sunucuları ve bölge aktarımı",
 		"dns.local.emptyrecords":  "Henüz özel kayıt yok.",
 	} {
 		tr[k] = v

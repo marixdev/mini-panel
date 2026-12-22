@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "管理",
 		"dns.local.create":        "ゾーンを作成",
 		"dns.local.empty":         "ローカルゾーンはまだありません。",
+		"dns.local.records":       "DNS レコード",
+		"dns.local.editrecord":    "レコードを編集",
+		"dns.local.settings":      "ネームサーバーとゾーン転送",
 		"dns.local.emptyrecords":  "カスタムレコードはまだありません。",
 	} {
 		ja[k] = v

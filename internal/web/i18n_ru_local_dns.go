@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "Управлять",
 		"dns.local.create":        "Создать зону",
 		"dns.local.empty":         "Локальных зон пока нет.",
+		"dns.local.records":       "Записи DNS",
+		"dns.local.editrecord":    "Изменить запись",
+		"dns.local.settings":      "Серверы имён и передача зоны",
 		"dns.local.emptyrecords":  "Пользовательских записей пока нет.",
 	} {
 		ru[k] = v

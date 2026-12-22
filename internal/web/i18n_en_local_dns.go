@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "Manage",
 		"dns.local.create":        "Create zone",
 		"dns.local.empty":         "No local zones yet.",
+		"dns.local.records":       "DNS records",
+		"dns.local.editrecord":    "Edit record",
+		"dns.local.settings":      "Nameservers and zone transfer",
 		"dns.local.emptyrecords":  "No custom records yet.",
 	} {
 		en[k] = v

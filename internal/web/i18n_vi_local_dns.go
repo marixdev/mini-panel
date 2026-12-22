@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "Quản lý",
 		"dns.local.create":        "Tạo zone",
 		"dns.local.empty":         "Chưa có zone cục bộ.",
+		"dns.local.records":       "Bản ghi DNS",
+		"dns.local.editrecord":    "Sửa bản ghi",
+		"dns.local.settings":      "Máy chủ DNS và đồng bộ zone",
 		"dns.local.emptyrecords":  "Chưa có bản ghi tùy chỉnh.",
 	} {
 		vi[k] = v

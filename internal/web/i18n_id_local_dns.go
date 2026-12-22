@@ -38,6 +38,9 @@ func init() {
 		"dns.local.manage":        "Kelola",
 		"dns.local.create":        "Buat zona",
 		"dns.local.empty":         "Belum ada zona lokal.",
+		"dns.local.records":       "Rekaman DNS",
+		"dns.local.editrecord":    "Edit rekaman",
+		"dns.local.settings":      "Nameserver dan transfer zona",
 		"dns.local.emptyrecords":  "Belum ada rekaman khusus.",
 	} {
 		id[k] = v
