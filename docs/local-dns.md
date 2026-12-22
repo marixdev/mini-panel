@@ -21,7 +21,11 @@ dig @192.0.2.10 example.com SOA +norecurse +tcp
 
 Use the separate `mpn-dns-agent` release binary on the secondary. The agent supports Debian and Ubuntu with APT and AlmaLinux, Rocky Linux, CentOS Stream and RHEL with DNF. It installs BIND and its utilities when needed and runs a dedicated authoritative DNS service. The VPS does not need Mini Panel, the Fleet agent, a web UI, or a Fleet Hub.
 
-In Mini Panel, open **DNS → Local DNS → Secondary servers**. Enter the secondary and primary IPs and download the enrollment JSON. Transfer it securely to the secondary, install the release binary and run `sudo mpn-dns-agent join < mpn-dns-enrollment.json`. The file contains the TSIG key. Remove your temporary copies after joining.
+In Mini Panel, open **DNS → Local DNS → Secondary servers**. Enter the secondary IP and a root SSH username and password. Compare the SSH fingerprint shown by Mini Panel with the fingerprint from your VPS console before confirming. Mini Panel streams each stage to the page while it verifies the signed agent release, installs the agent and joins the secondary. Set the optional primary IP if the secondary needs to use a different address than the primary's outbound SSH address. The primary must be able to reach TCP port 22 on the secondary, and the secondary must already allow password login for the selected root account.
+
+The installation uses the agent from the latest signed release. Keep the page open during installation. After the agent reports that it is running, refresh the list, assign it to a zone and check synchronization.
+
+Under **Manual setup**, enter the secondary and primary IPs and download the enrollment JSON. Transfer it securely to the secondary, install the release binary and run `sudo mpn-dns-agent join < mpn-dns-enrollment.json`. The file contains the TSIG key. Remove your temporary copies after joining.
 
 On the primary, select the saved secondary IP when configuring a zone. Use **Check secondary sync** in that zone to compare the secondary’s authoritative SOA serial against the saved primary serial. The secondary needs to accept DNS queries from the primary on UDP port 53 for this check.
 

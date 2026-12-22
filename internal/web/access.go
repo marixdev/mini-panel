@@ -144,6 +144,7 @@ var accessRules = map[string]rule{
 
 	"GET /sites/{name}/cloudflare-dns": adminOnly,
 	"GET /dns/local":                   adminOnly,
+	"POST /dns/local/agent-install":    adminOnly,
 	"POST /dns/local":                  adminOnly,
 	"GET /dns":                         adminOnly,
 	"POST /dns":                        adminOnly,

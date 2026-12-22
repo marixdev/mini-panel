@@ -1,5 +1,5 @@
-// The only script of the panel: theme switch, copy buttons, and the helpers of the "add a website" form.
-// Nothing is fetched and nothing is sent. Without the script the form still works: the server then picks the account
+// Common panel interactions, including the helpers of the "add a website" form.
+// Without JavaScript the website form still works: the server picks the account
 // name from the domain and makes a random password itself.
 
 var SECOND_LEVEL = ['co', 'com', 'net', 'org', 'gov', 'edu', 'ac'];
@@ -558,3 +558,81 @@ if (dnsZone) dnsZone.addEventListener('change', function () {
     progress.hidden = true;
   });
 })();
+
+// Local DNS agent setup. Observe the SSH host key before sending the password,
+// then render each installation stage as it arrives from the panel.
+document.querySelectorAll('[data-dns-agent-install]').forEach(function (form) {
+  var button = form.querySelector('button[type="submit"]');
+  var log = form.querySelector('[data-dns-install-log]');
+  var messages = form.dataset;
+  var reload = form.querySelector('[data-dns-install-reload]');
+  function line(text) {
+    var item = document.createElement('li');
+    item.textContent = text;
+    log.appendChild(item);
+  }
+  async function stream(data, onEvent) {
+    var response = await fetch(form.action, { method: 'POST', body: data });
+    if (!response.ok || !response.body || !(response.headers.get('content-type') || '').includes('application/x-ndjson')) {
+      throw new Error('install request failed');
+    }
+    var reader = response.body.getReader();
+    var decoder = new TextDecoder();
+    var tail = '';
+    while (true) {
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      tail += decoder.decode(chunk.value, { stream: true });
+      var lines = tail.split('\n');
+      tail = lines.pop();
+      lines.forEach(function (text) { if (text) onEvent(JSON.parse(text)); });
+    }
+  }
+  if (!window.fetch || !window.TextDecoder) return;
+  button.disabled = false;
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (button.disabled) return;
+    var data = new FormData(form);
+    var password = data.get('password');
+    data.delete('password');
+    form.elements.password.value = '';
+    button.disabled = true;
+    log.replaceChildren();
+    reload.hidden = true;
+    try {
+      line(messages.probe);
+      data.set('mode', 'probe');
+      var fingerprint = '';
+      await stream(data, function (status) { fingerprint = status.fingerprint || ''; });
+      if (!fingerprint) throw new Error('host key discovery failed');
+      if (!window.confirm(messages.confirm + '\n\n' + fingerprint)) return;
+      data.set('mode', 'install');
+      data.set('fingerprint', fingerprint);
+      data.set('password', password);
+      var finished = false;
+      var ongoing;
+      await stream(data, function (status) {
+        if (!status.step) return;
+        var text = messages[status.step] || messages.failed;
+        if (status.failed) {
+          if (ongoing) ongoing.textContent = messages.failed + ' ' + text;
+          else line(messages.failed + ' ' + text);
+        } else {
+          ongoing = document.createElement('li');
+          ongoing.textContent = text;
+          log.appendChild(ongoing);
+        }
+        finished = !!status.failed || status.step === 'done';
+        if (status.step === 'done') reload.hidden = false;
+      });
+      if (!finished) line(messages.interrupted);
+    } catch (_) {
+      line(messages.interrupted);
+    } finally {
+      data.delete('password');
+      password = '';
+      button.disabled = false;
+    }
+  });
+});

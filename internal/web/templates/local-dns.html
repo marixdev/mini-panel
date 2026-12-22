@@ -33,6 +33,26 @@
   </ul>
   {{end}}
   <h3 class="h-section mt-6">{{T "dns.local.addagent"}}</h3>
+  <form method="post" action="/dns/local/agent-install" class="mt-4 grid max-w-lg gap-2" data-dns-agent-install
+      data-connect="{{T "dns.install.connect"}}" data-verify="{{T "dns.install.verify"}}"
+      data-download="{{T "dns.install.download"}}" data-install="{{T "dns.install.upload"}}"
+      data-join="{{T "dns.install.join"}}" data-done="{{T "dns.install.done"}}"
+      data-probe="{{T "dns.install.probe"}}" data-confirm="{{T "dns.install.confirm"}}"
+      data-failed="{{T "dns.install.failed"}}" data-interrupted="{{T "dns.install.interrupted"}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="label">{{T "dns.local.agentip"}}<input class="field" name="secondary" maxlength="45" required></label>
+    <label class="label">{{T "auth.username"}} (SSH)<input class="field" name="user" value="root" maxlength="32" autocomplete="username" required></label>
+    <label class="label">{{T "auth.password"}} (SSH)<input class="field" name="password" type="password" maxlength="1024" autocomplete="off" required></label>
+    <details>
+      <summary>{{T "dns.local.primary"}}</summary>
+      <input class="field" aria-label="{{T "dns.local.primary"}}" name="primary" maxlength="45">
+    </details>
+    <div><button class="btn-primary" type="submit" disabled>{{T "dns.install.start"}}</button></div>
+    <ol class="hint grid gap-2" role="log" aria-live="polite" data-dns-install-log></ol>
+    <a class="link" href="/dns/local?view=agents" data-dns-install-reload hidden>{{T "dns.local.agents"}}</a>
+  </form>
+  <details class="mt-6 local-zone-section">
+    <summary>{{T "dns.install.manual"}}</summary>
   <ol class="mt-3 list-decimal pl-5">
     <li>{{T "dns.local.installagent"}} <a class="link" href="https://github.com/marixdev/mini-panel/releases">GitHub Releases</a>.</li>
     <li>{{T "dns.local.downloadagenthint"}}</li>
@@ -45,6 +65,7 @@
     <label class="label">{{T "dns.local.primary"}}<input class="field" name="primary" maxlength="45" required></label>
     <div><button class="btn-primary" name="action" value="agent-enroll">{{T "dns.local.downloadagent"}}</button></div>
   </form>
+  </details>
 </section>
 {{else}}
 {{with $dns.Zone}}

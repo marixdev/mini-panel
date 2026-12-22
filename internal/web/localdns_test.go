@@ -65,3 +65,20 @@ func TestLocalDNSAgentEnrollmentDownload(t *testing.T) {
 		t.Fatalf("invalid secondary IP returned %d", w.Code)
 	}
 }
+
+func TestLocalDNSInstallRejectsLocalSSHAndUnconfirmedHost(t *testing.T) {
+	h, helper, admin, csrf := setup(t, byOp(map[string]string{"site.list": "[]"}))
+	values := url.Values{"csrf": {csrf}, "mode": {"install"}, "secondary": {"127.0.0.1"}, "user": {"root"}, "password": {"temporary"}}
+	w := do(h, "POST", "/dns/local/agent-install", values, cookie(admin))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("loopback SSH returned %d", w.Code)
+	}
+	values.Set("secondary", "192.0.2.20")
+	w = do(h, "POST", "/dns/local/agent-install", values, cookie(admin))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("unconfirmed SSH returned %d", w.Code)
+	}
+	if len(helper.reqs) != 0 {
+		t.Fatal("invalid SSH install reached the privileged helper")
+	}
+}
