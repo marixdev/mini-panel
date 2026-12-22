@@ -32,6 +32,7 @@ type Change struct {
 type State struct {
 	Enabled, Running bool
 	Zones            []Zone
+	Catalogs         map[string]Catalog `json:",omitempty"`
 }
 
 var domainLabel = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)

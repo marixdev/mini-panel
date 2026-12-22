@@ -7,9 +7,13 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"mpn/internal/localdns"
 )
@@ -86,8 +90,11 @@ func prepareLocalDNS() (retErr error) {
 }
 
 func runLocalDNS(args []string) {
-	if len(args) < 1 || len(args) > 2 || (len(args) == 2 && args[0] != "status") {
-		fail(fmt.Errorf("usage: mpn localdns status|enable|disable|change"))
+	if len(args) == 0 || (args[0] == "agent-enroll" && len(args) != 3) ||
+		(args[0] == "agent-revoke" && len(args) != 2) ||
+		(args[0] == "status" && len(args) > 2) ||
+		(args[0] != "agent-enroll" && args[0] != "agent-revoke" && args[0] != "status" && len(args) != 1) {
+		fail(fmt.Errorf("usage: mpn localdns status|enable|disable|change|agent-enroll SECONDARY_IP PRIMARY_IP|agent-revoke SECONDARY_IP"))
 	}
 	if args[0] == "status" {
 		state, err := loadLocalDNS()
@@ -98,6 +105,7 @@ func runLocalDNS(args []string) {
 			}
 		}
 		state.Running = exec.Command("systemctl", "is-active", "--quiet", dnsUnit).Run() == nil
+		state.Catalogs = nil
 		printJSON(state)
 		return
 	}
@@ -119,6 +127,23 @@ func runLocalDNS(args []string) {
 			return
 		}
 		state.Enabled = false
+	case "agent-enroll":
+		if !state.Enabled {
+			fail(fmt.Errorf("enable Local DNS first"))
+		}
+		catalog, created, err := state.EnrollAgent(args[1])
+		fail(err)
+		enrollment := localdns.Enrollment{Catalog: catalog.Name, Secret: catalog.Secret, Primary: args[2]}
+		fail(enrollment.Validate())
+		if created {
+			fail(applyLocalDNS(state))
+		}
+		printJSON(enrollment)
+		return
+	case "agent-revoke":
+		if !state.RevokeAgent(args[1]) {
+			fail(fmt.Errorf("DNS agent not found for %s", args[1]))
+		}
 	case "change":
 		if !state.Enabled {
 			fail(fmt.Errorf("enable Local DNS first"))
@@ -149,20 +174,26 @@ func loadLocalDNS() (localdns.State, error) {
 
 func writeLocalDNS(dir string, state localdns.State) (string, error) {
 	var conf strings.Builder
-	conf.WriteString(`options {
-	directory "/var/cache/bind";
-	recursion no;
-	dnssec-validation no;
-	allow-recursion { none; };
-	allow-query-cache { none; };
-	allow-transfer { none; };
-	listen-on { any; };
-	listen-on-v6 { any; };
-	pid-file none;
-	session-keyfile none;
-};
-controls {};
-`)
+	conf.WriteString("options { directory \"/var/cache/bind\"; pid-file none;" +
+		localdns.AuthoritativeOptions + "};\ncontrols {};\n")
+	addresses := make([]string, 0, len(state.Catalogs))
+	for ip := range state.Catalogs {
+		addresses = append(addresses, ip)
+	}
+	sort.Strings(addresses)
+	for _, ip := range addresses {
+		c := state.Catalogs[ip]
+		e := localdns.Enrollment{Catalog: c.Name, Secret: c.Secret, Primary: ip}
+		if err := e.Validate(); err != nil {
+			return "", err
+		}
+		file := filepath.Join(dir, c.Name+".zone")
+		if err := os.WriteFile(file, []byte(state.CatalogText(ip, c)), 0644); err != nil {
+			return "", err
+		}
+		conf.WriteString(e.Key())
+		fmt.Fprintf(&conf, "zone %q { type primary; file %q; allow-query { %s; }; allow-transfer { !{ !%s; any; }; key %q; }; notify explicit; also-notify { %s key %q; }; };\n", c.Name, file, ip, ip, c.Name, ip, c.Name)
+	}
 	for _, z := range state.Zones {
 		if err := z.Validate(); err != nil {
 			return "", err
@@ -179,24 +210,46 @@ controls {};
 		if err := os.WriteFile(file, []byte(zone), 0644); err != nil {
 			return "", err
 		}
-		acl := "none"
-		if z.Secondary != "" {
-			acl = z.Secondary
-		}
-		fmt.Fprintf(&conf, "zone %q { type primary; file %q; allow-transfer { %s; };", z.Name, file, acl)
-		if z.Secondary != "" {
-			fmt.Fprintf(&conf, " also-notify { %s; };", z.Secondary)
+		fmt.Fprintf(&conf, "zone %q { type primary; file %q;", z.Name, file)
+		if c, ok := state.CatalogFor(z); ok {
+			fmt.Fprintf(&conf, " allow-transfer { !{ !%s; any; }; key %q; }; also-notify { %s key %q; };", z.Secondary, c.Name, z.Secondary, c.Name)
+		} else if z.Secondary != "" {
+			fmt.Fprintf(&conf, " allow-transfer { %s; }; also-notify { %s; };", z.Secondary, z.Secondary)
 		}
 		conf.WriteString(" };\n")
 	}
 	configFile := filepath.Join(dir, "named.conf")
-	if err := os.WriteFile(configFile, []byte(conf.String()), 0644); err != nil {
+	mode := os.FileMode(0644)
+	if len(state.Catalogs) != 0 {
+		mode = 0600
+	}
+	if err := os.WriteFile(configFile, []byte(conf.String()), mode); err != nil {
 		return "", err
+	}
+	if len(state.Catalogs) != 0 {
+		group, err := user.LookupGroup("bind")
+		if err != nil {
+			return "", err
+		}
+		gid, err := strconv.Atoi(group.Gid)
+		if err != nil {
+			return "", err
+		}
+		if err := os.Chown(configFile, -1, gid); err != nil {
+			return "", err
+		}
+		if err := os.Chmod(configFile, 0640); err != nil {
+			return "", err
+		}
 	}
 	return configFile, nil
 }
 
 func applyLocalDNS(state localdns.State) error {
+	for ip, c := range state.Catalogs {
+		c.Serial = max(uint32(time.Now().Unix()), c.Serial+1)
+		state.Catalogs[ip] = c
+	}
 	dir, err := os.MkdirTemp(dnsDir, "generation-")
 	if err != nil {
 		return err

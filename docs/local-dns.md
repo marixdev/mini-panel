@@ -17,8 +17,26 @@ dig @192.0.2.10 example.com SOA +norecurse
 dig @192.0.2.10 example.com SOA +norecurse +tcp
 ```
 
-## Add a secondary server
+## Add a secondary server with the DNS agent
 
-Set the secondary nameserver and its transfer IP on the primary zone. On an existing VPS with Mini Panel and Local DNS enabled, create a **Secondary zone** for the same domain and enter the primary server's IP. BIND transfers the records. Edit them on the primary and compare the SOA serial returned from the two servers before delegating to both.
+Use the separate `mpn-dns-agent` release binary on the secondary. The agent supports Debian and Ubuntu with APT and AlmaLinux, Rocky Linux, CentOS Stream and RHEL with DNF. It installs BIND and its utilities when needed and runs a dedicated authoritative DNS service. The VPS does not need Mini Panel, the Fleet agent, a web UI, or a Fleet Hub.
+
+1. On the secondary, download `mpn-dns-agent_linux_amd64` or `mpn-dns-agent_linux_arm64` for the server architecture. Verify the asset against the signed checksums from the same release and install it at `/usr/local/bin/mpn-dns-agent`.
+2. Allow inbound UDP and TCP port 53 on both servers. Choose a stable secondary source IP that the primary sees for transfers, which may be the VPN or NAT address. Confirm the secondary SSH host key before connecting.
+3. With Local DNS already enabled on the primary, enroll the secondary once. This example sends the enrollment directly over SSH and keeps its private TSIG key out of command-line arguments and shell history.
+
+   ```sh
+   sudo mpn localdns agent-enroll 192.0.2.20 192.0.2.10 |
+     ssh -T root@192.0.2.20 /usr/local/bin/mpn-dns-agent join
+   ```
+
+   The first IP is the secondary and the second is the primary as reached from the secondary. The catalog belongs to the secondary IP. Enrolling an IP that already has a legacy secondary changes transfers for that IP to require TSIG, so install and join the agent before relying on the migrated secondary.
+
+4. In **DNS → Local DNS → Manage** on the primary, set the zone’s secondary nameserver and enter the same secondary IP in the transfer field. BIND publishes matching zones to that agent’s catalog. The secondary picks up added or removed zones and transfers records automatically. Edit records on the primary.
+5. Compare the SOA serial and records returned by both servers before delegating at the registrar. `mpn-dns-agent status` checks the service on the secondary. Use `journalctl -u mpn-dns-agent` for transfer diagnostics.
+
+The agent uses BIND's native catalog and zone transfers authenticated with TSIG. Zones already transferred can continue to serve during a primary outage until their SOA expiry. Existing BIND services that are enabled or active must be migrated separately before the agent takes port 53.
+
+To disconnect a secondary, first change the affected delegations if necessary. Run `sudo mpn localdns agent-revoke SECONDARY_IP` on the primary to revoke its catalog and transfer access. Run `sudo mpn-dns-agent stop` on the secondary to stop serving its locally cached zones.
 
 Cloudflare zones stay in **DNS → Cloudflare**, including zones for websites hosted elsewhere. Local zones are managed independently of website creation and deletion. Stopping Local DNS keeps the configuration for the next start.

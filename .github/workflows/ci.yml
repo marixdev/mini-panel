@@ -40,9 +40,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bind9 bind9-dnsutils
+          go test -count=1 ./cmd/mpn-dns-agent -run TestAgentNamedConfig
           sudo env "PATH=$PATH" "GOCACHE=$(go env GOCACHE)" "GOMODCACHE=$(go env GOMODCACHE)" \
             MPN_DNS_REQUIRE_LISTENER=1 MPN_DNS_BIND_SYSTEM_PATHS=1 \
-            go test -count=1 ./cmd/mpn -run TestLocalDNSConfigAndAuthoritativeAnswer
+            go test -count=1 ./cmd/mpn -run TestLocalDNS
+
+      - name: Check the DNS agent with Rocky Linux BIND
+        run: |
+          go test -c -o "$RUNNER_TEMP/mpn-dns-agent.test" ./cmd/mpn-dns-agent
+          docker run --rm -v "$RUNNER_TEMP/mpn-dns-agent.test:/agent.test:ro" rockylinux:9 \
+            bash -ec 'dnf install -y bind bind-utils; /agent.test -test.v -test.run TestAgentNamedConfig'
 
       - name: Known vulnerabilities
         run: |

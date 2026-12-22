@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -118,4 +119,118 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 	if out := query("example.test", "AXFR"); !strings.Contains(out, "Transfer failed") {
 		t.Fatalf("unexpected zone transfer result: %s", out)
 	}
+}
+
+func TestLocalDNSAgentTransfersCatalogAndMember(t *testing.T) {
+	if os.Getenv("MPN_DNS_BIND_SYSTEM_PATHS") != "1" {
+		t.Skip("requires packaged BIND and its system configuration directories")
+	}
+	const loopback = "127.0.0.1"
+	dig := func(port string, args ...string) string {
+		out, _ := exec.Command("dig", append([]string{"@" + loopback, "-p", port, "+time=1", "+tries=1"}, args...)...).CombinedOutput()
+		return string(out)
+	}
+	freePort := func() string {
+		ln, err := net.Listen("tcp", loopback+":0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+		ln.Close()
+		return port
+	}
+	tempDir := func(parent string) string {
+		dir, err := os.MkdirTemp(parent, "mpn-dns-ci-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(dir) })
+		return dir
+	}
+	update := func(path, text string, mode os.FileMode) {
+		if err := os.WriteFile(path, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	begin := func(conf, port string) *os.File {
+		log, err := os.CreateTemp(t.TempDir(), "named-log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("named", "-f", "-g", "-u", "bind", "-n", "1", "-p", port, "-c", conf)
+		cmd.Stdout, cmd.Stderr = log, log
+		if err := cmd.Start(); err != nil {
+			log.Close()
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			cmd.Process.Kill()
+			cmd.Wait()
+			log.Close()
+		})
+		return log
+	}
+
+	primaryPort, secondaryPort := freePort(), freePort()
+	for primaryPort == secondaryPort {
+		secondaryPort = freePort()
+	}
+	primaryDir, agentDir := tempDir("/etc/bind"), tempDir("/etc/bind")
+	cache := tempDir("/var/cache/bind")
+	for _, dir := range []string{primaryDir, agentDir} {
+		if err := os.Chmod(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := exec.Command("chown", "bind:bind", cache).CombinedOutput(); err != nil {
+		t.Fatalf("prepare secondary BIND cache: %v %s", err, out)
+	}
+	state := localdns.State{Zones: []localdns.Zone{{
+		Name: "catalog-member.test", NS: "ns.example.net", Secondary: loopback, Serial: 2,
+		Records: []localdns.Record{{Name: "@", Type: "A", Value: "192.0.2.50", TTL: 60}},
+	}}}
+	c, _, err := state.EnrollAgent(loopback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Serial = 1
+	state.Catalogs[loopback] = c
+	primary, err := writeLocalDNS(primaryDir, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	confine := func(text string) string {
+		return strings.NewReplacer("listen-on { any; };", "listen-on { "+loopback+"; };",
+			"listen-on-v6 { any; };", "listen-on-v6 { none; };").Replace(text)
+	}
+	contents, err := os.ReadFile(primary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := (localdns.Enrollment{Catalog: c.Name, Secret: c.Secret, Primary: loopback}).AgentConfig(cache, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent = strings.ReplaceAll(agent, loopback+" key", loopback+" port "+primaryPort+" key")
+	secondary := filepath.Join(agentDir, "named.conf")
+	update(primary, confine(string(contents)), 0640)
+	update(secondary, confine(agent), 0644)
+	primaryLog := begin(primary, primaryPort)
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if strings.TrimSpace(dig(primaryPort, "+short", "catalog-member.test", "A")) == "192.0.2.50" {
+			break
+		}
+	}
+	secondaryLog := begin(secondary, secondaryPort)
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		if strings.TrimSpace(dig(secondaryPort, "+short", "catalog-member.test", "A")) == "192.0.2.50" {
+			if out := dig(primaryPort, c.Name, "AXFR"); !strings.Contains(out, "Transfer failed") {
+				t.Fatalf("unkeyed catalog transfer was not refused: %s", out)
+			}
+			return
+		}
+	}
+	pLog, _ := os.ReadFile(primaryLog.Name())
+	sLog, _ := os.ReadFile(secondaryLog.Name())
+	t.Fatalf("secondary did not load its catalog member\nPRIMARY\n%s\nSECONDARY\n%s", pLog, sLog)
 }

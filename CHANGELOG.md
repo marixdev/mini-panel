@@ -8,7 +8,7 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ### Added
 
-- Add optional authoritative BIND9 DNS with primary and secondary zones. The DNS menu keeps Cloudflare and Local DNS in separate tabs.
+- Add optional authoritative BIND9 DNS with primary and secondary zones. The DNS menu keeps Cloudflare and Local DNS in separate tabs. A separate DNS agent supports Debian and RHEL-family secondary servers without the web panel.
 
 ## [1.3.9] - 2026-12-20
 
