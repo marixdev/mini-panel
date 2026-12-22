@@ -97,15 +97,21 @@
 {{else}}
 <section class="card p-6 mt-6">
   <h2 class="h-section">{{T "dns.local.zones"}}</h2>
-  <div class="table-wrap mt-4">
-    <table class="tbl dns-table">
-      <thead><tr><th>{{T "dns.local.name"}}</th><th>{{T "dns.local.type"}}</th><th>{{T "dns.local.actions"}}</th></tr></thead>
-      <tbody>{{range $dns.Zones}}
-        <tr><td>{{.Name}}</td><td>{{if .Primary}}{{T "dns.local.secondaryrole"}}{{else}}{{T "dns.local.primaryrole"}}{{end}}</td>
-          <td><a class="btn-sm" href="/dns/local?zone={{.Name}}">{{T "dns.local.manage"}}</a></td></tr>
-      {{else}}<tr><td colspan="3">{{T "dns.local.empty"}}</td></tr>{{end}}</tbody>
-    </table>
-  </div>
+  {{if $dns.Zones}}
+  <ul class="local-zone-list mt-4" role="list">
+    {{range $dns.Zones}}
+    <li class="local-zone-row">
+      <div class="local-zone-summary">
+        <span class="local-zone-name">{{.Name}}</span>
+        <span class="local-zone-role">{{if .Primary}}{{T "dns.local.secondaryrole"}}{{else}}{{T "dns.local.primaryrole"}}{{end}}</span>
+      </div>
+      <a class="btn-sm local-zone-manage" href="/dns/local?zone={{.Name}}">{{T "dns.local.manage"}}</a>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="hint mt-4">{{T "dns.local.empty"}}</p>
+  {{end}}
 </section>
 <section class="card p-6 mt-6">
   <h2 class="h-section">{{T "dns.local.create"}}</h2>
