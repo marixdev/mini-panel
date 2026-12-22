@@ -32,6 +32,7 @@ type Change struct {
 type State struct {
 	Enabled, Running bool
 	Zones            []Zone
+	Agents           []string           `json:",omitempty"`
 	Catalogs         map[string]Catalog `json:",omitempty"`
 }
 

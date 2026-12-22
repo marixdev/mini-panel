@@ -105,6 +105,10 @@ func runLocalDNS(args []string) {
 			}
 		}
 		state.Running = exec.Command("systemctl", "is-active", "--quiet", dnsUnit).Run() == nil
+		for address := range state.Catalogs {
+			state.Agents = append(state.Agents, address)
+		}
+		sort.Strings(state.Agents)
 		state.Catalogs = nil
 		printJSON(state)
 		return

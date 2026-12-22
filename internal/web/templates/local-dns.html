@@ -1,8 +1,8 @@
 {{define "content"}}
-<nav class="site-tabs mb-6" aria-label="DNS"><a class="btn-sm" href="/dns">Cloudflare</a><a class="btn-sm" href="/dns/local" aria-current="page">Local DNS</a></nav>
+<nav class="site-tabs mb-6" aria-label="DNS"><a class="btn-sm" href="/dns">Cloudflare</a><a class="btn-sm" href="/dns/local" {{if not .LocalDNS.AgentsPage}}aria-current="page"{{end}}>Local DNS</a>{{if .LocalDNS.Enabled}}<a class="btn-sm" href="/dns/local?view=agents"{{if .LocalDNS.AgentsPage}} aria-current="page"{{end}}>{{T "dns.local.agents"}}</a>{{end}}</nav>
 {{if .Error}}<div role="alert" class="alert-error mb-6"><span>{{.Error}}</span></div>{{end}}
 {{$dns := .LocalDNS}}
-{{if not $dns.Zone}}
+{{if and (not $dns.Zone) (not $dns.AgentsPage)}}
 <section class="card p-6">
   <h2 class="h-section">Local DNS</h2>
   <p class="hint">{{T "dns.local.hint"}}</p>
@@ -22,6 +22,31 @@
 </section>
 {{end}}
 {{if $dns.Enabled}}
+{{if $dns.AgentsPage}}
+<section class="card p-6 local-zone-detail">
+  <a class="link" href="/dns/local">← {{T "dns.local.zones"}}</a>
+  <h2 class="h-section mt-3">{{T "dns.local.agents"}}</h2>
+  <p class="hint mt-3">{{T "dns.local.agentshint"}}</p>
+  {{with $dns.Agents}}
+  <ul class="local-zone-list mt-4" role="list">
+    {{range .}}<li class="local-zone-row"><span class="local-zone-name">{{.}}</span></li>{{end}}
+  </ul>
+  {{end}}
+  <h3 class="h-section mt-6">{{T "dns.local.addagent"}}</h3>
+  <ol class="mt-3 list-decimal pl-5">
+    <li>{{T "dns.local.installagent"}} <a class="link" href="https://github.com/marixdev/mini-panel/releases">GitHub Releases</a>.</li>
+    <li>{{T "dns.local.downloadagenthint"}}</li>
+    <li>{{T "dns.local.joinagent"}} <code class="break-all">sudo mpn-dns-agent join &lt; mpn-dns-enrollment.json</code></li>
+    <li>{{T "dns.local.assignagent"}}</li>
+  </ol>
+  <form method="post" class="mt-4 grid max-w-lg gap-2">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="label">{{T "dns.local.agentip"}}<input class="field" name="secondary" maxlength="45" required></label>
+    <label class="label">{{T "dns.local.primary"}}<input class="field" name="primary" maxlength="45" required></label>
+    <div><button class="btn-primary" name="action" value="agent-enroll">{{T "dns.local.downloadagent"}}</button></div>
+  </form>
+</section>
+{{else}}
 {{with $dns.Zone}}
 <section class="card p-6 local-zone-detail">
   <a class="link" href="/dns/local">← {{T "dns.local.zones"}}</a>
@@ -91,11 +116,19 @@
       {{else}}
       <label class="label">{{T "dns.local.ns"}}<input class="field" name="ns" value="{{.NS}}" maxlength="253" required></label>
       <label class="label">{{T "dns.local.secondaryns"}}<input class="field" name="secondary_ns" value="{{.SecondaryNS}}" maxlength="253"></label>
-      <label class="label">{{T "dns.local.transfer"}}<input class="field" name="secondary" value="{{.Secondary}}" maxlength="45"></label>
+      <label class="label">{{T "dns.local.transfer"}}<input class="field" name="secondary" list="local-dns-agents" value="{{.Secondary}}" maxlength="45"></label>
       {{end}}
       <div><button class="btn-sm" name="action" value="settings">{{T "dns.local.edit"}}</button></div>
     </form>
   </details>
+  {{if $dns.CanCheckSync}}
+  <form method="post" class="mt-4">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <input type="hidden" name="zone" value="{{.Name}}">
+    <button class="btn-sm" name="action" value="check-sync">{{T "dns.local.checksync"}}</button>
+  </form>
+  {{if $dns.SyncChecked}}<p class="hint mt-2" role="status">{{if $dns.SyncMatches}}{{T "dns.local.syncok"}}{{else}}{{T "dns.local.syncpending"}}{{end}}</p>{{end}}
+  {{end}}
   <details class="mt-6 local-zone-section"><summary>{{T "dns.local.deletezone"}}</summary>
     <form method="post" class="mt-3">
       <input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -134,7 +167,7 @@
       <label class="label">{{T "dns.local.nsaddress"}}<input class="field" name="ns_address" placeholder="192.0.2.10" maxlength="45"></label>
       <label class="label">{{T "dns.local.secondaryns"}}<input class="field" name="secondary_ns" placeholder="ns2.example.com" maxlength="253"></label>
       <label class="label">{{T "dns.local.nsaddress"}}<input class="field" name="secondary_address" placeholder="192.0.2.20" maxlength="45"></label>
-      <label class="label">{{T "dns.local.transfer"}}<input class="field" name="secondary" placeholder="192.0.2.20" maxlength="45"></label>
+      <label class="label">{{T "dns.local.transfer"}}<input class="field" name="secondary" list="local-dns-agents" placeholder="192.0.2.20" maxlength="45"></label>
       <div><button class="btn-primary" name="action" value="create">{{T "dns.local.create"}}</button></div>
     </form>
   </details>
@@ -154,5 +187,7 @@
     <button class="btn-sm" name="action" value="disable">{{T "dns.local.disable"}}</button>
   </form>
 </details>
+{{end}}
+<datalist id="local-dns-agents">{{range $dns.Agents}}<option value="{{.}}"></option>{{end}}</datalist>
 {{end}}{{end}}
 {{end}}

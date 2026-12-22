@@ -21,6 +21,12 @@ dig @192.0.2.10 example.com SOA +norecurse +tcp
 
 Use the separate `mpn-dns-agent` release binary on the secondary. The agent supports Debian and Ubuntu with APT and AlmaLinux, Rocky Linux, CentOS Stream and RHEL with DNF. It installs BIND and its utilities when needed and runs a dedicated authoritative DNS service. The VPS does not need Mini Panel, the Fleet agent, a web UI, or a Fleet Hub.
 
+In Mini Panel, open **DNS → Local DNS → Secondary servers**. Enter the secondary and primary IPs and download the enrollment JSON. Transfer it securely to the secondary, install the release binary and run `sudo mpn-dns-agent join < mpn-dns-enrollment.json`. The file contains the TSIG key. Remove your temporary copies after joining.
+
+On the primary, select the saved secondary IP when configuring a zone. Use **Check secondary sync** in that zone to compare the secondary’s authoritative SOA serial against the saved primary serial. The secondary needs to accept DNS queries from the primary on UDP port 53 for this check.
+
+The CLI workflow is also available.
+
 1. On the secondary, download `mpn-dns-agent_linux_amd64` or `mpn-dns-agent_linux_arm64` for the server architecture. Verify the asset against the signed checksums from the same release and install it at `/usr/local/bin/mpn-dns-agent`.
 2. Allow inbound UDP and TCP port 53 on both servers. Choose a stable secondary source IP that the primary sees for transfers, which may be the VPN or NAT address. Confirm the secondary SSH host key before connecting.
 3. With Local DNS already enabled on the primary, enroll the secondary once. This example sends the enrollment directly over SSH and keeps its private TSIG key out of command-line arguments and shell history.

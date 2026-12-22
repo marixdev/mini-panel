@@ -38,3 +38,30 @@ func TestLocalDNSOnlyOffersManageFromZoneList(t *testing.T) {
 		t.Fatalf("incorrect DNS request: %v", req.Op)
 	}
 }
+
+func TestLocalDNSAgentEnrollmentDownload(t *testing.T) {
+	const catalog = "sample.catalog.mpn.invalid"
+	h, helper, admin, csrf := setup(t, byOp(map[string]string{
+		"site.list":             "[]",
+		"localdns.status":       `{"Enabled":true,"Running":true,"Agents":["192.0.2.20"]}`,
+		"localdns.agent-enroll": `{"Catalog":"sample.catalog.mpn.invalid","Secret":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","Primary":"192.0.2.10"}`,
+	}))
+	page := do(h, "GET", "/dns/local?view=agents", nil, cookie(admin))
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "192.0.2.20") || strings.Contains(page.Body.String(), catalog) {
+		t.Fatalf("unexpected secondary list: %d", page.Code)
+	}
+	form := url.Values{"csrf": {csrf}, "action": {"agent-enroll"}, "primary": {"192.0.2.10"}, "secondary": {"192.0.2.20"}}
+	w := do(h, "POST", "/dns/local?view=agents", form, cookie(admin))
+	if w.Code != http.StatusOK || !strings.Contains(w.Header().Get("Content-Disposition"), "attachment") ||
+		w.Header().Get("Cache-Control") != "no-store" || !strings.Contains(w.Body.String(), catalog) {
+		t.Fatalf("unexpected enrollment download: %d", w.Code)
+	}
+	req := helper.reqs[len(helper.reqs)-1]
+	if req.Op != "localdns.agent-enroll" || req.DNSSecondary != "192.0.2.20" {
+		t.Fatalf("unexpected enrollment request: %s", req.Op)
+	}
+	form.Set("secondary", "--help")
+	if w := do(h, "POST", "/dns/local?view=agents", form, cookie(admin)); w.Code != http.StatusBadRequest {
+		t.Fatalf("invalid secondary IP returned %d", w.Code)
+	}
+}
