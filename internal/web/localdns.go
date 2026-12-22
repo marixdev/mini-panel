@@ -13,11 +13,12 @@ import (
 
 type localDNSView struct {
 	localdns.State
-	Zone   *localdns.Zone
-	Edit   *localdns.Record
-	Record *localdns.Record
-	Add    bool
-	Index  int
+	Zone         *localdns.Zone
+	Edit         *localdns.Record
+	Record       *localdns.Record
+	RecordSerial uint32
+	Add          bool
+	Index        int
 }
 
 func (s *Server) localDNS(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
@@ -80,6 +81,7 @@ func (s *Server) localDNS(w http.ResponseWriter, r *http.Request, ss webauth.Ses
 				}
 				c.Record = localdns.Record{Name: r.PostForm.Get("name"), Type: r.PostForm.Get("type"), Value: r.PostForm.Get("value"), TTL: uint32(ttl)}
 				d.Record = &c.Record
+				d.RecordSerial = c.Serial
 				d.Add = action == "add"
 			}
 			if action == "edit" || action == "delete" {
@@ -130,6 +132,7 @@ func (s *Server) localDNS(w http.ResponseWriter, r *http.Request, ss webauth.Ses
 		if err == nil && index >= 0 && index < len(d.Zone.Records) {
 			d.Edit, d.Index = &d.Zone.Records[index], index
 			d.Record = d.Edit
+			d.RecordSerial = d.Zone.Serial
 		}
 	}
 	s.show(w, http.StatusOK, ss, v)

@@ -38,7 +38,7 @@
       <form method="post" class="mt-4 grid max-w-lg gap-2">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <input type="hidden" name="zone" value="{{.Name}}">
-        <input type="hidden" name="serial" value="{{.Serial}}">
+        <input type="hidden" name="serial" value="{{if $dns.Record}}{{$dns.RecordSerial}}{{else}}{{.Serial}}{{end}}">
         {{if $dns.Edit}}<input type="hidden" name="index" value="{{$dns.Index}}">{{end}}
         <label class="label">{{T "dns.local.name"}}<input class="field" name="name" value="{{with $dns.Record}}{{.Name}}{{else}}@{{end}}" maxlength="254" required></label>
         <label class="label">{{T "dns.local.type"}}
@@ -57,7 +57,7 @@
         <form method="post" class="mt-3">
           <input type="hidden" name="csrf" value="{{$.CSRF}}">
           <input type="hidden" name="zone" value="{{.Name}}">
-          <input type="hidden" name="serial" value="{{.Serial}}">
+          <input type="hidden" name="serial" value="{{if $dns.Record}}{{$dns.RecordSerial}}{{else}}{{.Serial}}{{end}}">
           <input type="hidden" name="index" value="{{$dns.Index}}">
           <button class="btn-sm" name="action" value="delete">{{T "dns.local.confirmdelete"}}</button>
         </form>
