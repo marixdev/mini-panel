@@ -6,6 +6,30 @@ Isinalin mula sa [CHANGELOG.md](../CHANGELOG.md) (Ingles). Iba pang wika: [Engli
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+### Idinagdag
+
+- Opsyonal na authoritative DNS gamit ang BIND9 na may pangunahing at pangalawang zone. Magkahiwalay na tab ang Cloudflare at Lokal na DNS sa menu ng DNS. Sinusuportahan ng standalone DNS Agent ang Debian at mga sistemang kabilang sa RHEL family bilang pangalawang server nang walang web panel.
+- I-install at ipares ang pangalawang DNS Agent mula sa panel sa pamamagitan ng SSH, na may kumpirmasyon ng host fingerprint at live na progreso. Suriin ang pag-sync sa pamamagitan ng paghahambing ng mga authoritative SOA serial.
+- Pinahusay ang listahan ng mga lokal na DNS zone at pamamahala ng record sa mobile.
+
+## [1.3.9] - 2026-12-20
+
+### Idinagdag
+
+- Maaaring baguhin ng administrator ang uri ng kasalukuyang website sa Overview sa alinmang sinusuportahang uri. Pinapanatili ng Mini Panel ang account at data ng website at ibinabalik ang dating configuration kapag nabigo ang conversion.
+
+## [1.3.8] - 2026-12-14
+
+### Idinagdag
+
+- Bagong uri ng website para sa Go / Linux binary na may systemd service at nginx reverse proxy.
+
+### Seguridad
+
+- Na-update ang Go at runtime dependencies sa mga bersyong may security patch.
+
 ## [1.3.7] - 2026-12-12
 
 - Isinalin ang pag-set up ng Cloudflare DNS at ang pagsubok sa bilis ng website sa lahat ng wika ng panel.

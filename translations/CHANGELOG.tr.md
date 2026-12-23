@@ -6,6 +6,30 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+### Eklenenler
+
+- BIND9 ile birincil ve ikincil bölgeleri destekleyen isteğe bağlı yetkili DNS eklendi. DNS menüsünde Cloudflare ve Yerel DNS ayrı sekmelerde tutulur. Bağımsız DNS Agent, web paneli olmadan Debian ve RHEL ailesi ikincil sunucularını destekler.
+- Panel üzerinden SSH ile ikincil DNS Agent kurulumu ve kaydı; sunucu parmak izi onayı ve canlı ilerleme takibi. Yetkili SOA seri numaraları karşılaştırılarak eşitleme kontrol edilir.
+- Mobil cihazlarda Yerel DNS bölge listeleri ve kayıt yönetimi iyileştirildi.
+
+## [1.3.9] - 2026-12-20
+
+### Eklenenler
+
+- Yöneticiler, Genel Bakış üzerinden mevcut bir web sitesini desteklenen herhangi bir türe dönüştürebilir. Mini Panel site hesabını ve verilerini korur, dönüştürme başarısız olursa önceki yapılandırmayı geri yükler.
+
+## [1.3.8] - 2026-12-14
+
+### Eklenenler
+
+- systemd hizmeti ve nginx ters proxy kullanan Go / Linux ikili dosya web sitesi türü eklendi.
+
+### Güvenlik
+
+- Go ve çalışma zamanı bağımlılıkları güvenlik yamaları içeren sürümlere güncellendi.
+
 ## [1.3.7] - 2026-12-12
 
 - Cloudflare DNS kurulumu ve web sitesi hız testi, panelin desteklediği tüm dillere çevrildi.

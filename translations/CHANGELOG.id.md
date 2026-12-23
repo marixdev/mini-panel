@@ -6,6 +6,30 @@ Diterjemahkan dari [CHANGELOG.md](../CHANGELOG.md) (bahasa Inggris). Bahasa lain
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+### Ditambahkan
+
+- DNS otoritatif opsional menggunakan BIND9 dengan zona primer dan sekunder. Menu DNS mempertahankan Cloudflare dan DNS lokal dalam tab terpisah. DNS Agent mandiri mendukung server sekunder Debian dan keluarga RHEL tanpa panel web.
+- Pasang dan daftarkan DNS Agent sekunder melalui SSH dari panel, dengan konfirmasi fingerprint host dan progres langsung. Periksa sinkronisasi dengan membandingkan serial SOA otoritatif.
+- Peningkatan daftar zona DNS lokal dan pengelolaan rekaman pada perangkat seluler.
+
+## [1.3.9] - 2026-12-20
+
+### Ditambahkan
+
+- Administrator dapat mengubah jenis situs yang sudah ada ke semua jenis yang didukung melalui halaman ringkasan. Mini Panel mempertahankan akun dan data situs, serta memulihkan konfigurasi sebelumnya jika konversi gagal.
+
+## [1.3.8] - 2026-12-14
+
+### Ditambahkan
+
+- Jenis situs baru Go / binary Linux dengan layanan systemd dan reverse proxy nginx.
+
+### Keamanan
+
+- Go dan dependensi runtime diperbarui ke versi yang telah mendapat patch keamanan.
+
 ## [1.3.7] - 2026-12-12
 
 - Penyiapan Cloudflare DNS dan uji kecepatan situs kini diterjemahkan ke semua bahasa panel.

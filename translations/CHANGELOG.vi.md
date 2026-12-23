@@ -8,14 +8,27 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [1.4.0] - 2026-12-23
 
-- Thêm Local DNS dùng BIND9, cài và ghép máy DNS phụ qua SSH với tiến trình trực tiếp, kiểm tra đồng bộ SOA và cải thiện quản lý zone trên điện thoại.
+### Thêm mới
+
+- Thêm Local DNS tùy chọn dùng BIND9, hỗ trợ zone chính và zone phụ. Menu DNS tách riêng hai tab Cloudflare và Local DNS. DNS Agent độc lập hỗ trợ máy chủ phụ Debian và họ RHEL mà không cần giao diện web Mini Panel.
+- Cài đặt và ghép nối DNS Agent trên máy chủ phụ trực tiếp từ panel qua SSH, xác nhận fingerprint máy chủ và theo dõi tiến trình trực tiếp. Kiểm tra đồng bộ bằng cách so sánh serial SOA từ các máy DNS có thẩm quyền.
+- Cải thiện danh sách zone Local DNS và quản lý bản ghi trên điện thoại.
 
 ## [1.3.9] - 2026-12-20
 
 ### Thêm mới
 
-- Quản trị viên có thể đổi loại website ngay trong tab Tổng quan. Hỗ trợ chuyển đổi giữa PHP, Node.js, Python, Go, Static và Reverse proxy.
-- Khi chuyển đổi, Mini Panel giữ tài khoản website và dữ liệu. Nếu gặp lỗi, panel khôi phục cấu hình trước đó.
+- Quản trị viên có thể đổi loại website ngay trong tab Tổng quan giữa mọi loại được hỗ trợ (PHP, Node.js, Python, Go / Linux binary, Static và Reverse proxy). Mini Panel giữ tài khoản website và dữ liệu, khôi phục cấu hình trước đó nếu chuyển đổi thất bại.
+
+## [1.3.8] - 2026-12-14
+
+### Thêm mới
+
+- Thêm loại website Go / Linux binary sử dụng dịch vụ systemd và reverse proxy nginx.
+
+### Bảo mật
+
+- Cập nhật Go và các phụ thuộc runtime lên những phiên bản đã được vá lỗi bảo mật.
 
 ## [1.3.7] - 2026-12-12
 

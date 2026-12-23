@@ -6,6 +6,30 @@ Traducido de [CHANGELOG.md](../CHANGELOG.md) (inglés). Otros idiomas: [English]
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+### Añadido
+
+- DNS autoritativo opcional con BIND9 y zonas primarias y secundarias. El menú DNS mantiene Cloudflare y DNS local en pestañas separadas. Un agente DNS independiente admite servidores secundarios Debian y de la familia RHEL sin panel web.
+- Instalación y registro de agentes DNS secundarios desde el panel mediante SSH, con confirmación de la huella del host y progreso en directo. Se comprueba la sincronización comparando los números de serie SOA autoritativos.
+- Mejoras en la lista de zonas de DNS local y la gestión de registros en dispositivos móviles.
+
+## [1.3.9] - 2026-12-20
+
+### Añadido
+
+- Los administradores pueden cambiar una web existente entre todos los tipos compatibles desde la vista general. Mini Panel conserva la cuenta y los datos de la web y restaura la configuración anterior si falla la conversión.
+
+## [1.3.8] - 2026-12-14
+
+### Añadido
+
+- Nuevo tipo de web Go / binario Linux con servicio systemd y proxy inverso nginx.
+
+### Seguridad
+
+- Actualización de Go y las dependencias de ejecución a versiones con correcciones de seguridad.
+
 ## [1.3.7] - 2026-12-12
 
 - La configuración de Cloudflare DNS y la prueba de velocidad web están traducidas a todos los idiomas del panel.

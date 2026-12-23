@@ -6,6 +6,30 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+### Hinzugefügt
+
+- Optionales autoritatives DNS mit BIND9 und primären sowie sekundären Zonen. Im DNS-Menü bleiben Cloudflare und Lokales DNS in getrennten Registerkarten. Ein eigenständiger DNS-Agent unterstützt sekundäre Server mit Debian und der RHEL-Familie ohne Webpanel.
+- Sekundäre DNS-Agenten über SSH direkt im Panel installieren und registrieren, mit Bestätigung des Host-Fingerabdrucks und laufender Fortschrittsanzeige. Die Synchronisierung wird durch Vergleich der autoritativen SOA-Seriennummern geprüft.
+- Verbesserte Zonenlisten und Verwaltung der DNS-Einträge auf Mobilgeräten.
+
+## [1.3.9] - 2026-12-20
+
+### Hinzugefügt
+
+- Administratoren können den Typ einer bestehenden Website in der Übersicht zwischen allen unterstützten Typen ändern. Mini Panel erhält das Website-Konto und die Daten und stellt bei einem Fehler die vorherige Konfiguration wieder her.
+
+## [1.3.8] - 2026-12-14
+
+### Hinzugefügt
+
+- Neuer Website-Typ Go / Linux-Binärdatei mit systemd-Dienst und nginx-Reverse-Proxy.
+
+### Sicherheit
+
+- Go und Laufzeitabhängigkeiten auf Versionen mit Sicherheitskorrekturen aktualisiert.
+
 ## [1.3.7] - 2026-12-12
 
 - Die Einrichtung von Cloudflare DNS und der Website-Geschwindigkeitstest sind in allen Panel-Sprachen verfügbar.
