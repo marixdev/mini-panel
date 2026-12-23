@@ -6,6 +6,10 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+- Thêm Local DNS dùng BIND9, cài và ghép máy DNS phụ qua SSH với tiến trình trực tiếp, kiểm tra đồng bộ SOA và cải thiện quản lý zone trên điện thoại.
+
 ## [1.3.9] - 2026-12-20
 
 ### Thêm mới

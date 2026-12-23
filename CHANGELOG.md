@@ -6,6 +6,14 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+### Added
+
+- Add optional authoritative BIND9 DNS with primary and secondary zones. The DNS menu keeps Cloudflare and Local DNS in separate tabs. A separate DNS agent supports Debian and RHEL-family secondary servers without the web panel.
+- Install and enroll secondary DNS agents from the panel over SSH with host fingerprint confirmation and live progress. Check secondary synchronization by comparing the authoritative SOA serials.
+- Improve Local DNS zone lists and record management on mobile.
+
 ## [1.3.9] - 2026-12-20
 
 ### Added

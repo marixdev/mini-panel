@@ -417,6 +417,7 @@ type view struct {
 	SpeedRegions                               []speedRegion
 	SpeedRan, SpeedMobile, SpeedCanRun         bool
 	SpeedGoogle, SpeedGlobal, SpeedRegionError bool
+	LocalDNS                                   *localDNSView
 	CloudflareDNS                              *siteCloudflareDNS
 	SSHEnabled                                 bool
 	KeyStatus                                  string

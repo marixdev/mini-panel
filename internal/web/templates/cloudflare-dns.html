@@ -1,4 +1,5 @@
 {{define "content"}}
+<nav class="site-tabs mb-6" aria-label="DNS"><a class="btn-sm" href="/dns" aria-current="page">Cloudflare</a><a class="btn-sm" href="/dns/local">Local DNS</a></nav>
 {{if .Error}}<div role="alert" class="alert-error mb-6"><span>{{.Error}}</span></div>{{end}}
 <section class="card p-6">
   <h2 class="h-section">Cloudflare DNS</h2>
@@ -29,7 +30,7 @@
   {{end}}
   {{else}}
   <div class="dns-toolbar">
-    {{if .CloudflareDNS.Zones}}
+    {{if and .CloudflareDNS.Zones .CloudflareDNS.Zone.ID}}
     <form method="get" class="dns-zone-form">
       <label class="label">{{T "site.dns.zone"}}
         <select class="field" name="zone" required data-dns-zone>
@@ -41,6 +42,7 @@
     </form>
     {{end}}
     <div class="flex flex-wrap items-center gap-2">
+      {{if .CloudflareDNS.Zone.ID}}<a class="btn-sm" href="/dns">{{T "dns.local.zones"}}</a>{{end}}
       <a class="btn-sm" href="/dns{{with .CloudflareDNS.Zone.ID}}?zone={{.}}{{end}}">{{T "site.dns.refresh"}}</a>
       {{if .CloudflareDNS.Zone.ID}}<button type="button" class="btn-primary" data-dialog-open="dns-add">{{T "site.dns.add"}}</button>{{end}}
       <form method="post">
@@ -49,6 +51,16 @@
       </form>
     </div>
   </div>
+  {{if and .CloudflareDNS.Zones (not .CloudflareDNS.Zone.ID)}}
+  <div class="table-wrap mt-4">
+    <table class="tbl dns-table">
+      <thead><tr><th>{{T "site.dns.zone"}}</th><th>{{T "dns.local.actions"}}</th></tr></thead>
+      <tbody>{{range .CloudflareDNS.Zones}}
+        <tr><td>{{.Name}}</td><td><a class="btn-sm" href="/dns?zone={{.ID}}">{{T "dns.local.manage"}}</a></td></tr>
+      {{end}}</tbody>
+    </table>
+  </div>
+  {{end}}
   {{if .CloudflareDNS.Zone.ID}}
   <div class="table-wrap">
     <table class="tbl dns-table">

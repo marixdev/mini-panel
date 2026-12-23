@@ -28,6 +28,13 @@ type siteCloudflareDNS struct {
 }
 
 func (s *Server) dnsPages(mux routeMux) {
+	install := s.auth(s.installDNSAgent)
+	mux.HandleFunc("POST /dns/local/agent-install", func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+		install(w, r)
+	})
+	mux.HandleFunc("GET /dns/local", s.auth(s.localDNS))
+	mux.HandleFunc("POST /dns/local", s.auth(s.localDNS))
 	mux.HandleFunc("GET /dns", s.auth(s.cloudflareDNS))
 	write := s.auth(s.cloudflareDNS)
 	mux.HandleFunc("POST /dns", func(w http.ResponseWriter, r *http.Request) {
