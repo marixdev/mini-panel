@@ -15,24 +15,61 @@ import (
 	"syscall"
 	"time"
 
+	"mpn/internal/distro"
 	"mpn/internal/localdns"
 )
 
-const dnsDir = "/etc/bind/mpn"
 const dnsUnit = "mpn-local-dns.service"
 const dnsUnitPath = "/etc/systemd/system/" + dnsUnit
 
-const dnsService = `[Unit]
+type primaryDNSPlatform struct {
+	account, dir, cache, pidFile string
+	install                      []string
+	restoreLabels                bool
+}
+
+func primaryDNSFor(el bool) primaryDNSPlatform {
+	if el {
+		return primaryDNSPlatform{
+			account: "named", dir: "/etc/named/mpn", cache: "/var/named/slaves/mpn",
+			pidFile: "/run/named/named.pid", restoreLabels: true,
+			install: []string{"dnf", "install", "-y", "bind", "bind-utils", "policycoreutils"},
+		}
+	}
+	return primaryDNSPlatform{
+		account: "bind", dir: "/etc/bind/mpn", cache: "/var/cache/bind",
+		install: []string{"apt-get", "install", "-y", "--no-install-recommends", "bind9", "bind9-utils"},
+	}
+}
+
+func (p primaryDNSPlatform) unit() string {
+	serviceType := "Type=notify"
+	command := "/usr/sbin/named -f -u " + p.account
+	if p.pidFile != "" {
+		serviceType = "Type=forking\nPIDFile=" + p.pidFile +
+			"\nExecStartPre=/usr/bin/install -d -m 0770 -o named -g named /run/named" +
+			"\nExecStartPre=/usr/sbin/restorecon /run/named"
+		command = "/usr/sbin/named -u " + p.account
+	}
+	return fmt.Sprintf(`[Unit]
 Description=Mini Panel authoritative DNS
 After=network.target
 [Service]
-Type=notify
-ExecStart=/usr/sbin/named -f -u bind -c /etc/bind/mpn/current/named.conf
+%s
+ExecStart=%s -c %s/current/named.conf
 TimeoutStartSec=30
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
-`
+`, serviceType, command, p.dir)
+}
+
+func (p primaryDNSPlatform) restore(paths ...string) error {
+	if !p.restoreLabels {
+		return nil
+	}
+	return dnsCommand("restorecon", append([]string{"-R"}, paths...)...)
+}
 
 func dnsCommand(name string, args ...string) error {
 	out, err := exec.Command(name, args...).CombinedOutput()
@@ -42,54 +79,81 @@ func dnsCommand(name string, args ...string) error {
 	return nil
 }
 
-// prepareLocalDNS installs the Debian/Ubuntu packages on a fresh host. The
-// distribution unit stays masked during installation so it cannot bind :53
-// with the distribution's recursive configuration.
-func prepareLocalDNS() (retErr error) {
-	if _, err := os.Stat("/usr/sbin/named"); err == nil {
-		for _, unit := range []string{"named.service", "bind9.service"} {
-			if exec.Command("systemctl", "is-active", "--quiet", unit).Run() == nil ||
-				exec.Command("systemctl", "is-enabled", "--quiet", unit).Run() == nil {
-				return fmt.Errorf("the distribution BIND9 service is active or enabled; free port 53 before starting Local DNS")
+// Ensure that the distribution's default DNS service and the standalone
+// secondary agent cannot compete with this authoritative service.
+var distroDNSUnits = []string{"named.service", "bind9.service", "named-chroot.service"}
+
+func (p primaryDNSPlatform) prepare() (retErr error) {
+	for _, unit := range append(append([]string{}, distroDNSUnits...), "mpn-dns-agent.service") {
+		if exec.Command("systemctl", "is-active", "--quiet", unit).Run() == nil ||
+			exec.Command("systemctl", "is-enabled", "--quiet", unit).Run() == nil {
+			return fmt.Errorf("%s is active or enabled; migrate the existing DNS service and free port 53 before starting Local DNS", unit)
+		}
+	}
+	_, namedErr := os.Stat("/usr/sbin/named")
+	if namedErr != nil && !errors.Is(namedErr, os.ErrNotExist) {
+		return namedErr
+	}
+	_, checkErr := exec.LookPath("named-checkconf")
+	_, labelsErr := exec.LookPath("restorecon")
+	if namedErr != nil || checkErr != nil || (p.restoreLabels && labelsErr != nil) {
+		if _, err := exec.LookPath(p.install[0]); err != nil {
+			return fmt.Errorf("BIND9 installation requires %s: %w", p.install[0], err)
+		}
+		// Mask the default units only while installing; do not remove masks
+		// that were already present before this invocation.
+		defer func() { retErr = errors.Join(retErr, dnsCommand("systemctl", "daemon-reload")) }()
+		for _, unit := range distroDNSUnits {
+			mask := filepath.Join("/run/systemd/system", unit)
+			if err := os.Symlink("/dev/null", mask); err != nil {
+				if target, readErr := os.Readlink(mask); readErr == nil && target == "/dev/null" {
+					continue
+				}
+				return fmt.Errorf("prevent %s from starting: %w", unit, err)
 			}
+			defer func() { retErr = errors.Join(retErr, os.Remove(mask)) }()
 		}
-		if _, err := exec.LookPath("named-checkconf"); err != nil {
-			return fmt.Errorf("install bind9-utils or bind9utils before starting Local DNS")
+		if err := dnsCommand("systemctl", "daemon-reload"); err != nil {
+			return err
 		}
-		return nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
+		install := exec.Command(p.install[0], p.install[1:]...)
+		if p.install[0] == "apt-get" {
+			install.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+		}
+		output, err := install.CombinedOutput()
+		var disableErr error
+		if _, statErr := os.Stat("/usr/sbin/named"); statErr == nil {
+			disableErr = dnsCommand("systemctl", "disable", "named.service")
+		}
+		if err != nil {
+			return errors.Join(fmt.Errorf("install BIND9: %w: %s", err, strings.TrimSpace(string(output))), disableErr)
+		}
+		if disableErr != nil {
+			return disableErr
+		}
 	}
-	if _, err := exec.LookPath("apt-get"); err != nil {
-		return fmt.Errorf("install BIND9 and its utilities before starting Local DNS")
-	}
-	const mask = "/run/systemd/system/named.service"
-	if err := os.Symlink("/dev/null", mask); err != nil {
-		return fmt.Errorf("prevent the distribution BIND9 service from starting: %w", err)
-	}
-	defer func() {
-		retErr = errors.Join(retErr, os.Remove(mask), dnsCommand("systemctl", "daemon-reload"))
-	}()
-	if err := dnsCommand("systemctl", "daemon-reload"); err != nil {
-		return err
-	}
-	apt := exec.Command("apt-get", "install", "-y", "--no-install-recommends", "bind9")
-	apt.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
-	output, err := apt.CombinedOutput()
-	var disableErr error
-	if _, statErr := os.Stat("/usr/sbin/named"); statErr == nil {
-		disableErr = dnsCommand("systemctl", "disable", "named.service")
-	}
-	if err != nil {
-		return errors.Join(fmt.Errorf("install BIND9: %w: %s", err, strings.TrimSpace(string(output))), disableErr)
+	if _, err := os.Stat("/usr/sbin/named"); err != nil {
+		return fmt.Errorf("BIND9 binary missing: %w", err)
 	}
 	if _, err := exec.LookPath("named-checkconf"); err != nil {
-		return errors.Join(fmt.Errorf("install the BIND9 utilities before starting Local DNS"), disableErr)
+		return fmt.Errorf("BIND9 configuration checker missing: %w", err)
 	}
-	return disableErr
+	if err := os.Chmod(p.dir, 0755); err != nil {
+		return err
+	}
+	if p.restoreLabels {
+		if err := dnsCommand("install", "-d", "-m", "0750", "-o", p.account, "-g", p.account, p.cache); err != nil {
+			return err
+		}
+		if err := p.restore(p.dir, p.cache); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func runLocalDNS(args []string) {
+	p := primaryDNSFor(distro.IsEL())
 	if len(args) == 0 || (args[0] == "agent-enroll" && len(args) != 3) ||
 		(args[0] == "agent-revoke" && len(args) != 2) ||
 		(args[0] == "status" && len(args) > 2) ||
@@ -97,7 +161,7 @@ func runLocalDNS(args []string) {
 		fail(fmt.Errorf("usage: mpn localdns status|enable|disable|change|agent-enroll SECONDARY_IP PRIMARY_IP|agent-revoke SECONDARY_IP"))
 	}
 	if args[0] == "status" {
-		state, err := loadLocalDNS()
+		state, err := p.load()
 		fail(err)
 		for i := range state.Zones {
 			if len(args) == 1 || state.Zones[i].Name != args[1] {
@@ -113,17 +177,17 @@ func runLocalDNS(args []string) {
 		printJSON(state)
 		return
 	}
-	fail(os.MkdirAll(dnsDir, 0755))
-	lock, err := os.OpenFile(filepath.Join(dnsDir, ".lock"), os.O_CREATE|os.O_RDWR, 0600)
+	fail(os.MkdirAll(p.dir, 0755))
+	lock, err := os.OpenFile(filepath.Join(p.dir, ".lock"), os.O_CREATE|os.O_RDWR, 0600)
 	fail(err)
 	defer lock.Close()
 	fail(syscall.Flock(int(lock.Fd()), syscall.LOCK_EX))
-	state, err := loadLocalDNS()
+	state, err := p.load()
 	fail(err)
 	switch args[0] {
 	case "enable":
-		fail(prepareLocalDNS())
-		fail(os.WriteFile(dnsUnitPath, []byte(dnsService), 0644))
+		fail(p.prepare())
+		fail(os.WriteFile(dnsUnitPath, []byte(p.unit()), 0644))
 		fail(dnsCommand("systemctl", "daemon-reload"))
 		state.Enabled = true
 	case "disable":
@@ -140,7 +204,7 @@ func runLocalDNS(args []string) {
 		enrollment := localdns.Enrollment{Catalog: catalog.Name, Secret: catalog.Secret, Primary: args[2]}
 		fail(enrollment.Validate())
 		if created {
-			fail(applyLocalDNS(state))
+			fail(p.apply(state))
 		}
 		printJSON(enrollment)
 		return
@@ -160,12 +224,12 @@ func runLocalDNS(args []string) {
 	default:
 		fail(fmt.Errorf("unknown Local DNS action"))
 	}
-	fail(applyLocalDNS(state))
+	fail(p.apply(state))
 }
 
-func loadLocalDNS() (localdns.State, error) {
+func (p primaryDNSPlatform) load() (localdns.State, error) {
 	var state localdns.State
-	data, err := os.ReadFile(filepath.Join(dnsDir, "current", "state.json"))
+	data, err := os.ReadFile(filepath.Join(p.dir, "current", "state.json"))
 	if errors.Is(err, os.ErrNotExist) {
 		return state, nil
 	}
@@ -176,10 +240,13 @@ func loadLocalDNS() (localdns.State, error) {
 	return state, err
 }
 
-func writeLocalDNS(dir string, state localdns.State) (string, error) {
+func (p primaryDNSPlatform) write(dir string, state localdns.State) (string, error) {
 	var conf strings.Builder
-	conf.WriteString("options { directory \"/var/cache/bind\"; pid-file none;" +
-		localdns.AuthoritativeOptions + "};\ncontrols {};\n")
+	pid := "none"
+	if p.pidFile != "" {
+		pid = strconv.Quote(p.pidFile)
+	}
+	fmt.Fprintf(&conf, "options { directory %q; pid-file %s;%s};\ncontrols {};\n", p.cache, pid, localdns.AuthoritativeOptions)
 	addresses := make([]string, 0, len(state.Catalogs))
 	for ip := range state.Catalogs {
 		addresses = append(addresses, ip)
@@ -231,7 +298,7 @@ func writeLocalDNS(dir string, state localdns.State) (string, error) {
 		return "", err
 	}
 	if len(state.Catalogs) != 0 {
-		group, err := user.LookupGroup("bind")
+		group, err := user.LookupGroup(p.account)
 		if err != nil {
 			return "", err
 		}
@@ -249,12 +316,12 @@ func writeLocalDNS(dir string, state localdns.State) (string, error) {
 	return configFile, nil
 }
 
-func applyLocalDNS(state localdns.State) error {
+func (p primaryDNSPlatform) apply(state localdns.State) error {
 	for ip, c := range state.Catalogs {
 		c.Serial = max(uint32(time.Now().Unix()), c.Serial+1)
 		state.Catalogs[ip] = c
 	}
-	dir, err := os.MkdirTemp(dnsDir, "generation-")
+	dir, err := os.MkdirTemp(p.dir, "generation-")
 	if err != nil {
 		return err
 	}
@@ -267,8 +334,11 @@ func applyLocalDNS(state localdns.State) error {
 	if err := os.Chmod(dir, 0755); err != nil {
 		return err
 	}
-	configFile, err := writeLocalDNS(dir, state)
+	configFile, err := p.write(dir, state)
 	if err != nil {
+		return err
+	}
+	if err := p.restore(dir); err != nil {
 		return err
 	}
 	if state.Enabled {
@@ -283,7 +353,7 @@ func applyLocalDNS(state localdns.State) error {
 	if err := os.WriteFile(filepath.Join(dir, "state.json"), data, 0600); err != nil {
 		return err
 	}
-	current := filepath.Join(dnsDir, "current")
+	current := filepath.Join(p.dir, "current")
 	previous, err := os.Readlink(current)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -327,7 +397,7 @@ func applyLocalDNS(state localdns.State) error {
 		return errors.Join(serviceErr, dnsCommand("systemctl", enable, dnsUnit), dnsCommand("systemctl", run, dnsUnit))
 	}
 	keep = true
-	if filepath.Dir(previous) == dnsDir && strings.HasPrefix(filepath.Base(previous), "generation-") {
+	if filepath.Dir(previous) == p.dir && strings.HasPrefix(filepath.Base(previous), "generation-") {
 		os.RemoveAll(previous)
 	}
 	return nil

@@ -10,10 +10,57 @@ import (
 	"testing"
 	"time"
 
+	"mpn/internal/distro"
 	"mpn/internal/localdns"
 )
 
+func TestLocalDNSPlatform(t *testing.T) {
+	for _, tc := range []struct {
+		name                               string
+		el                                 bool
+		account, dir, cache, install, mode string
+	}{
+		{"debian", false, "bind", "/etc/bind/mpn", "/var/cache/bind", "apt-get install -y --no-install-recommends bind9 bind9-utils", "Type=notify"},
+		{"enterprise-linux", true, "named", "/etc/named/mpn", "/var/named/slaves/mpn", "dnf install -y bind bind-utils policycoreutils", "Type=forking"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := primaryDNSFor(tc.el)
+			if p.account != tc.account || p.dir != tc.dir || p.cache != tc.cache ||
+				strings.Join(p.install, " ") != tc.install || p.restoreLabels != tc.el {
+				t.Fatalf("unexpected platform: %+v", p)
+			}
+			unit := p.unit()
+			for _, want := range []string{tc.mode, "-u " + tc.account, "-c " + tc.dir + "/current/named.conf"} {
+				if !strings.Contains(unit, want) {
+					t.Fatalf("missing %q in %s", want, unit)
+				}
+			}
+			if tc.el && (!strings.Contains(unit, "PIDFile="+p.pidFile) || !strings.Contains(unit, "restorecon /run/named")) {
+				t.Fatalf("EL unit lacks PID file or SELinux restoration: %s", unit)
+			}
+			path, err := p.write(t.TempDir(), localdns.State{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			content, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pid := "none"
+			if tc.el {
+				pid = strconv.Quote(p.pidFile)
+			}
+			if !strings.Contains(string(content), "directory "+strconv.Quote(tc.cache)) ||
+				!strings.Contains(string(content), "pid-file "+pid) {
+				t.Fatalf("incorrect configuration: %s", content)
+			}
+		})
+	}
+}
+
 func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
+	p := primaryDNSFor(distro.IsEL())
+	p.pidFile = "" // Smoke tests use foreground instances on ephemeral ports.
 	check, err := exec.LookPath("named-checkconf")
 	if err != nil {
 		t.Skip("named-checkconf is not installed")
@@ -22,7 +69,7 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 	cache := dir
 	var userArgs []string
 	if os.Getenv("MPN_DNS_BIND_SYSTEM_PATHS") == "1" {
-		dir, err = os.MkdirTemp("/etc/bind", "mpn-ci-")
+		dir, err = os.MkdirTemp(filepath.Dir(p.dir), "mpn-ci-")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -30,8 +77,11 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 		if err := os.Chmod(dir, 0755); err != nil {
 			t.Fatal(err)
 		}
-		cache = "/var/cache/bind"
-		userArgs = []string{"-u", "bind"}
+		cache = p.cache
+		if p.restoreLabels {
+			cache = filepath.Dir(cache)
+		}
+		userArgs = []string{"-u", p.account}
 	}
 	state := localdns.State{Zones: []localdns.Zone{
 		{Name: "example.test", NS: "ns1.example.test", SecondaryNS: "ns2.example.net", Secondary: "192.0.2.20", Serial: 3, Records: []localdns.Record{
@@ -41,7 +91,8 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 		}},
 		{Name: "secondary.test", Primary: "192.0.2.15", Serial: 9},
 	}}
-	path, err := writeLocalDNS(dir, state)
+	p.cache = cache
+	path, err := p.write(dir, state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +101,6 @@ func TestLocalDNSConfigAndAuthoritativeAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config = []byte(strings.Replace(string(config), "/var/cache/bind", cache, 1))
 	if err := os.WriteFile(path, config, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +175,8 @@ func TestLocalDNSAgentTransfersCatalogAndMember(t *testing.T) {
 	if os.Getenv("MPN_DNS_BIND_SYSTEM_PATHS") != "1" {
 		t.Skip("requires packaged BIND and its system configuration directories")
 	}
+	p := primaryDNSFor(distro.IsEL())
+	p.pidFile = ""
 	const loopback = "127.0.0.1"
 	dig := func(port string, args ...string) string {
 		out, _ := exec.Command("dig", append([]string{"@" + loopback, "-p", port, "+time=1", "+tries=1"}, args...)...).CombinedOutput()
@@ -157,7 +209,7 @@ func TestLocalDNSAgentTransfersCatalogAndMember(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command("named", "-f", "-g", "-u", "bind", "-n", "1", "-p", port, "-c", conf)
+		cmd := exec.Command("named", "-f", "-g", "-u", p.account, "-n", "1", "-p", port, "-c", conf)
 		cmd.Stdout, cmd.Stderr = log, log
 		if err := cmd.Start(); err != nil {
 			log.Close()
@@ -175,14 +227,17 @@ func TestLocalDNSAgentTransfersCatalogAndMember(t *testing.T) {
 	for primaryPort == secondaryPort {
 		secondaryPort = freePort()
 	}
-	primaryDir, agentDir := tempDir("/etc/bind"), tempDir("/etc/bind")
-	cache := tempDir("/var/cache/bind")
+	primaryDir, agentDir := tempDir(filepath.Dir(p.dir)), tempDir(filepath.Dir(p.dir))
+	if p.restoreLabels {
+		p.cache = filepath.Dir(p.cache)
+	}
+	cache := tempDir(p.cache)
 	for _, dir := range []string{primaryDir, agentDir} {
 		if err := os.Chmod(dir, 0755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if out, err := exec.Command("chown", "bind:bind", cache).CombinedOutput(); err != nil {
+	if out, err := exec.Command("chown", p.account+":"+p.account, cache).CombinedOutput(); err != nil {
 		t.Fatalf("prepare secondary BIND cache: %v %s", err, out)
 	}
 	state := localdns.State{Zones: []localdns.Zone{{
@@ -195,7 +250,7 @@ func TestLocalDNSAgentTransfersCatalogAndMember(t *testing.T) {
 	}
 	c.Serial = 1
 	state.Catalogs[loopback] = c
-	primary, err := writeLocalDNS(primaryDir, state)
+	primary, err := p.write(primaryDir, state)
 	if err != nil {
 		t.Fatal(err)
 	}
