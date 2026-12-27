@@ -240,6 +240,15 @@ func (p primaryDNSPlatform) load() (localdns.State, error) {
 	return state, err
 }
 
+// BIND reads these public zone files after dropping root privileges. The
+// parent is root-owned; set the intended mode explicitly even under umask 077.
+func writeDNSFile(path string, data []byte, mode os.FileMode) error {
+	if err := os.WriteFile(path, data, mode); err != nil {
+		return err
+	}
+	return os.Chmod(path, mode)
+}
+
 func (p primaryDNSPlatform) write(dir string, state localdns.State) (string, error) {
 	var conf strings.Builder
 	pid := "none"
@@ -259,7 +268,7 @@ func (p primaryDNSPlatform) write(dir string, state localdns.State) (string, err
 			return "", err
 		}
 		file := filepath.Join(dir, c.Name+".zone")
-		if err := os.WriteFile(file, []byte(state.CatalogText(ip, c)), 0644); err != nil {
+		if err := writeDNSFile(file, []byte(state.CatalogText(ip, c)), 0644); err != nil {
 			return "", err
 		}
 		conf.WriteString(e.Key())
@@ -278,7 +287,7 @@ func (p primaryDNSPlatform) write(dir string, state localdns.State) (string, err
 			return "", err
 		}
 		file := filepath.Join(dir, z.Name+".zone")
-		if err := os.WriteFile(file, []byte(zone), 0644); err != nil {
+		if err := writeDNSFile(file, []byte(zone), 0644); err != nil {
 			return "", err
 		}
 		fmt.Fprintf(&conf, "zone %q { type primary; file %q;", z.Name, file)
@@ -294,7 +303,7 @@ func (p primaryDNSPlatform) write(dir string, state localdns.State) (string, err
 	if len(state.Catalogs) != 0 {
 		mode = 0600
 	}
-	if err := os.WriteFile(configFile, []byte(conf.String()), mode); err != nil {
+	if err := writeDNSFile(configFile, []byte(conf.String()), mode); err != nil {
 		return "", err
 	}
 	if len(state.Catalogs) != 0 {

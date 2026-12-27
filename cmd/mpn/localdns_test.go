@@ -4,9 +4,11 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -54,6 +56,57 @@ func TestLocalDNSPlatform(t *testing.T) {
 				!strings.Contains(string(content), "pid-file "+pid) {
 				t.Fatalf("incorrect configuration: %s", content)
 			}
+		})
+	}
+}
+
+func TestLocalDNSRestrictiveUmask(t *testing.T) {
+	current, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := user.LookupGroupId(current.Gid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, el := range []bool{false, true} {
+		t.Run(strconv.FormatBool(el), func(t *testing.T) {
+			p := primaryDNSFor(el)
+			// The local test need not have either BIND system account installed.
+			p.account = group.Name
+			dir := t.TempDir()
+			state := localdns.State{Zones: []localdns.Zone{{
+				Name: "example.test", NS: "ns.example.test",
+				Records: []localdns.Record{{Name: "ns", Type: "A", Value: "192.0.2.30", TTL: 60}},
+			}}}
+			checkMode := func(name string, want os.FileMode) {
+				t.Helper()
+				info, err := os.Stat(filepath.Join(dir, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if info.Mode().Perm() != want {
+					t.Fatalf("%s mode = %o, want %o", name, info.Mode().Perm(), want)
+				}
+			}
+			old := syscall.Umask(0077)
+			defer syscall.Umask(old)
+			if _, err := p.write(dir, state); err != nil {
+				t.Fatal(err)
+			}
+			checkMode("named.conf", 0644)
+			checkMode("example.test.zone", 0644)
+			c, _, err := state.EnrollAgent("192.0.2.20")
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir = t.TempDir() // Every apply writes a fresh generation.
+			if _, err := p.write(dir, state); err != nil {
+				t.Fatal(err)
+			}
+			checkMode("named.conf", 0640)
+			checkMode("example.test.zone", 0644)
+			checkMode(c.Name+".zone", 0644)
 		})
 	}
 }
