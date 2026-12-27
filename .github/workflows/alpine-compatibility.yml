@@ -83,11 +83,20 @@ jobs:
           echo "=== Package inventory (availability is not panel support) ==="
           apk update
           for pkg in openrc nginx nginx-mod-http-modsecurity apache2 mariadb mysql php83 php83-fpm php84 php84-fpm php85 php85-fpm nodejs python3 bind bind-tools nftables fail2ban redis valkey memcached postfix dovecot opendkim openssh rclone; do
-            match="$(apk search -x "$pkg")"
-            if [ -n "$match" ]; then
-              printf '%s: %s\n' "$pkg" "$match"
+            if match="$(apk search -x "$pkg")"; then
+              if [ -n "$match" ]; then
+                printf '%s: %s\n' "$pkg" "$match"
+              else
+                printf '%s: NOT FOUND\n' "$pkg"
+              fi
             else
-              printf '%s: NOT FOUND\n' "$pkg"
+              rc=$?
+              if [ "$rc" -eq 1 ] && [ -z "$match" ]; then
+                printf '%s: NOT FOUND\n' "$pkg"
+              else
+                echo "apk search failed for $pkg (exit $rc)" >&2
+                exit "$rc"
+              fi
             fi
           done
           apk add --no-cache curl nginx openrc bind bind-tools
@@ -97,14 +106,14 @@ jobs:
           adduser -D -H -s /bin/sh mpn-web
           mkdir -p /tmp/mpn-state
           chown mpn-web /tmp/mpn-state
-          if /opt/test/mpn web -listen 127.0.0.1:2610 -account /tmp/mpn-state/account.json >/tmp/root-web.log 2>&1; then
+          if timeout 10 /opt/test/mpn web -listen 127.0.0.1:2610 -account /tmp/mpn-state/account.json >/tmp/root-web.log 2>&1; then
             echo "ERROR: web process accepted root"
             exit 1
           fi
           grep -q 'must not run as root' /tmp/root-web.log
           pw="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
           printf '%s\n' "$pw" | /opt/test/mpn web passwd -account /tmp/mpn-state/account.json -stdin
-          su -s /bin/sh mpn-web -c 'exec /opt/test/mpn web -listen 127.0.0.1:2610 -account /tmp/mpn-state/account.json -socket /tmp/nonexistent-root.sock' >/tmp/web.log 2>&1 &
+          su -s /bin/sh -c 'exec /opt/test/mpn web -listen 127.0.0.1:2610 -account /tmp/mpn-state/account.json -socket /tmp/nonexistent-root.sock' mpn-web >/tmp/web.log 2>&1 &
           webpid=$!
           trap 'kill "$webpid" 2>/dev/null || true; cat /tmp/web.log' EXIT
           for i in $(seq 1 30); do
