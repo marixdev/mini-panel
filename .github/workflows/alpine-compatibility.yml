@@ -48,12 +48,27 @@ jobs:
             go test -c -o "$out/$pkg.test" "./internal/$pkg"
           done
           file "$out/"* | tee "$RUNNER_TEMP/alpine-report/binaries.txt"
+      - name: Checkout previously verified ModSecurity build recipe
+        uses: actions/checkout@v4
+        with:
+          repository: marixdev/mpn-packages
+          ref: 687af8bacf60553de943610ea82d8ac39b90d470
+          path: alpine-module-source
+          persist-credentials: false
+      - name: Build ModSecurity for the actual runner architecture
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/alpine-modules"
+          docker run --rm --init -v "$PWD/alpine-module-source:/src:ro" \
+            -v "$RUNNER_TEMP/alpine-modules:/out" "$TEST_IMAGE" \
+            sh -ec 'apk add --no-cache bash && bash /src/scripts/build-modsecurity-alpine.sh /out'
       - name: Run compatibility tests in native Alpine userspace
         shell: bash
         run: |
           set -euo pipefail
           docker run --rm -i --platform "linux/$ARCH" -e MACHINE \
             -v "$RUNNER_TEMP/alpine-bin:/opt/test:ro" \
+            -v "$RUNNER_TEMP/alpine-modules:/opt/modules:ro" \
             "$TEST_IMAGE" sh -es <<'ALPINE' 2>&1 | tee "$RUNNER_TEMP/alpine-report/compatibility.log"
           set -eu
           cat /etc/os-release
@@ -99,7 +114,8 @@ jobs:
               fi
             fi
           done
-          apk add --no-cache curl nginx openrc bind bind-tools
+          apk add --no-cache curl nginx=1.30.9-r0 openrc bind bind-tools libstdc++ libxml2 pcre2
+          if apk info -e gcompat; then echo "ERROR: unexpected glibc compatibility layer"; exit 1; fi
           nginx -v
           named -v
           echo "=== Web process: refuse root and serve as unprivileged user ==="
@@ -121,8 +137,11 @@ jobs:
             sleep 1
           done
           test -s /tmp/login.html
-          echo "=== Native Alpine nginx reverse proxy ==="
-          cat >/tmp/nginx-test.conf <<'NGINX'
+          echo "=== Native Alpine nginx reverse proxy protected by ModSecurity ==="
+          mod="$(find /opt/modules -maxdepth 1 -name 'ngx_http_modsecurity_module-*.so')"
+          test -f "$mod"
+          printf 'load_module %s;\n' "$mod" > /tmp/nginx-test.conf
+          cat >>/tmp/nginx-test.conf <<'NGINX'
           pid /tmp/nginx-test.pid;
           error_log /tmp/nginx-test.log;
           events {}
@@ -130,6 +149,11 @@ jobs:
             access_log off;
             server {
               listen 127.0.0.1:8080;
+              modsecurity on;
+              modsecurity_rules '
+                SecRuleEngine On
+                SecRule ARGS:mpn_waf_test "@streq blocked" "id:1001,phase:2,deny,status:403"
+              ';
               location / {
                 proxy_set_header Host $http_host;
                 proxy_pass http://127.0.0.1:2610;
@@ -146,11 +170,14 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H "Origin: $base" -d 'user=admin&password=incorrect' "$base/login")" = 401
           test "$(curl -sS -o /dev/null -w '%{http_code}' -c /tmp/cookies -H "Origin: $base" --data-urlencode user=admin --data-urlencode "password=$pw" "$base/login")" = 303
           grep -q 'mpn' /tmp/cookies
+          test "$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$base/login?mpn_waf_test=blocked")" = 403
+          echo "PASS: ModSecurity blocked synthetic test request; Mini Panel login still works."
           nginx -s quit -c /tmp/nginx-test.conf
           echo "PASS: native binaries, selected tests, login and reverse proxy."
           echo "NOT VERIFIED: full installation, root helper, OpenRC lifecycle, firewall, service isolation, PHP/database integration, DNS enrollment, reboot or VPS memory usage."
           ALPINE
           grep -Fxq "PASS: native binaries, selected tests, login and reverse proxy." "$RUNNER_TEMP/alpine-report/compatibility.log"
+          grep -Fxq "PASS: ModSecurity blocked synthetic test request; Mini Panel login still works." "$RUNNER_TEMP/alpine-report/compatibility.log"
       - name: Upload compatibility logs
         if: always()
         uses: actions/upload-artifact@v4
