@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm --platform "linux/$ARCH" -e MACHINE \
+          docker run --rm -i --platform "linux/$ARCH" -e MACHINE \
             -v "$RUNNER_TEMP/alpine-bin:/opt/test:ro" \
             "$TEST_IMAGE" sh -es <<'ALPINE' 2>&1 | tee "$RUNNER_TEMP/alpine-report/compatibility.log"
           set -eu
@@ -141,6 +141,7 @@ jobs:
           echo "PASS: native binaries, selected tests, login and reverse proxy."
           echo "NOT VERIFIED: full installation, root helper, OpenRC lifecycle, firewall, service isolation, PHP/database integration, DNS enrollment, reboot or VPS memory usage."
           ALPINE
+          grep -Fxq "PASS: native binaries, selected tests, login and reverse proxy." "$RUNNER_TEMP/alpine-report/compatibility.log"
       - name: Upload compatibility logs
         if: always()
         uses: actions/upload-artifact@v4
