@@ -6,6 +6,11 @@ Traduit de [CHANGELOG.md](../CHANGELOG.md) (anglais). Autres langues : [English]
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-27
+
+- Installation automatique de BIND9 et prise en charge du DNS local primaire sur AlmaLinux, Rocky Linux, CentOS Stream et RHEL. Le service utilise les paquets RPM natifs et les contextes SELinux sans modifier les configurations Debian et Ubuntu existantes.
+- Correction des permissions des fichiers de zone BIND avec un umask restrictif, y compris après l’enregistrement d’un agent DNS.
+
 ## [1.4.0] - 2026-12-23
 
 ### Ajouté

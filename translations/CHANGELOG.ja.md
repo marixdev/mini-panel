@@ -6,6 +6,11 @@ Mini Panel のすべての重要な変更はここに記録します。バージ
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-27
+
+- AlmaLinux、Rocky Linux、CentOS Stream、RHEL で BIND9 の自動インストールとプライマリのローカル DNS に対応しました。標準の RPM パッケージと SELinux ラベルを使用し、既存の Debian・Ubuntu の設定は変更しません。
+- 厳格な umask で実行する場合（DNS Agent の登録後を含む）の BIND ゾーンファイルの権限を修正しました。
+
 ## [1.4.0] - 2026-12-23
 
 ### 追加

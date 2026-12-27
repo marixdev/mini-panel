@@ -6,6 +6,11 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-27
+
+- Hỗ trợ tự động cài BIND9 và chạy Local DNS trên máy chính dùng AlmaLinux, Rocky Linux, CentOS Stream và RHEL. Dịch vụ sử dụng gói RPM và nhãn SELinux phù hợp, giữ nguyên cấu hình Debian và Ubuntu hiện có.
+- Sửa quyền tệp zone BIND khi tiến trình chạy với umask hạn chế, kể cả sau khi ghép DNS Agent.
+
 ## [1.4.0] - 2026-12-23
 
 ### Thêm mới

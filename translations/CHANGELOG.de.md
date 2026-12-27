@@ -6,6 +6,11 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-27
+
+- Automatische BIND9-Installation und primäres lokales DNS für AlmaLinux, Rocky Linux, CentOS Stream und RHEL. Der Dienst nutzt native RPM-Pakete und SELinux-Kontexte; bestehende Debian- und Ubuntu-Konfigurationen bleiben unverändert.
+- Dateiberechtigungen der BIND-Zonen bei restriktiver umask korrigiert, auch nach der Registrierung eines DNS-Agenten.
+
 ## [1.4.0] - 2026-12-23
 
 ### Hinzugefügt

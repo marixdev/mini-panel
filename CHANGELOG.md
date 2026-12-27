@@ -6,6 +6,16 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-27
+
+### Added
+
+- Added automatic BIND9 installation and primary Local DNS support on AlmaLinux, Rocky Linux, CentOS Stream and RHEL. The service uses native RPM packages and SELinux labels, while existing Debian and Ubuntu configurations remain unchanged.
+
+### Fixed
+
+- Fixed BIND zone-file permissions when the panel runs with a restrictive umask, including after DNS Agent enrollment.
+
 ## [1.4.0] - 2026-12-23
 
 ### Added

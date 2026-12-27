@@ -6,6 +6,11 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-27
+
+- AlmaLinux, Rocky Linux, CentOS Stream ve RHEL üzerinde otomatik BIND9 kurulumu ve birincil Yerel DNS desteği eklendi. Hizmet yerel RPM paketleri ve SELinux etiketlerini kullanır; mevcut Debian ve Ubuntu yapılandırmaları korunur.
+- DNS Agent kaydından sonra da dâhil olmak üzere kısıtlayıcı umask kullanıldığında BIND bölge dosyası izinleri düzeltildi.
+
 ## [1.4.0] - 2026-12-23
 
 ### Eklenenler
