@@ -1,0 +1,113 @@
+name: Alpine base services (experimental)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - 'internal/installer/alpine*.go'
+      - 'cmd/mpn/alpineplan.go'
+      - 'cmd/mpn/main.go'
+      - '.github/workflows/alpine-base.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  services:
+    name: OpenRC services / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            machine: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            machine: aarch64
+            runner: ubuntu-24.04-arm
+    env:
+      ARCH: ${{ matrix.arch }}
+      MACHINE: ${{ matrix.machine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and test on native runner
+        run: |
+          set -eu
+          test "$(uname -m)" = "$MACHINE"
+          export CGO_ENABLED=0
+          out="$RUNNER_TEMP/alpine-base"
+          mkdir -p "$out"
+          go test ./internal/installer -run '^TestAlpineBase' -v
+          go test -c -o "$out/installer.test" ./internal/installer
+          go build -trimpath -o "$out/mpn" ./cmd/mpn
+      - name: Apply base plan in disposable Alpine and verify HTTP, PHP and database
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i --platform "linux/$ARCH" -e MACHINE \
+            -v "$RUNNER_TEMP/alpine-base:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
+          set -eu
+          test "$(uname -m)" = "$MACHINE"
+          cat /etc/os-release
+          /opt/test/mpn alpine-plan -ram 512 -php 8.4 -engine mariadb
+          # Docker supplies networking/mounts; this does not simulate OS boot.
+          apk add --no-cache openrc
+          printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+          mkdir -p /run/openrc
+          printf 'default\n' > /run/openrc/softlevel
+          cat >/etc/init.d/container-net <<'SERVICE'
+          #!/sbin/openrc-run
+          depend() { provide net; }
+          start() { ip route >/dev/null; }
+          SERVICE
+          chmod +x /etc/init.d/container-net
+          rc-update add container-net default
+          rc-service container-net start
+          MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabApply$' -test.v -test.timeout=12m
+          for service in nginx php-fpm84 mariadb; do
+            rc-service "$service" status
+            test -L "/etc/runlevels/default/$service"
+          done
+          mkdir -p /var/www/mpn-alpine-lab /run/mpn-alpine
+          printf '%s\n' '<?php echo "mpn-alpine-php-ok";' >/var/www/mpn-alpine-lab/health.php
+          cat >/etc/php84/php-fpm.d/mpn-alpine-lab.conf <<'POOL'
+          [mpn-alpine-lab]
+          user = nginx
+          group = nginx
+          listen = /run/mpn-alpine/php.sock
+          listen.owner = nginx
+          listen.group = nginx
+          listen.mode = 0660
+          pm = ondemand
+          pm.max_children = 4
+          POOL
+          cat >/etc/nginx/http.d/mpn-alpine-lab.conf <<'NGINX'
+          server {
+            listen 127.0.0.1:18080;
+            location = /health.php {
+              include fastcgi_params;
+              fastcgi_param SCRIPT_FILENAME /var/www/mpn-alpine-lab/health.php;
+              fastcgi_pass unix:/run/mpn-alpine/php.sock;
+            }
+          }
+          NGINX
+          php-fpm84 -t
+          nginx -t
+          rc-service php-fpm84 restart
+          rc-service nginx restart
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:18080/health.php | grep -Fx mpn-alpine-php-ok
+          mariadb -N -e 'CREATE DATABASE mpn_alpine_lab; CREATE TABLE mpn_alpine_lab.probe (id INT PRIMARY KEY); INSERT INTO mpn_alpine_lab.probe VALUES (42);'
+          rc-service mariadb restart
+          test "$(mariadb -N -e 'SELECT id FROM mpn_alpine_lab.probe')" = 42
+          test "$(mariadb -N -e 'SELECT @@innodb_buffer_pool_size')" = 67108864
+          mariadb -e 'DROP DATABASE mpn_alpine_lab'
+          apk info -v nginx php84-fpm mariadb nftables
+          for service in nginx php-fpm84 mariadb; do
+            rc-service "$service" status
+            rc-service "$service" stop
+          done
+          ALPINE

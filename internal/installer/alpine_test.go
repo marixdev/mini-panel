@@ -1,0 +1,46 @@
+package installer
+
+import (
+	"strings"
+	"testing"
+
+	"mpn/internal/tune"
+)
+
+const alpineRelease = "ID=alpine\nVERSION_ID=\"3.25.1\"\n"
+
+func TestAlpineBasePlan(t *testing.T) {
+	p, err := BuildAlpineBase(alpineRelease, "8.4", "mariadb", tune.New(tune.Input{RAMMB: 512, CPUs: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := p.String()
+	for _, want := range []string{"apk add --no-cache", "nginx-openrc", "php84-fpm", "mariadb-openrc", "rc-service nginx start", "rc-service php-fpm84 start", "rc-service mariadb start", "/etc/my.cnf.d/zz-mpn.cnf"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	for _, bad := range []string{"systemctl", "apt-get", "dnf", "rc-service nftables start"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("unexpected %q", bad)
+		}
+	}
+}
+
+func TestAlpineBaseRejectsUnsupported(t *testing.T) {
+	profile := tune.New(tune.Input{RAMMB: 512, CPUs: 1})
+	for _, c := range []struct{ release, php, engine string }{
+		{"ID=debian\nVERSION_ID=13", "8.4", "mariadb"},
+		{"ID=alpine\nVERSION_ID=3.24", "8.4", "mariadb"},
+		{alpineRelease, "7.4", "mariadb"},
+		{alpineRelease, "8.4", "mysql"},
+	} {
+		if _, err := BuildAlpineBase(c.release, c.php, c.engine, profile); err == nil {
+			t.Errorf("expected rejection for %+v", c)
+		}
+	}
+	p, err := BuildAlpineBase(alpineRelease, "none", "none", profile)
+	if err != nil || len(p) != 2 {
+		t.Fatalf("minimal web stack: %v %v", p, err)
+	}
+}

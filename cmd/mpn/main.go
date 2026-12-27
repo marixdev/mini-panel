@@ -12,7 +12,7 @@ import (
 var version = "1.2.0"
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: mpn <version|update|uninstall|tune|plan|site|db|backup|cron|bg|firewall|localdns|port|security|panel|cloud|app|wp|mail|services|audit|notify|root|web|rescue> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: mpn <version|update|uninstall|tune|plan|alpine-plan|site|db|backup|cron|bg|firewall|localdns|port|security|panel|cloud|app|wp|mail|services|audit|notify|root|web|rescue> [flags]")
 	fmt.Fprintln(os.Stderr, "Run \"sudo mpn\" at a terminal for the rescue menu (reset the admin password, turn off 2FA, unban an address...).")
 	os.Exit(2)
 }
@@ -36,6 +36,8 @@ func main() {
 		runTune(os.Args[2:])
 	case "plan":
 		runPlan(os.Args[2:])
+	case "alpine-plan":
+		runAlpinePlan(os.Args[2:])
 	case "site":
 		runSite(os.Args[2:])
 	case "db":
