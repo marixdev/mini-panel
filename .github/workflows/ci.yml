@@ -45,11 +45,13 @@ jobs:
             MPN_DNS_REQUIRE_LISTENER=1 MPN_DNS_BIND_SYSTEM_PATHS=1 \
             go test -count=1 ./cmd/mpn -run TestLocalDNS
 
-      - name: Check the DNS agent with Rocky Linux BIND
-        timeout-minutes: 5
+      - name: Test primary Local DNS and DNS agent with Rocky Linux BIND
+        timeout-minutes: 10
         run: |
-          go test -c -o "$RUNNER_TEMP/mpn-dns-agent.test" ./cmd/mpn-dns-agent
-          docker run --rm -v "$RUNNER_TEMP/mpn-dns-agent.test:/agent.test:ro" rockylinux:9 \
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/mpn-dns-agent.test" ./cmd/mpn-dns-agent
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/mpn-primary-dns.test" ./cmd/mpn
+          docker run --rm -v "$RUNNER_TEMP/mpn-dns-agent.test:/agent.test:ro" \
+            -v "$RUNNER_TEMP/mpn-primary-dns.test:/primary.test:ro" rockylinux:9 \
             bash -ec '
               dnf install -y --disablerepo="*" --enablerepo=baseos,appstream \
                 --setopt=timeout=15 --setopt=retries=2 --setopt=install_weak_deps=False \
@@ -57,7 +59,9 @@ jobs:
                 --setopt=baseos.baseurl=https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/ \
                 --setopt=appstream.baseurl=https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/ \
                 bind bind-utils
-              /agent.test -test.v -test.run TestAgentNamedConfig'
+              mkdir -p /etc/named
+              /agent.test -test.v -test.run TestAgentNamedConfig
+              MPN_DNS_REQUIRE_LISTENER=1 MPN_DNS_BIND_SYSTEM_PATHS=1 /primary.test -test.v -test.run TestLocalDNS'
 
       - name: Known vulnerabilities
         run: |

@@ -6,6 +6,11 @@ Mini Panel의 모든 주요 변경 사항은 여기에 기록합니다. 버전 �
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-27
+
+- AlmaLinux, Rocky Linux, CentOS Stream, RHEL에서 BIND9 자동 설치와 기본 로컬 DNS를 지원합니다. 기본 RPM 패키지와 SELinux 레이블을 사용하며 기존 Debian 및 Ubuntu 설정은 유지합니다.
+- 제한적인 umask에서 실행할 때 DNS Agent 등록 후를 포함하여 BIND 영역 파일 권한을 수정했습니다.
+
 ## [1.4.0] - 2026-12-23
 
 ### 추가

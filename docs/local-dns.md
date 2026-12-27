@@ -1,8 +1,8 @@
 # Local DNS
 
-Open **DNS → Local DNS** as an administrator. Local DNS is off by default. On a fresh Debian or Ubuntu server, **Start Local DNS** installs BIND9 if the APT package lists are ready. If BIND9 already runs on the server, decide how to migrate its configuration before freeing port 53. Mini Panel runs its own systemd unit and leaves the existing BIND zone files alone.
+Open **DNS → Local DNS** as an administrator. Local DNS is off by default. Starting with v1.4.1, **Start Local DNS** installs BIND9 and its utilities on both Debian/Ubuntu (APT) and supported Enterprise Linux systems (DNF). On APT systems, package lists must be ready. If BIND9 already runs on the server, decide how to migrate its configuration before freeing port 53. Mini Panel runs its own systemd unit and leaves the existing BIND zone files alone.
 
-**System requirements (v1.4.0):** The primary Local DNS server in Mini Panel is supported on Debian and Ubuntu (APT) only. RPM-based Enterprise Linux (AlmaLinux, Rocky Linux, CentOS Stream and RHEL) is supported by the standalone secondary DNS Agent, not by the panel's primary Local DNS service. Installing BIND manually on an RPM-based primary does not make that configuration supported.
+**System requirements (v1.4.1 and later):** RPM primary support uses the native BIND packages, the `named` account, `/etc/named/mpn` for configuration and `/var/named/slaves/mpn` for writable data. It restores SELinux labels without disabling SELinux. On Debian and Ubuntu, existing `/etc/bind/mpn` configurations and the `bind` account are unchanged. The primary and secondary agent must run on separate hosts. **In v1.4.0**, the primary still requires Debian or Ubuntu; RPM-based Enterprise Linux is supported only as a secondary. Upgrade to v1.4.1 or later before using it on AlmaLinux, Rocky Linux, CentOS Stream or RHEL.
 
 Allow inbound UDP and TCP on port 53 in the host firewall and in your VPS provider's firewall. Keep TCP available between primary and secondary nameservers for zone transfers.
 
