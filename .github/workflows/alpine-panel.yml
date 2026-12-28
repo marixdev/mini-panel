@@ -35,7 +35,7 @@ jobs:
           test "$(uname -m)" = "${{ matrix.machine }}"
           out="$RUNNER_TEMP/panel-lab"
           mkdir -p "$out"
-          go test ./internal/ctl ./internal/installer ./internal/provision ./internal/apps -run 'TestAlpinePanelPlan|TestAlpineSitePlan|TestAlpineWordPressPlan|TestServer'
+          go test ./internal/ctl ./internal/installer ./internal/provision ./internal/apps -run 'TestAlpinePanelPlan|TestAlpineSitePlan|TestAlpineTLSPlan|TestAlpineWordPressPlan|TestServer'
           go build -trimpath -o "$out/mpn" ./cmd/mpn
           go test -c -o "$out/installer.test" ./internal/installer
       - name: Test OpenRC lifecycle and access boundaries in Alpine
@@ -105,7 +105,7 @@ jobs:
           if su -s /bin/sh -c 'echo "{}" | socat -t 2 - UNIX-CONNECT:/run/mpn/root.sock' outsider; then exit 1; fi
           if su -s /bin/sh -c 'curl --max-time 2 --unix-socket /run/mpn-web/web.sock http://localhost/login' mpn-web; then exit 1; fi
           rpc() {
-            printf '%s\n' "$1" | su -s /bin/sh -c 'socat -t 5 - UNIX-CONNECT:/run/mpn/root.sock' mpn-web
+            printf '%s\n' "$1" | su -s /bin/sh -c 'socat -t 120 - UNIX-CONNECT:/run/mpn/root.sock' mpn-web
           }
           rpc '{"op":"services.status"}' | tee /tmp/rpc-status | grep -q '"ok":true'
           rpc '{"op":"panel.uninstall"}' | grep -q 'operation not supported'
@@ -224,8 +224,80 @@ jobs:
           rc-service php-fpm84 restart
           rc-service nginx restart
           wp_probe
+          # Use the authenticated SSL form; trust this disposable certificate
+          # explicitly, never bypass validation for the actual website.
+          csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/wp-example-test/ssl" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
+          test -n "$csrf"
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
+            -subj /CN=wp.example.test -addext subjectAltName=DNS:wp.example.test \
+            -keyout /tmp/site.key -out /tmp/site.crt >/dev/null 2>&1
+          curl -ksS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" \
+            --data-urlencode key@/tmp/site.key --data-urlencode cert@/tmp/site.crt \
+            --data-urlencode allow_untrusted=1 "$base/sites/wp-example-test/ssl/custom" -o /tmp/ssl-result
+          rpc '{"op":"site.sslinfo","site":"wp-example-test"}' | jq -e '.ok and (.output | fromjson | .mode=="custom" and .covers)' >/dev/null
+          test "$(stat -c '%U:%a' /etc/mpn/certs/wp-example-test/privkey.pem)" = root:600
+          test "$(stat -c '%U:%a' /etc/mpn/certs/wp-example-test)" = root:700
+          https_probe() {
+            for i in $(seq 1 15); do
+              if curl -fsS --noproxy '*' --resolve wp.example.test:443:127.0.0.1 --cacert /tmp/site.crt \
+                --max-time 15 -L "https://wp.example.test/?p=$post" -o /tmp/wp-tls-body && grep -Fq AlpinePanelContent42 /tmp/wp-tls-body; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          https_probe
+          rpc '{"op":"site.sslredirect","site":"wp-example-test","redirect":true}' | grep -q '"ok":true'
+          for i in $(seq 1 15); do
+            code="$(curl -sS -H 'Host: wp.example.test' -o /dev/null -w '%{http_code}' http://127.0.0.1/)"
+            test "$code" = 301 && break
+            sleep 1
+          done
+          test "$code" = 301
+          rpc '{"op":"site.sslredirect","site":"wp-example-test","redirect":false}' | grep -q '"ok":true'
+          wp_probe
+          rpc '{"op":"site.apply","site":"wp-example-test"}' | grep -q '"ok":true'
+          https_probe
+          rc-service nginx restart
+          https_probe
+          rpc '{"op":"site.ssl","site":"wp-example-test"}' | grep -q 'operation not supported'
+          rpc '{"op":"site.ssloff","site":"wp-example-test"}' | grep -q '"ok":true'
+          test ! -d /etc/mpn/certs/wp-example-test
+          wp_probe
+          rpc '{"op":"site.csr","site":"wp-example-test","algo":"ecdsa"}' | jq -e '.ok and (.output | contains("BEGIN CERTIFICATE REQUEST"))' >/dev/null
+          test "$(stat -c '%U:%a' /etc/mpn/certs/wp-example-test/pending.key)" = root:600
+          echo 'PASS: custom HTTPS, redirect, reapply, restart, CSR and SSL removal'
+          # Back up a real WordPress website with a file and its database.
+          runuser -u labwp -- sh -c 'echo AlpineBackupOriginal > /home/labwp/htdocs/backup-probe.txt'
+          csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/wp-example-test/backups" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
+          test -n "$csrf"
+          curl -ksS --max-time 120 -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" \
+            --data-urlencode site=wp-example-test "$base/backups/create" -o /tmp/backup-result
+          rpc '{"op":"backup.list","site":"wp-example-test"}' >/tmp/backup-list
+          stamp="$(jq -er '.output | fromjson | map(select((.State // .state) == "ok")) | last | (.Backup // .backup)' /tmp/backup-list)"
+          backupdir="/var/backups/mpn/wp-example-test/$stamp"
+          test -f "$backupdir/MANIFEST"
+          test "$(stat -c '%U:%a' "$backupdir")" = root:700
+          test "$(stat -c '%U:%a' /etc/mpn/backup.key)" = root:600
+          grep -q '^mac=' "$backupdir/MANIFEST"
+          runuser -u labwp -- sh -c 'echo ChangedFile > /home/labwp/htdocs/backup-probe.txt'
+          wp post update "$post" --post_content=ChangedDatabase >/dev/null
+          cp "$backupdir/files.tar.gz" /tmp/original.tar.gz
+          printf 'tampered' >> "$backupdir/files.tar.gz"
+          rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","all":true}' | jq -e '.ok == false' >/dev/null
+          grep -Fxq ChangedFile /home/labwp/htdocs/backup-probe.txt
+          test "$(wp post get "$post" --field=post_content)" = ChangedDatabase
+          cat /tmp/original.tar.gz > "$backupdir/files.tar.gz"
+          curl -ksS --max-time 120 -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" \
+            --data-urlencode site=wp-example-test --data-urlencode "backup=$stamp" \
+            --data-urlencode confirm=wp-example-test --data-urlencode files=on \
+            --data-urlencode database=wp_example_test "$base/backups/restore" -o /tmp/restore-result
+          grep -Fxq AlpineBackupOriginal /home/labwp/htdocs/backup-probe.txt
+          wp_probe
+          test "$(stat -c '%U:%a' /home/labwp/htdocs/wp-config.php)" = labwp:600
+          echo 'PASS: local signed backup, tamper refusal and WordPress files/database restore'
           rpc '{"op":"site.remove","site":"wp-example-test","purge":true}' | grep -q '"ok":true'
           test ! -e /home/labwp
+          test ! -e /etc/mpn/certs/wp-example-test
           test "$(mariadb -N -e "SELECT COUNT(*) FROM mysql.user WHERE user='wp_example_test'")" = 0
           test "$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='wp_example_test'")" = 0
           rm -f /tmp/wp-result /tmp/wp-body
@@ -250,6 +322,8 @@ jobs:
           grep -Fxq 'PASS: authenticated static/PHP website lifecycle and cross-site isolation' "$RUNNER_TEMP/panel-lab/report.log"
           grep -Fxq 'PASS: local MariaDB create/list/reset/remove and account isolation' "$RUNNER_TEMP/panel-lab/report.log"
           grep -Fxq 'PASS: panel WordPress install, real post, restart persistence and purge' "$RUNNER_TEMP/panel-lab/report.log"
+          grep -Fxq 'PASS: custom HTTPS, redirect, reapply, restart, CSR and SSL removal' "$RUNNER_TEMP/panel-lab/report.log"
+          grep -Fxq 'PASS: local signed backup, tamper refusal and WordPress files/database restore' "$RUNNER_TEMP/panel-lab/report.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -27,3 +27,22 @@ func TestAlpineSitePlan(t *testing.T) {
 	s.Root = "/etc"
 	if _, err := AlpinePlan(s,o); err == nil { t.Fatal("unsafe document root") }
 }
+
+func TestAlpineTLSPlan(t *testing.T) {
+	s := site.Site{Name: "lab-php", User: "labphp", Kind: site.PHP, PHPVersion: "8.4", Root: "/home/labphp/htdocs", Hostnames: []string{"php.example.test"}, TLS: true, SSLMode: site.SSLCustom}
+	p, err := AlpineTLSPlan(s, []byte("test certificate"), []byte("test key"))
+	if err != nil { t.Fatal(err) }
+	var text string
+	for _, step := range p {
+		for _, a := range step.Actions { text += a.Path + "\n" + a.Content + "\n" + strings.Join(a.Args, " ") + "\n" }
+	}
+	for _, want := range []string{"listen 127.0.0.1:443 ssl", "return 301 https://php.example.test$request_uri", "privkey.pem", "fastcgi_param HTTPS", "rc-service nginx reload"} {
+		if !strings.Contains(text, want) { t.Errorf("missing %q", want) }
+	}
+	if strings.Contains(text, "systemctl") { t.Fatal("systemd leaked into Alpine TLS") }
+	s.AllowHTTP = true
+	conf, err := AlpineVhost(s)
+	if err != nil || strings.Contains(conf, "return 301") || !strings.Contains(conf, "listen 127.0.0.1:80;") { t.Fatalf("unexpected dual protocol: %v", err) }
+	s.SSLMode = site.SSLLetsEncrypt
+	if _, err := AlpineVhost(s); err == nil { t.Fatal("unported automatic TLS accepted") }
+}

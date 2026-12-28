@@ -39,7 +39,8 @@
 {{end}}{{end}}
 
 <div class="mt-4 grid gap-4">
-  {{if or (not .Site.TLS) $s.Own $s.LetsEncrypt}}
+  {{if .AlpineLab}}<p class="alert-warn">Experimental Alpine: custom certificates only, HTTPS on loopback. Automatic issuance and renewal are not enabled.</p>{{end}}
+  {{if and (not .AlpineLab) (or (not .Site.TLS) $s.Own $s.LetsEncrypt)}}
   <section class="card p-6">
     <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
       <div class="min-w-0 flex-1 basis-80">

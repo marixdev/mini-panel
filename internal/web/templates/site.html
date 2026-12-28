@@ -168,7 +168,7 @@
 <section class="card mt-6 p-6">
   <h2 class="h-section">{{T "site.bk.create"}}</h2>
   {{if call .Can "manage"}}<form method="post" action="/backups/create" class="mt-4"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="site" value="{{.Site.Name}}"><input type="hidden" name="back" value="/sites/{{.Site.Name}}/backups"><button class="btn-primary">{{T "bk.create"}}</button></form>{{end}}
-  <p class="alert-warn mt-5">{{T "bk.note" .BackupKeep}}</p>
+  {{if .AlpineLab}}<p class="alert-warn mt-5">Experimental Alpine: local, manually initiated backups only. Restore overwrites archived files and database tables, but does not delete newer unrelated files.</p>{{else}}<p class="alert-warn mt-5">{{T "bk.note" .BackupKeep}}</p>{{end}}
 </section>
 {{if call .Can "manage"}}<section class="card mt-6 p-6">
   <h2 class="h-section">{{T "bk.keep.title"}}</h2>
@@ -183,7 +183,7 @@
     <div class="flex shrink-0 items-center gap-3"><input id="bk-local" name="local" type="number" min="0" max="{{.BackupKeep}}" required value="{{.BackupLocal}}" class="field w-24"><button class="btn-primary">{{T "bk.keep.btn"}}</button></div>
   </form>{{end}}
 </section>{{end}}
-{{template "cloudcard" .}}
+{{if not .AlpineLab}}{{template "cloudcard" .}}{{end}}
 {{end}}
 </div>
 </div>

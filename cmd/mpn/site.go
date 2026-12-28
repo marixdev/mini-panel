@@ -51,7 +51,7 @@ func runSite(args []string) {
 	}
 	if distro.HostFamily() == distro.Alpine {
 		switch args[0] {
-		case "add", "apply", "list", "show", "info", "remove", "mkroot":
+		case "add", "apply", "list", "show", "info", "remove", "mkroot", "ssl-custom", "ssl-csr", "ssl-info", "ssl-off", "ssl-redirect":
 		default:
 			fail(fmt.Errorf("site operation %q not ported on Alpine", args[0]))
 		}

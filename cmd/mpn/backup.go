@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -14,6 +15,8 @@ import (
 
 	"mpn/internal/backup"
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
+	"mpn/internal/provision"
 	"mpn/internal/executor"
 	"mpn/internal/installer"
 	"mpn/internal/site"
@@ -23,6 +26,13 @@ import (
 func runBackup(args []string) {
 	if len(args) == 0 {
 		backupUsage()
+	}
+	if distro.HostFamily() == distro.Alpine {
+		switch args[0] {
+		case "create", "list", "restore", "prune", "keep", "seal":
+		default:
+			fail(errors.New("only local backups are ported on Alpine"))
+		}
 	}
 	switch args[0] {
 	case "create":
@@ -171,6 +181,10 @@ func backupCreate(args []string) {
 			continue
 		}
 		names, pgNames := splitByEngine(dbs)
+		if distro.HostFamily() == distro.Alpine {
+			if err := provision.AlpineValidate(s); err != nil { report(s, err); continue }
+			if len(pgNames) > 0 { report(s, errors.New("PostgreSQL backup is not ported on Alpine")); continue }
+		}
 		dump := "/usr/bin/mysqldump" // only shown in a dry run
 		pg := backup.PG{Dump: "/usr/lib/postgresql/18/bin/pg_dump", DBs: pgNames}
 		if *apply && len(names) > 0 {
@@ -308,9 +322,15 @@ func backupRestore(args []string) {
 	if *all {
 		*files, dbs = m.Files, m.DBs
 	}
+	if distro.HostFamily() == distro.Alpine {
+		fail(provision.AlpineValidate(s))
+		if len(m.PGDBs) > 0 { fail(errors.New("PostgreSQL restore is not ported on Alpine")) }
+		if *apply { fail(verifyAlpineBackup(s.Name, *stamp, *files, dbs)) }
+	}
 	for _, d := range dbs {
 		rec, err := st.GetDatabase(d)
 		fail(err)
+		if distro.HostFamily() == distro.Alpine && rec.Engine != dbadmin.EngineMySQL { fail(errors.New("only MariaDB restore is supported on Alpine")) }
 		if rec.Site != s.Name {
 			fail(fmt.Errorf("database %q belongs to site %q, not %q", d, rec.Site, s.Name))
 		}
@@ -442,4 +462,31 @@ func backupPrune(args []string) {
 	if !*apply {
 		fmt.Println("# dry run: nothing was deleted. Add -apply to delete.")
 	}
+}
+
+// verifyAlpineBackup rejects altered or unsigned local archives before any restore action.
+func verifyAlpineBackup(name, stamp string, files bool, dbs []string) error {
+	requireLinuxRoot()
+	dir := backup.Dir(name, stamp)
+	key, err := backup.LoadKey(backup.KeyFile)
+	if err != nil { return err }
+	raw, err := os.ReadFile(filepath.Join(dir, "MANIFEST"))
+	if err != nil { return err }
+	m, err := backup.ParseManifest(string(raw), key)
+	if err != nil { return err }
+	if !m.Signed || m.Site != name || m.Stamp != stamp { return errors.New("backup authentication failed") }
+	var paths []string
+	if files { paths = append(paths, "files.tar.gz") }
+	for _, d := range dbs {
+		if !dbadmin.ValidName(d) || !dbadmin.OwnedBy(d, name) { return fmt.Errorf("invalid backup database %q", d) }
+		paths = append(paths, d+".sql.gz")
+	}
+	for _, p := range paths {
+		file := filepath.Join(dir, p)
+		info, err := os.Lstat(file)
+		if err != nil { return err }
+		if !info.Mode().IsRegular() { return fmt.Errorf("backup %s is not a regular file", p) }
+		if err := backup.CheckFileSum(m, file); err != nil { return fmt.Errorf("backup %s: %w", p, err) }
+	}
+	return nil
 }

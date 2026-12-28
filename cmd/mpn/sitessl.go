@@ -16,6 +16,7 @@ import (
 	"mpn/internal/certs"
 	"mpn/internal/cfdns"
 	"mpn/internal/dnscheck"
+	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/provision"
 	"mpn/internal/site"
@@ -161,14 +162,19 @@ func siteSSLCustom(args []string) {
 	}
 	requireLinuxRoot()
 	s.SSLMode, s.TLS = site.SSLCustom, true
-	plan, err := provision.TLSPlan(s, res.Fullchain, res.Key, true)
+	var plan installer.Plan
+	if distro.HostFamily() == distro.Alpine {
+		plan, err = provision.AlpineTLSPlan(s, res.Fullchain, res.Key)
+	} else {
+		plan, err = provision.TLSPlan(s, res.Fullchain, res.Key, true)
+	}
 	fail(err)
 	plan = append(plan, installer.Step{Name: "pending request", Actions: []installer.Action{
 		installer.Run("rm", "-f", pendingKey(s.Name), pendingCSR(s.Name)),
 	}})
 	runApply(plan)
 	fail(st.SetSSL(s.Name, site.SSLCustom))
-	fail(syncFront(st))
+	if distro.HostFamily() != distro.Alpine { fail(syncFront(st)) }
 	fmt.Printf("site %q now serves SSL (your certificate)\n", s.Name)
 }
 
@@ -218,7 +224,7 @@ func siteSSLOff(args []string) {
 	}
 	requireLinuxRoot()
 	fail(resetSSL(st, s))
-	fail(syncFront(st))
+	if distro.HostFamily() != distro.Alpine { fail(syncFront(st)) }
 	fmt.Printf("site %q now serves HTTP only\n", s.Name)
 }
 
@@ -226,7 +232,9 @@ func siteSSLOff(args []string) {
 // files that are gone.
 func resetSSL(st interface{ SetSSL(string, string) error }, s site.Site) error {
 	s.TLS, s.SSLMode = false, site.SSLNone
-	plan, err := provision.VhostPlan(s, "")
+	var plan installer.Plan
+	var err error
+	if distro.HostFamily() == distro.Alpine { plan, err = provision.AlpineVhostPlan(s) } else { plan, err = provision.VhostPlan(s, "") }
 	if err != nil {
 		return err
 	}
@@ -250,17 +258,19 @@ func siteSSLRedirect(args []string) {
 	s, err := st.GetSite(*name)
 	fail(err)
 	refuseCustomVhost(s, "the redirect")
+	if distro.HostFamily() == distro.Alpine && !s.TLS { fail(errors.New("install a custom certificate before changing redirects")) }
 	s.AllowHTTP = !*redirect
 	if !*apply {
 		fmt.Printf("would set: send http:// visitors to SSL = %v\n", *redirect)
 		return
 	}
 	requireLinuxRoot()
-	plan, err := provision.VhostPlan(s, "")
+	var plan installer.Plan
+	if distro.HostFamily() == distro.Alpine { plan, err = provision.AlpineVhostPlan(s) } else { plan, err = provision.VhostPlan(s, "") }
 	fail(err)
 	fail(runPlanQuiet(plan))
 	fail(st.SetDomain(s))
-	fail(syncFront(st))
+	if distro.HostFamily() != distro.Alpine { fail(syncFront(st)) }
 	fmt.Printf("site %q: http:// visitors are %s\n", s.Name, map[bool]string{true: "sent to SSL", false: "served as they are"}[*redirect])
 }
 

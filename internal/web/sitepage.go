@@ -26,7 +26,7 @@ type siteTabGroup struct {
 // site cannot have is left out, and so is a group left empty.
 func siteMenu(r siteRow) []siteTabGroup {
 	if distro.HostFamily() == distro.Alpine {
-		return []siteTabGroup{{"site", []siteTabLink{{"overview", ""}, {"activity", "/activity"}}}, {"data", []siteTabLink{{"databases", "/databases"}}}}
+		return []siteTabGroup{{"site", []siteTabLink{{"overview", ""}, {"ssl", "/ssl"}, {"activity", "/activity"}}}, {"data", []siteTabLink{{"databases", "/databases"}, {"backups", "/backups"}}}}
 	}
 	site := []siteTabLink{{"overview", ""}}
 	if r.App == "wordpress" { // the manager comes right after the overview: it is what a WordPress site is mostly used through
@@ -214,6 +214,7 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		} else {
 			v.BackupKeep = 7 // a helper from before the number could be chosen
 		}
+		if v.AlpineLab { break }
 		v.Cloud = s.loadCloudText(T, row.Name)
 		v.BackupLocal = v.BackupKeep
 		var l struct {

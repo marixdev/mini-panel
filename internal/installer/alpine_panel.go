@@ -15,7 +15,7 @@ func BuildAlpinePanel(osRelease, self string) (Plan, error) {
 	}
 	return Plan{
 		{"Experimental panel accounts and binary", []Action{
-			Run("apk", "add", "--no-cache", "openrc", "nginx", "nginx-openrc", "openssl", "curl", "shadow", "runuser"),
+			Run("apk", "add", "--no-cache", "openrc", "nginx", "nginx-openrc", "openssl", "curl", "shadow", "runuser", "tar", "gzip"),
 			Run("sh", "-ec", alpinePanelAccounts),
 			Run("install", "-d", "-o", "root", "-g", "root", "-m", "0755", "/var/lib/mpn"),
 			Run("install", "-d", "-o", "mpn-web", "-g", "mpn-web", "-m", "0750", "/var/lib/mpn-web"),

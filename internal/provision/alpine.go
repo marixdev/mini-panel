@@ -21,8 +21,8 @@ func AlpineValidate(s site.Site) error {
 	if s.Kind != site.Static && (s.Kind != site.PHP || s.PHPVersion != "8.4" || s.Apache()) {
 		return fmt.Errorf("experimental Alpine supports static sites and PHP 8.4 on nginx only")
 	}
-	if s.TLS || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP)) || s.WWW != "" {
-		return fmt.Errorf("TLS, custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
+	if (s.TLS && s.SSLMode != site.SSLCustom) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP)) || s.WWW != "" {
+		return fmt.Errorf("automatic TLS, custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
 	}
 	return nil
 }
@@ -37,7 +37,19 @@ func AlpineVhost(s site.Site) (string, error) {
 	if err := AlpineValidate(s); err != nil {
 		return "", err
 	}
-	head := fmt.Sprintf("server {\n    listen 127.0.0.1:80;\n    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", strings.Join(s.Hostnames, " "), s.Root, LogDir(s.Name), LogDir(s.Name))
+	names := strings.Join(s.Hostnames, " ")
+	head := "server {\n"
+	if s.TLS {
+		if !s.AllowHTTP {
+			head = fmt.Sprintf("server {\n    listen 127.0.0.1:80;\n    server_name %s;\n    return 301 https://%s$request_uri;\n}\nserver {\n", names, s.Primary())
+		} else {
+			head += "    listen 127.0.0.1:80;\n"
+		}
+		head += fmt.Sprintf("    listen 127.0.0.1:443 ssl;\n    ssl_certificate %s/fullchain.pem;\n    ssl_certificate_key %s/privkey.pem;\n    ssl_protocols TLSv1.2 TLSv1.3;\n", CertDir(s.Name), CertDir(s.Name))
+	} else {
+		head += "    listen 127.0.0.1:80;\n"
+	}
+	head += fmt.Sprintf("    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", names, s.Root, LogDir(s.Name), LogDir(s.Name))
 	if s.Kind == site.Static {
 		return head + "    index index.html;\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
 	}
@@ -50,6 +62,7 @@ func AlpineVhost(s site.Site) (string, error) {
         try_files $uri =404;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param HTTPS $https if_not_empty;
         fastcgi_pass unix:%s;
         fastcgi_read_timeout %ds;
     }
@@ -72,7 +85,7 @@ func AlpinePool(s site.Site, o Options) string {
 func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 	conf, err := AlpineVhost(s)
 	if err != nil { return nil, err }
-	if o.TLS { return nil, fmt.Errorf("Alpine TLS not ported") }
+	if o.TLS && !s.TLS { return nil, fmt.Errorf("install a custom certificate before enabling Alpine TLS") }
 	// shadow supplies useradd/userdel; runuser copies the welcome page as the
 	// site account. Neither root nor nginx follows user-created symlinks.
 	plan := installer.Plan{{Name: "Alpine account and directories", Actions: []installer.Action{
@@ -132,5 +145,29 @@ fi`, s.User, accountMark(s.Name))),
 			installer.Run("rm", "-rf", LogDir(s.Name)),
 		}})
 	}
-	return plan, nil
+	return append(plan, installer.Step{Name: "Remove site certificates", Actions: []installer.Action{installer.Run("rm", "-rf", CertDir(s.Name))}}), nil
+}
+
+// AlpineVhostPlan switches a provisioned site without recreating its account or pool.
+func AlpineVhostPlan(s site.Site) (installer.Plan, error) {
+	conf, err := AlpineVhost(s)
+	if err != nil { return nil, err }
+	return installer.Plan{{Name: "Alpine nginx vhost", Actions: []installer.Action{
+		installer.WriteFile(AlpineVhostPath(s), conf, 0644),
+		installer.Run("nginx", "-t"),
+		installer.Run("rc-service", "nginx", "reload"),
+	}}}, nil
+}
+
+// AlpineTLSPlan installs an already checked custom certificate, then tests and reloads nginx.
+func AlpineTLSPlan(s site.Site, chain, key []byte) (installer.Plan, error) {
+	if !s.TLS || s.SSLMode != site.SSLCustom { return nil, fmt.Errorf("Alpine supports custom certificates only") }
+	p, err := AlpineVhostPlan(s)
+	if err != nil { return nil, err }
+	dir := CertDir(s.Name)
+	return append(installer.Plan{{Name: "Alpine site certificate", Actions: []installer.Action{
+		installer.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", dir),
+		installer.WriteFile(dir+"/fullchain.pem", string(chain), 0644),
+		installer.WriteFile(dir+"/privkey.pem", string(key), 0600),
+	}}}, p...), nil
 }
