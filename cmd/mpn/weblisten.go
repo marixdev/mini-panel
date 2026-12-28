@@ -19,14 +19,23 @@ import (
 //     is down, so the client address a request carries is never believed there (see trusted below).
 func webListener(spec string) (l net.Listener, trusted bool, err error) {
 	switch {
-	case spec == "systemd":
-		if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") != "1" {
-			return nil, false, errors.New("-listen systemd: no socket was passed (start the panel through mpn-web.socket)")
+	case spec == "systemd" || spec == "openrc":
+		fd := 3
+		if spec == "openrc" {
+			fd, err = strconv.Atoi(os.Getenv("MPN_OPENRC_FD"))
+			if err != nil || fd < 3 || os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) {
+				return nil, false, errors.New("-listen openrc: no inherited listener")
+			}
+			os.Unsetenv("MPN_OPENRC_FD")
+		} else {
+			if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") != "1" {
+				return nil, false, errors.New("-listen systemd: no socket was passed (start the panel through mpn-web.socket)")
+			}
 		}
 		os.Unsetenv("LISTEN_PID")
 		os.Unsetenv("LISTEN_FDS")
 		os.Unsetenv("LISTEN_FDNAMES")
-		f := os.NewFile(3, "mpn-web.socket")
+		f := os.NewFile(uintptr(fd), "mpn-web.socket")
 		l, err = net.FileListener(f)
 		f.Close()
 		if err != nil {
@@ -35,6 +44,10 @@ func webListener(spec string) (l net.Listener, trusted bool, err error) {
 		if l.Addr().Network() != "unix" {
 			l.Close()
 			return nil, false, fmt.Errorf("-listen systemd: the socket passed is %s, not a Unix socket", l.Addr().Network())
+		}
+		if spec == "openrc" && l.Addr().String() != "/run/mpn-web/web.sock" {
+			l.Close()
+			return nil, false, errors.New("unexpected OpenRC listener path")
 		}
 		return l, true, nil
 	case strings.HasPrefix(spec, "unix:"):

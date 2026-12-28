@@ -1,0 +1,127 @@
+name: Alpine panel OpenRC (experimental)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  panel:
+    name: Panel OpenRC / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            machine: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            machine: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build native static panel and tests
+        env:
+          CGO_ENABLED: 0
+        run: |
+          set -eu
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          out="$RUNNER_TEMP/panel-lab"
+          mkdir -p "$out"
+          go test ./internal/ctl ./internal/installer -run 'TestAlpinePanelPlan|TestServer'
+          go build -trimpath -o "$out/mpn" ./cmd/mpn
+          go test -c -o "$out/installer.test" ./internal/installer
+      - name: Test OpenRC lifecycle and access boundaries in Alpine
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i --memory=512m --memory-swap=512m --cpus=1 \
+            -v "$RUNNER_TEMP/panel-lab:/opt/test:ro" \
+            alpine:3.25 sh -es <<'ALPINE' 2>&1 | tee "$RUNNER_TEMP/panel-lab/report.log"
+          set -eu
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          apk add --no-cache openrc nginx nginx-openrc socat curl
+          printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+          mkdir -p /run/openrc
+          printf 'default\n' > /run/openrc/softlevel
+          cat >/etc/init.d/container-net <<'SERVICE'
+          #!/sbin/openrc-run
+          depend() { provide net; }
+          start() { ip route >/dev/null; }
+          SERVICE
+          chmod +x /etc/init.d/container-net
+          rc-update add container-net default
+          rc-service container-net start
+          rc-service nginx start
+          trap 'cat /var/log/mpn-root.log /var/log/mpn-web.log 2>/dev/null || true' EXIT
+          /opt/test/mpn alpine-plan -php none -engine none -panel
+          MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabPanelApply$' -test.v -test.timeout=10m
+          for service in mpn-root mpn-web nginx; do
+            rc-service "$service" status
+            test -L "/etc/runlevels/default/$service"
+          done
+          base=https://127.0.0.1:2610
+          wait_web() {
+            for i in $(seq 1 30); do
+              if curl -kfsS --max-time 2 "$base/login" -o /tmp/login.html; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          wait_web
+          test "$(stat -c '%U:%G:%a' /run/mpn-web)" = root:root:755
+          test "$(stat -c '%U:%G:%a' /run/mpn-web/web.sock)" = root:mpn-front:660
+          test "$(stat -c '%U:%G:%a' /run/mpn/root.sock)" = root:mpn-web:660
+          webuid="$(id -u mpn-web)"
+          found=0
+          for status in /proc/[0-9]*/status; do
+            if awk -v u="$webuid" '$1=="Uid:" && $2==u && $3==u && $4==u && $5==u {found=1} END {exit !found}' "$status" 2>/dev/null; then
+              grep -Eq '^NoNewPrivs:[[:space:]]+1$' "$status"
+              grep -Eq '^CapEff:[[:space:]]+0+$' "$status"
+              found=1
+            fi
+          done
+          test "$found" = 1
+          adduser -D -H -s /bin/sh outsider
+          if su -s /bin/sh -c 'curl --max-time 2 --unix-socket /run/mpn-web/web.sock http://localhost/login' outsider; then exit 1; fi
+          if su -s /bin/sh -c 'echo "{}" | socat -t 2 - UNIX-CONNECT:/run/mpn/root.sock' outsider; then exit 1; fi
+          if su -s /bin/sh -c 'curl --max-time 2 --unix-socket /run/mpn-web/web.sock http://localhost/login' mpn-web; then exit 1; fi
+          rpc() {
+            printf '%s\n' "$1" | su -s /bin/sh -c 'socat -t 5 - UNIX-CONNECT:/run/mpn/root.sock' mpn-web
+          }
+          rpc '{"op":"services.status"}' | tee /tmp/rpc-status | grep -q '"ok":true'
+          rpc '{"op":"panel.uninstall"}' | grep -q 'operation not supported'
+          pw="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          printf '%s\n' "$pw" | /usr/local/bin/mpn web passwd -stdin
+          wait_web
+          test "$(curl -ksS -o /dev/null -w '%{http_code}' "$base/dashboard")" = 303
+          test "$(curl -ksS -o /dev/null -w '%{http_code}' -c /tmp/cookies -H "Origin: $base" --data-urlencode user=admin --data-urlencode "password=$pw" "$base/login")" = 303
+          grep -q 'mpn' /tmp/cookies
+          rc-service mpn-web restart
+          wait_web
+          test "$(curl -ksS -b /tmp/cookies -o /dev/null -w '%{http_code}' "$base/dashboard")" = 200
+          rc-service mpn-web stop
+          rc-service mpn-root stop
+          rc-service mpn-root start
+          rc-service mpn-web start
+          wait_web
+          rpc '{"op":"services.status"}' | grep -q '"ok":true'
+          rc-service mpn-web stop
+          rc-service mpn-root stop
+          rc-service nginx stop
+          echo 'PASS: OpenRC panel, HTTPS login, restart, root RPC and privilege boundaries'
+          ALPINE
+          grep -Fxq 'PASS: OpenRC panel, HTTPS login, restart, root RPC and privilege boundaries' "$RUNNER_TEMP/panel-lab/report.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpine-panel-${{ matrix.arch }}
+          path: ${{ runner.temp }}/panel-lab/report.log
+          if-no-files-found: warn

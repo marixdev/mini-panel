@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"mpn/internal/ctl"
+	"mpn/internal/distro"
 	"mpn/internal/panelkey"
 )
 
@@ -58,6 +59,16 @@ func runRoot(args []string) {
 			}
 			log.Printf("ok: mpn %s", strings.Join(argv, " "))
 		},
+	}
+	// Do not expose unported mutating commands on the experimental platform.
+	if distro.HostFamily() == distro.Alpine {
+		srv.AllowOperation = func(op string) bool {
+			switch op {
+			case "services.status", "services.control", "site.list", "audit.list", "audit.note":
+				return true
+			}
+			return false
+		}
 	}
 	go pruneAuditDaily(*db)
 	log.Printf("listening on %s for user %s (uid %d)", *sock, *webUser, uid)

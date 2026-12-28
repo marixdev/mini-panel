@@ -22,6 +22,7 @@ import (
 
 	"mpn/internal/ctl"
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/monitor"
 	"mpn/internal/notify"
@@ -41,6 +42,10 @@ var webUserRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 
 // runWeb starts the web panel, or with "passwd" sets the administrator's password.
 func runWeb(args []string) {
+	if len(args) == 1 && args[0] == "openrc" {
+		fail(webOpenRC())
+		return
+	}
 	if len(args) > 0 && args[0] == "login-test" {
 		webLoginTest(args[1:])
 		return
@@ -276,7 +281,16 @@ func webPasswd(args []string) {
 	if err := os.Remove(sessFile); err != nil && !errors.Is(err, os.ErrNotExist) {
 		fail(err)
 	}
-	restarted := exec.Command("systemctl", "try-restart", "mpn-web.service").Run() == nil
+	restartHint := "systemctl restart mpn-web"
+	restarted := false
+	if distro.HostFamily() == distro.Alpine {
+		restartHint = "rc-service mpn-web restart"
+		if exec.Command("rc-service", "mpn-web", "status").Run() == nil {
+			restarted = exec.Command("rc-service", "mpn-web", "restart").Run() == nil
+		}
+	} else {
+		restarted = exec.Command("systemctl", "try-restart", "mpn-web.service").Run() == nil
+	}
 	if *stdin {
 		fmt.Printf("password of %q set\n", *name)
 	} else {
@@ -285,7 +299,7 @@ func webPasswd(args []string) {
 	if restarted {
 		fmt.Println("Every browser that was signed in has been signed out.")
 	} else {
-		fmt.Println("Restart the panel to sign out every browser: systemctl restart mpn-web")
+		fmt.Println("Restart the panel to sign out every browser:", restartHint)
 	}
 }
 

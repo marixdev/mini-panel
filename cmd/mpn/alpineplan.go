@@ -16,6 +16,7 @@ func runAlpinePlan(args []string) {
 	ram := fs.Int("ram", 512, "RAM in MB (configuration only)")
 	cpus := fs.Int("cpus", 1, "CPU count")
 	php := fs.String("php", "8.4", "8.4 or none")
+	panel := fs.Bool("panel", false, "include the loopback-only experimental panel plan")
 	engine := fs.String("engine", "mariadb", "mariadb or none")
 	_ = fs.Parse(args)
 	if fs.NArg() != 0 || *ram < 1 || *cpus < 1 {
@@ -25,6 +26,13 @@ func runAlpinePlan(args []string) {
 	fail(err)
 	plan, err := installer.BuildAlpineBase(string(raw), *php, *engine, tune.New(tune.Input{RAMMB: *ram, CPUs: *cpus}))
 	fail(err)
-	fmt.Println("# Experimental Alpine base plan (dry-run only; no panel installation)")
+	if *panel {
+		self, err := os.Executable()
+		fail(err)
+		p, err := installer.BuildAlpinePanel(string(raw), self)
+		fail(err)
+		plan = append(plan, p...)
+	}
+	fmt.Println("# Experimental Alpine plan (dry-run only; no installation)")
 	fmt.Print(plan)
 }

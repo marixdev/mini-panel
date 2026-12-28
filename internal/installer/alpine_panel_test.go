@@ -1,0 +1,24 @@
+package installer
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestAlpinePanelPlan(t *testing.T) {
+	p, err := BuildAlpinePanel(alpineRelease, "/opt/test/mpn")
+	if err != nil { t.Fatal(err) }
+	s := p.String()
+	for _, step := range p {
+		for _, a := range step.Actions { s += "\n" + a.Content }
+	}
+	for _, want := range []string{"rc-service mpn-root start", "rc-service mpn-web start", "supervise-daemon", "web openrc", "127.0.0.1:2610", "mpn-front"} {
+		if !strings.Contains(s, want) { t.Errorf("missing %q", want) }
+	}
+	for _, bad := range []string{"systemctl", "apt-get", "listen 2610"} {
+		if strings.Contains(s, bad) { t.Errorf("unexpected %q", bad) }
+	}
+	if _, err := BuildAlpinePanel("ID=debian", "/opt/test/mpn"); err == nil {
+		t.Fatal("accepted Debian")
+	}
+}
