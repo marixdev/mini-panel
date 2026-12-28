@@ -1,0 +1,63 @@
+name: ionCube official loader compatibility probe (experimental)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['.github/workflows/ioncube-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            image: alpine:3.25
+            archive: ioncube_loaders_lin-musl_x86-64.tar.gz
+            family: alpine
+          - runner: ubuntu-24.04
+            image: debian:13
+            archive: ioncube_loaders_lin_x86-64.tar.gz
+            family: debian
+          - runner: ubuntu-24.04-arm
+            image: debian:13
+            archive: ioncube_loaders_lin_aarch64.tar.gz
+            family: debian
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - name: Check official loader without activating globally
+        run: |
+          set -euo pipefail
+          docker run --rm -i -e FAMILY='${{ matrix.family }}' -e ARCHIVE='${{ matrix.archive }}' '${{ matrix.image }}' sh -es <<'LAB'
+          set -eu
+          case "$FAMILY" in
+            alpine)
+              apk add --no-cache ca-certificates curl php83 php84 php85
+              versions='8.3 8.4 8.5'
+              ;;
+            debian)
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl php8.4-cli
+              versions=8.4
+              ;;
+            *) exit 1 ;;
+          esac
+          mkdir -m 700 /tmp/ioncube-lab
+          cd /tmp/ioncube-lab
+          curl --proto '=https' --proto-redir '=https' -fLSs --retry 2 --max-time 120 "https://downloads.ioncube.com/loader_downloads/$ARCHIVE" -o loader.tar.gz
+          sha256sum loader.tar.gz
+          echo "ARCHIVE $ARCHIVE"
+          tar -tzf loader.tar.gz | grep -E '/ioncube_loader_lin_[0-9]+\.[0-9]+\.so$'
+          for version in $versions; do
+            case "$FAMILY" in alpine) php="php$(echo "$version" | tr -d .)";; debian) php="php$version";; esac
+            member="ioncube/ioncube_loader_lin_$version.so"
+            tar -xOzf loader.tar.gz "$member" > "loader-$version.so"
+            test -s "loader-$version.so"
+            sha256sum "loader-$version.so"
+            "$php" -n -r 'if (function_exists("ioncube_loader_version")) exit(1);'
+            "$php" -n -d "zend_extension=/tmp/ioncube-lab/loader-$version.so" -r 'if (!function_exists("ioncube_loader_version")) exit(1); echo "IONCUBE_PASS ".PHP_VERSION." ".ioncube_loader_version().PHP_EOL;'
+            "$php" -n -r 'if (function_exists("ioncube_loader_version")) exit(1);'
+          done
+          LAB
