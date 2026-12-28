@@ -1,0 +1,69 @@
+name: PHP per-site extension isolation proof (experimental)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['.github/workflows/php-extension-isolation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Same PHP version, independent extension configuration
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i --memory=256m --memory-swap=256m alpine:3.25 sh -es <<'LAB'
+          set -eu
+          apk add --no-cache php84 php84-fpm php84-sqlite3 php84-pdo php84-pdo_sqlite fcgi
+          # Standalone test, not a production install. Only controlled files are used.
+          mkdir -p /tmp/mpn-lab
+          chmod 755 /tmp/mpn-lab
+          printf 'display_errors=Off\nlog_errors=On\n' >/tmp/mpn-lab/php.ini
+          for site in a b; do
+            mkdir -p "/tmp/mpn-lab/$site/ini" "/tmp/mpn-lab/$site/www"
+            adduser -D -H "site$site"
+            cat >"/tmp/mpn-lab/$site/fpm.conf" <<EOF
+          [global]
+          pid = /tmp/mpn-lab/$site/fpm.pid
+          error_log = /dev/stderr
+          daemonize = yes
+          [site]
+          user = site$site
+          group = site$site
+          listen = /tmp/mpn-lab/$site/fpm.sock
+          listen.mode = 0600
+          pm = ondemand
+          pm.max_children = 1
+          EOF
+            printf '%s\n' '<?php echo class_exists("SQLite3") ? "sqlite-on ".(new SQLite3(":memory:"))->querySingle("SELECT 42") : "sqlite-off";' >"/tmp/mpn-lab/$site/www/probe.php"
+            chmod 644 "/tmp/mpn-lab/$site/www/probe.php"
+          done
+          printf 'extension=sqlite3.so\n' >/tmp/mpn-lab/a/ini/30-sqlite.ini
+          start() {
+            PHP_INI_SCAN_DIR="/tmp/mpn-lab/$1/ini" php-fpm84 -c /tmp/mpn-lab/php.ini -y "/tmp/mpn-lab/$1/fpm.conf" -t
+            PHP_INI_SCAN_DIR="/tmp/mpn-lab/$1/ini" php-fpm84 -c /tmp/mpn-lab/php.ini -y "/tmp/mpn-lab/$1/fpm.conf"
+            for i in $(seq 1 10); do test -S "/tmp/mpn-lab/$1/fpm.sock" && break; sleep 1; done
+          }
+          probe() {
+            SCRIPT_FILENAME="/tmp/mpn-lab/$1/www/probe.php" REQUEST_METHOD=GET cgi-fcgi -bind -connect "/tmp/mpn-lab/$1/fpm.sock" | grep -F "$2"
+          }
+          start a
+          start b
+          probe a 'sqlite-on 42'
+          probe b 'sqlite-off'
+          bpid="$(cat /tmp/mpn-lab/b/fpm.pid)"
+          PHP_INI_SCAN_DIR=/tmp/mpn-lab/a/ini php84 -c /tmp/mpn-lab/php.ini -r 'if (!class_exists("SQLite3")) exit(1);'
+          PHP_INI_SCAN_DIR=/tmp/mpn-lab/b/ini php84 -c /tmp/mpn-lab/php.ini -r 'if (class_exists("SQLite3")) exit(1);'
+          # Toggle site A via isolated master restart, never touch B.
+          kill "$(cat /tmp/mpn-lab/a/fpm.pid)"
+          for i in $(seq 1 10); do test ! -S /tmp/mpn-lab/a/fpm.sock && break; sleep 1; done
+          rm /tmp/mpn-lab/a/ini/30-sqlite.ini
+          start a
+          probe a 'sqlite-off'
+          probe b 'sqlite-off'
+          test "$bpid" = "$(cat /tmp/mpn-lab/b/fpm.pid)"
+          echo EXTENSION_ISOLATION_PASS
+          cat /sys/fs/cgroup/memory.peak 2>/dev/null || true
+          LAB
