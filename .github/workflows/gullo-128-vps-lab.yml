@@ -1,0 +1,87 @@
+name: Gullo 128 MiB OpenVZ VPS (temporary)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/gullo-128-vps-lab.yml'
+      - 'scripts/ci/gullo-128-vps-lab.sh'
+      - 'tools/gullo-vps-lab/main.go'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LAB_HOST: 144.76.97.102
+      LAB_PORT: 13320
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create ephemeral SSH key and pin host key
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/gullo"
+          install -d -m 700 "$d"
+          ssh-keygen -q -t ed25519 -N '' -f "$d/key" -C "mpn-gullo-lab-$GITHUB_RUN_ID"
+          cat "$d/key.pub"
+          ssh-keyscan -T 8 -p "$LAB_PORT" -t ed25519 "$LAB_HOST" >"$d/known_hosts"
+          test -s "$d/known_hosts"
+          ssh-keygen -lf "$d/known_hosts"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gullo-runner-public-key
+          path: ${{ runner.temp }}/gullo/key.pub
+          retention-days: 1
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build x86_64 Linux binaries
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/gullo/mpn" ./cmd/mpn
+          go build -trimpath -o "$RUNNER_TEMP/gullo/apply" ./tools/gullo-vps-lab
+      - name: Wait for public key enrollment, then run guarded lab
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/gullo"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
+          target="root@$LAB_HOST"
+          ready=0
+          for i in $(seq 1 120); do
+            if ssh -n "${opts[@]}" -p "$LAB_PORT" "$target" 'true' 2>/dev/null; then ready=1; break; fi
+            sleep 8
+          done
+          test "$ready" = 1
+          # Test external IPv6 SSH only when the hosted runner has an IPv6 route.
+          v6="$(ssh -n "${opts[@]}" -p "$LAB_PORT" "$target" 'ip -6 addr show scope global' 2>/dev/null | awk '/inet6 /{split($2,a,"/"); print a[1]; exit}' || true)"
+          if [[ "$v6" =~ ^[0-9a-fA-F:]+$ && "$v6" == *:* ]]; then
+            echo "::add-mask::$v6"
+            if ip -6 route get "$v6" >/dev/null 2>&1; then
+              if ssh -n -6 "${opts[@]}" -o "HostKeyAlias=[$LAB_HOST]:$LAB_PORT" -p 22 "root@$v6" true; then echo IPV6_EXTERNAL_SSH_PASS; else echo IPV6_EXTERNAL_SSH_UNAVAILABLE; fi
+            else
+              echo IPV6_EXTERNAL_SSH_SKIP_RUNNER_NO_ROUTE
+            fi
+          else
+            echo IPV6_EXTERNAL_SSH_SKIP_NO_GLOBAL_ADDRESS
+          fi
+          ssh -n "${opts[@]}" -p "$LAB_PORT" "$target" 'set -eu; test "$(hostname)" = x.mpanel.biz; grep -q "^ID=alpine$" /etc/os-release; awk '"'"'/^MemTotal:/ {if ($2<65536 || $2>131072) exit 1; ok=1} END {if (!ok) exit 1}'"'"' /proc/meminfo; test ! -e /usr/local/bin/mpn; test ! -e /root/mpn-gullo-lab; install -d -m 700 /root/mpn-gullo-lab; printf "gullo-openvz-128\n" >/root/mpn-gullo-lab/marker'
+          scp -O "${opts[@]}" -P "$LAB_PORT" "$d/mpn" "$d/apply" scripts/ci/gullo-128-vps-lab.sh "$target:/root/mpn-gullo-lab/"
+          timeout 17m ssh -n "${opts[@]}" -p "$LAB_PORT" "$target" 'sh /root/mpn-gullo-lab/gullo-128-vps-lab.sh' 2>&1 | tee "$d/report.log"
+      - name: Remove only this runner's temporary authorized key
+        if: always()
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/gullo"
+          test -f "$d/key" && test -s "$d/known_hosts" || exit 0
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
+          ssh -n "${opts[@]}" -p "$LAB_PORT" "root@$LAB_HOST" "set -eu; f=/root/.ssh/authorized_keys; test -f \"\$f\" || exit 0; sed -i '/ mpn-gullo-lab-$GITHUB_RUN_ID$/d' \"\$f\"" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gullo-128-real-vps-report
+          path: ${{ runner.temp }}/gullo/report.log
+          if-no-files-found: warn
+          retention-days: 7
