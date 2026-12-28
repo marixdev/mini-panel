@@ -7,6 +7,18 @@ import (
 	"mpn/internal/tune"
 )
 
+// AlpineNginxCandidate is the 1.30.9 stable upgrade candidate. Keep the
+// production NginxVersion and its module checksums unchanged until every
+// distribution and architecture has matching, verified module artifacts.
+const (
+	AlpineNginxCandidate = "1.30.9"
+	alpineNginxAPKVersion = AlpineNginxCandidate + "-r0"
+)
+
+func alpineNginxVersionCheck() Action {
+	return Run("sh", "-ec", `v=$(nginx -v 2>&1); case "$v" in "nginx version: nginx/`+AlpineNginxCandidate+`"|"nginx version: nginx/`+AlpineNginxCandidate+` "*) ;; *) echo "unexpected Alpine nginx: $v" >&2; exit 1;; esac`)
+}
+
 // BuildAlpineBase is an isolated experimental plan. Do not route the production
 // installer through it: the panel, root helper, sites and upgrades are not ported.
 func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error) {
@@ -23,7 +35,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		return nil, fmt.Errorf("unsupported experimental Alpine database %q", engine)
 	}
 
-	pkgs := []string{"openrc", "ca-certificates", "curl", "nginx", "nginx-openrc", "nftables"}
+	pkgs := []string{"openrc", "ca-certificates", "curl", "nginx=" + alpineNginxAPKVersion, "nginx-openrc=" + alpineNginxAPKVersion, "nftables"}
 	if php != "none" {
 		pkgs = append(pkgs, platform.PHPPackages(php, []string{"cli", "fpm", "mysql", "opcache"})...)
 	}
@@ -35,7 +47,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		return nil, err
 	}
 	plan := Plan{
-		{"Alpine base packages (firewall not enabled)", []Action{Run(platform.InstallCommand(pkgs...)...)}},
+		{"Alpine base packages (firewall not enabled)", []Action{Run(platform.InstallCommand(pkgs...)...), alpineNginxVersionCheck()}},
 		{"Nginx on OpenRC", nginx},
 	}
 	if php != "none" {
