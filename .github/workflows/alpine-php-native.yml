@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/alpine-php-native.yml'
       - 'internal/installer/alpine_php*.go'
+      - 'internal/installer/ioncube*.go'
       - 'internal/provision/alpine.go'
       - 'internal/distro/platform.go'
       - 'internal/apps/install.go'
@@ -58,6 +59,15 @@ jobs:
           for version in 8.3 8.4 8.5; do
             short="$(echo "$version" | tr -d .)"
             mpn services install -key "php-$version" -apply
+            loader="/opt/mpn/ioncube/$version/ioncube_loader.so"
+            if [ "$(uname -m)" = x86_64 ]; then
+              test -f "$loader"
+              "php$short" -r 'exit(function_exists("ioncube_loader_version") ? 1 : 0);'
+              "php$short" -n -d "zend_extension=$loader" -r 'exit(function_exists("ioncube_loader_version") ? 0 : 1);'
+              echo "IONCUBE_STAGED_DISABLED version=$version"
+            else
+              test ! -e "$loader"
+            fi
             if rc-service "php-fpm$short" status; then echo "unexpected running unused PHP"; exit 1; fi
             mpn services status -json | jq -e --arg key "php-$version" '.[] | select(.key==$key) | .installed and (.active|not)'
             "php$short" -r 'if(!class_exists("SQLite3") || !in_array("sqlite", PDO::getAvailableDrivers())) exit(1);'

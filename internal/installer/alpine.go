@@ -46,7 +46,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		plan = append(plan, Step{"PHP " + php + " FPM on OpenRC", append([]Action{
 			WriteFile(platform.PHPConfDir(php)+"99-mpn-opcache.ini", p.OpcacheINIFor(php), 0644),
 			Run(platform.PHPFPMBinary(php), "-t"),
-		}, actions...)})
+		}, append(ionCubeStageActions(platform, php), actions...)...)})
 	}
 	if engine == "mariadb" {
 		conf, err := p.DBConf(engine)

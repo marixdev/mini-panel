@@ -344,6 +344,7 @@ func elPHPStep(o Options) (Step, error) {
 			WriteFile(distro.PHPConfDir(v)+"99-mpn.ini", o.Profile.OpcacheINIFor(v), 0o644),
 			Run("sh", "-c", stopUnusedFPM(v)),
 		)
+		acts = append(acts, ionCubeStageActions(distro.EL, v)...)
 	}
 	return Step{"php " + strings.Join(o.PHPVersions, ","), acts}, nil
 }
