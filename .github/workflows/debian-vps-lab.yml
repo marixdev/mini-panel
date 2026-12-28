@@ -1,0 +1,64 @@
+name: Debian 13 real Linode VM benchmark (temporary)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['.github/workflows/debian-vps-lab.yml', 'scripts/ci/debian-vps-lab.sh', 'tools/debian-vps-lab/main.go']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      LAB_IP: 139.162.58.159
+      LAB_RAM_LIMIT_MIB: 512
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ephemeral SSH key (public half only)
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/vps"
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/vps/key" -C "mpn-vps-lab-$GITHUB_RUN_ID"
+          cat "$RUNNER_TEMP/vps/key.pub"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-runner-public-key
+          path: ${{ runner.temp }}/vps/key.pub
+          retention-days: 1
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build native Linux binaries
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/vps/mpn" ./cmd/mpn
+          go build -trimpath -o "$RUNNER_TEMP/vps/apply" ./tools/debian-vps-lab
+      - name: Connect to the dedicated Linode after public key enrollment
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/vps"
+          port=22
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o HashKnownHosts=no -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts")
+          ready=0
+          # During provisioning, a first boot host key can change. Clear only
+          # the dedicated lab known_hosts file until authentication succeeds.
+          for i in $(seq 1 100); do
+            rm -f "$d/known_hosts"
+            if ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'grep -q "^ID=debian$" /etc/os-release'; then ready=1; break; fi
+            sleep 8
+          done
+          test "$ready" = 1
+          # Keep the provider SSH listener unchanged.
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
+          ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'set -eu; test ! -e /etc/mpn-vps-lab; printf "115042217\n" >/etc/mpn-vps-lab; mkdir -m 700 -p /root/mpn-lab'
+          scp "${opts[@]}" -P "$port" "$d/mpn" "$d/apply" scripts/ci/debian-vps-lab.sh "root@$LAB_IP:/root/mpn-lab/"
+          ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'set -eu; awk '\''/^MemTotal:/ {print "GUEST_RAM_KIB", $2; if ($2 > 524288 || $2 < 262144) exit 1; seen=1} END {if (!seen) exit 1}'\'' /proc/meminfo; sh /root/mpn-lab/debian-vps-lab.sh' 2>&1 | tee "$d/benchmark.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: debian-real-vps-benchmark
+          path: ${{ runner.temp }}/vps/benchmark.log
+          if-no-files-found: warn
+          retention-days: 7
