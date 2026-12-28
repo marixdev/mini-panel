@@ -13,6 +13,7 @@ import (
 
 	"mpn/internal/apps"
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/provision"
 	"mpn/internal/site"
@@ -85,6 +86,11 @@ func appInstall(args []string) {
 	if !ok {
 		fail(fmt.Errorf("-app %q is not one of %v", *appID, apps.IDs()))
 	}
+	alpine := distro.HostFamily() == distro.Alpine
+	if alpine {
+		fail(provision.AlpineValidate(s))
+		if recipe.ID != apps.WordPressID { fail(errors.New("only WordPress is ported on Alpine")) }
+	}
 	if s.Kind != site.PHP {
 		fail(errors.New("app-kind: applications are installed in PHP sites only"))
 	}
@@ -92,13 +98,19 @@ func appInstall(args []string) {
 		fail(fmt.Errorf("php %s is not installed on this machine", s.PHPVersion))
 	}
 
-	p := apps.Params{Site: s, Recipe: recipe, Title: *title, AdminUser: *admin, AdminEmail: *email, Locale: *locale}
+	p := apps.Params{Site: s, Recipe: recipe, Title: *title, AdminUser: *admin, AdminEmail: *email, Locale: *locale, Alpine: alpine}
 	var adm *dbadmin.Admin
 	if recipe.NeedsDB() {
 		if *apply {
 			a := dbAdmin()
 			adm = &a
+			if alpine {
+				socket, err := a.R.Run("SELECT @@socket;\n")
+				fail(err)
+				p.DBSocket = strings.TrimSpace(socket)
+			}
 		}
+		if alpine && !*apply { p.DBSocket = "/run/mysqld/mysqld.sock" }
 		p.DBName, err = appDBName(st, s.Name, adm)
 		fail(err)
 		p.DBUser = p.DBName
@@ -153,9 +165,17 @@ func appInstall(args []string) {
 		cleanup()
 		fail(err)
 	}
-	plan, err := provision.ChangePlan(s, cur, provision.Options{Profile: tune.New(tune.Input{RAMMB: *ramFlag, CPUs: 1}), NodeMemMB: 256})
-	fail(err)
-	fail(runPlanQuiet(plan))
+	opts := provision.Options{Profile: tune.New(tune.Input{RAMMB: *ramFlag, CPUs: 1}), NodeMemMB: 256}
+	var plan installer.Plan
+	if alpine {
+		plan, err = provision.AlpinePlan(cur, opts)
+		if err == nil { err = runPlanQuiet(plan) }
+		if err != nil { cleanup(); fail(err) }
+	} else {
+		plan, err = provision.ChangePlan(s, cur, opts)
+		fail(err)
+		fail(runPlanQuiet(plan))
+	}
 	fail(st.UpdateSite(cur))
 	fail(st.SetApp(cur.Name, recipe.ID))
 

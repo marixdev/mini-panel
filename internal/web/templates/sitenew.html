@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="mx-auto max-w-3xl">
   <h1 class="h-page">{{T "new.title"}}{{if .Kind}} · {{T (printf "kind.%s" .Kind)}}{{end}}</h1>
-  {{if .AlpineLab}}<p class="alert-warn mt-3">Experimental Alpine: static/PHP 8.4, HTTP on loopback. SSH/SFTP and app installation are not yet available.</p>{{end}}
+  {{if .AlpineLab}}<p class="alert-warn mt-3">Experimental Alpine: static/PHP 8.4, HTTP on loopback. WordPress is experimental; SSH/SFTP is not yet available.</p>{{end}}
   {{if not .Kind}}
   <p class="mt-1 text-sm text-muted-foreground">{{T "new.sub"}}</p>
   <div class="mt-6 grid gap-4 sm:grid-cols-2">
@@ -30,7 +30,7 @@
         {{if .PHPVersions}}<select id="f-php" name="php" class="field">{{range .PHPVersions}}<option{{if eq . "8.4"}} selected{{end}}>{{.}}</option>{{end}}</select>
         {{else}}<p class="alert-warn mt-1">{{T "new.nophp"}}</p>{{end}}
       </div>
-      {{if not .AlpineLab}}<div class="sm:col-span-2">
+      <div class="sm:col-span-2">
         <label for="f-app" class="label">{{T "app.title"}}</label>
         <select id="f-app" name="app" class="field" data-app-select>
           <option value="">{{T "app.none"}}</option>
@@ -45,7 +45,7 @@
           <p class="hint sm:col-span-2">{{T "app.wp.admin.hint"}} {{T "app.wp.note"}}</p>
         </div>
         <p class="hint">{{T "app.note"}}</p>
-      </div>{{end}}
+      </div>
       {{else if eq .Kind "node"}}
       <div>
         <label for="f-node" class="label">{{T "f.node"}}</label>

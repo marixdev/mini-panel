@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"mpn/internal/dbadmin"
 	"mpn/internal/provision"
 	"mpn/internal/distro"
 	"mpn/internal/tune"
@@ -32,11 +33,21 @@ func siteRemove(args []string) {
 		fail(fmt.Errorf("site %q still has databases (%s): remove them with 'mpn db remove', or use -purge to drop them together with the site's files", s.Name, strings.Join(dbNames, ", ")))
 	}
 	if distro.HostFamily() == distro.Alpine {
-		if len(dbNames) > 0 { fail(fmt.Errorf("database removal not ported on Alpine")) }
+		for _, d := range dbs {
+			if d.Engine != dbadmin.EngineMySQL { fail(fmt.Errorf("only MariaDB is supported on Alpine")) }
+		}
 		plan, err := provision.AlpineRemovePlan(s, *purge)
 		fail(err)
-		if !*apply { fmt.Print(plan); return }
+		if !*apply { fmt.Print(plan); fmt.Printf("# databases to delete: %v\n", dbNames); return }
+		if len(dbs) > 0 {
+			adm := dbAdmin()
+			for _, d := range dbs { fail(alpineLocalDB(adm, d.Name)) }
+		}
 		runApply(plan)
+		for _, d := range dbs {
+			fail(dbAdmin().Drop(d.Name))
+			fail(st.DeleteDatabase(d.Name))
+		}
 		fail(st.DeleteSite(s.Name))
 		fmt.Printf("site %q removed\n", s.Name)
 		return

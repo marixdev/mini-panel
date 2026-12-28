@@ -8,6 +8,7 @@ import (
 	"mpn/internal/apps"
 	"mpn/internal/ctl"
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )
@@ -24,6 +25,9 @@ type siteTabGroup struct {
 // siteMenu is the side menu of a site, in groups, most used first. SSH/SFTP is a card of the Overview, not a tab. An entry the
 // site cannot have is left out, and so is a group left empty.
 func siteMenu(r siteRow) []siteTabGroup {
+	if distro.HostFamily() == distro.Alpine {
+		return []siteTabGroup{{"site", []siteTabLink{{"overview", ""}, {"activity", "/activity"}}}, {"data", []siteTabLink{{"databases", "/databases"}}}}
+	}
 	site := []siteTabLink{{"overview", ""}}
 	if r.App == "wordpress" { // the manager comes right after the overview: it is what a WordPress site is mostly used through
 		site = append(site, siteTabLink{"wordpress", "/wordpress"})
@@ -152,7 +156,7 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		http.Error(w, msg, status)
 		return
 	}
-	v := view{Page: "site", Site: row, Tab: tab, ServerIP: serverIP(r.Host)}
+	v := view{Page: "site", Site: row, Tab: tab, ServerIP: serverIP(r.Host), AlpineLab: distro.HostFamily() == distro.Alpine}
 	switch tab {
 	case "pm2":
 		if row.Kind != "node" {
@@ -196,9 +200,11 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		v.SM = s.loadSiteMailText(T, row, r.Host)
 	case "databases":
 		v.DBBase = dbadmin.BaseName(row.Name)
-		v.PMA = s.pmaOn()
-		v.Adminer = s.adminerOn()
-		v.PostgresOn = s.postgresOn()
+		if !v.AlpineLab {
+			v.PMA = s.pmaOn()
+			v.Adminer = s.adminerOn()
+			v.PostgresOn = s.postgresOn()
+		}
 		v.Error = s.listText(T, ctl.Request{Op: "db.list", Site: row.Name}, &v.DBs)
 	case "backups":
 		v.Error = s.listText(T, ctl.Request{Op: "backup.list", Site: row.Name}, &v.Backups)

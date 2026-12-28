@@ -21,8 +21,8 @@ func AlpineValidate(s site.Site) error {
 	if s.Kind != site.Static && (s.Kind != site.PHP || s.PHPVersion != "8.4" || s.Apache()) {
 		return fmt.Errorf("experimental Alpine supports static sites and PHP 8.4 on nginx only")
 	}
-	if s.TLS || s.CustomVhost != "" || s.Speed || s.Webmail || s.App != "" || s.WWW != "" {
-		return fmt.Errorf("TLS, custom vhosts, applications, aliases and webmail are not yet ported on Alpine")
+	if s.TLS || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP)) || s.WWW != "" {
+		return fmt.Errorf("TLS, custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
 	}
 	return nil
 }
@@ -41,6 +41,8 @@ func AlpineVhost(s site.Site) (string, error) {
 	if s.Kind == site.Static {
 		return head + "    index index.html;\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
 	}
+	// Block credentials and uploads that contain executable PHP even before an app is marked installed.
+	head += "    location = /wp-config.php { deny all; }\n    location ~* ^/wp-content/uploads/.*\\.php(?:/|$) { deny all; }\n"
 	return head + fmt.Sprintf(`    index index.php index.html;
     client_max_body_size %s;
     location / { try_files $uri $uri/ /index.php?$query_string; }

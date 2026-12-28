@@ -6,6 +6,7 @@ import (
 
 	"mpn/internal/apps"
 	"mpn/internal/ctl"
+	"mpn/internal/distro"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )
@@ -19,6 +20,7 @@ type appOption struct {
 func appOptions() []appOption {
 	var out []appOption
 	for _, r := range apps.All() {
+		if distro.HostFamily() == distro.Alpine && r.ID != apps.WordPressID { continue }
 		out = append(out, appOption{ID: r.ID, Label: r.Label, MinPHP: r.MinPHP, DB: r.NeedsDB()})
 	}
 	return out
@@ -54,7 +56,7 @@ func (f appForm) checkText(T translator, phpVersion string) string {
 	}
 	rec, ok := apps.Get(f.App)
 	switch {
-	case !ok:
+	case !ok || (distro.HostFamily() == distro.Alpine && f.App != apps.WordPressID):
 		return T("app.err.unknown")
 	case !apps.PHPAtLeast(phpVersion, rec.MinPHP):
 		return T("app.err.php", rec.Label, rec.MinPHP, phpVersion)

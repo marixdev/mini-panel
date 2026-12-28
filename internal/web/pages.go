@@ -246,7 +246,6 @@ func (s *Server) newSitePage(w http.ResponseWriter, r *http.Request, ss webauth.
 		if distro.HostFamily() == distro.Alpine {
 		v.AlpineLab = true
 		v.Kinds = []string{"static", "php"}
-		v.Apps = nil
 	}
 	if k := r.URL.Query().Get("kind"); k != "" {
 		if !slices.Contains(v.Kinds, k) {
@@ -313,8 +312,8 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	}
 	if distro.HostFamily() == distro.Alpine {
 		kind := r.PostFormValue("kind")
-		if (kind != "static" && (kind != "php" || r.PostFormValue("php") != "8.4")) || r.PostFormValue("app") != "" {
-			nothing("Experimental Alpine supports static sites and PHP 8.4 only; app installation is not ported.")
+		if (kind != "static" && (kind != "php" || r.PostFormValue("php") != "8.4")) || (r.PostFormValue("app") != "" && (kind != "php" || r.PostFormValue("app") != apps.WordPressID)) {
+			nothing("Experimental Alpine supports static sites, PHP 8.4 and WordPress only.")
 			return
 		}
 	}
@@ -366,6 +365,11 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		if res.OK {
 			res.Back = siteTab(name, "")
 			res.Output += "\n\nExperimental Alpine: HTTP on loopback only; SSH/SFTP is not enabled."
+			if app.App != "" {
+				ar := s.runText(r, T, T("act.app.install", appLabel(app.App), name), app.request(name))
+				res.Output += "\n\n" + ar.Output
+				if !ar.OK { res.OK, res.Error = false, T("app.err.after", ar.Error) }
+			}
 		}
 		s.finish(w, r, res)
 		return

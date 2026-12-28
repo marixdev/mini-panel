@@ -18,6 +18,9 @@ type Params struct {
 	Recipe Recipe
 	// The database of the application: empty for an application that does not get one.
 	DBName, DBUser, DBPass string
+	// Alpine uses the native MariaDB socket and its own installation staging directory.
+	Alpine bool
+	DBSocket string
 	// WordPress only.
 	Title, AdminUser, AdminPass, AdminEmail, Locale string
 }
@@ -129,7 +132,20 @@ runuser -u %[4]s -- sh -c 'set -e; [ -d .unpack/%[5]s ] || { echo "the package h
 	}
 }
 
-func phpBin(p Params) string { return distro.PHPCLIBinary(p.Site.PHPVersion) }
+func phpBin(p Params) string {
+	if p.Alpine { return distro.Alpine.PHPCLIBinary(p.Site.PHPVersion) }
+	return distro.PHPCLIBinary(p.Site.PHPVersion)
+}
+
+func wpMemory(p Params) string {
+	if p.Alpine { return "256M" }
+	return wpMemoryLimit
+}
+
+func stageDir(p Params) string {
+	if p.Alpine { return path.Join(StageDir, "alpine-"+p.Site.Name) }
+	return StageDir
+}
 
 // asUser runs a PHP program as the site's own account, with a home directory for the caches of Composer and WP-CLI. It is an argument list,
 // not a shell line, so no value is ever read as shell syntax.
@@ -143,13 +159,13 @@ func asUser(p Params, mem string, args ...string) installer.Action {
 }
 
 func wp(p Params, args ...string) installer.Action {
-	return asUser(p, wpMemoryLimit, append([]string{WPCLIPath, "--path=" + HtdocsOf(p), "--no-color"}, args...)...)
+	return asUser(p, wpMemory(p), append([]string{WPCLIPath, "--path=" + HtdocsOf(p), "--no-color"}, args...)...)
 }
 
 // WPArgv is the command that runs WP-CLI in the WordPress of a site, as the site's own user and with the PHP version of the site. It is an
 // argument list for exec, never a shell line.
 func WPArgv(s site.Site, args ...string) []string {
-	return wp(Params{Site: s}, args...).Args
+	return wp(Params{Site: s, Alpine: distro.HostFamily() == distro.Alpine}, args...).Args
 }
 
 func composer(p Params, args ...string) installer.Action {
@@ -215,7 +231,7 @@ func putAs(p Params, stage, dest string, appendTo bool) installer.Action {
 	if appendTo {
 		redir = ">>"
 	}
-	return installer.Run("sh", "-c", fmt.Sprintf(`runuser -u %[1]s -- sh -c 'umask 077; cat %[4]s "$0"' %[3]s < %[2]s`, p.Site.User, shq(path.Join(StageDir, stage)), shq(dest), redir))
+	return installer.Run("sh", "-c", fmt.Sprintf(`runuser -u %[1]s -- sh -c 'umask 077; cat %[4]s "$0"' %[3]s < %[2]s`, p.Site.User, shq(path.Join(stageDir(p), stage)), shq(dest), redir))
 }
 
 // StageFiles are the files a plan puts in StageDir; a failed installation removes them.
@@ -229,11 +245,16 @@ func dropStage(names ...string) installer.Action {
 	return installer.Run("sh", "-c", "rm -f "+strings.Join(l, " "))
 }
 
+func cleanupStage(p Params) installer.Action {
+	if p.Alpine { return installer.Run("rm", "-rf", stageDir(p)) }
+	return dropStage(StageFiles...)
+}
+
 // CleanupPlan removes what a failed installation left: the secrets in StageDir and everything that was put in the web root. It must only be
 // run after the preparation (Plan's first plan) succeeded, because from then on the web root held nothing of the person's.
 func CleanupPlan(p Params) installer.Plan {
 	return installer.Plan{{Name: "clean up", Actions: []installer.Action{
-		dropStage(StageFiles...),
+		cleanupStage(p),
 		installer.Run("sh", "-c", fmt.Sprintf(`cd %s && runuser -u %s -- find . -mindepth 1 -delete`, shq(HtdocsOf(p)), p.Site.User)),
 	}}}
 }
@@ -244,7 +265,18 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 	if err := p.Check(); err != nil {
 		return nil, nil, err
 	}
-	prep = installer.Plan{{Name: "stage", Actions: []installer.Action{installer.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", StageDir)}}}
+	if p.Alpine {
+		if err := provision.AlpineValidate(p.Site); err != nil { return nil, nil, err }
+	}
+	if p.Alpine && (p.Recipe.ID != WordPressID || p.Site.PHPVersion != "8.4" || !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(p.DBSocket)) {
+		return nil, nil, fmt.Errorf("Alpine requires WordPress, PHP 8.4 and a local MariaDB socket")
+	}
+	prep = installer.Plan{{Name: "stage", Actions: []installer.Action{installer.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", stageDir(p))}}}
+	if p.Alpine {
+		prep = append(prep, installer.Step{Name: "Alpine WordPress packages", Actions: []installer.Action{
+			installer.Run("apk", "add", "--no-cache", "coreutils", "tar", "php84-mysqli", "php84-phar", "php84-curl", "php84-mbstring", "php84-openssl", "php84-tokenizer", "php84-xml", "php84-dom", "php84-simplexml", "php84-zip", "php84-session", "php84-ctype", "php84-iconv", "php84-fileinfo", "php84-gd", "php84-posix", "php84-xmlreader", "php84-xmlwriter"),
+		}})
+	}
 	prep = append(prep, ToolsStep(p.Recipe))
 	if ext, ok := ExtensionsStep(p); ok {
 		prep = append(prep, ext)
@@ -270,15 +302,40 @@ func wordpressSteps(p Params) (installer.Plan, error) {
 		return nil, err
 	}
 	root := HtdocsOf(p)
+	download := []installer.Action{wp(p, "core", "download", "--locale="+p.Locale)}
+	if p.Alpine {
+		cfg = strings.Replace(cfg, "'DB_HOST', 'localhost'", "'DB_HOST', 'localhost:"+p.DBSocket+"'", 1)
+		// WP-CLI PharData on Alpine truncated long paths. Download in a private
+		// site-owned directory, then extract with GNU tar and verify the core.
+		script := fmt.Sprintf(`set -eu
+umask 077
+stage=$(mktemp -d /home/%[1]s/.mpn-wp.XXXXXXXX)
+trap 'rm -rf "$stage"' EXIT
+%[2]s -d memory_limit=256M %[3]s --path="$stage" --no-color core download --locale=%[4]s --no-extract
+set -- "$stage"/*.tar.gz
+[ "$#" = 1 ] && [ -f "$1" ]
+umask 022
+tar xzf "$1" --strip-components=1 --no-same-owner --no-same-permissions -C %[5]s
+%[2]s -d memory_limit=256M %[3]s --path=%[5]s --no-color core verify-checksums --locale=%[4]s`, p.Site.User, phpBin(p), WPCLIPath, shq(p.Locale), shq(root))
+		download = []installer.Action{installer.Run("runuser", "-u", p.Site.User, "--", "env", "--chdir="+root, "HOME=/home/"+p.Site.User, "sh", "-ec", script)}
+	}
+	secret := func(name, content string) installer.Action {
+		if !p.Alpine { return secretFile(name, content) }
+		return installer.WriteFile(path.Join(stageDir(p), name), content, 0600)
+	}
+	drop := func(name string) installer.Action {
+		if !p.Alpine { return dropStage(name) }
+		return installer.Run("rm", "-f", path.Join(stageDir(p), name))
+	}
 	return installer.Plan{
-		{Name: "download WordPress", Actions: []installer.Action{wp(p, "core", "download", "--locale="+p.Locale)}},
-		{Name: "wp-config.php", Actions: []installer.Action{secretFile("wp-config.php", cfg), putAs(p, "wp-config.php", path.Join(root, "wp-config.php"), false), dropStage("wp-config.php")}},
+		{Name: "download WordPress", Actions: download},
+		{Name: "wp-config.php", Actions: []installer.Action{secret("wp-config.php", cfg), putAs(p, "wp-config.php", path.Join(root, "wp-config.php"), false), drop("wp-config.php")}},
 		{Name: "install WordPress", Actions: []installer.Action{
-			secretFile("wp-admin-pass", p.AdminPass+"\n"),
+			secret("wp-admin-pass", p.AdminPass+"\n"),
 			// WP-CLI reads the password from standard input, so it is not an argument of a process other accounts can list.
 			installer.Run("sh", "-c", fmt.Sprintf(`runuser -u %[1]s -- env --chdir=%[5]s HOME=/home/%[1]s %[2]s -d memory_limit=%[3]s %[4]s --path=%[5]s --no-color core install --url=%[6]s --title=%[7]s --admin_user=%[8]s --admin_email=%[9]s --skip-email --prompt=admin_password < %[10]s`,
-				p.Site.User, phpBin(p), wpMemoryLimit, WPCLIPath, shq(root), shq(p.URL()), shq(p.Title), shq(p.AdminUser), shq(p.AdminEmail), shq(path.Join(StageDir, "wp-admin-pass")))),
-			dropStage("wp-admin-pass"),
+				p.Site.User, phpBin(p), wpMemory(p), WPCLIPath, shq(root), shq(p.URL()), shq(p.Title), shq(p.AdminUser), shq(p.AdminEmail), shq(path.Join(stageDir(p), "wp-admin-pass")))),
+			drop("wp-admin-pass"),
 		}},
 		{Name: "WordPress settings", Actions: []installer.Action{
 			wp(p, "rewrite", "structure", "/%postname%/", "--hard"),

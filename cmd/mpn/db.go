@@ -10,11 +10,19 @@ import (
 	"text/tabwriter"
 
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 )
 
 func runDB(args []string) {
 	if len(args) == 0 {
 		dbUsage()
+	}
+	if distro.HostFamily() == distro.Alpine {
+		switch args[0] {
+		case "add", "list", "passwd", "remove":
+		default:
+			fail(errors.New("only local MariaDB management is ported on Alpine"))
+		}
 	}
 	switch args[0] {
 	case "add":
@@ -57,7 +65,7 @@ func dbAdmin() dbadmin.Admin {
 	client, err := dbadmin.Detect()
 	fail(err)
 	// With the old password plugin of MySQL on, a password that is set again also moves the user to it, so PHP older than 7.4 can use it.
-	return dbadmin.Admin{R: dbadmin.ExecRunner{Client: client}, Native: mysqlLegacyAuthOn()}
+	return dbadmin.Admin{R: dbadmin.ExecRunner{Client: client}, Native: distro.HostFamily() != distro.Alpine && mysqlLegacyAuthOn()}
 }
 
 func dbAdd(args []string) {
@@ -70,6 +78,9 @@ func dbAdd(args []string) {
 	_ = fs.Parse(args)
 	if *engine != dbadmin.EngineMySQL && *engine != dbadmin.EnginePostgres {
 		fail(fmt.Errorf("-engine must be mysql or postgresql"))
+	}
+	if distro.HostFamily() == distro.Alpine && *engine != dbadmin.EngineMySQL {
+		fail(errors.New("only MariaDB is supported on Alpine"))
 	}
 	st := openStore(*db)
 	defer st.Close()
@@ -113,7 +124,7 @@ func dbAdd(args []string) {
 			fmt.Printf("note: the record of %q was left from a database that no longer exists on the server; it was replaced\n", *name)
 		}
 	}
-	if *engine == dbadmin.EngineMySQL && postgresInstalled() { // names are unique across the two servers
+	if distro.HostFamily() != distro.Alpine && *engine == dbadmin.EngineMySQL && postgresInstalled() { // names are unique across the two servers
 		if used, uerr := pgAdmin().InUse(*name); uerr == nil && used {
 			fail(fmt.Errorf("a database or role named %q already exists on the PostgreSQL server", *name))
 		}
@@ -169,11 +180,17 @@ func dbPasswd(args []string) {
 	defer st.Close()
 	d, err := st.GetDatabase(*name)
 	fail(err)
+	if distro.HostFamily() == distro.Alpine && d.Engine != dbadmin.EngineMySQL {
+		fail(errors.New("only MariaDB is supported on Alpine"))
+	}
 	if !*apply {
 		fmt.Printf("would give user %q (site %q) a new password; the old one stops working at once\n(dry run: add -apply to do it)\n", d.Name, d.Site)
 		return
 	}
 	adm := adminFor(d.Engine)
+	if distro.HostFamily() == distro.Alpine {
+		fail(alpineLocalDB(dbAdmin(), d.Name))
+	}
 	var pw string
 	if *stdin {
 		line, rerr := bufio.NewReader(os.Stdin).ReadString('\n')
@@ -205,6 +222,9 @@ func dbRemove(args []string) {
 	defer st.Close()
 	d, err := st.GetDatabase(*name)
 	fail(err)
+	if distro.HostFamily() == distro.Alpine && d.Engine != dbadmin.EngineMySQL {
+		fail(errors.New("only MariaDB is supported on Alpine"))
+	}
 	if !*apply {
 		fmt.Printf("would DELETE database %q with all its data, and its user (site %q); this cannot be undone\n(dry run: add -apply to do it)\n", d.Name, d.Site)
 		return
@@ -216,6 +236,9 @@ func dbRemove(args []string) {
 		return
 	}
 	adm := dbAdmin()
+	if distro.HostFamily() == distro.Alpine {
+		fail(alpineLocalDB(adm, d.Name))
+	}
 	hosts, _ := adm.Hosts(d.Name)
 	fail(adm.Drop(d.Name))
 	fail(st.DeleteDatabase(d.Name))
@@ -225,4 +248,12 @@ func dbRemove(args []string) {
 		}
 	}
 	fmt.Printf("database %q and its user were deleted\n", d.Name)
+}
+
+// alpineLocalDB refuses to modify a database with remote accounts in the lab.
+func alpineLocalDB(adm dbadmin.Admin, name string) error {
+	hosts, err := adm.Hosts(name)
+	if err != nil { return err }
+	if len(hosts) != 0 { return fmt.Errorf("database %q has remote accounts; unsupported on Alpine", name) }
+	return nil
 }
