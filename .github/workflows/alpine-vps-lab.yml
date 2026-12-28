@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 45
     env:
       LAB_IP: 139.162.58.159
+      LAB_RAM_LIMIT_MIB: 512
     steps:
       - uses: actions/checkout@v4
       - name: Generate ephemeral SSH key (public half only)
@@ -53,7 +54,7 @@ jobs:
           opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
           ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'set -eu; test ! -e /etc/mpn-vps-lab; printf "115042217\n" >/etc/mpn-vps-lab; mkdir -m 700 -p /root/mpn-lab'
           scp "${opts[@]}" -P "$port" "$d/mpn" "$d/apply" scripts/ci/alpine-vps-lab.sh "root@$LAB_IP:/root/mpn-lab/"
-          ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'sh /root/mpn-lab/alpine-vps-lab.sh' 2>&1 | tee "$d/benchmark.log"
+          ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'set -eu; awk '\''/^MemTotal:/ {print "GUEST_RAM_KIB", $2; if ($2 > 524288 || $2 < 262144) exit 1; seen=1} END {if (!seen) exit 1}'\'' /proc/meminfo; sh /root/mpn-lab/alpine-vps-lab.sh' 2>&1 | tee "$d/benchmark.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
