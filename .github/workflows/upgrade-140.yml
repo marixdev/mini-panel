@@ -1,0 +1,43 @@
+name: Upgrade v1.4.0 database compatibility
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/upgrade-140.yml'
+      - 'scripts/ci/upgrade-140.sh'
+      - 'internal/store/**'
+      - 'internal/site/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.4.0
+          path: old-release
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build released and candidate binaries
+        env:
+          CGO_ENABLED: 0
+        run: |
+          mkdir -p "$RUNNER_TEMP/upgrade"
+          (cd old-release && go build -trimpath -o "$RUNNER_TEMP/upgrade/mpn-old" ./cmd/mpn)
+          go build -trimpath -o "$RUNNER_TEMP/upgrade/mpn-new" ./cmd/mpn
+      - name: Preserve populated v1.4.0 data during upgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/ci/upgrade-140.sh "$RUNNER_TEMP/upgrade" 2>&1 | tee "$RUNNER_TEMP/upgrade/report.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upgrade-140-report
+          path: ${{ runner.temp }}/upgrade/report.log
+          retention-days: 7
