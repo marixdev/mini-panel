@@ -14,6 +14,15 @@ func TestAlpineBasePlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, step := range p {
+		for _, a := range step.Actions {
+			if a.Path == "/etc/my.cnf.d/zz-mpn.cnf" {
+				if !strings.Contains(a.Content, "bind-address = 127.0.0.1") || !strings.Contains(a.Content, "skip-networking=0") {
+					t.Fatalf("MariaDB must accept TCP on loopback only: %s", a.Content)
+				}
+			}
+		}
+	}
 	s := p.String()
 	for _, want := range []string{"apk add --no-cache", "nginx-openrc", "php84-fpm", "mariadb-openrc", "rc-service nginx start", "rc-service php-fpm84 start", "rc-service mariadb start", "/etc/my.cnf.d/zz-mpn.cnf"} {
 		if !strings.Contains(s, want) {

@@ -46,6 +46,11 @@ su -s /bin/sh -c "set -eu; set -- $home/download/*.tar.gz; test \"\$#\" = 1; tes
 echo "after_wp_download_memory_current=$(cat /sys/fs/cgroup/memory.current)"
 wp core verify-checksums --version="$wpver" --locale=en_US
 test "$(wp core version)" = "$wpver"
+echo "=== MariaDB TCP loopback preflight ==="
+test "$(mariadb -N -e 'SELECT @@skip_networking')" = 0
+test "$(mariadb -N -e 'SELECT @@bind_address')" = 127.0.0.1
+# Use the same host, user and database that WordPress will use.
+MYSQL_PWD="$dbpass" mariadb --protocol=TCP -h 127.0.0.1 -u mpn_wp_lab mpn_wp_lab -N -e 'SELECT 1' | grep -Fx 1
 wp config create --dbname=mpn_wp_lab --dbuser=mpn_wp_lab --dbpass="$dbpass" --dbhost=127.0.0.1
 chmod 0600 "$root/wp-config.php"
 wp core install --url=https://127.0.0.1:18443 --title=AlpineLab --admin_user=labadmin --admin_password="$adminpass" --admin_email=lab@example.invalid --skip-email

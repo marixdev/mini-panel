@@ -106,6 +106,8 @@ jobs:
           rc-service mariadb restart
           test "$(mariadb -N -e 'SELECT id FROM mpn_alpine_lab.probe')" = 42
           test "$(mariadb -N -e 'SELECT @@innodb_buffer_pool_size')" = 67108864
+          test "$(mariadb -N -e 'SELECT @@skip_networking')" = 0
+          test "$(mariadb -N -e 'SELECT @@bind_address')" = 127.0.0.1
           mariadb -e 'DROP DATABASE mpn_alpine_lab'
           sh /opt/ci/alpine-wordpress.sh
           apk info -v nginx php84-fpm mariadb nftables

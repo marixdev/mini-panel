@@ -52,6 +52,9 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		if err != nil {
 			return nil, err
 		}
+		// Alpine ships skip-networking by default. Keep the profile's loopback
+		// bind address, but enable TCP for local site accounts.
+		conf += "skip-networking=0\n"
 		plan = append(plan, Step{"MariaDB on OpenRC", []Action{
 			WriteFile("/etc/my.cnf.d/zz-mpn.cnf", conf, 0644),
 			Run("sh", "-ec", "if [ ! -d /var/lib/mysql/mysql ]; then rc-service mariadb setup; fi"),
