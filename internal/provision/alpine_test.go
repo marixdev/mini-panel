@@ -21,7 +21,7 @@ func TestAlpineSitePlan(t *testing.T) {
 		if !strings.Contains(text, want) { t.Errorf("missing %q", want) }
 	}
 	if strings.Contains(text, "systemctl") { t.Fatal("systemd leaked into Alpine plan") }
-	s.PHPVersion = "8.3"
+	s.PHPVersion = "8.2"
 	if _, err := AlpinePlan(s,o); err == nil { t.Fatal("unsupported PHP version") }
 	s.PHPVersion = "8.4"
 	s.Root = "/etc"

@@ -1,0 +1,24 @@
+package installer
+
+import (
+	"fmt"
+
+	"mpn/internal/distro"
+	"mpn/internal/tune"
+)
+
+// AlpinePHPPlan adds one native PHP runtime without starting an unused
+// FPM master. Site provisioning activates it only when a site needs it.
+func AlpinePHPPlan(v string, p tune.Profile) (Plan, error) {
+	if !distro.AlpinePHP(v) {
+		return nil, fmt.Errorf("unsupported native Alpine PHP version %q", v)
+	}
+	f := distro.Alpine
+	p = p.AlpineLowMemory()
+	pkgs := f.PHPPackages(v, []string{"cli", "fpm", "mysql", "opcache", "sqlite3", "curl", "mbstring", "xml", "zip", "gd"})
+	return Plan{{Name: "PHP " + v + " on Alpine", Actions: []Action{
+		Run(f.InstallCommand(pkgs...)...),
+		WriteFile(f.PHPConfDir(v)+"99-mpn-opcache.ini", p.OpcacheINIFor(v), 0644),
+		Run(f.PHPFPMBinary(v), "-t"),
+	}}}, nil
+}

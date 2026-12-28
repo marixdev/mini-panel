@@ -31,13 +31,23 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		fail(runPlanQuiet(p))
 		fmt.Printf("%s: %s done\n", key, action)
 	case "install":
-		if key != services.SQLite {
-			fail(fmt.Errorf("only SQLite installation is ported to experimental Alpine"))
+		var p installer.Plan
+		var err error
+		kind, v, versioned := services.InstallVersion(key)
+		switch {
+		case key == services.SQLite:
+			if fileExists(services.SQLiteBinary) {
+				fail(fmt.Errorf("SQLite is already installed"))
+			}
+			p, err = installer.SQLitePlan(distro.Alpine)
+		case versioned && kind == services.GroupPHP && distro.AlpinePHP(v):
+			if fileExists(distro.Alpine.PHPFPMBinary(v)) {
+				fail(fmt.Errorf("PHP %s is already installed", v))
+			}
+			p, err = installer.AlpinePHPPlan(v, hostProfile())
+		default:
+			fail(fmt.Errorf("only SQLite and native PHP 8.3–8.5 installation are ported to experimental Alpine"))
 		}
-		if fileExists(services.SQLiteBinary) {
-			fail(fmt.Errorf("SQLite is already installed"))
-		}
-		p, err := installer.SQLitePlan(distro.Alpine)
 		fail(err)
 		if !apply {
 			fmt.Print(p)
@@ -45,8 +55,8 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		}
 		requireLinuxRoot()
 		fail(runPlanQuiet(p))
-		fmt.Println("sqlite is installed")
+		fmt.Printf("%s is installed\n", key)
 	default:
-		fail(fmt.Errorf("Alpine service management currently supports status, control and SQLite installation only"))
+		fail(fmt.Errorf("Alpine service management currently supports status, control and native PHP/SQLite installation only"))
 	}
 }

@@ -105,10 +105,10 @@ func running(s site.Site) (bool, string) {
 		if _, err := os.Stat(provision.AlpineVhostPath(s)); err != nil { return false, "nginx" }
 		if _, err := sh(3*time.Second, "rc-service", "nginx", "status"); err != nil { return false, "nginx" }
 		if s.Kind == site.PHP {
-			fi, err := os.Stat(provision.AlpinePHPSocket(s.Name))
-			if err != nil || fi.Mode()&os.ModeSocket == 0 { return false, "php-fpm84" }
-			_, err = sh(3*time.Second, "rc-service", "php-fpm84", "status")
-			return err == nil, "php-fpm84"
+			fi, err := os.Stat(provision.AlpinePHPSocket(s))
+			if err != nil || fi.Mode()&os.ModeSocket == 0 { return false, distro.Alpine.PHPService(s.PHPVersion) }
+			_, err = sh(3*time.Second, "rc-service", distro.Alpine.PHPService(s.PHPVersion), "status")
+			return err == nil, distro.Alpine.PHPService(s.PHPVersion)
 		}
 		return s.Kind == site.Static, "nginx"
 	}

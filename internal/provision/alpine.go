@@ -18,8 +18,8 @@ func AlpineValidate(s site.Site) error {
 	if !site.ValidName(s.User) || strings.HasPrefix(s.User, "mpn-") || s.Root != site.HtdocsOf(s.User) {
 		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
 	}
-	if s.Kind != site.Static && (s.Kind != site.PHP || s.PHPVersion != "8.4" || s.Apache()) {
-		return fmt.Errorf("experimental Alpine supports static sites and PHP 8.4 on nginx only")
+	if s.Kind != site.Static && (s.Kind != site.PHP || !distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
+		return fmt.Errorf("experimental Alpine supports static sites and PHP 8.3–8.5 on nginx only")
 	}
 	if (s.TLS && s.SSLMode != site.SSLCustom) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP)) || s.WWW != "" {
 		return fmt.Errorf("automatic TLS, custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
@@ -27,7 +27,9 @@ func AlpineValidate(s site.Site) error {
 	return nil
 }
 
-func AlpinePHPSocket(name string) string { return "/run/php-fpm84/mpn-site-" + name + ".sock" }
+func AlpinePHPSocket(s site.Site) string {
+	return "/run/" + distro.Alpine.PHPService(s.PHPVersion) + "/mpn-site-" + s.Name + ".sock"
+}
 
 func AlpineVhostPath(s site.Site) string { return "/etc/nginx/http.d/mpn-site-" + s.Name + ".conf" }
 
@@ -67,17 +69,17 @@ func AlpineVhost(s site.Site) (string, error) {
         fastcgi_read_timeout %ds;
     }
 }
-`, s.BodyLimit(), AlpinePHPSocket(s.Name), s.RequestSeconds()), nil
+`, s.BodyLimit(), AlpinePHPSocket(s), s.RequestSeconds()), nil
 }
 
-func AlpinePoolPath(s site.Site) string { return distro.Alpine.PHPPoolDir("8.4") + "mpn-site-" + s.Name + ".conf" }
+func AlpinePoolPath(s site.Site) string { return distro.Alpine.PHPPoolDir(s.PHPVersion) + "mpn-site-" + s.Name + ".conf" }
 
 func AlpinePool(s site.Site, o Options) string {
 	// Use the Alpine memory policy before rendering the per-site pool.
 	o.Profile = o.Profile.AlpineLowMemory()
 	// Preserve website-specific PHP settings and explicit Alpine socket owner.
 	text := PHPPool(s, o)
-	text = strings.Replace(text, "listen = "+PHPSocket(s.Name), "listen = "+AlpinePHPSocket(s.Name), 1)
+	text = strings.Replace(text, "listen = "+PHPSocket(s.Name), "listen = "+AlpinePHPSocket(s), 1)
 	text = strings.Replace(text, "["+s.Name+"]", "[mpn-site-"+s.Name+"]", 1)
 	text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = nginx", 1)
 	text = strings.Replace(text, "listen.group = "+distro.WebUser(), "listen.group = nginx\nlisten.mode = 0660", 1)
@@ -98,10 +100,11 @@ func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 	}}}
 	if step, ok := defaultPageStep(s); ok { plan = append(plan, step) }
 	if s.Kind == site.PHP {
-		plan = append(plan, installer.Step{Name: "PHP 8.4 pool", Actions: []installer.Action{
+		plan = append(plan, installer.Step{Name: "PHP " + s.PHPVersion + " pool", Actions: []installer.Action{
 			installer.WriteFile(AlpinePoolPath(s), AlpinePool(s, o), 0644),
-			installer.Run(distro.Alpine.PHPFPMBinary("8.4"), "-t"),
-			installer.Run("rc-service", "php-fpm84", "restart"),
+			installer.Run(distro.Alpine.PHPFPMBinary(s.PHPVersion), "-t"),
+			installer.Run("rc-update", "add", distro.Alpine.PHPService(s.PHPVersion), "default"),
+			installer.Run("rc-service", distro.Alpine.PHPService(s.PHPVersion), "restart"),
 		}})
 	}
 	return append(plan, installer.Step{Name: "Alpine nginx vhost", Actions: []installer.Action{
@@ -134,8 +137,8 @@ func AlpineRemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 	if s.Kind == site.PHP {
 		plan = append(plan, installer.Step{Name: "Remove PHP pool", Actions: []installer.Action{
 			installer.Run("rm", "-f", AlpinePoolPath(s)),
-			installer.Run(distro.Alpine.PHPFPMBinary("8.4"), "-t"),
-			installer.Run("rc-service", "php-fpm84", "restart"),
+			installer.Run(distro.Alpine.PHPFPMBinary(s.PHPVersion), "-t"),
+			installer.Run("rc-service", distro.Alpine.PHPService(s.PHPVersion), "restart"),
 		}})
 	}
 	if purge {

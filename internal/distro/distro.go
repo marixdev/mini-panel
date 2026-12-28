@@ -198,8 +198,8 @@ func PHPPackages(v string, exts []string) []string { return Current().PHPPackage
 
 func (f Family) PHPPackages(v string, exts []string) []string {
 	if f == Alpine {
-		// Only the package family that has passed the Alpine lab is offered.
-		if v != "8.4" {
+		// Do not guess legacy package names or mix Alpine repositories.
+		if !AlpinePHP(v) {
 			return nil
 		}
 		prefix := "php" + short(v)
@@ -211,7 +211,13 @@ func (f Family) PHPPackages(v string, exts []string) []string {
 				add = []string{prefix}
 			case "mysql":
 				add = []string{prefix + "-mysqli", prefix + "-pdo_mysql"}
-			case "fpm", "opcache", "curl", "mbstring", "xml", "gd", "zip", "phar", "openssl", "tokenizer", "dom", "simplexml", "session", "ctype", "iconv", "fileinfo", "posix", "xmlreader", "xmlwriter":
+			case "opcache":
+				if v != "8.5" { // built into PHP 8.5
+					add = []string{prefix + "-opcache"}
+				}
+			case "sqlite3":
+				add = []string{prefix + "-sqlite3", prefix + "-pdo_sqlite"}
+			case "fpm", "curl", "mbstring", "xml", "gd", "zip", "phar", "openssl", "tokenizer", "dom", "simplexml", "session", "ctype", "iconv", "fileinfo", "posix", "xmlreader", "xmlwriter":
 				add = []string{prefix + "-" + e}
 			default:
 				return nil // do not guess names of unported extensions

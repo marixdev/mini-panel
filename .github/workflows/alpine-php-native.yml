@@ -1,0 +1,101 @@
+name: Alpine native PHP 8.3–8.5 (experimental)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/alpine-php-native.yml'
+      - 'internal/installer/alpine_php*.go'
+      - 'internal/provision/alpine.go'
+      - 'internal/distro/platform.go'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Unit tests
+        run: go test ./internal/distro ./internal/installer ./internal/services ./internal/provision ./internal/apps ./internal/ctl ./internal/web
+      - name: Build CLI and lab installer
+        run: |
+          mkdir -p "$RUNNER_TEMP/php-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/php-lab/mpn" ./cmd/mpn
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/php-lab/installer.test" ./internal/installer
+      - name: Native installations, versioned FPM sockets and SQLite
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i --memory=1024m --memory-swap=1024m --cpus=2 -v "$RUNNER_TEMP/php-lab:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
+          set -eu
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          apk add --no-cache openrc nginx nginx-openrc curl jq
+          printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+          mkdir -p /run/openrc
+          printf 'default\n' > /run/openrc/softlevel
+          cat >/etc/init.d/container-net <<'SERVICE'
+          #!/sbin/openrc-run
+          depend() { provide net; }
+          start() { ip route >/dev/null; }
+          SERVICE
+          chmod +x /etc/init.d/container-net
+          rc-update add container-net default
+          rc-service container-net start
+          MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabPanelApply$' -test.v -test.timeout=10m
+          rm -f /etc/nginx/http.d/default.conf
+          for version in 8.3 8.4 8.5; do
+            short="$(echo "$version" | tr -d .)"
+            mpn services install -key "php-$version" -apply
+            if rc-service "php-fpm$short" status; then echo "unexpected running unused PHP"; exit 1; fi
+            mpn services status -json | jq -e --arg key "php-$version" '.[] | select(.key==$key) | .installed and (.active|not)'
+            "php$short" -r 'if(!class_exists("SQLite3") || !in_array("sqlite", PDO::getAvailableDrivers())) exit(1);'
+            mpn site add -name "php-$short" -kind php -php "$version" -host "php$short.example.test" -user "labphp$short"
+            mpn site apply -name "php-$short" -apply -ram 512
+            printf '%s\n' '<?php echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION." ".(new SQLite3(":memory:"))->querySingle("SELECT 42");' > "/home/labphp$short/htdocs/probe.php"
+            chmod 0644 "/home/labphp$short/htdocs/probe.php"
+            chown "labphp$short:labphp$short" "/home/labphp$short/htdocs/probe.php"
+            test -S "/run/php-fpm$short/mpn-site-php-$short.sock"
+            test -L "/etc/runlevels/default/php-fpm$short"
+          done
+          for version in 8.3 8.4 8.5; do
+            short="$(echo "$version" | tr -d .)"
+            got="$(curl -fsS --max-time 10 -H "Host: php$short.example.test" http://127.0.0.1/probe.php)"
+            test "$got" = "$version 42"
+            echo "PHP_NATIVE_PASS arch=$(uname -m) version=$version result=$got"
+          done
+          if mpn services install -key php-7.4; then exit 1; fi
+          ALPINE
+      - name: Probe official ionCube musl loader (amd64 only)
+        if: matrix.arch == 'x86_64'
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i alpine:3.25 sh -es <<'IONCUBE'
+          set -eu
+          apk add --no-cache ca-certificates curl php83 php84 php85
+          mkdir -m 700 /tmp/ioncube-lab
+          cd /tmp/ioncube-lab
+          curl --proto '=https' --proto-redir '=https' -fLSs --retry 2 --max-time 120 https://downloads.ioncube.com/loader_downloads/ioncube_loaders_lin-musl_x86-64.tar.gz -o loader.tar.gz
+          sha256sum loader.tar.gz
+          for version in 8.3 8.4 8.5; do
+            short="$(echo "$version" | tr -d .)"
+            member="ioncube/ioncube_loader_lin_$version.so"
+            tar -tzf loader.tar.gz | grep -Fx "$member"
+            tar -xOzf loader.tar.gz "$member" > "loader-$version.so"
+            test -s "loader-$version.so"
+            sha256sum "loader-$version.so"
+            "php$short" -n -r 'if (function_exists("ioncube_loader_version")) exit(1);'
+            "php$short" -n -d "zend_extension=/tmp/ioncube-lab/loader-$version.so" -r 'if (!function_exists("ioncube_loader_version")) exit(1); echo "IONCUBE_PASS ".PHP_VERSION." ".ioncube_loader_version().PHP_EOL;'
+            "php$short" -n -r 'if (function_exists("ioncube_loader_version")) exit(1);'
+          done
+          IONCUBE

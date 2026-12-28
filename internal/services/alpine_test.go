@@ -8,8 +8,8 @@ import (
 func TestAlpineServiceAllowlist(t *testing.T) {
 	state := func(name string) (string, string) { return name, "active" }
 	items := AlpineStatus(state)
-	if len(items) != 3 {
-		t.Fatalf("expected 3 ported services: %+v", items)
+	if len(items) != 5 {
+		t.Fatalf("expected 5 ported services: %+v", items)
 	}
 	for _, it := range items {
 		if !it.Active || it.Installable || it.Removable || !it.Installed {

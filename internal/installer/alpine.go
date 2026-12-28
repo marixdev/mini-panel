@@ -16,7 +16,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 	platform := distro.DetectFamily(osRelease)
 	small := p.Tier == "small"
 	p = p.AlpineLowMemory()
-	if php != "8.4" && php != "none" {
+	if !distro.AlpinePHP(php) && php != "none" {
 		return nil, fmt.Errorf("unsupported experimental Alpine PHP version %q", php)
 	}
 	if engine != "mariadb" && engine != "none" {
@@ -24,7 +24,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 	}
 
 	pkgs := []string{"openrc", "ca-certificates", "curl", "nginx", "nginx-openrc", "nftables"}
-	if php == "8.4" {
+	if php != "none" {
 		pkgs = append(pkgs, platform.PHPPackages(php, []string{"cli", "fpm", "mysql", "opcache"})...)
 	}
 	if engine == "mariadb" {
@@ -38,13 +38,13 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		{"Alpine base packages (firewall not enabled)", []Action{Run(platform.InstallCommand(pkgs...)...)}},
 		{"Nginx on OpenRC", nginx},
 	}
-	if php == "8.4" {
+	if php != "none" {
 		actions, err := platformServiceActions(platform, platform.PHPService(php), "enable", "start")
 		if err != nil {
 			return nil, err
 		}
-		plan = append(plan, Step{"PHP 8.4 FPM on OpenRC", append([]Action{
-			WriteFile(platform.PHPConfDir(php)+"99-mpn-opcache.ini", p.OpcacheINI(), 0644),
+		plan = append(plan, Step{"PHP " + php + " FPM on OpenRC", append([]Action{
+			WriteFile(platform.PHPConfDir(php)+"99-mpn-opcache.ini", p.OpcacheINIFor(php), 0644),
 			Run(platform.PHPFPMBinary(php), "-t"),
 		}, actions...)})
 	}

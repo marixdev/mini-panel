@@ -15,7 +15,7 @@ func runAlpinePlan(args []string) {
 	osr := fs.String("os-release", "/etc/os-release", "path to the Alpine os-release file")
 	ram := fs.Int("ram", 512, "RAM in MB (configuration only)")
 	cpus := fs.Int("cpus", 1, "CPU count")
-	php := fs.String("php", "8.4", "8.4 or none")
+	php := fs.String("php", "8.4", "8.3, 8.4, 8.5 or none")
 	panel := fs.Bool("panel", false, "include the loopback-only experimental panel plan")
 	engine := fs.String("engine", "mariadb", "mariadb or none")
 	_ = fs.Parse(args)

@@ -14,11 +14,14 @@ import (
 // as installable or controllable in a partially ported service page.
 func alpineDefs() []Def {
 	f := distro.Alpine
-	return []Def{
+	defs := []Def{
 		{Key: "nginx", Label: "nginx", Group: GroupService, Units: []string{"nginx"}, Actions: []string{Start, Restart, Reload}},
 		{Key: "database", Label: "MariaDB", Group: GroupDatabase, Units: []string{f.DBService("mariadb")}, Actions: []string{Start, Stop, Restart}},
-		{Key: PHPKey("8.4"), Label: "PHP-FPM 8.4", Group: GroupPHP, Units: []string{f.PHPService("8.4")}, Actions: []string{Start, Stop, Restart, Reload}},
 	}
+	for _, v := range distro.AlpinePHPVersions() {
+		defs = append(defs, Def{Key: PHPKey(v), Label: "PHP-FPM " + v, Group: GroupPHP, Units: []string{f.PHPService(v)}, Actions: []string{Start, Stop, Restart, Reload}})
+	}
+	return defs
 }
 
 func AlpineStatus(state monitor.UnitState) []Item {
@@ -28,6 +31,8 @@ func AlpineStatus(state monitor.UnitState) []Item {
 		it := Item{Key: d.Key, Label: d.Label, Group: d.Group, Installed: id != "", Unit: id, State: st, Active: st == "active"}
 		if it.Installed {
 			it.Actions = d.Actions
+		} else if d.Group == GroupPHP {
+			it.Installable = true
 		}
 		out = append(out, it)
 	}

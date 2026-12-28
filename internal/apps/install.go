@@ -268,13 +268,13 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 	if p.Alpine {
 		if err := provision.AlpineValidate(p.Site); err != nil { return nil, nil, err }
 	}
-	if p.Alpine && (p.Recipe.ID != WordPressID || p.Site.PHPVersion != "8.4" || !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(p.DBSocket)) {
-		return nil, nil, fmt.Errorf("Alpine requires WordPress, PHP 8.4 and a local MariaDB socket")
+	if p.Alpine && (p.Recipe.ID != WordPressID || !distro.AlpinePHP(p.Site.PHPVersion) || !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(p.DBSocket)) {
+		return nil, nil, fmt.Errorf("Alpine requires WordPress, native PHP 8.3–8.5 and a local MariaDB socket")
 	}
 	prep = installer.Plan{{Name: "stage", Actions: []installer.Action{installer.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", stageDir(p))}}}
 	if p.Alpine {
 		prep = append(prep, installer.Step{Name: "Alpine WordPress packages", Actions: []installer.Action{
-			installer.Run("apk", "add", "--no-cache", "coreutils", "tar", "php84-mysqli", "php84-phar", "php84-curl", "php84-mbstring", "php84-openssl", "php84-tokenizer", "php84-xml", "php84-dom", "php84-simplexml", "php84-zip", "php84-session", "php84-ctype", "php84-iconv", "php84-fileinfo", "php84-gd", "php84-posix", "php84-xmlreader", "php84-xmlwriter"),
+			installer.Run(distro.Alpine.InstallCommand(append([]string{"coreutils", "tar"}, distro.Alpine.PHPPackages(p.Site.PHPVersion, []string{"mysql", "phar", "curl", "mbstring", "openssl", "tokenizer", "xml", "dom", "simplexml", "zip", "session", "ctype", "iconv", "fileinfo", "gd", "posix", "xmlreader", "xmlwriter"})...)...),
 		}})
 	}
 	prep = append(prep, ToolsStep(p.Recipe))
