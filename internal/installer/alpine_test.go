@@ -27,7 +27,7 @@ func TestAlpineBasePlan(t *testing.T) {
 		}
 	}
 	s := p.String()
-	for _, want := range []string{"apk add --no-cache", "nginx="+alpineNginxAPKVersion, "nginx-openrc="+alpineNginxAPKVersion, "nginx/"+AlpineNginxCandidate, "php84-fpm", "mariadb-openrc", "worker_processes 1", "worker_connections 1024", "rc-service nginx start", "rc-service php-fpm84 start", "rc-service mariadb start", "/etc/my.cnf.d/zz-mpn.cnf"} {
+	for _, want := range []string{"apk add --no-cache", "nginx="+alpineNginxAPKVersion, "nginx-openrc="+alpineNginxAPKVersion, "nginx/"+AlpineNginxCandidate, "php84-fpm", "php84-sqlite3", "php84-pdo_sqlite", "mariadb-openrc", "worker_processes 1", "worker_connections 1024", "rc-service nginx start", "rc-service php-fpm84 start", "rc-service mariadb start", "/etc/my.cnf.d/zz-mpn.cnf"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q", want)
 		}

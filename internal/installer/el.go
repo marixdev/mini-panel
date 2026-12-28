@@ -334,7 +334,7 @@ func elPHPStep(o Options) (Step, error) {
 		if !slices.Contains(site.PHPVersions, v) {
 			return Step{}, fmt.Errorf("php version %q is not offered", v)
 		}
-		exts := []string{"fpm", "cli", "mysql", "mbstring", "xml", "curl", "zip", "gd", "opcache"}
+		exts := []string{"fpm", "cli", "mysql", "sqlite3", "mbstring", "xml", "curl", "zip", "gd", "opcache"}
 		pa, err := elPHPActions(o.Target, v, exts)
 		if err != nil {
 			return Step{}, err

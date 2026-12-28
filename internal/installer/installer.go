@@ -218,7 +218,7 @@ func phpStep(o Options) (Step, error) {
 		if !slices.Contains(site.PHPVersions, v) {
 			return Step{}, fmt.Errorf("php version %q is not offered", v)
 		}
-		exts := []string{"fpm", "cli", "mysql", "mbstring", "xml", "curl", "zip", "gd"}
+		exts := []string{"fpm", "cli", "mysql", "sqlite3", "mbstring", "xml", "curl", "zip", "gd"}
 		if v < "8.0" {
 			exts = append(exts, "opcache") // built in from 8.0 on
 		}

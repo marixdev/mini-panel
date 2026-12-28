@@ -38,7 +38,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 
 	pkgs := []string{"openrc", "ca-certificates", "curl", "nginx=" + alpineNginxAPKVersion, "nginx-openrc=" + alpineNginxAPKVersion, "nftables"}
 	if php != "none" {
-		pkgs = append(pkgs, platform.PHPPackages(php, []string{"cli", "fpm", "mysql", "opcache"})...)
+		pkgs = append(pkgs, platform.PHPPackages(php, []string{"cli", "fpm", "mysql", "opcache", "sqlite3"})...)
 	}
 	if engine == "mariadb" {
 		pkgs = append(pkgs, platform.DBPackage(engine), "mariadb-client", "mariadb-openrc")

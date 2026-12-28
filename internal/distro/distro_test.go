@@ -124,3 +124,11 @@ func TestELPaths(t *testing.T) {
 		t.Error("the EL scripts use dnf and rpm")
 	}
 }
+
+func TestSQLitePHPDriverPackages(t *testing.T) {
+ for _, tc := range []struct{ family Family; want []string }{
+  {Debian, []string{"php8.4-sqlite3"}}, {EL, []string{"php84-php-pdo"}}, {Alpine, []string{"php84-sqlite3", "php84-pdo_sqlite"}},
+ } {
+  if got:=tc.family.PHPPackages("8.4", []string{"sqlite3"}); !slices.Equal(got,tc.want) { t.Errorf("sqlite packages: %v != %v",got,tc.want) }
+ }
+}

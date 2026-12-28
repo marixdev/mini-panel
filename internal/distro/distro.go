@@ -244,6 +244,8 @@ func (f Family) PHPPackages(v string, exts []string) []string {
 		switch e {
 		case "mysql":
 			e = "mysqlnd"
+		case "sqlite3":
+			e = "pdo" // Remi ships sqlite3 and pdo_sqlite in the PDO RPM
 		case "curl":
 			e = "common"
 		case "zip":

@@ -1,0 +1,124 @@
+#!/bin/sh
+# Root inside a new, marked disposable QEMU guest only.
+set -eu
+test "$(id -u)" = 0
+test "$(cat /root/mpn-vm-lab/marker)" = mpn-qemu-disposable
+test ! -e /.dockerenv
+test "$(hostname)" = mpn-qemu-lab
+phase="${1:?}"
+ram="${2:?}"
+case "$phase" in install|verify) ;; *) exit 2;; esac
+case "$ram" in 256|512) ;; *) exit 2;; esac
+. /etc/os-release
+case "$ID" in alpine|debian) ;; *) exit 2;; esac
+test "$(uname -m)" = x86_64
+awk -v ram="$ram" '/^MemTotal:/ {print "GUEST_RAM_KIB",$2; if (ram==256 && ($2<196608 || $2>262144)) exit 1; if (ram==512 && ($2<458752 || $2>524288)) exit 1; seen=1} END {if (!seen) exit 1}' /proc/meminfo
+echo "OS=$ID VERSION=$VERSION_ID DMI=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)"
+echo "BOOT_ID=$(cat /proc/sys/kernel/random/boot_id)"
+snapshot() {
+  awk -v stage="$1" '
+  $1=="MemTotal:"{t=$2} $1=="MemAvailable:"{a=$2} $1=="SwapTotal:"{st=$2} $1=="SwapFree:"{sf=$2}
+  END{printf "MEMORY stage=%s total_mib=%.2f available_mib=%.2f used_mib=%.2f swap_total_mib=%.2f swap_used_mib=%.2f\n",stage,t/1024,a/1024,(t-a)/1024,st/1024,(st-sf)/1024}' /proc/meminfo
+  awk '/^oom_kill / {print "OOM_KILL_COUNT",$2}' /proc/vmstat
+}
+oom() { awk '/^oom_kill /{print $2}' /proc/vmstat; }
+wait_panel() {
+  for i in $(seq 1 30); do
+    if curl --noproxy '*' -kfsS --max-time 5 https://127.0.0.1:2610/login >/dev/null; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+if [ "$phase" = install ]; then
+  snapshot bare_os
+  # Real swap is allowed for installation only. Do not fake capacity or swap accounting.
+  swapoff -a
+  dd if=/dev/zero of=/root/mpn-vm-lab/install.swap bs=1M count=1024
+  chmod 600 /root/mpn-vm-lab/install.swap
+  mkswap /root/mpn-vm-lab/install.swap >/dev/null
+  swapon /root/mpn-vm-lab/install.swap
+  before="$(oom)"
+  if [ "$ID" = alpine ]; then
+    /root/mpn-vm-lab/apply /root/mpn-vm-lab/mpn
+    rm -f /etc/nginx/http.d/default.conf
+    php=php84
+    pool=/etc/php84/php-fpm.d/mpn-site-labphp.conf
+  else
+    /root/mpn-vm-lab/mpn plan -apply -panel -php 8.4 -engine "$(if [ "$ram" = 256 ]; then echo none; else echo mariadb; fi)" -pma=false
+    php=php8.4
+    pool=/etc/php/8.4/fpm/pool.d/labphp.conf
+  fi
+  command -v sqlite3 >/dev/null || mpn services install -key sqlite -apply
+  "$php" -r 'exit(class_exists("SQLite3") && in_array("sqlite",PDO::getAvailableDrivers()) ? 0 : 1);'
+  mpn site add -name labphp -kind php -php 8.4 -host labphp.test -user labphp
+  mpn site apply -name labphp -apply
+  if [ "$ram" = 256 ]; then
+    grep -Fx 'pm.max_children = 1' "$pool"
+    grep -Fx 'php_admin_value[memory_limit] = 64M' "$pool"
+    if mpn services install -key mariadb -apply >/root/mpn-vm-lab/blocked.log 2>&1; then echo 'database install was allowed' >&2; exit 1; fi
+    grep -Fq 'service unavailable on this memory profile' /root/mpn-vm-lab/blocked.log
+    echo BLOCKED_DATABASE_PASS
+    sqlite3 /home/labphp/data.sqlite 'CREATE TABLE sample(id INT); INSERT INTO sample VALUES (42);'
+    chown labphp:labphp /home/labphp/data.sqlite
+    chmod 600 /home/labphp/data.sqlite
+    cat >/home/labphp/htdocs/probe.php <<'PHP'
+<?php
+$db = new SQLite3('/home/labphp/data.sqlite', SQLITE3_OPEN_READONLY);
+echo $db->querySingle('SELECT id FROM sample');
+PHP
+  else
+    grep -Fx 'pm.max_children = 2' "$pool"
+    grep -Fx 'php_admin_value[memory_limit] = 128M' "$pool"
+    mariadb -N -e 'SELECT @@max_connections' | grep -Fx 20
+    mariadb -e "CREATE DATABASE labphp; CREATE TABLE labphp.sample(id INT); INSERT INTO labphp.sample VALUES(42); CREATE USER 'labphp'@'127.0.0.1' IDENTIFIED BY 'disposable-vm-only'; GRANT SELECT ON labphp.* TO 'labphp'@'127.0.0.1';"
+    cat >/home/labphp/htdocs/probe.php <<'PHP'
+<?php
+$db = new mysqli('127.0.0.1','labphp','disposable-vm-only','labphp');
+echo $db->query('SELECT id FROM sample')->fetch_row()[0];
+PHP
+  fi
+  chown labphp:labphp /home/labphp/htdocs/probe.php
+  chmod 644 /home/labphp/htdocs/probe.php
+  wait_panel
+  test "$(oom)" = "$before"
+  snapshot installed
+  # Disable all swap and reboot; installation-only swap is not in fstab.
+  swapoff -a
+  rm -f /root/mpn-vm-lab/install.swap
+  snapshot no_swap_after_install
+  echo INSTALL_PASS
+  exit 0
+fi
+# With a fresh kernel and no swap, verify both panel/services and actual workload.
+test "$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)" = 0
+before="$(oom)"
+wait_panel
+if [ "$ram" = 256 ]; then
+  for path in /email /notify /dns/local /pagespeed /security/scan/run /services/mariadb/install; do
+    test "$(curl --noproxy '*' -ksS -o /dev/null -w '%{http_code}' --max-time 5 "https://127.0.0.1:2610$path")" = 404
+  done
+  echo HIDDEN_ROUTES_PASS
+fi
+nginx -v 2>&1
+probe() {
+  test "$(curl --noproxy '*' -fsS --max-time 15 -H 'Host: labphp.test' http://127.0.0.1/probe.php)" = 42
+}
+for i in $(seq 1 30); do if probe; then break; fi; sleep 1; done
+probe
+sleep 10
+snapshot idle
+for i in $(seq 1 100); do probe; done
+snapshot sequential_100
+(for i in $(seq 1 50); do probe; done) &
+p1=$!
+(for i in $(seq 1 50); do probe; done) &
+p2=$!
+for i in $(seq 1 5); do snapshot "parallel_$i"; sleep 1; done
+wait "$p1"
+wait "$p2"
+sleep 10
+snapshot recovered
+wait_panel
+test "$(oom)" = "$before"
+test "$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)" = 0
+echo "VM_PROFILE_PASS ram=$ram"
