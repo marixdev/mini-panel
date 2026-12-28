@@ -1,6 +1,7 @@
 package main
 
 import (
+	"mpn/internal/resourceprofile"
 	"flag"
 	"fmt"
 	"strings"
@@ -92,6 +93,10 @@ func siteApply(args []string) {
 	defer st.Close()
 	s, err := st.GetSite(*name)
 	fail(err)
+	if *apply {
+		mode := resourceprofile.Detect()
+		if !mode.Kind(string(s.Kind)) || (mode.Limited() && s.Apache()) { fail(fmt.Errorf("website runtime unavailable on this memory profile")) }
+	}
 	build := provision.Plan
 	if distro.HostFamily() == distro.Alpine { build = provision.AlpinePlan }
 	plan, err := build(s, provision.Options{

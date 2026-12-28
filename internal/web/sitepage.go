@@ -172,8 +172,8 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		v.Deploy = &deployView{}
 		v.Error = s.listText(T, ctl.Request{Op: "site.deployinfo", Site: row.Name}, v.Deploy)
 	case "overview":
-		v.Kinds = siteKinds
-		if want := r.URL.Query().Get("change_kind"); want != row.Kind && slices.Contains(siteKinds, want) {
+		v.Kinds = s.Resource.Kinds(siteKinds)
+		if want := r.URL.Query().Get("change_kind"); want != row.Kind && slices.Contains(v.Kinds, want) {
 			v.ChangeKind = want
 		}
 		v.Dom = newDomainView(row)
@@ -182,8 +182,10 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 			v.Error = e
 		}
 		s.loadSSH(&v, r, row)
-		v.Apps, v.Locales = appOptions(), apps.Locales
-		v.Caches, _ = s.loadCaches(T, row.Name) // a helper from before the caches shows no card
+		if !s.Resource.Limited() {
+			v.Apps, v.Locales = appOptions(), apps.Locales
+			v.Caches, _ = s.loadCaches(T, row.Name)
+		}
 	case "ssl":
 		v.SSL = s.loadSSLText(T, row, v.ServerIP)
 	case "vhost":

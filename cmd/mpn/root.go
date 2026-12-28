@@ -1,6 +1,7 @@
 package main
 
 import (
+	"mpn/internal/resourceprofile"
 	"errors"
 	"flag"
 	"log"
@@ -60,6 +61,8 @@ func runRoot(args []string) {
 			log.Printf("ok: mpn %s", strings.Join(argv, " "))
 		},
 	}
+	profile := resourceprofile.Detect()
+	srv.AllowRequest = func(req ctl.Request) bool { return ctl.ResourceAllowed(profile, req) }
 	// Do not expose unported mutating commands on the experimental platform.
 	if distro.HostFamily() == distro.Alpine {
 		srv.AllowOperation = func(op string) bool {

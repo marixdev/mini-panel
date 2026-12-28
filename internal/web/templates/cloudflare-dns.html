@@ -1,5 +1,5 @@
 {{define "content"}}
-<nav class="site-tabs mb-6" aria-label="DNS"><a class="btn-sm" href="/dns" aria-current="page">Cloudflare</a><a class="btn-sm" href="/dns/local">Local DNS</a></nav>
+<nav class="site-tabs mb-6" aria-label="DNS"><a class="btn-sm" href="/dns" aria-current="page">Cloudflare</a>{{if not .Resource.Limited}}<a class="btn-sm" href="/dns/local">Local DNS</a>{{end}}</nav>
 {{if .Error}}<div role="alert" class="alert-error mb-6"><span>{{.Error}}</span></div>{{end}}
 <section class="card p-6">
   <h2 class="h-section">Cloudflare DNS</h2>

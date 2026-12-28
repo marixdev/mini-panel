@@ -3,6 +3,7 @@
 package web
 
 import (
+	"mpn/internal/resourceprofile"
 	"log"
 	"net"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 )
 
 type Server struct {
+	Resource resourceprofile.Mode
 	Account  func() (webauth.Account, error) // read on every login, so a new password applies at once
 	Sessions *webauth.Sessions
 	Throttle *webauth.Throttle
@@ -188,6 +190,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}
 		}
+		if !resourcePath(s.Resource, r.URL.Path) { http.NotFound(w, r); return }
 		next.ServeHTTP(w, r)
 	})
 }
@@ -375,6 +378,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, ss webauth.Sessi
 }
 
 type view struct {
+	Resource resourceprofile.Mode
 	AlpineLab bool
 	ChangeKind                                  string
 	Page, User, CSRF, Error, Title, Nav, Kind   string

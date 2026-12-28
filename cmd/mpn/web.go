@@ -1,6 +1,7 @@
 package main
 
 import (
+	"mpn/internal/resourceprofile"
 	"bufio"
 	"context"
 	"errors"
@@ -161,6 +162,7 @@ func webServe(args []string) {
 	updates := &web.UpdateChecker{File: filepath.Join(filepath.Dir(*account), "update-check.json")}
 	updates.Load()
 	srv := &web.Server{
+		Resource: resourceprofile.Detect(),
 		Mon:     collector,
 		Account: func() (webauth.Account, error) { return webauth.LoadAccount(*account) },
 		// The account file is in the one folder the panel may write to and belongs to the panel's own account, so a new password or

@@ -111,6 +111,7 @@ func (s *Server) ask(req ctl.Request) (ctl.Response, error) {
 }
 
 func (s *Server) askText(T translator, req ctl.Request) (ctl.Response, error) {
+	if !ctl.ResourceAllowed(s.Resource, req) { return ctl.Response{}, errors.New("operation unavailable on this memory profile") }
 	if s.Call == nil {
 		return ctl.Response{}, errors.New(T("err.nohelper"))
 	}
@@ -247,6 +248,8 @@ func (s *Server) newSitePage(w http.ResponseWriter, r *http.Request, ss webauth.
 		v.AlpineLab = true
 		v.Kinds = []string{"static", "php"}
 	}
+	v.Kinds = s.Resource.Kinds(v.Kinds)
+	if s.Resource.Limited() { v.Apps = nil }
 	if k := r.URL.Query().Get("kind"); k != "" {
 		if !slices.Contains(v.Kinds, k) {
 			http.Error(w, T("err.kind"), http.StatusBadRequest)
@@ -282,6 +285,7 @@ func siteNameFrom(host string) string {
 // from the domain unless the form changed it, and the password is random unless one was typed. The account and the
 // password are shown once, on the result page, because this is the only time they are known.
 func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	if !s.Resource.Kind(r.PostFormValue("kind")) || (s.Resource.Limited() && r.PostFormValue("app") != "") { http.NotFound(w,r); return }
 	T := translatorForWriter(w)
 	nothing := func(msg string) { s.refuseTo(w, ss, "/sites/new", T("err.nothing"), msg) }
 	hosts := splitHosts(strings.ToLower(r.PostFormValue("hosts")))

@@ -298,13 +298,13 @@ func panelStep(o Options) (Step, error) {
 		// systemd sets the mode of the folder only when it makes it, so a folder left from an earlier socket is removed first.
 		Run("sh", "-c", "systemctl stop mpn-web mpn-web.socket; rmdir "+PanelSocketDir+" 2>/dev/null; systemctl start mpn-web.socket"),
 		Run("systemctl", "restart", "mpn-web"),
-		WriteFile(NotifyUnitFile, NotifyService, 0o644),
-		Run("systemctl", "daemon-reload"),
-		Run("systemctl", "enable", "--now", "mpn-notify"),
 		WriteFile("/etc/nginx/conf.d/01-mpn-panel.conf", panelNginx(port), 0o644),
 		Run("nginx", "-t"),
 		Run("sh", "-c", nginxRestartIfNeeded),
 		ReloadNginx(),
+	}
+	if !o.Profile.Resource.Limited() {
+		acts=append(acts, WriteFile(NotifyUnitFile,NotifyService,0o644),Run("systemctl","daemon-reload"),Run("systemctl","enable","--now","mpn-notify"))
 	}
 	acts = append(acts, motdActions()...)
 	if o.PMA { // the group and the key must exist before the panel starts with the browser switched on

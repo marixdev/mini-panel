@@ -18,16 +18,16 @@
   </dl>
 </section>
 {{end}}
-{{template "appcard" .}}
+{{if not .Resource.Limited}}{{template "appcard" .}}{{end}}
 {{template "sshcard" .}}
-{{template "speedcard" .}}
+{{if not .Resource.Limited}}{{template "speedcard" .}}
 {{if .Site.Primary}}<section class="card mt-6 p-6">
   <h2 class="h-section">Website Speed Test</h2>
   <p class="hint">{{T "site.insights.hint"}}</p>
   <a class="btn-sm mt-3" href="/pagespeed?site={{.Site.Name}}">{{T "site.insights.open"}}</a>
 </section>{{end}}
 {{template "webmailcard" .}}
-{{template "cachecard" .}}
+{{template "cachecard" .}}{{end}}
 {{template "deletecard" .}}
 {{else if eq .Tab "ssl"}}{{template "ssltab" .}}
 {{else if eq .Tab "vhost"}}{{template "vhosttab" .}}

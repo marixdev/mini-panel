@@ -37,6 +37,7 @@ func init() {
 }
 
 func (s *Server) execute(w io.Writer, v view) {
+	v.Resource = s.Resource
 	T := translatorForWriter(w)
 	if p, ok := pages[v.Page]; ok {
 		v.Title = T("page." + v.Page)
@@ -49,7 +50,7 @@ func (s *Server) execute(w io.Writer, v view) {
 			log.Printf("clone page %s: %v", v.Page, err)
 			return
 		}
-		localized.Funcs(template.FuncMap{"T": T, "lang": func() string { return writerLanguage(w) }, "langInfo": func() language { return languageOf(writerLanguage(w)) }, "runtime": func(row siteRow) string { return row.RuntimeText(T) }})
+		localized.Funcs(template.FuncMap{"siteMenu": func(row siteRow) []siteTabGroup { return resourceSiteMenu(s.Resource, row) }, "T": T, "lang": func() string { return writerLanguage(w) }, "langInfo": func() language { return languageOf(writerLanguage(w)) }, "runtime": func(row siteRow) string { return row.RuntimeText(T) }})
 		if err := localized.ExecuteTemplate(w, shellName[p.shell], v); err != nil {
 			log.Printf("page %s could not be drawn completely: %v", v.Page, err)
 		}

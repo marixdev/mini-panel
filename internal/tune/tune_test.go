@@ -29,8 +29,9 @@ func TestLargeHostIsCapped(t *testing.T) {
 }
 
 func TestBelowMinimumIsRaised(t *testing.T) {
-	if got, want := New(Input{RAMMB: 100, CPUs: 0}), New(Input{RAMMB: 512, CPUs: 1}); got != want {
-		t.Errorf("got %+v want %+v", got, want)
+	for _, ram := range []int{100,128,256} {
+		p := New(Input{RAMMB:ram, CPUs:4})
+		if p.NginxWorkers != 1 || p.PHPMaxChildren != 1 || p.PHPMemoryLimitMB != 64 || p.OpcacheMB != 16 { t.Errorf("RAM %d: %+v",ram,p) }
 	}
 }
 

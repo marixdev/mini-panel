@@ -30,7 +30,7 @@
         {{if .PHPVersions}}<select id="f-php" name="php" class="field">{{range .PHPVersions}}<option{{if eq . "8.4"}} selected{{end}}>{{.}}</option>{{end}}</select>
         {{else}}<p class="alert-warn mt-1">{{T "new.nophp"}}</p>{{end}}
       </div>
-      <div class="sm:col-span-2">
+      {{if not .Resource.Limited}}<div class="sm:col-span-2">
         <label for="f-app" class="label">{{T "app.title"}}</label>
         <select id="f-app" name="app" class="field" data-app-select>
           <option value="">{{T "app.none"}}</option>
@@ -46,6 +46,7 @@
         </div>
         <p class="hint">{{T "app.note"}}</p>
       </div>
+      {{end}}
       {{else if eq .Kind "node"}}
       <div>
         <label for="f-node" class="label">{{T "f.node"}}</label>

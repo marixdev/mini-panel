@@ -109,6 +109,10 @@ type Options struct {
 
 // Build returns the plan. It fails on an unknown engine or MySQL series.
 func Build(o Options) (Plan, error) {
+	if o.Profile.Resource.Limited() {
+		o.Engine, o.DBSeries, o.PMA, o.NodeVersions = "", "", false, nil
+		if !o.Profile.Resource.Kind("php") { o.PHPVersions = nil }
+	}
 	// cron runs the jobs of the Cron tab; minimal images (Debian 13 on some providers) come without it.
 	base := Step{"base packages", []Action{aptUpdate(), aptInstall("ca-certificates", "curl", "xz-utils", "openssl", "logrotate", "gpgv", distro.CronPackage()), Run("systemctl", "enable", "--now", distro.CronService())}}
 	nginxActs := nginxInstallActions(o.Target)
@@ -127,10 +131,7 @@ func Build(o Options) (Plan, error) {
 	if need := o.Profile.SwapMB - o.CurrentSwapMB; need >= 64 {
 		plan = append(plan, Step{"swap", []Action{Run("sh", "-c", swapScript(need))}})
 	}
-	psStep, err := pageSpeedStep(o.Target)
-	if err != nil {
-		return nil, err
-	}
+	
 	plan = append(plan,
 		Step{"journald limit", []Action{
 			WriteFile("/etc/systemd/journald.conf.d/mpn.conf", fmt.Sprintf("[Journal]\nSystemMaxUse=%dM\n", o.Profile.JournalMaxMB), 0o644),
@@ -152,8 +153,11 @@ func Build(o Options) (Plan, error) {
 			Run("nginx", "-t"),
 			ReloadNginx(),
 		})},
-		psStep,
 	)
+	if !o.Profile.Resource.Limited() {
+		psStep, err := pageSpeedStep(o.Target)
+		if err != nil { return nil, err }; plan=append(plan,psStep)
+	}
 	if o.Target.EL() {
 		plan = append(plan, SELinuxStep(elPanelPorts(o)))
 	}

@@ -46,6 +46,7 @@ type Server struct {
 	Allow   func(uid uint32) bool
 	// AllowOperation is an optional additional platform-specific restriction.
 	AllowOperation func(op string) bool
+	AllowRequest func(Request) bool
 	Peer    func(net.Conn) (uint32, error)
 	Timeout time.Duration // longest a single operation may run
 	// Log, when set, is told about every operation that ran: its arguments and whether it succeeded. Requests carry
@@ -112,6 +113,9 @@ func (s *Server) handle(c net.Conn) {
 	if s.AllowOperation != nil && !s.AllowOperation(req.Op) {
 		reply(Response{Error: "operation not supported on this experimental platform"})
 		return
+	}
+	if s.AllowRequest != nil && !s.AllowRequest(req) {
+		reply(Response{Error: "operation unavailable on this memory profile"}); return
 	}
 	argv, err := req.Argv()
 	if err != nil {

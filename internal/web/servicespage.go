@@ -42,12 +42,12 @@ func (s *Server) servicesPage(w http.ResponseWriter, r *http.Request, ss webauth
 	for _, g := range svcOrder {
 		grp := svcGroup{Key: g}
 		for _, it := range items {
-			if it.Group == g {
+			if it.Group == g && s.Resource.Service(it.Key) {
 				grp.Items = append(grp.Items, it)
 				grp.LegacyAuth = grp.LegacyAuth || (it.Installable && it.Note == "legacyauth")
 			}
 		}
-		if len(grp.Items) > 0 || (g == services.GroupApache && v.Error == "") {
+		if len(grp.Items) > 0 || (g == services.GroupApache && v.Error == "" && !s.Resource.Limited()) {
 			v.Groups = append(v.Groups, grp)
 		}
 	}

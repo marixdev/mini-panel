@@ -1,0 +1,18 @@
+name: Low memory resource profiles
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '**.go'
+      - 'internal/web/templates/**'
+      - '.github/workflows/resource-profiles.yml'
+  workflow_dispatch:
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./internal/resourceprofile ./internal/tune ./internal/ctl ./internal/web ./internal/installer ./cmd/mpn

@@ -59,7 +59,7 @@
         <span class="font-mono font-semibold">{{$u.Name}}</span>
         {{if $u.Disabled}}<span class="badge-gray">{{T "users.state.disabled"}}</span>{{else}}<span class="badge-teal">{{T "users.state.on"}}</span>{{end}}
         {{if $u.TwoStep}}<span class="badge-gray">{{T "users.2fa.on"}}</span>{{end}}
-        {{if $u.PMA}}<span class="badge-gray">{{T "users.pma.badge"}}</span>{{end}}
+        {{if and $u.PMA (not $.Resource.Limited)}}<span class="badge-gray">{{T "users.pma.badge"}}</span>{{end}}
       </span>
       <span class="mt-1 block truncate text-sm text-muted-foreground">{{if $u.Sites}}{{range $i, $s := $u.Sites}}{{if $i}} · {{end}}{{$s.Name}} ({{T (printf "users.role.%s" $s.Role)}}){{end}}{{else}}{{T "users.sites.zero"}}{{end}}</span>
     </span>
@@ -115,14 +115,14 @@
           {{else}}
           <form method="post" action="/users/disable"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{$u.Name}}"><button class="btn-secondary">{{T "users.disable.btn"}}</button></form>
           {{end}}
-          <form method="post" action="/users/pma">
+          {{if not $.Resource.Limited}}<form method="post" action="/users/pma">
             <input type="hidden" name="csrf" value="{{$.CSRF}}">
             <input type="hidden" name="name" value="{{$u.Name}}">
             {{if $u.PMA}}<input type="hidden" name="on" value="0"><button class="btn-secondary">{{T "users.pma.off.btn"}}</button>
             {{else}}<input type="hidden" name="on" value="1"><button class="btn-secondary">{{T "users.pma.on.btn"}}</button>{{end}}
-          </form>
+          </form>{{end}}
         </div>
-        <p class="hint">{{T "users.pma.hint"}}</p>
+        {{if not $.Resource.Limited}}<p class="hint">{{T "users.pma.hint"}}</p>{{end}}
       </section>
 
       {{/* Removing is the one action that cannot be undone, so it is kept apart and asks for the name. */}}

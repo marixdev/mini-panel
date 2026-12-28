@@ -52,7 +52,7 @@ func (s *Server) securityPage(w http.ResponseWriter, r *http.Request, ss webauth
 	v.Error = s.listText(T, ctl.Request{Op: "security.status"}, v)
 	v.IgnoreText = strings.Join(v.Ignore, "\n")
 	v.PSSL = s.loadPanelSSL(r)
-	v.Scan = s.loadScan(T)
+	if !s.Resource.Limited() { v.Scan = s.loadScan(T) }
 	s.show(w, 200, ss, view{Page: "security", Sec: v})
 }
 

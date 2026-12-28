@@ -123,6 +123,7 @@
 </section>
 {{end}}
 
+{{if not .Resource.Limited}}
 <form method="post" action="/security/waf" class="card p-6">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <div class="flex flex-wrap items-start justify-between gap-3">
@@ -257,4 +258,5 @@
   </table>
 </div>
 {{else if $s.F2BOn}}<p class="hint mt-4">{{T "sec.f2b.nojails"}}</p>{{end}}
+{{end}}
 {{end}}

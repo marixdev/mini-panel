@@ -26,6 +26,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		return nil, fmt.Errorf("experimental base plan requires Alpine 3.25")
 	}
 	platform := distro.DetectFamily(osRelease)
+	if p.Resource.Limited() { engine = "none"; if !p.Resource.Kind("php") { php = "none" } }
 	small := p.Tier == "small"
 	p = p.AlpineLowMemory()
 	if !distro.AlpinePHP(php) && php != "none" {

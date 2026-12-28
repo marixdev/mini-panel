@@ -5,6 +5,7 @@
 package tune
 
 import (
+	"mpn/internal/resourceprofile"
 	"fmt"
 	"strings"
 
@@ -17,6 +18,7 @@ const phpWorkerMB = 40
 type Input struct{ RAMMB, CPUs int }
 
 type Profile struct {
+	Resource resourceprofile.Mode
 	Tier         string
 	SwapMB       int
 	JournalMaxMB int
@@ -37,10 +39,11 @@ type Profile struct {
 
 func clamp(v, lo, hi int) int { return min(max(v, lo), hi) }
 
-// New builds a profile. RAM below 512MB is treated as 512MB and CPUs below 1 as 1.
+// New builds service defaults, with extra limits for tiny and compact guests.
 func New(in Input) Profile {
 	ram, cpus := max(in.RAMMB, 512), max(in.CPUs, 1)
 	p := Profile{
+		Resource: resourceprofile.ForRAM(in.RAMMB),
 		BufferPoolMB:     clamp(ram/8, 64, 4096),
 		MaxConnections:   clamp(ram/25, 30, 300),
 		TmpTableMB:       clamp(ram/64, 16, 128),
@@ -64,6 +67,10 @@ func New(in Input) Profile {
 		p.Tier, p.SwapMB, p.JournalMaxMB, p.WorkerConnections = "xlarge", 2048, 100, 2048
 		p.PHPMemoryLimitMB = 512
 	}
+	if p.Resource.Limited() {
+		p.NginxWorkers, p.WorkerConnections = 1, 512
+		p.PHPMaxChildren, p.PHPMemoryLimitMB, p.OpcacheMB = 1, 64, 16
+	}
 	return p
 }
 
@@ -76,8 +83,8 @@ func (p Profile) AlpineLowMemory() Profile {
 	p.BufferPoolMB = 32
 	p.MaxConnections = 20
 	p.TmpTableMB = 8
-	p.PHPMaxChildren = 2
-	p.OpcacheMB = 32
+	p.PHPMaxChildren = min(p.PHPMaxChildren, 2)
+	p.OpcacheMB = min(p.OpcacheMB, 32)
 	return p
 }
 

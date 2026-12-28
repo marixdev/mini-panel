@@ -1,6 +1,7 @@
 package main
 
 import (
+	"mpn/internal/resourceprofile"
 	"bufio"
 	"errors"
 	"flag"
@@ -19,7 +20,8 @@ func detectHost(fs *flag.FlagSet, ram, cpus, swap *int) {
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	memMB, swapMB := readMeminfo()
-	if !given["ram"] && memMB > 0 {
+	if limit := resourceprofile.RAMMiB(); limit > 0 && (memMB == 0 || limit < memMB) { memMB = limit }
+	if !given["ram"] || (memMB > 0 && *ram > memMB) {
 		*ram = memMB
 	}
 	if !given["cpus"] {
