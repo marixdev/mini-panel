@@ -49,10 +49,13 @@ jobs:
           curl --proto '=https' --proto-redir '=https' -fLSs --retry 2 --max-time 120 "https://downloads.ioncube.com/loader_downloads/$ARCHIVE" -o loader.tar.gz
           sha256sum loader.tar.gz
           echo "ARCHIVE $ARCHIVE"
-          tar -tzf loader.tar.gz | grep -E '/ioncube_loader_lin_[0-9]+\.[0-9]+\.so$'
+          tar -tzf loader.tar.gz > files.txt
+          cat files.txt
           for version in $versions; do
             case "$FAMILY" in alpine) php="php$(echo "$version" | tr -d .)";; debian) php="php$version";; esac
-            member="ioncube/ioncube_loader_lin_$version.so"
+            member="$(awk -F/ -v v="$version" '$NF == "ioncube_loader_lin_" v ".so" || $NF == "ioncube_loader_lin-musl_" v ".so" || $NF == "ioncube_loader_lin_musl_" v ".so" {print}' files.txt)"
+            test "$(printf '%s\n' "$member" | grep -c .)" = 1
+            case "$member" in ioncube/*|./ioncube/*) ;; *) exit 1;; esac
             tar -xOzf loader.tar.gz "$member" > "loader-$version.so"
             test -s "loader-$version.so"
             sha256sum "loader-$version.so"
