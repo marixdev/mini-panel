@@ -66,13 +66,24 @@ jobs:
             printf '%s\n' '<?php echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION." ".(new SQLite3(":memory:"))->querySingle("SELECT 42");' > "/home/labphp$short/htdocs/probe.php"
             chmod 0644 "/home/labphp$short/htdocs/probe.php"
             chown "labphp$short:labphp$short" "/home/labphp$short/htdocs/probe.php"
+            for i in $(seq 1 15); do test -S "/run/php-fpm$short/mpn-site-php-$short.sock" && break; sleep 1; done
             test -S "/run/php-fpm$short/mpn-site-php-$short.sock"
             test -L "/etc/runlevels/default/php-fpm$short"
           done
           for version in 8.3 8.4 8.5; do
             short="$(echo "$version" | tr -d .)"
-            got="$(curl -fsS --max-time 10 -H "Host: php$short.example.test" http://127.0.0.1/probe.php)"
-            test "$got" = "$version 42"
+            got=""
+            for i in $(seq 1 15); do
+              got="$(curl -fsS --max-time 10 -H "Host: php$short.example.test" http://127.0.0.1/probe.php 2>/dev/null || true)"
+              test "$got" = "$version 42" && break
+              sleep 1
+            done
+            if ! test "$got" = "$version 42"; then
+              printf 'unexpected body: %s\n' "$got"
+              ls -la "/home/labphp$short/htdocs" "/run/php-fpm$short"
+              cat /var/log/mpn/sites/"php-$short"/error.log || true
+              exit 1
+            fi
             echo "PHP_NATIVE_PASS arch=$(uname -m) version=$version result=$got"
           done
           if mpn services install -key php-7.4; then exit 1; fi
