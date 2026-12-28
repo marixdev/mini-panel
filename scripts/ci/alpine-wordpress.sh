@@ -8,7 +8,7 @@ grep -q '^ID=alpine$' /etc/os-release
 test "$(cat /sys/fs/cgroup/memory.max)" = 536870912
 test "$(cat /sys/fs/cgroup/memory.swap.max)" = 0
 echo "=== Install WordPress runtime in the limited Alpine container ==="
-apk add --no-cache openssl php84-phar php84-curl php84-mbstring php84-openssl \
+apk add --no-cache openssl tar php84-phar php84-curl php84-mbstring php84-openssl \
   php84-tokenizer php84-xml php84-dom php84-simplexml php84-zip php84-session \
   php84-ctype php84-iconv php84-fileinfo php84-gd php84-posix php84-xmlreader php84-xmlwriter
 # Use Mini Panel's pinned WP-CLI release and checksum, not an unaudited installer.
@@ -17,8 +17,12 @@ curl -fsSL --retry 3 -o /usr/local/bin/wp-cli.phar \
 echo 'be928f6b8ca1e8dfb9d2f4b75a13aa4aee0896f8a9a0a1c45cd5d2c98605e6172e6d014dda2e27f88c98befc16c040cbb2bd1bfa121510ea5cdf5f6a30fe8832  /usr/local/bin/wp-cli.phar' | sha512sum -c -
 chmod 0755 /usr/local/bin/wp-cli.phar
 root=/var/www/mpn-wp-lab
-adduser -D -h "$root" -s /bin/sh mpn-wp-lab
+home=/var/lib/mpn-wp-lab
+adduser -D -h "$home" -s /bin/sh mpn-wp-lab
+mkdir -p "$root" "$home/download"
+chown mpn-wp-lab:mpn-wp-lab "$root" "$home/download"
 chmod 0755 "$root"
+chmod 0700 "$home" "$home/download"
 dbpass="$(openssl rand -hex 24)"
 adminpass="$(openssl rand -hex 24)"
 mariadb -e "CREATE DATABASE mpn_wp_lab; CREATE USER 'mpn_wp_lab'@'127.0.0.1' IDENTIFIED BY '$dbpass'; GRANT ALL ON mpn_wp_lab.* TO 'mpn_wp_lab'@'127.0.0.1';"
@@ -32,9 +36,16 @@ wp() {
 wp cli version
 echo "WP-CLI PHP memory limit: $(php84 -d memory_limit=256M -r 'echo ini_get("memory_limit");')"
 echo "before_wp_download_memory_current=$(cat /sys/fs/cgroup/memory.current)"
-wp core download --locale=en_US
+# WP-CLI 2.12's PharData extraction truncated long tar paths in the
+# preceding Alpine run. Preserve WP-CLI's archive download/MD5 check but
+# extract with GNU tar as the site user, outside the public document root.
+# Pin the same WordPress release from both prior runs for reproducibility.
+wpver=7.2
+su -s /bin/sh -c "/usr/bin/php84 -d memory_limit=256M /usr/local/bin/wp-cli.phar --path=$home/download --no-color core download --version=$wpver --locale=en_US --no-extract" mpn-wp-lab
+su -s /bin/sh -c "set -eu; set -- $home/download/*.tar.gz; test \"\$#\" = 1; test -f \"\$1\"; tar xzf \"\$1\" --strip-components=1 --no-same-owner --no-same-permissions -C $root; rm -f \"\$1\"" mpn-wp-lab
 echo "after_wp_download_memory_current=$(cat /sys/fs/cgroup/memory.current)"
-wp core verify-checksums
+wp core verify-checksums --version="$wpver" --locale=en_US
+test "$(wp core version)" = "$wpver"
 wp config create --dbname=mpn_wp_lab --dbuser=mpn_wp_lab --dbpass="$dbpass" --dbhost=127.0.0.1
 chmod 0600 "$root/wp-config.php"
 wp core install --url=https://127.0.0.1:18443 --title=AlpineLab --admin_user=labadmin --admin_password="$adminpass" --admin_email=lab@example.invalid --skip-email
