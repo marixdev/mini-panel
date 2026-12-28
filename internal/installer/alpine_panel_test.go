@@ -14,7 +14,7 @@ func TestAlpinePanelPlan(t *testing.T) {
 			s += "\n" + a.Content + "\n" + strings.Join(a.Args, " ")
 		}
 	}
-	for _, want := range []string{"rc-service mpn-root start", "rc-service mpn-web start", "supervise-daemon", "web openrc", "127.0.0.1:2610", "mpn-front", "rc-service mpn-ssh start", "ListenAddress 127.0.0.1", "PermitRootLogin no", "AllowGroups mpn-site-ssh", "DisableForwarding yes", "proxy_set_header Upgrade $http_upgrade"} {
+	for _, want := range []string{"rc-service mpn-root start", "rc-service mpn-web start", "supervise-daemon", "web openrc", "127.0.0.1:2610", "mpn-front", "rc-service mpn-ssh start", "ListenAddress 127.0.0.1", "Port 22022", "PermitRootLogin no", "AllowGroups mpn-site-ssh", "DisableForwarding yes", "proxy_set_header Upgrade $http_upgrade"} {
 		if !strings.Contains(s, want) { t.Errorf("missing %q", want) }
 	}
 	for _, bad := range []string{"systemctl", "apt-get", "listen 2610"} {

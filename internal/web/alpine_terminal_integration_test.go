@@ -62,7 +62,7 @@ func TestAlpineLabTerminal(t *testing.T) {
 	if password == "" {
 		t.Fatal("missing disposable SSH password")
 	}
-	sshClient, err := ssh.Dial("tcp", "127.0.0.1:22", &ssh.ClientConfig{
+	sshClient, err := ssh.Dial("tcp", "127.0.0.1:22022", &ssh.ClientConfig{
 		User: "labstatic", Auth: []ssh.AuthMethod{ssh.Password(password)},
 		HostKeyCallback: ssh.FixedHostKey(key), Timeout: 5 * time.Second,
 	})

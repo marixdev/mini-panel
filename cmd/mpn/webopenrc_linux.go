@@ -80,7 +80,7 @@ func webOpenRC() error {
 	if err := syscall.Setuid(uid); err != nil { return err }
 	syscall.Umask(0077)
 	const binary = "/usr/local/bin/mpn"
-	return syscall.Exec(binary, []string{binary, "web", "-listen", "openrc", "-secure", "-trust-proxy", "-ssh", "127.0.0.1:22"}, []string{
+	return syscall.Exec(binary, []string{binary, "web", "-listen", "openrc", "-secure", "-trust-proxy", "-ssh", "127.0.0.1:22022"}, []string{
 		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"HOME=/var/lib/mpn-web", "LANG=C.UTF-8",
 		fmt.Sprintf("LISTEN_PID=%d", os.Getpid()), fmt.Sprintf("MPN_OPENRC_FD=%d", f.Fd()),

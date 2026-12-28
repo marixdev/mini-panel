@@ -448,7 +448,7 @@
     {{if .SSHEnabled}}
     <div><dt class="text-muted-foreground">{{T "ssh.key"}}</dt><dd class="mt-0.5">{{if eq .KeyStatus "ok"}}<span class="badge-teal">{{T "ssh.key.ok"}}</span>{{else if eq .KeyStatus "broken"}}<span class="badge-rose">{{T "ssh.key.broken"}}</span>{{else}}<span class="badge-gray">{{T "ssh.key.unknown"}}</span>{{end}}</dd></div>
     <div><dt class="text-muted-foreground">{{T "ssh.host"}}</dt><dd class="mt-0.5 font-mono text-[13px] font-medium break-all">{{.SSHHost}}</dd></div>
-    <div><dt class="text-muted-foreground">{{T "ssh.port"}}</dt><dd class="mt-0.5 font-mono text-[13px] font-medium">22</dd></div>
+    <div><dt class="text-muted-foreground">{{T "ssh.port"}}</dt><dd class="mt-0.5 font-mono text-[13px] font-medium">{{if .AlpineLab}}22022{{else}}22{{end}}</dd></div>
     <div><dt class="text-muted-foreground">{{T "ssh.user"}}</dt><dd class="mt-0.5 font-mono text-[13px] font-medium">{{.Site.User}}</dd></div>
     {{end}}
   </dl>

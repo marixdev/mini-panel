@@ -155,12 +155,12 @@ jobs:
           probe php.example.test /probe.php '^8\.4\.'
           # Test real SSH, SFTP and authenticated browser File Manager and Terminal.
           # Do not expose SSH on an external interface, including IPv6.
-          awk '$2 ~ /:0016$/ && $4=="0A" { if ($2!="0100007F:0016") exit 1; found=1 } END {if (!found) exit 1}' /proc/net/tcp
-          if grep -Eq ':0016[[:space:]].*[[:space:]]0A[[:space:]]' /proc/net/tcp6; then exit 1; fi
-          printf '127.0.0.1 %s\n' "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" > /tmp/lab-known-hosts
+          awk '$2 ~ /:5606$/ && $4=="0A" { if ($2!="0100007F:5606") exit 1; found=1 } END {if (!found) exit 1}' /proc/net/tcp
+          if grep -Eq ':5606[[:space:]].*[[:space:]]0A[[:space:]]' /proc/net/tcp6; then exit 1; fi
+          printf '[127.0.0.1]:22022 %s\n' "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" > /tmp/lab-known-hosts
           chmod 644 /tmp/lab-known-hosts
           panel_ssh() {
-            runuser -u mpn-web -- ssh -n -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            runuser -u mpn-web -- ssh -n -p 22022 -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile=/tmp/lab-known-hosts -o IdentitiesOnly=yes -o ConnectTimeout=5 \
               -i /var/lib/mpn-web/ssh_ed25519 "labstatic@127.0.0.1" "$@"
           }
