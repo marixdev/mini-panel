@@ -1,0 +1,21 @@
+name: Temporary tiny lab SSH readiness
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['.github/workflows/alpine-tiny-ssh-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Check TCP and SSH readiness of the disposable lab
+        run: |
+          set -u
+          for i in $(seq 1 5); do
+            date -u
+            timeout 8 bash -c 'exec 3<>/dev/tcp/139.162.58.159/22; head -n1 <&3' || true
+            ssh-keyscan -T 6 -t ed25519 139.162.58.159 || true
+            sleep 3
+          done
