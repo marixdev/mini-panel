@@ -34,9 +34,23 @@ chown mysql:mysql /w/db /w/db-run
 chown mpn-web:mpn-web /var/lib/mpn-web
 chmod 750 /var/lib/mpn-web
 install -m 755 /opt/test/mpn /usr/local/bin/mpn
+/usr/local/bin/mpn tune -ram 512 -cpus 1 > /w/profile.txt
+cat /w/profile.txt
+setting() {
+  awk -v k="$1" 'BEGIN {FS="="} {a=$1; gsub(/[[:space:]]/,"",a); if(a==k){v=$2; gsub(/[[:space:]]/,"",v); print v; exit}}' /w/profile.txt
+}
+bp="$(setting innodb_buffer_pool_size)"
+conn="$(setting max_connections)"
+tmp="$(setting tmp_table_size)"
+children="$(setting pm.max_children)"
+phpmem="$(setting 'php_admin_value[memory_limit]')"
+opcache="$(setting opcache.memory_consumption)"
+idle="$(setting pm.process_idle_timeout)"
+requests="$(setting pm.max_requests)"
+test "$bp:$conn:$tmp:$children:$phpmem:$opcache:$idle:$requests" = '48M:20:8M:2:128M:32:5s:250' 
 mariadb-install-db --no-defaults --user=mysql --datadir=/w/db --skip-test-db >/w/db-init.log 2>&1
 mariadbd --no-defaults --user=mysql --datadir=/w/db --socket=/w/db-run/db.sock --pid-file=/w/db-run/db.pid \
-  --skip-networking --innodb-buffer-pool-size=64M --key-buffer-size=8M --max-connections=20 --performance-schema=OFF \
+  --skip-networking --innodb-buffer-pool-size="$bp" --key-buffer-size=8M --aria-pagecache-buffer-size=16M --table-open-cache=256 --thread-cache-size=4 --max-connections="$conn" --tmp-table-size="$tmp" --max-heap-table-size="$tmp" --performance-schema=OFF \
   --log-error=/w/db-run/error.log &
 dbpid=$!
 trap 'cat /w/db-run/error.log /w/php.log /w/nginx.log /w/root.log /w/web.log 2>/dev/null || true; kill "$dbpid" 2>/dev/null || true' EXIT
@@ -45,7 +59,7 @@ for i in $(seq 1 40); do
   sleep 1
 done
 mariadb --no-defaults --socket=/w/db-run/db.sock -e "CREATE DATABASE bench; CREATE TABLE bench.probe (id INT PRIMARY KEY); INSERT INTO bench.probe VALUES (42); CREATE USER 'bench'@'localhost' IDENTIFIED BY 'bench-only-test'; GRANT SELECT ON bench.* TO 'bench'@'localhost';"
-cat >/w/fpm.conf <<'FPM'
+cat >/w/fpm.conf <<FPM
 [global]
 pid = /w/fpm.pid
 error_log = /w/php.log
@@ -57,12 +71,12 @@ listen.owner = benchweb
 listen.group = benchweb
 listen.mode = 0660
 pm = ondemand
-pm.max_children = 2
-pm.process_idle_timeout = 10s
-pm.max_requests = 500
-php_admin_value[memory_limit] = 64M
+pm.max_children = $children
+pm.process_idle_timeout = $idle
+pm.max_requests = $requests
+php_admin_value[memory_limit] = $phpmem
 FPM
-"$fpm" -y /w/fpm.conf -d opcache.memory_consumption=32 -F >/w/fpm-out.log 2>&1 &
+"$fpm" -y /w/fpm.conf -d opcache.memory_consumption="$opcache" -F >/w/fpm-out.log 2>&1 &
 fpmpid=$!
 cat >/w/www/index.php <<'PHP'
 <?php
@@ -74,7 +88,7 @@ user benchweb;
 worker_processes 1;
 pid /w/nginx.pid;
 error_log /w/nginx.log;
-events { worker_connections 128; }
+events { worker_connections 1024; }
 http {
     access_log off;
     server {
@@ -122,6 +136,13 @@ for i in $(seq 1 100); do
   curl -fsS --max-time 5 http://127.0.0.1:2610/login >/dev/null
   if [ "$((i%20))" = 0 ]; then sample "warm-$i"; fi
 done
+(for i in $(seq 1 50); do test "$(curl -fsS --max-time 10 http://127.0.0.1:18080/index.php)" = 42; done) &
+p1=$!
+(for i in $(seq 1 50); do test "$(curl -fsS --max-time 10 http://127.0.0.1:18080/index.php)" = 42; done) &
+p2=$!
+for i in $(seq 1 5); do sample "parallel-$i"; sleep 1; done
+wait "$p1"
+wait "$p2"
 sleep 15
 sample recovered
 cat /sys/fs/cgroup/memory.events

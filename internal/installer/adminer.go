@@ -242,7 +242,7 @@ func AdminerPlan(o Options) (Plan, error) {
 		acts = append(acts, WriteFile(f, files[f], 0o644))
 	}
 	acts = append(acts,
-		WriteFile(distro.PHPPoolDir(adminerPHP)+"mpn-adminer.conf", adminerPool(), 0o644),
+		WriteFile(distro.PHPPoolDir(adminerPHP)+"mpn-adminer.conf", o.Profile.BrowserPool(adminerPool()), 0o644),
 		Run(distro.PHPFPMBinary(adminerPHP), "-t"),
 		Run("systemctl", "enable", distro.PHPService(adminerPHP)),
 		Run("systemctl", "restart", distro.PHPService(adminerPHP)),

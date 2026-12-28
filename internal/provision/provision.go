@@ -247,7 +247,7 @@ func Plan(s site.Site, o Options) (installer.Plan, error) {
 			installer.Run("systemctl", "reload-or-restart", distro.PHPService(v)),
 		}})
 	case site.Node:
-		mem := o.NodeMemMB
+		mem := o.Profile.RuntimeMemoryDefault(o.NodeMemMB)
 		if s.MemMB > 0 {
 			mem = s.MemMB // the site's own limit wins over the default
 		}
@@ -263,7 +263,7 @@ func Plan(s site.Site, o Options) (installer.Plan, error) {
 			installer.Run("systemctl", "restart", unit.Name(s)),
 		}})
 	case site.Go:
-		mem := o.NodeMemMB
+		mem := o.Profile.RuntimeMemoryDefault(o.NodeMemMB)
 		if s.MemMB > 0 {
 			mem = s.MemMB
 		}
@@ -280,7 +280,7 @@ func Plan(s site.Site, o Options) (installer.Plan, error) {
 		plan = append(plan, installer.Step{Name: "go service", Actions: actions})
 
 	case site.Python:
-		mem := o.NodeMemMB
+		mem := o.Profile.RuntimeMemoryDefault(o.NodeMemMB)
 		if s.MemMB > 0 {
 			mem = s.MemMB
 		}

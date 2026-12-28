@@ -349,7 +349,7 @@ func pmaStep(o Options) (Step, error) {
 		acts = append(acts, WriteFile(p, themeFiles[p], 0o644))
 	}
 	acts = append(acts,
-		WriteFile(distro.PHPPoolDir(pmaPHP)+"mpn-pma.conf", pmaPool(), 0o644),
+		WriteFile(distro.PHPPoolDir(pmaPHP)+"mpn-pma.conf", o.Profile.BrowserPool(pmaPool()), 0o644),
 		Run(distro.PHPFPMBinary(pmaPHP), "-t"),
 		Run("systemctl", "enable", distro.PHPService(pmaPHP)),
 		Run("systemctl", "restart", distro.PHPService(pmaPHP)),

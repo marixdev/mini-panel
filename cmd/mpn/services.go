@@ -170,7 +170,7 @@ func installPlan(key, series string) (installer.Plan, error) {
 		default:
 			engine = "mysql"
 		}
-		return installer.PMAPlan(installer.Options{Target: t, Engine: engine, PanelPort: l.Panel[0], PHPVersions: site.InstalledPHP()})
+		return installer.PMAPlan(installer.Options{Target: t, Profile: hostProfile(), Engine: engine, PanelPort: l.Panel[0], PHPVersions: site.InstalledPHP()})
 	case services.Postgres:
 		return installer.PostgresPlan(installer.Options{Target: t, Profile: hostProfile(), PGSeries: series, PHPVersions: site.InstalledPHP()})
 	case services.Adminer:

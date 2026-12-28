@@ -6,10 +6,13 @@ Mini Panel detects the guest's total physical RAM and cgroup limits, not availab
 | --- | --- | --- |
 | 128 MiB | Mini Panel, Nginx, static and reverse proxy sites | No PHP, database clients/servers, cache, mail, antivirus or background apps |
 | 256 MiB | Above plus PHP-FPM (one worker per pool, 64 MiB default memory limit, 16 MiB OPcache) | SQLite client; no database daemon, cache, WAF, mail, antivirus, local DNS, cron/background apps or app installers |
-| 512 MiB+ | Existing full profile | Existing operating-system-specific support |
+| 512 MiB | Economy: all supported features, tuned PHP/database/Nginx defaults | Optional heavyweight services remain available; enable only what the workload needs |
+| 768 visible MiB+ | Existing full profile | Existing operating-system-specific support |
 
 The web interface and privileged helper both enforce the same policy. The installer omits blocked software and the notification daemon on a fresh limited-profile installation. SSH, operating-system services, firewall, TLS and file management remain available. An unrestricted root shell is not a sandbox.
 
 A restart re-detects capacity. Changing profiles does not delete existing site data, remove packages or stop existing website services automatically. If reducing a live server's RAM, migrate or stop its workloads first. The 256 MiB settings are provisional until measured under actual PHP traffic; multiple pools can exceed the available memory.
+
+The 512 MiB economy band is 448–767 guest-visible MiB. It uses one Nginx worker, 1024 worker connections, two on-demand PHP workers per pool, 128 MiB PHP request memory, 32 MiB OPcache, 5-second idle timeout and 250 requests before recycling. MariaDB/MySQL uses 48 MiB InnoDB by default (32 MiB on Alpine), 20 connections and 8 MiB temporary tables; PostgreSQL uses 48 MiB shared buffers, 2 MiB work memory and 16 MiB maintenance memory. The standard Node/Python/Go default is 128 MiB, and Adminer/phpMyAdmin use a single on-demand worker. Explicit site memory limits are preserved. These are not an aggregate memory cap: concurrent apps, multiple PHP versions and large tasks may still exhaust RAM. No existing service is automatically stopped or reconfigured by an upgrade.
 
 SQLite is an embedded database, not an additional service daemon. Adminer and phpMyAdmin are hidden in limited profiles; SQLite browser support is not introduced by this change.

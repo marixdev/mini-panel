@@ -47,8 +47,13 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 	if err != nil {
 		return nil, err
 	}
-	plan := Plan{
-		{"Alpine base packages (firewall not enabled)", []Action{Run(platform.InstallCommand(pkgs...)...), alpineNginxVersionCheck()}},
+	if p.Economy || p.Resource.Limited() {
+        // Preserve the package's layout; only change the two existing directives.
+        script := fmt.Sprintf("sed -i -E 's/^[[:space:]]*worker_processes[[:space:]]+[^;]+;/worker_processes %d;/;s/^[[:space:]]*worker_connections[[:space:]]+[^;]+;/    worker_connections %d;/' /etc/nginx/nginx.conf", p.NginxWorkers, p.WorkerConnections)
+        nginx = append([]Action{Run("sh","-ec",script)},nginx...)
+    }
+    plan := Plan{
+        {"Alpine base packages (firewall not enabled)", []Action{Run(platform.InstallCommand(pkgs...)...), alpineNginxVersionCheck()}},
 		{"Nginx on OpenRC", nginx},
 	}
 	if php != "none" {
@@ -69,7 +74,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		// Alpine ships skip-networking by default. Keep the profile's loopback
 		// bind address, but enable TCP for local site accounts.
 		conf += "skip-networking=0\n"
-		if small {
+		if small && !p.Economy {
 			// Bound default storage-engine and metadata caches, not durability settings.
 			conf += "aria_pagecache_buffer_size=16M\nkey_buffer_size=8M\ntable_open_cache=256\ntable_definition_cache=256\nthread_cache_size=4\n"
 		}
