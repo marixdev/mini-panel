@@ -18,6 +18,7 @@ type cacheRow struct {
 	Installed bool   `json:"installed"`
 	On        bool   `json:"on"`
 	MemoryMB  int    `json:"memory_mb"`
+	DefaultMB int `json:"default_mb"`
 	State     string `json:"state"`
 	Socket    string `json:"socket"`
 }
@@ -35,6 +36,7 @@ func (c cacheRow) Memory() int {
 	if c.MemoryMB > 0 {
 		return c.MemoryMB
 	}
+	if c.DefaultMB > 0 { return c.DefaultMB }
 	return 64
 }
 

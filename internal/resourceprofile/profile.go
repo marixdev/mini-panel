@@ -25,6 +25,9 @@ func ForRAM(mib int) Mode {
     }
 }
 
+// EconomyRAM reports the tuned 512 MiB band without changing feature availability.
+func EconomyRAM(mib int) bool { return mib >= 448 && mib < 768 }
+
 func (m Mode) Limited() bool { return m != Full }
 func (m Mode) Service(key string) bool {
     return m == Full || key == "nginx" || (m == Compact && (key == "sqlite" || strings.HasPrefix(key, "php-")))

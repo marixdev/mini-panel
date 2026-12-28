@@ -1,14 +1,12 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
-	"os"
 	"strconv"
-	"strings"
 
 	"mpn/internal/background"
 	"mpn/internal/installer"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/store"
 )
 
@@ -19,25 +17,7 @@ const bgPercentKey = "bg.percent"
 var bgPercent = background.DefaultPercent
 
 // memTotalMB reads the memory of the server. It is a variable so that tests can answer for /proc/meminfo.
-var memTotalMB = func() int {
-	f, err := os.Open("/proc/meminfo")
-	if err != nil {
-		return 0
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		if rest, ok := strings.CutPrefix(sc.Text(), "MemTotal:"); ok {
-			fields := strings.Fields(rest)
-			if len(fields) > 0 {
-				if kb, err := strconv.Atoi(fields[0]); err == nil {
-					return kb / 1024
-				}
-			}
-		}
-	}
-	return 0
-}
+var memTotalMB = resourceprofile.RAMMiB
 
 // bgLoadPercent reads the saved share, or the default when none was chosen.
 func bgLoadPercent(st *store.Store) int {
@@ -45,6 +25,7 @@ func bgLoadPercent(st *store.Store) int {
 	if n, err := strconv.Atoi(v); err == nil && background.ValidSlicePercent(n) == nil {
 		return n
 	}
+	if resourceprofile.EconomyRAM(memTotalMB()) { return 25 }
 	return background.DefaultPercent
 }
 

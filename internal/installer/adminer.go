@@ -236,6 +236,9 @@ func AdminerPlan(o Options) (Plan, error) {
 		return nil, err
 	}
 	acts := append([]Action{Run("sh", "-c", adminerUserScript)}, php...)
+	if o.Profile.Economy && !slices.Contains(o.PHPVersions,adminerPHP) {
+		acts=append(acts,WriteFile(distro.PHPConfDir(adminerPHP)+"99-mpn.ini",o.Profile.OpcacheINIFor(adminerPHP),0o644),Run("sh","-c",fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled",distro.PHPPoolDir(adminerPHP))))
+	}
 	acts = append(acts, Run("sh", "-c", adminerInstallScript))
 	files := AdminerFiles(o.PanelPort)
 	for _, f := range []string{adminerDir + "/adminer-plugins.php", adminerDir + "/adminer.css"} {

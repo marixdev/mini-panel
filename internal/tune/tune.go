@@ -45,7 +45,7 @@ func New(in Input) Profile {
 	ram, cpus := max(in.RAMMB, 512), max(in.CPUs, 1)
 	p := Profile{
 		Resource: resourceprofile.ForRAM(in.RAMMB),
-		Economy: in.RAMMB >= 448 && in.RAMMB < 768,
+		Economy: resourceprofile.EconomyRAM(in.RAMMB),
 		BufferPoolMB:     clamp(ram/8, 64, 4096),
 		MaxConnections:   clamp(ram/25, 30, 300),
 		TmpTableMB:       clamp(ram/64, 16, 128),

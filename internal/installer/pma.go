@@ -316,7 +316,8 @@ func pmaStep(o Options) (Step, error) {
 	backend := PanelSocket
 	src := aptsrc.PHP(o.Target)
 	acts := []Action{}
-	if o.Target.EL() && !slices.Contains(o.PHPVersions, pmaPHP) {
+	newPHP := !slices.Contains(o.PHPVersions, pmaPHP)
+	if o.Target.EL() && newPHP {
 		// EL: PHP 8.3 from Remi, as the PHP step installs it. The Sury steps below are Debian's; they failed on AlmaLinux 9.8 when
 		// MariaDB was the first thing installed from the Services page (2026-11-21).
 		php, err := elPHPStep(Options{Target: o.Target, Profile: o.Profile, PHPVersions: []string{pmaPHP}})
@@ -335,6 +336,9 @@ func pmaStep(o Options) (Step, error) {
 				aptUpdate())
 		}
 		acts = append(acts, aptInstall(pkgs...))
+	}
+	if o.Profile.Economy && newPHP {
+		acts = append(acts, WriteFile(distro.PHPConfDir(pmaPHP)+"99-mpn.ini",o.Profile.OpcacheINIFor(pmaPHP),0o644),Run("sh","-c",fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled",distro.PHPPoolDir(pmaPHP))))
 	}
 	repl := strings.NewReplacer("@BACKEND@", backend, "@PANELPORT@", fmt.Sprint(port))
 	acts = append(acts,

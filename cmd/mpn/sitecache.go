@@ -2,10 +2,13 @@ package main
 
 import (
 	"flag"
+	"os"
 	"fmt"
 	"strings"
 
 	"mpn/internal/installer"
+	"mpn/internal/background"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/monitor"
 	"mpn/internal/site"
 	"mpn/internal/store"
@@ -20,8 +23,13 @@ type siteCacheRow struct {
 	Installed bool   `json:"installed"` // the program is on the machine (Services page)
 	On        bool   `json:"on"`
 	MemoryMB  int    `json:"memory_mb,omitempty"`
+	DefaultMB int `json:"default_mb,omitempty"`
 	State     string `json:"state,omitempty"` // what systemd says of the website's unit
 	Socket    string `json:"socket,omitempty"`
+}
+
+func cacheMemoryDefault(ram int) int {
+	if resourceprofile.EconomyRAM(ram) { return 32 }; return installer.CacheDefaultMB
 }
 
 func siteCache(args []string) {
@@ -29,7 +37,7 @@ func siteCache(args []string) {
 	db := fs.String("db", defaultDB, "mpn database path")
 	name := fs.String("name", "", "site name")
 	kind := fs.String("kind", "", "redis or memcached; without it the caches of the site are listed")
-	mem := fs.Int("memory", installer.CacheDefaultMB, fmt.Sprintf("memory of the cache in MB (%d to %d)", installer.CacheMinMB, installer.CacheMaxMB))
+	mem := fs.Int("memory", cacheMemoryDefault(memTotalMB()), fmt.Sprintf("memory of the cache in MB (%d to %d)", installer.CacheMinMB, installer.CacheMaxMB))
 	off := fs.Bool("off", false, "turn the cache off instead")
 	asJSON := fs.Bool("json", false, "list: print JSON")
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only describe it")
@@ -73,6 +81,14 @@ func siteCache(args []string) {
 	}
 	plan, err := installer.CacheOnPlan(*kind, s, *mem, t)
 	fail(err)
+	// A cache can be the first unit in the shared slice. Create its budget
+	// on economy hosts if no previously configured slice exists.
+	if resourceprofile.EconomyRAM(memTotalMB()) {
+		if _, err := os.Stat(background.SliceFile); os.IsNotExist(err) {
+			bgPercent = bgLoadPercent(st)
+			if a, ok := bgSliceAction(); ok { plan = append(installer.Plan{{Name:"background memory budget",Actions:[]installer.Action{a}}},plan...) }
+		}
+	}
 	if !*apply {
 		fmt.Print(plan)
 		return
@@ -95,7 +111,7 @@ func siteCacheRows(st *store.Store, s site.Site) ([]siteCacheRow, error) {
 	}
 	rows := []siteCacheRow{}
 	for _, k := range []string{installer.CacheRedis, installer.CacheMemcached} {
-		r := siteCacheRow{Kind: k, Installed: alreadyInstalled(k)}
+		r := siteCacheRow{Kind: k, Installed: alreadyInstalled(k), DefaultMB: cacheMemoryDefault(memTotalMB())}
 		for _, c := range list {
 			if c.Kind == k {
 				r.On, r.MemoryMB, r.Socket = true, c.MemoryMB, installer.CacheSocket(k, s.Name)
