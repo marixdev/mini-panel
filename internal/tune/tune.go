@@ -67,6 +67,20 @@ func New(in Input) Profile {
 	return p
 }
 
+// AlpineLowMemory applies the experimental Alpine-only policy for machines
+// up to 1 GiB. Keep the normal distro profile unchanged elsewhere.
+func (p Profile) AlpineLowMemory() Profile {
+	if p.Tier != "small" {
+		return p
+	}
+	p.BufferPoolMB = 32
+	p.MaxConnections = 20
+	p.TmpTableMB = 8
+	p.PHPMaxChildren = 2
+	p.OpcacheMB = 32
+	return p
+}
+
 // DBConf renders a [mysqld] snippet. engine is "mariadb" or "mysql" (they name the redo log setting differently).
 func (p Profile) DBConf(engine string) (string, error) {
 	var b strings.Builder

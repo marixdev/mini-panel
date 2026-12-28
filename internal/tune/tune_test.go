@@ -57,3 +57,19 @@ func TestPHPPool(t *testing.T) {
 		}
 	}
 }
+
+func TestAlpineLowMemoryProfile(t *testing.T) {
+	base := New(Input{RAMMB: 512, CPUs: 1})
+	p := base.AlpineLowMemory()
+	if p.BufferPoolMB != 32 || p.MaxConnections != 20 || p.TmpTableMB != 8 ||
+		p.PHPMaxChildren != 2 || p.OpcacheMB != 32 || p.PerfSchema {
+		t.Fatalf("unexpected Alpine small profile: %+v", p)
+	}
+	if p.PHPMemoryLimitMB != base.PHPMemoryLimitMB || base.BufferPoolMB == p.BufferPoolMB {
+		t.Fatal("must preserve app memory limit and leave base profile unchanged")
+	}
+	large := New(Input{RAMMB: 2048, CPUs: 2})
+	if large.AlpineLowMemory() != large {
+		t.Fatal("unexpected tuning of larger Alpine hosts")
+	}
+}

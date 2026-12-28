@@ -17,7 +17,7 @@ func TestAlpineSitePlan(t *testing.T) {
 	for _, step := range p {
 		for _, a := range step.Actions { text += a.Path + "\n" + a.Content + "\n" + strings.Join(a.Args, " ") + "\n" }
 	}
-	for _, want := range []string{"listen.owner = nginx", "listen.mode = 0660", "disable_symlinks on from=/home", "/etc/nginx/http.d/mpn-site-lab-php.conf", "/etc/php84/php-fpm.d/mpn-site-lab-php.conf", "rc-service php-fpm84 restart", "rc-service nginx reload"} {
+	for _, want := range []string{"listen.owner = nginx", "listen.mode = 0660", "pm.max_children = 2", "disable_symlinks on from=/home", "/etc/nginx/http.d/mpn-site-lab-php.conf", "/etc/php84/php-fpm.d/mpn-site-lab-php.conf", "rc-service php-fpm84 restart", "rc-service nginx reload"} {
 		if !strings.Contains(text, want) { t.Errorf("missing %q", want) }
 	}
 	if strings.Contains(text, "systemctl") { t.Fatal("systemd leaked into Alpine plan") }

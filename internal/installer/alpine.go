@@ -14,6 +14,8 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		return nil, fmt.Errorf("experimental base plan requires Alpine 3.25")
 	}
 	platform := distro.DetectFamily(osRelease)
+	small := p.Tier == "small"
+	p = p.AlpineLowMemory()
 	if php != "8.4" && php != "none" {
 		return nil, fmt.Errorf("unsupported experimental Alpine PHP version %q", php)
 	}
@@ -54,6 +56,10 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		// Alpine ships skip-networking by default. Keep the profile's loopback
 		// bind address, but enable TCP for local site accounts.
 		conf += "skip-networking=0\n"
+		if small {
+			// Bound default storage-engine and metadata caches, not durability settings.
+			conf += "aria_pagecache_buffer_size=16M\nkey_buffer_size=8M\ntable_open_cache=256\ntable_definition_cache=256\nthread_cache_size=4\n"
+		}
 		actions, err := platformServiceActions(platform, platform.DBService(engine), "enable", "start")
 		if err != nil {
 			return nil, err

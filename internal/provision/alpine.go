@@ -73,7 +73,9 @@ func AlpineVhost(s site.Site) (string, error) {
 func AlpinePoolPath(s site.Site) string { return distro.Alpine.PHPPoolDir("8.4") + "mpn-site-" + s.Name + ".conf" }
 
 func AlpinePool(s site.Site, o Options) string {
-	// Use the same memory/settings renderer, but explicit Alpine socket owner.
+	// Use the Alpine memory policy before rendering the per-site pool.
+	o.Profile = o.Profile.AlpineLowMemory()
+	// Preserve website-specific PHP settings and explicit Alpine socket owner.
 	text := PHPPool(s, o)
 	text = strings.Replace(text, "listen = "+PHPSocket(s.Name), "listen = "+AlpinePHPSocket(s.Name), 1)
 	text = strings.Replace(text, "["+s.Name+"]", "[mpn-site-"+s.Name+"]", 1)

@@ -80,9 +80,15 @@ func webOpenRC() error {
 	if err := syscall.Setuid(uid); err != nil { return err }
 	syscall.Umask(0077)
 	const binary = "/usr/local/bin/mpn"
-	return syscall.Exec(binary, []string{binary, "web", "-listen", "openrc", "-secure", "-trust-proxy", "-ssh", "127.0.0.1:22022"}, []string{
+	env := []string{
 		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"HOME=/var/lib/mpn-web", "LANG=C.UTF-8",
 		fmt.Sprintf("LISTEN_PID=%d", os.Getpid()), fmt.Sprintf("MPN_OPENRC_FD=%d", f.Fd()),
-	})
+	}
+	// The root-owned OpenRC launcher supplies these optional runtime tuning values.
+	// Preserve only the explicit trusted values through the credential-dropping exec.
+	if os.Getenv("GOGC") == "50" && os.Getenv("GOMEMLIMIT") == "48MiB" {
+		env = append(env, "GOGC=50", "GOMEMLIMIT=48MiB")
+	}
+	return syscall.Exec(binary, []string{binary, "web", "-listen", "openrc", "-secure", "-trust-proxy", "-ssh", "127.0.0.1:22022"}, env)
 }

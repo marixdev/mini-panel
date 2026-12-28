@@ -37,9 +37,19 @@ rm -f /etc/nginx/http.d/default.conf
 # Keep the default PHP pool until the managed WordPress pool exists.
 sleep 15
 snapshot base_services
+mariadb -N -e "SELECT @@innodb_buffer_pool_size, @@max_connections, @@aria_pagecache_buffer_size" | awk '{print "DB_LIMITS pool_bytes=" $1 " max_connections=" $2 " aria_bytes=" $3; if ($1>33554432 || $2!=20 || $3>16777216) exit 1}'
 /root/mpn-lab/apply panel /root/mpn-lab/mpn
 sleep 15
 snapshot panel_idle
+# Check effective runtime environment without exposing unrelated process variables.
+go_tuned=0
+for p in /proc/[0-9]*/comm; do
+  [ "$(cat "$p" 2>/dev/null || true)" = mpn ] || continue
+  envfile="${p%/comm}/environ"
+  if tr "\\000" "\\n" <"$envfile" | grep -Fxq GOMEMLIMIT=48MiB && tr "\\000" "\\n" <"$envfile" | grep -Fxq GOGC=50; then go_tuned=$((go_tuned+1)); fi
+done
+echo "GO_TUNED processes=$go_tuned"
+test "$go_tuned" -ge 2
 mpn site add -name wp-bench-test -kind php -php 8.4 -host wp.bench.test -user wpbench
 mpn site apply -name wp-bench-test -apply -ram 512
 rm -f /etc/php84/php-fpm.d/www.conf
@@ -53,6 +63,9 @@ fi
 wp() {
   runuser -u wpbench -- env --chdir=/home/wpbench/htdocs HOME=/home/wpbench php84 -d memory_limit=256M /usr/local/bin/wp-cli.phar --path=/home/wpbench/htdocs --no-color "$@"
 }
+grep -Eq "^pm.max_children = 2$" /etc/php84/php-fpm.d/mpn-site-wp-bench-test.conf
+grep -Eq "^opcache.memory_consumption=32$" /etc/php84/conf.d/99-mpn-opcache.ini
+echo "PHP_LIMITS max_children=2 opcache_mib=32"
 wp core is-installed
 post="$(wp post create --post_title=VPSBenchmark --post_content=VPSBenchmarkContent --post_status=publish --porcelain)"
 case "$post" in ''|*[!0-9]*) exit 1;; esac
@@ -86,5 +99,25 @@ for p in $pids; do wait "$p"; done
 sleep 15
 snapshot recovered_idle
 echo "PASS: actual Linode VM, live WordPress content, 20 sequential and 40 requests in four workers"
+# Extended four-worker run; keep the original measurements comparable.
+start="$(date +%s)"
+pids=""
+for worker in 1 2 3 4; do
+  (for i in $(seq 1 50); do probe; done) &
+  pids="$pids $!"
+done
+sample=0
+while :; do
+  active=0
+  for p in $pids; do if kill -0 "$p" 2>/dev/null; then active=1; fi; done
+  sample=$((sample+1))
+  snapshot "extended_$sample"
+  [ "$active" = 1 ] || break
+  sleep 1
+done
+for p in $pids; do wait "$p"; done
+echo "EXTENDED_PASS requests=200 workers=4 seconds=$(($(date +%s)-start))"
+sleep 15
+snapshot extended_recovered
 echo "FILESYSTEM:"
 df -m /

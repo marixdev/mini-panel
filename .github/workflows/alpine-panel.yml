@@ -35,7 +35,7 @@ jobs:
           test "$(uname -m)" = "${{ matrix.machine }}"
           out="$RUNNER_TEMP/panel-lab"
           mkdir -p "$out"
-          go test ./internal/ctl ./internal/installer ./internal/provision ./internal/apps ./internal/access -run 'TestAlpinePanelPlan|TestAlpineSitePlan|TestAlpineTLSPlan|TestAlpineWordPressPlan|TestServer|TestEnable|TestDisable'
+          go test ./internal/ctl ./internal/installer ./internal/provision ./internal/apps ./internal/access -run 'TestAlpineBasePlan|TestAlpinePanelPlan|TestAlpineSitePlan|TestAlpineTLSPlan|TestAlpineWordPressPlan|TestServer|TestEnable|TestDisable'
           go build -trimpath -o "$out/mpn" ./cmd/mpn
           go test -c -o "$out/installer.test" ./internal/installer
           go test -c -o "$out/web.test" ./internal/web
@@ -60,17 +60,9 @@ jobs:
           chmod +x /etc/init.d/container-net
           rc-update add container-net default
           rc-service container-net start
-          rc-service nginx start
-          rc-service php-fpm84 start
-          cat >/etc/my.cnf.d/zz-mpn.cnf <<'DBCONF'
-          [mysqld]
-          bind-address=127.0.0.1
-          skip-networking=0
-          innodb_buffer_pool_size=48M
-          max_connections=30
-          DBCONF
-          rc-service mariadb setup
-          rc-service mariadb start
+          MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabApply$' -test.v -test.timeout=10m
+          test "$(mariadb -N -e 'SELECT @@innodb_buffer_pool_size')" -le 33554432
+          test "$(mariadb -N -e 'SELECT @@max_connections')" = 20
           test "$(mariadb -N -e 'SELECT @@bind_address')" = 127.0.0.1
           trap 'cat /var/log/mpn-root.log /var/log/mpn-web.log /var/log/mpn-ssh.log 2>/dev/null || true' EXIT
           /opt/test/mpn alpine-plan -php none -engine none -panel

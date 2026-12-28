@@ -17,6 +17,9 @@ func TestAlpineBasePlan(t *testing.T) {
 	for _, step := range p {
 		for _, a := range step.Actions {
 			if a.Path == "/etc/my.cnf.d/zz-mpn.cnf" {
+				if !strings.Contains(a.Content, "innodb_buffer_pool_size = 32M") || !strings.Contains(a.Content, "aria_pagecache_buffer_size=16M") || !strings.Contains(a.Content, "max_connections = 20") {
+					t.Fatalf("missing low-memory MariaDB config: %s", a.Content)
+				}
 				if !strings.Contains(a.Content, "bind-address = 127.0.0.1") || !strings.Contains(a.Content, "skip-networking=0") {
 					t.Fatalf("MariaDB must accept TCP on loopback only: %s", a.Content)
 				}

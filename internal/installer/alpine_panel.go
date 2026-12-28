@@ -57,12 +57,23 @@ addgroup -S mpn-site-ssh
 addgroup nginx mpn-front
 `
 
+// Explicitly limit Go's runtime only on small Alpine hosts (including cgroup
+// v2 constrained test containers). These are soft GC targets, not hard caps.
+const alpineGoMemory = `mpn_mem_kb="$(awk '/^MemTotal:/{print $2}' /proc/meminfo)"
+mpn_cg="$(cat /sys/fs/cgroup/memory.max 2>/dev/null || true)"
+if [ "${mpn_mem_kb:-0}" -gt 0 ] && [ "$mpn_mem_kb" -le 1048576 ]; then
+    export GOGC=50 GOMEMLIMIT=48MiB
+elif [ -n "$mpn_cg" ] && [ "$mpn_cg" != max ] && [ "$mpn_cg" -le 1073741824 ] 2>/dev/null; then
+    export GOGC=50 GOMEMLIMIT=48MiB
+fi
+`
+
 const alpineRootService = `#!/sbin/openrc-run
 description="Experimental Mini Panel root helper"
 supervisor=supervise-daemon
 command=/usr/local/bin/mpn
 command_args="root"
-respawn_delay=2
+` + alpineGoMemory + `respawn_delay=2
 respawn_max=5
 respawn_period=60
 output_log=/var/log/mpn-root.log
@@ -76,7 +87,7 @@ description="Experimental unprivileged Mini Panel web"
 supervisor=supervise-daemon
 command=/usr/local/bin/mpn
 command_args="web openrc"
-respawn_delay=2
+` + alpineGoMemory + `respawn_delay=2
 respawn_max=5
 respawn_period=60
 output_log=/var/log/mpn-web.log
