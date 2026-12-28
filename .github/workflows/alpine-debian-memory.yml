@@ -1,0 +1,59 @@
+name: Alpine vs Debian userspace memory (experimental)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - 'scripts/ci/alpine-debian-memory.sh'
+      - '.github/workflows/alpine-debian-memory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    name: Paired memory comparison / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build once for both distributions
+        env:
+          CGO_ENABLED: 0
+        run: |
+          test "$(go env GOARCH)" = "${{ matrix.arch }}"
+          mkdir -p "$RUNNER_TEMP/memory-bench"
+          go build -trimpath -o "$RUNNER_TEMP/memory-bench/mpn" ./cmd/mpn
+      - name: Run the same workload on Alpine and Debian sequentially
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/memory-bench"
+          for image in alpine:3.25 debian:13-slim; do
+            name="${image%%:*}"
+            docker run --rm --init --memory=512m --memory-swap=512m --cpus=1 \
+              -v "$out/mpn:/opt/test/mpn:ro" -v "$PWD/scripts/ci/alpine-debian-memory.sh:/opt/test/bench.sh:ro" \
+              "$image" sh /opt/test/bench.sh 2>&1 | tee "$out/$name.log"
+            grep -Fxq 'PASS: identical synthetic workload completed within 512 MiB, no OOM' "$out/$name.log"
+          done
+          echo 'Container userspace comparison only; not a booted OS or full production stack.' >> "$GITHUB_STEP_SUMMARY"
+          grep '^FIELDS,' "$out/alpine.log" >> "$out/samples.csv"
+          grep '^SAMPLE,' "$out/alpine.log" "$out/debian.log" -h >> "$out/samples.csv"
+          cat "$out/samples.csv" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-memory-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/memory-bench/*.log
+            ${{ runner.temp }}/memory-bench/samples.csv
+          if-no-files-found: warn
