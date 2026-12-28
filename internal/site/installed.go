@@ -15,6 +15,10 @@ import (
 // InstalledPHP returns the PHP versions whose FPM program is on this machine (see distro.PHPFPMBinary), oldest first.
 func InstalledPHP() []string {
 	var out []string
+	if distro.HostFamily() == distro.Alpine {
+		if fi, err := os.Stat(distro.Alpine.PHPFPMBinary("8.4")); err == nil && !fi.IsDir() { return []string{"8.4"} }
+		return nil
+	}
 	for _, v := range PHPVersions {
 		if fi, err := os.Stat(distro.PHPFPMBinary(v)); err == nil && !fi.IsDir() {
 			out = append(out, v)

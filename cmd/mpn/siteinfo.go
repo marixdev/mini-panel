@@ -101,6 +101,17 @@ func lastBackup(name string) string {
 // running says whether the site is being served: the PHP pool exists and its master runs, the node unit is active, or (for
 // static and proxy sites) its vhost is in place.
 func running(s site.Site) (bool, string) {
+	if distro.HostFamily() == distro.Alpine {
+		if _, err := os.Stat(provision.AlpineVhostPath(s)); err != nil { return false, "nginx" }
+		if _, err := sh(3*time.Second, "rc-service", "nginx", "status"); err != nil { return false, "nginx" }
+		if s.Kind == site.PHP {
+			fi, err := os.Stat(provision.PHPSocket(s.Name))
+			if err != nil || fi.Mode()&os.ModeSocket == 0 { return false, "php-fpm84" }
+			_, err = sh(3*time.Second, "rc-service", "php-fpm84", "status")
+			return err == nil, "php-fpm84"
+		}
+		return s.Kind == site.Static, "nginx"
+	}
 	switch s.Kind {
 	case site.PHP:
 		svc := distro.PHPService(s.PHPVersion)
@@ -165,6 +176,10 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 		in.Entry, in.Port, in.MemMB = s.Entry, s.NodePort, s.MemMB
 	case site.Proxy:
 		in.Upstream = s.Upstream
+	}
+	if distro.HostFamily() == distro.Alpine {
+		in.Nginx, _ = provision.AlpineVhost(s)
+		return in
 	}
 	if conf, err := vhost.Render(s, vhost.Options{TLS: s.TLS, CertDir: provision.CertDir(s.Name)}); err == nil {
 		in.Nginx = conf

@@ -1,0 +1,132 @@
+package provision
+
+import (
+	"fmt"
+	"strings"
+
+	"mpn/internal/distro"
+	"mpn/internal/installer"
+	"mpn/internal/site"
+)
+
+// AlpineValidate deliberately limits the experimental lifecycle to configurations
+// we can safely provision without invoking the systemd-based paths.
+func AlpineValidate(s site.Site) error {
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	if !site.ValidName(s.User) || strings.HasPrefix(s.User, "mpn-") || s.Root != site.HtdocsOf(s.User) {
+		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
+	}
+	if s.Kind != site.Static && (s.Kind != site.PHP || s.PHPVersion != "8.4" || s.Apache()) {
+		return fmt.Errorf("experimental Alpine supports static sites and PHP 8.4 on nginx only")
+	}
+	if s.TLS || s.CustomVhost != "" || s.Speed || s.Webmail || s.App != "" || s.WWW != "" {
+		return fmt.Errorf("TLS, custom vhosts, applications, aliases and webmail are not yet ported on Alpine")
+	}
+	return nil
+}
+
+func AlpineVhostPath(s site.Site) string { return "/etc/nginx/http.d/mpn-site-" + s.Name + ".conf" }
+
+// AlpineVhost is loopback-only while the installation is experimental. No
+// nginx-owned worker may follow a site-controlled symlink into another site.
+func AlpineVhost(s site.Site) (string, error) {
+	if err := AlpineValidate(s); err != nil {
+		return "", err
+	}
+	head := fmt.Sprintf("server {\n    listen 127.0.0.1:80;\n    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", strings.Join(s.Hostnames, " "), s.Root, LogDir(s.Name), LogDir(s.Name))
+	if s.Kind == site.Static {
+		return head + "    index index.html;\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
+	}
+	return head + fmt.Sprintf(`    index index.php index.html;
+    client_max_body_size %s;
+    location / { try_files $uri $uri/ /index.php?$query_string; }
+    location ~ \.php$ {
+        try_files $uri =404;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:%s;
+        fastcgi_read_timeout %ds;
+    }
+}
+`, s.BodyLimit(), PHPSocket(s.Name), s.RequestSeconds()), nil
+}
+
+func AlpinePoolPath(s site.Site) string { return distro.Alpine.PHPPoolDir("8.4") + "mpn-site-" + s.Name + ".conf" }
+
+func AlpinePool(s site.Site, o Options) string {
+	// Use the same memory/settings renderer, but explicit Alpine socket owner.
+	text := PHPPool(s, o)
+	text = strings.Replace(text, "["+s.Name+"]", "[mpn-site-"+s.Name+"]", 1)
+	text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = nginx", 1)
+	text = strings.Replace(text, "listen.group = "+distro.WebUser(), "listen.group = nginx\nlisten.mode = 0660", 1)
+	return text
+}
+
+func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
+	conf, err := AlpineVhost(s)
+	if err != nil { return nil, err }
+	if o.TLS { return nil, fmt.Errorf("Alpine TLS not ported") }
+	// shadow supplies useradd/userdel; runuser copies the welcome page as the
+	// site account. Neither root nor nginx follows user-created symlinks.
+	plan := installer.Plan{{Name: "Alpine account and directories", Actions: []installer.Action{
+		installer.Run("sh", "-ec", alpineCreateAccount(s)),
+		installer.Run("chmod", "711", "/home/"+s.User),
+		createRootAction(s.User, s.Root),
+		logDirAction(s),
+	}}}
+	if step, ok := defaultPageStep(s); ok { plan = append(plan, step) }
+	if s.Kind == site.PHP {
+		plan = append(plan, installer.Step{Name: "PHP 8.4 pool", Actions: []installer.Action{
+			installer.Run("install", "-d", "-o", "root", "-g", "root", "-m", "0755", "/run/php"),
+			installer.WriteFile(AlpinePoolPath(s), AlpinePool(s, o), 0644),
+			installer.Run(distro.Alpine.PHPFPMBinary("8.4"), "-t"),
+			installer.Run("rc-service", "php-fpm84", "restart"),
+		}})
+	}
+	return append(plan, installer.Step{Name: "Alpine nginx vhost", Actions: []installer.Action{
+		installer.WriteFile(AlpineVhostPath(s), conf, 0644),
+		installer.Run("nginx", "-t"),
+		installer.Run("rc-service", "nginx", "reload"),
+	}}), nil
+}
+
+// Refuse pre-existing unmarked identities, groups or home directories.
+func alpineCreateAccount(s site.Site) string {
+	return fmt.Sprintf(`if id -u %[1]s >/dev/null 2>&1; then
+  [ "$(id -u %[1]s)" -ne 0 ] && [ "$(getent passwd %[1]s | cut -d: -f5)" = '%[2]s' ] &&
+  [ "$(getent passwd %[1]s | cut -d: -f6)" = /home/%[1]s ] || { echo 'unmanaged site account' >&2; exit 1; }
+else
+  [ ! -e /home/%[1]s ] && [ ! -L /home/%[1]s ] && ! getent group %[1]s >/dev/null || { echo 'existing home or group' >&2; exit 1; }
+  useradd --user-group --create-home --home-dir /home/%[1]s --shell /sbin/nologin --comment '%[2]s' %[1]s
+fi
+[ -d /home/%[1]s ] && [ ! -L /home/%[1]s ] && [ "$(stat -c %%u /home/%[1]s)" = "$(id -u %[1]s)" ]`, s.User, accountMark(s.Name))
+}
+
+func AlpineRemovePlan(s site.Site, purge bool) (installer.Plan, error) {
+	if err := AlpineValidate(s); err != nil { return nil, err }
+	plan := installer.Plan{{Name: "Remove Alpine nginx vhost", Actions: []installer.Action{
+		installer.Run("nginx", "-t"),
+		installer.Run("rm", "-f", AlpineVhostPath(s)),
+		installer.Run("nginx", "-t"),
+		installer.Run("rc-service", "nginx", "reload"),
+	}}}
+	if s.Kind == site.PHP {
+		plan = append(plan, installer.Step{Name: "Remove PHP pool", Actions: []installer.Action{
+			installer.Run("rm", "-f", AlpinePoolPath(s)),
+			installer.Run(distro.Alpine.PHPFPMBinary("8.4"), "-t"),
+			installer.Run("rc-service", "php-fpm84", "restart"),
+		}})
+	}
+	if purge {
+		plan = append(plan, installer.Step{Name: "Remove marked account and files", Actions: []installer.Action{
+			installer.Run("sh", "-ec", fmt.Sprintf(`if id -u %[1]s >/dev/null 2>&1; then
+  [ "$(id -u %[1]s)" -ne 0 ] && [ "$(getent passwd %[1]s | cut -d: -f5)" = '%[2]s' ] && [ "$(getent passwd %[1]s | cut -d: -f6)" = /home/%[1]s ] || { echo 'refusing unmanaged account' >&2; exit 1; }
+  userdel -r %[1]s
+fi`, s.User, accountMark(s.Name))),
+			installer.Run("rm", "-rf", LogDir(s.Name)),
+		}})
+	}
+	return plan, nil
+}

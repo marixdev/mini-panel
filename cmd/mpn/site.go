@@ -49,6 +49,13 @@ func runSite(args []string) {
 	if len(args) == 0 {
 		siteUsage()
 	}
+	if distro.HostFamily() == distro.Alpine {
+		switch args[0] {
+		case "add", "apply", "list", "show", "info", "remove", "mkroot":
+		default:
+			fail(fmt.Errorf("site operation %q not ported on Alpine", args[0]))
+		}
+	}
 	switch args[0] {
 	case "add":
 		siteAdd(args[1:])
@@ -145,6 +152,10 @@ func siteAdd(args []string) {
 	if s.Root == "" {
 		s.Root = "/home/" + s.User + "/htdocs"
 	}
+	if distro.HostFamily() == distro.Alpine {
+		fail(provision.AlpineValidate(s))
+		if *r.tls { fail(fmt.Errorf("Alpine TLS not ported")) }
+	}
 	st := openStore(*db)
 	defer st.Close()
 	switch s.Kind {
@@ -177,7 +188,9 @@ func siteAdd(args []string) {
 		}
 	}
 	fail(st.AddSite(s))
-	fail(syncFront(st))
+	if distro.HostFamily() != distro.Alpine {
+		fail(syncFront(st))
+	}
 	saved, err := st.GetSite(s.Name)
 	fail(err)
 	fmt.Printf("# site %q saved in %s (nothing was written to the system)\n\n", saved.Name, *db)
@@ -263,6 +276,17 @@ func siteDelete(args []string) {
 
 // printArtifacts prints every file the site needs, each under a header with its target path.
 func printArtifacts(s site.Site, r renderFlags) error {
+	if distro.HostFamily() == distro.Alpine {
+		if *r.tls { return fmt.Errorf("Alpine TLS not ported") }
+		conf, err := provision.AlpineVhost(s)
+		if err != nil { return err }
+		fmt.Printf("# --- %s\n%s\n", provision.AlpineVhostPath(s), conf)
+		if s.Kind == site.PHP {
+			p := tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1})
+			fmt.Printf("# --- %s\n%s", provision.AlpinePoolPath(s), provision.AlpinePool(s, provision.Options{Profile:p}))
+		}
+		return nil
+	}
 	cert := *r.certDir
 	if cert == "" {
 		cert = "/etc/mpn/certs/" + s.Name

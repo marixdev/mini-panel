@@ -28,9 +28,12 @@ func siteMkroot(args []string) {
 	}
 	rel, err := provision.RootFolders(*name, *root)
 	fail(err)
-	uid, gid := lookupIDs(*name, distro.WebUser())
+	group := distro.WebUser()
+	if distro.HostFamily() == distro.Alpine { group = "nginx" }
+	uid, gid := lookupIDs(*name, group)
 	err = safedir.MkdirAll("/home/"+*name, rel, uid, gid, provision.RootMode)
 	if errors.Is(err, safedir.ErrLink) {
+		if distro.HostFamily() == distro.Alpine { fail(err) }
 		// The user put a link in the tree: it is his to keep, and root must not follow it.
 		fmt.Printf("note: a folder on the way to %s is a symbolic link; it is left as it is\n", *root)
 		return

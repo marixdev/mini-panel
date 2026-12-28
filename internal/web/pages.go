@@ -12,6 +12,7 @@ import (
 	"mpn/internal/apps"
 	"mpn/internal/ctl"
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )
@@ -242,14 +243,19 @@ func (s *Server) installedNode() []string {
 func (s *Server) newSitePage(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
 	T := translatorForWriter(w)
 	v := view{Page: "sitenew", Kinds: siteKinds, Reserved: reservedList(), PHPVersions: s.installedPHP(), NodeVersions: s.installedNode(), Apps: appOptions(), Locales: apps.Locales}
+		if distro.HostFamily() == distro.Alpine {
+		v.AlpineLab = true
+		v.Kinds = []string{"static", "php"}
+		v.Apps = nil
+	}
 	if k := r.URL.Query().Get("kind"); k != "" {
-		if !slices.Contains(siteKinds, k) {
+		if !slices.Contains(v.Kinds, k) {
 			http.Error(w, T("err.kind"), http.StatusBadRequest)
 			return
 		}
 		v.Kind = k
 	}
-	if v.Kind != "" {
+	if v.Kind != "" && !v.AlpineLab {
 		// Filled in by the server, so the form has a password even if the script does not run.
 		v.Password, _ = dbadmin.NewPassword()
 	}
@@ -305,6 +311,13 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		nothing(T("err.userexists", user))
 		return
 	}
+	if distro.HostFamily() == distro.Alpine {
+		kind := r.PostFormValue("kind")
+		if (kind != "static" && (kind != "php" || r.PostFormValue("php") != "8.4")) || r.PostFormValue("app") != "" {
+			nothing("Experimental Alpine supports static sites and PHP 8.4 only; app installation is not ported.")
+			return
+		}
+	}
 	// A runtime that is not installed would only fail at the last step with a message about a missing program.
 	switch r.PostFormValue("kind") {
 	case "php":
@@ -344,6 +357,18 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 				return
 			}
 		}
+	}
+	if distro.HostFamily() == distro.Alpine {
+		res := s.runText(r, T, T("act.site.create", name),
+			ctl.Request{Op: "site.add", Site: name, User: user, Kind: r.PostFormValue("kind"), Hosts: hosts, PHP: r.PostFormValue("php")},
+			ctl.Request{Op: "site.apply", Site: name})
+		res.Back = "/sites/new"
+		if res.OK {
+			res.Back = siteTab(name, "")
+			res.Output += "\n\nExperimental Alpine: HTTP on loopback only; SSH/SFTP is not enabled."
+		}
+		s.finish(w, r, res)
+		return
 	}
 	password := r.PostFormValue("password")
 	if password == "" {
