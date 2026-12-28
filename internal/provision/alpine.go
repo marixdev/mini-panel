@@ -102,6 +102,7 @@ func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 	if s.Kind == site.PHP {
 		plan = append(plan, installer.Step{Name: "PHP " + s.PHPVersion + " pool", Actions: []installer.Action{
 			installer.WriteFile(AlpinePoolPath(s), AlpinePool(s, o), 0644),
+			installer.Run("sh", "-ec", fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled", distro.Alpine.PHPPoolDir(s.PHPVersion))),
 			installer.Run(distro.Alpine.PHPFPMBinary(s.PHPVersion), "-t"),
 			installer.Run("rc-update", "add", distro.Alpine.PHPService(s.PHPVersion), "default"),
 			installer.Run("rc-service", distro.Alpine.PHPService(s.PHPVersion), "restart"),
@@ -137,8 +138,13 @@ func AlpineRemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 	if s.Kind == site.PHP {
 		plan = append(plan, installer.Step{Name: "Remove PHP pool", Actions: []installer.Action{
 			installer.Run("rm", "-f", AlpinePoolPath(s)),
-			installer.Run(distro.Alpine.PHPFPMBinary(s.PHPVersion), "-t"),
-			installer.Run("rc-service", distro.Alpine.PHPService(s.PHPVersion), "restart"),
+			installer.Run("sh", "-ec", fmt.Sprintf(`if ls %[1]s*.conf >/dev/null 2>&1; then
+  %[2]s -t
+  rc-service %[3]s restart
+else
+  if rc-service %[3]s status >/dev/null 2>&1; then rc-service %[3]s stop; fi
+  if [ -L /etc/runlevels/default/%[3]s ]; then rc-update del %[3]s default; fi
+fi`, distro.Alpine.PHPPoolDir(s.PHPVersion), distro.Alpine.PHPFPMBinary(s.PHPVersion), distro.Alpine.PHPService(s.PHPVersion))),
 		}})
 	}
 	if purge {

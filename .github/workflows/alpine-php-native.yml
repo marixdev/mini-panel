@@ -81,7 +81,9 @@ jobs:
             if ! test "$got" = "$version 42"; then
               printf 'unexpected body: %s\n' "$got"
               ls -la "/home/labphp$short/htdocs" "/run/php-fpm$short"
-              cat /var/log/mpn/sites/"php-$short"/error.log /var/log/nginx/error.log || true
+              cat /var/log/mpn/sites/"php-$short"/error.log /var/log/nginx/error.log /var/log/php*/error.log /var/log/php*-fpm.log || true
+              ps -ef | grep php || true
+              rc-service "php-fpm$short" status || true
               nginx -T || true
               curl --noproxy "*" -sS -i -H "Host: php$short.example.test" http://127.0.0.1/probe.php || true
               exit 1
@@ -90,26 +92,3 @@ jobs:
           done
           if mpn services install -key php-7.4; then exit 1; fi
           ALPINE
-      - name: Probe official ionCube musl loader (amd64 only)
-        if: matrix.arch == 'x86_64'
-        run: |
-          set -euo pipefail
-          docker run --rm --init -i alpine:3.25 sh -es <<'IONCUBE'
-          set -eu
-          apk add --no-cache ca-certificates curl php83 php84 php85
-          mkdir -m 700 /tmp/ioncube-lab
-          cd /tmp/ioncube-lab
-          curl --proto '=https' --proto-redir '=https' -fLSs --retry 2 --max-time 120 https://downloads.ioncube.com/loader_downloads/ioncube_loaders_lin-musl_x86-64.tar.gz -o loader.tar.gz
-          sha256sum loader.tar.gz
-          for version in 8.3 8.4 8.5; do
-            short="$(echo "$version" | tr -d .)"
-            member="ioncube/ioncube_loader_lin_$version.so"
-            tar -tzf loader.tar.gz | grep -Fx "$member"
-            tar -xOzf loader.tar.gz "$member" > "loader-$version.so"
-            test -s "loader-$version.so"
-            sha256sum "loader-$version.so"
-            "php$short" -n -r 'if (function_exists("ioncube_loader_version")) exit(1);'
-            "php$short" -n -d "zend_extension=/tmp/ioncube-lab/loader-$version.so" -r 'if (!function_exists("ioncube_loader_version")) exit(1); echo "IONCUBE_PASS ".PHP_VERSION." ".ioncube_loader_version().PHP_EOL;'
-            "php$short" -n -r 'if (function_exists("ioncube_loader_version")) exit(1);'
-          done
-          IONCUBE
