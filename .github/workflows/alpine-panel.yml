@@ -176,7 +176,7 @@ jobs:
           curl -kfsS -b /tmp/cookies "$staticpage/files?path=htdocs" -o /tmp/fm-page
           grep -q index.html /tmp/fm-page
           curl -ksS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" \
-            --data-urlencode path=htdocs --data-urlencode name=alpine-fm.txt "$staticpage/files/newfile" -o /tmp/fm-create
+            --data-urlencode dir=htdocs --data-urlencode name=alpine-fm.txt "$staticpage/files/newfile" -o /tmp/fm-create
           test "$(stat -c '%U' /home/labstatic/htdocs/alpine-fm.txt)" = labstatic
           panel_ssh 'printf AlpineSFTP > ~/htdocs/alpine-fm.txt'
           test "$(curl -kfsS -b /tmp/cookies "$staticpage/files/download?path=htdocs/alpine-fm.txt")" = AlpineSFTP
