@@ -273,8 +273,10 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 	}
 	prep = installer.Plan{{Name: "stage", Actions: []installer.Action{installer.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", stageDir(p))}}}
 	if p.Alpine {
+		modules := distro.Alpine.PHPPackages(p.Site.PHPVersion, []string{"mysql", "phar", "curl", "mbstring", "openssl", "tokenizer", "xml", "dom", "simplexml", "zip", "session", "ctype", "iconv", "fileinfo", "gd", "posix", "xmlreader", "xmlwriter"})
+		pkgs := append([]string{"coreutils", "tar"}, modules...)
 		prep = append(prep, installer.Step{Name: "Alpine WordPress packages", Actions: []installer.Action{
-			installer.Run(distro.Alpine.InstallCommand(append([]string{"coreutils", "tar"}, distro.Alpine.PHPPackages(p.Site.PHPVersion, []string{"mysql", "phar", "curl", "mbstring", "openssl", "tokenizer", "xml", "dom", "simplexml", "zip", "session", "ctype", "iconv", "fileinfo", "gd", "posix", "xmlreader", "xmlwriter"})...)...),
+			installer.Run(distro.Alpine.InstallCommand(pkgs...)...),
 		}})
 	}
 	prep = append(prep, ToolsStep(p.Recipe))

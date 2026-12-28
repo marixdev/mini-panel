@@ -7,6 +7,7 @@ on:
       - 'internal/installer/alpine_php*.go'
       - 'internal/provision/alpine.go'
       - 'internal/distro/platform.go'
+      - 'internal/apps/install.go'
   workflow_dispatch:
 permissions:
   contents: read
