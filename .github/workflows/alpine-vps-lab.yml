@@ -1,0 +1,68 @@
+name: Alpine real Linode VM benchmark (temporary)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['.github/workflows/alpine-vps-lab.yml', 'scripts/ci/alpine-vps-lab.sh', 'tools/alpine-vps-lab/main.go']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LAB_IP: 139.162.58.159
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ephemeral SSH key (public half only)
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/vps"
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/vps/key" -C "mpn-vps-lab-$GITHUB_RUN_ID"
+          cat "$RUNNER_TEMP/vps/key.pub"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-runner-public-key
+          path: ${{ runner.temp }}/vps/key.pub
+          retention-days: 1
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build native Linux binaries
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/vps/mpn" ./cmd/mpn
+          go build -trimpath -o "$RUNNER_TEMP/vps/apply" ./tools/alpine-vps-lab
+      - name: Connect to the dedicated Linode after public key enrollment
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/vps"
+          port=22
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o HashKnownHosts=no -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts")
+          ready=0
+          # During provisioning, a first boot host key can change. Clear only
+          # the dedicated lab known_hosts file until authentication succeeds.
+          for i in $(seq 1 60); do
+            rm -f "$d/known_hosts"
+            if ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'grep -q "^ID=alpine$" /etc/os-release'; then ready=1; break; fi
+            sleep 8
+          done
+          test "$ready" = 1
+          # Move the cloud VM's administrative SSH listener off port 22 so
+          # Mini Panel's isolated loopback SSH daemon can own that port.
+          ssh "${opts[@]}" "root@$LAB_IP" 'set -eu; cp /etc/ssh/sshd_config /etc/ssh/sshd_config.mpn-lab-original; sed -i -E "/^[[:space:]]*Port[[:space:]]+/Id" /etc/ssh/sshd_config; printf "\nPort 2222\n" >> /etc/ssh/sshd_config; sshd -t; test "$(sshd -T | grep "^port ")" = "port 2222"; (sleep 1; rc-service sshd restart) </dev/null >/tmp/mpn-ssh-restart.log 2>&1 &'
+          # Pin the same key at the new port; do not accept a new identity.
+          sed "s/^$LAB_IP /[$LAB_IP]:2222 /" "$d/known_hosts" >> "$d/known_hosts.2222"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts.2222")
+          for i in $(seq 1 15); do if ssh -n "${opts[@]}" -p 2222 "root@$LAB_IP" true; then break; fi; sleep 2; done
+          ssh -n "${opts[@]}" -p 2222 "root@$LAB_IP" 'set -eu; test ! -e /etc/mpn-vps-lab; printf "115042217\n" >/etc/mpn-vps-lab; mkdir -m 700 -p /root/mpn-lab'
+          scp "${opts[@]}" -P 2222 "$d/mpn" "$d/apply" scripts/ci/alpine-vps-lab.sh "root@$LAB_IP:/root/mpn-lab/"
+          ssh -n "${opts[@]}" -p 2222 "root@$LAB_IP" 'sh /root/mpn-lab/alpine-vps-lab.sh' 2>&1 | tee "$d/benchmark.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpine-real-vps-benchmark
+          path: ${{ runner.temp }}/vps/benchmark.log
+          if-no-files-found: warn
+          retention-days: 7
