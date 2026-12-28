@@ -30,13 +30,18 @@ independent GitHub Actions TCP/22 and SSH checks were refused five times at
 measurement or WordPress load test could be obtained. Root cause (kernel,
 OpenRC, SSH or memory pressure) is not established. No clean install attempted
 at 128 MiB. Restored the dedicated test instance's configured limit to 256 MiB
-and requested reboot. The waiting 128 MiB benchmark will not pass.
+and requested reboot. Provider confirmed running at 256 MiB, but follow-up
+SSH diagnostics also received connection refused after restoration (five
+attempts at 10:11 UTC). This means the failure cannot be attributed to the
+128 MiB limit alone; the reboot/SSH path must be fixed or diagnosed with the
+console before repeating. The waiting 128 MiB benchmark will not pass.
 
 ## Evidence
 
 - [Initial 256 MiB run](https://github.com/marixdev/mini-panel/actions/runs/52270050703)
 - [Successful 256 MiB artifact and 128 MiB reboot attempt](https://github.com/marixdev/mini-panel/actions/runs/52270874774)
-- [Independent SSH readiness diagnostic, attempt 1](https://github.com/marixdev/mini-panel/actions/runs/52272663669/attempts/1)
+- [Independent SSH readiness diagnostic, attempt 1 (128 MiB)](https://github.com/marixdev/mini-panel/actions/runs/52272663669/attempts/1)
+- [Follow-up SSH diagnostic, attempt 3 (returned to 256 MiB)](https://github.com/marixdev/mini-panel/actions/runs/52272663669/attempts/3)
 
 This is a short single-site test with disk swap, not long-duration stability
 or production support. Debian 256/128 MiB not tested in this experiment.
