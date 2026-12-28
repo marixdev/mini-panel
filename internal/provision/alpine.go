@@ -27,6 +27,8 @@ func AlpineValidate(s site.Site) error {
 	return nil
 }
 
+func AlpinePHPSocket(name string) string { return "/run/php-fpm84/mpn-site-" + name + ".sock" }
+
 func AlpineVhostPath(s site.Site) string { return "/etc/nginx/http.d/mpn-site-" + s.Name + ".conf" }
 
 // AlpineVhost is loopback-only while the installation is experimental. No
@@ -50,7 +52,7 @@ func AlpineVhost(s site.Site) (string, error) {
         fastcgi_read_timeout %ds;
     }
 }
-`, s.BodyLimit(), PHPSocket(s.Name), s.RequestSeconds()), nil
+`, s.BodyLimit(), AlpinePHPSocket(s.Name), s.RequestSeconds()), nil
 }
 
 func AlpinePoolPath(s site.Site) string { return distro.Alpine.PHPPoolDir("8.4") + "mpn-site-" + s.Name + ".conf" }
@@ -58,6 +60,7 @@ func AlpinePoolPath(s site.Site) string { return distro.Alpine.PHPPoolDir("8.4")
 func AlpinePool(s site.Site, o Options) string {
 	// Use the same memory/settings renderer, but explicit Alpine socket owner.
 	text := PHPPool(s, o)
+	text = strings.Replace(text, "listen = "+PHPSocket(s.Name), "listen = "+AlpinePHPSocket(s.Name), 1)
 	text = strings.Replace(text, "["+s.Name+"]", "[mpn-site-"+s.Name+"]", 1)
 	text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = nginx", 1)
 	text = strings.Replace(text, "listen.group = "+distro.WebUser(), "listen.group = nginx\nlisten.mode = 0660", 1)
@@ -79,7 +82,6 @@ func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 	if step, ok := defaultPageStep(s); ok { plan = append(plan, step) }
 	if s.Kind == site.PHP {
 		plan = append(plan, installer.Step{Name: "PHP 8.4 pool", Actions: []installer.Action{
-			installer.Run("install", "-d", "-o", "root", "-g", "root", "-m", "0755", "/run/php"),
 			installer.WriteFile(AlpinePoolPath(s), AlpinePool(s, o), 0644),
 			installer.Run(distro.Alpine.PHPFPMBinary("8.4"), "-t"),
 			installer.Run("rc-service", "php-fpm84", "restart"),

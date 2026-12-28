@@ -110,15 +110,29 @@ jobs:
           test -n "$csrf"
           curl -ksS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode kind=static --data-urlencode hosts=static.example.test --data-urlencode user=labstatic "$base/sites/add" -o /tmp/static-result
           test -f /etc/nginx/http.d/mpn-site-static-example-test.conf || { cat /tmp/static-result; exit 1; }
-          curl -fsS --retry 5 -H 'Host: static.example.test' http://127.0.0.1/ | grep -q 'mpn-default-page'
+          # OpenRC reload returns before old nginx workers have drained.
+          # Retry a real HTTP assertion, not merely nginx -t or file existence.
+          probe() {
+            host="$1"; path="$2"; pattern="$3"
+            for i in $(seq 1 15); do
+              if curl -fsS --max-time 2 -H "Host: $host" "http://127.0.0.1$path" -o /tmp/site-probe && grep -Eq "$pattern" /tmp/site-probe; then return 0; fi
+              sleep 1
+            done
+            nginx -T 2>&1
+            ls -ld /home/labstatic /home/labstatic/htdocs /home/labphp /home/labphp/htdocs 2>/dev/null || true
+            ls -la /home/labstatic/htdocs /home/labphp/htdocs 2>/dev/null || true
+            cat /var/log/mpn/sites/*/error.log /tmp/site-probe 2>/dev/null || true
+            return 1
+          }
+          probe static.example.test / 'mpn-default-page'
           test "$(stat -c '%U:%G:%a' /home/labstatic/htdocs)" = labstatic:nginx:2750
           csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/new?kind=php" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
           test -n "$csrf"
           curl -ksS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode kind=php --data-urlencode php=8.4 --data-urlencode hosts=php.example.test --data-urlencode user=labphp "$base/sites/add" -o /tmp/php-result
-          for i in $(seq 1 15); do test -S /run/php/php-example-test.sock && break; sleep 1; done
-          test -S /run/php/php-example-test.sock || { cat /tmp/php-result; exit 1; }
+          for i in $(seq 1 15); do test -S /run/php-fpm84/mpn-site-php-example-test.sock && break; sleep 1; done
+          test -S /run/php-fpm84/mpn-site-php-example-test.sock || { cat /tmp/php-result; exit 1; }
           su -s /bin/sh -c 'printf "%s\n" "<?php echo phpversion();" > /home/labphp/htdocs/probe.php' labphp
-          curl -fsS --retry 5 -H 'Host: php.example.test' http://127.0.0.1/probe.php | grep -E '^8\.4\.'
+          probe php.example.test /probe.php '^8\.4\.'
           rpc '{"op":"site.info","site":"php-example-test"}' | grep -Eq '\\"running\\":[[:space:]]*true'
           # A malicious symlink in a static site's document root must not expose the other site's file.
           su -s /bin/sh -c 'ln -s /home/labphp/htdocs/probe.php /home/labstatic/htdocs/cross.txt' labstatic
@@ -127,10 +141,10 @@ jobs:
           if su -s /bin/sh -c 'cat /home/labphp/htdocs/probe.php' labstatic; then exit 1; fi
           rpc '{"op":"site.add","site":"unsupported","kind":"node","hosts":["unsupported.example.test"],"user":"labnode"}' | grep -q '"ok":false'
           rpc '{"op":"site.apply","site":"php-example-test"}' | grep -q '"ok":true'
-          curl -fsS --retry 5 -H 'Host: php.example.test' http://127.0.0.1/probe.php | grep -E '^8\.4\.'
+          probe php.example.test /probe.php '^8\.4\.'
           # Purge the PHP site's account; keep the static site's files when removing.
           rpc '{"op":"site.remove","site":"php-example-test","purge":true}' | tee /tmp/remove-php | grep -q '"ok":true'
-          test ! -e /home/labphp && test ! -e /run/php/php-example-test.sock
+          test ! -e /home/labphp && test ! -e /run/php-fpm84/mpn-site-php-example-test.sock
           test ! -e /etc/php84/php-fpm.d/mpn-site-php-example-test.conf
           if id labphp; then exit 1; fi
           rpc '{"op":"site.remove","site":"static-example-test"}' | grep -q '"ok":true'
