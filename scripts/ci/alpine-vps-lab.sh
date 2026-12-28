@@ -61,7 +61,13 @@ rc-service mariadb restart
 rc-service php-fpm84 restart
 rc-service nginx restart
 probe() {
-  curl --noproxy '*' -fsS --max-time 20 --resolve wp.bench.test:80:127.0.0.1 "http://wp.bench.test/?p=$post" | grep -q VPSBenchmarkContent
+  body="$(mktemp)"
+  if status="$(curl --noproxy '*' -fsS --max-time 20 --max-redirs 5 -L --resolve wp.bench.test:80:127.0.0.1 -o "$body" -w '%{http_code}' "http://wp.bench.test/?p=$post")"; then
+    if grep -Fq VPSBenchmarkContent "$body"; then rm -f "$body"; return 0; fi
+    printf 'WordPress probe: expected post content missing (HTTP %s)\n' "$status" >&2
+  fi
+  rm -f "$body"
+  return 1
 }
 for i in $(seq 1 15); do if probe; then break; fi; sleep 1; done
 probe
