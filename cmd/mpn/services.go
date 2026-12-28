@@ -1,6 +1,7 @@
 package main
 
 import (
+	"mpn/internal/resourceprofile"
 	"flag"
 	"fmt"
 	"os"
@@ -120,10 +121,7 @@ func alreadyInstalled(key string) bool {
 
 // hostProfile sizes the settings of what is installed to this machine, the way a first install does.
 func hostProfile() tune.Profile {
-	ram, _ := readMeminfo()
-	if ram <= 0 {
-		ram = 1024
-	}
+	ram := resourceprofile.RAMMiB()
 	return tune.New(tune.Input{RAMMB: ram, CPUs: runtime.NumCPU()})
 }
 
@@ -293,6 +291,7 @@ func runServices(args []string) {
 	action := fs.String("action", "", "control: start, stop, restart or reload")
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
+	if *apply && (sub == "install" || (sub == "control" && *action != "stop")) && !resourceprofile.Detect().Service(*key) { fail(fmt.Errorf("service unavailable on this memory profile")) }
 
 	if distro.HostFamily() == distro.Alpine {
 		raw, err := os.ReadFile("/etc/os-release")

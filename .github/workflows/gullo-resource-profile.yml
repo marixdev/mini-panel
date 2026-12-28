@@ -1,0 +1,68 @@
+name: Gullo 128 MiB resource profile smoke test
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['.github/workflows/gullo-resource-profile.yml', 'scripts/ci/gullo-resource-profile.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gullo-resource-profile
+  cancel-in-progress: false
+jobs:
+  tiny-real:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      LAB_HOST: 144.76.97.102
+      LAB_PORT: 13320
+    steps:
+      - uses: actions/checkout@v4
+      - name: Temporary runner SSH key
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/gullo"
+          install -d -m 700 "$d"
+          ssh-keygen -q -t ed25519 -N '' -f "$d/key" -C "mpn-profile-$GITHUB_RUN_ID"
+          cat "$d/key.pub"
+          ssh-keyscan -T 8 -p "$LAB_PORT" -t ed25519 "$LAB_HOST" >"$d/known_hosts"
+          test -s "$d/known_hosts"
+          ssh-keygen -lf "$d/known_hosts"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profile-runner-public-key
+          path: ${{ runner.temp }}/gullo/key.pub
+          retention-days: 1
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Compile candidate
+        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/gullo/mpn" ./cmd/mpn
+      - name: Wait for enrollment and test existing disposable VPS
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/gullo"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
+          target="root@$LAB_HOST"
+          for i in $(seq 1 120); do
+            if ssh -n "${opts[@]}" -p "$LAB_PORT" "$target" 'true' 2>/dev/null; then ready=1; break; fi
+            sleep 8
+          done
+          test "${ready:-0}" = 1
+          ssh -n "${opts[@]}" -p "$LAB_PORT" "$target" 'set -eu; test "$(hostname)" = x.mpanel.biz; test "$(cat /root/mpn-gullo-lab/marker)" = gullo-openvz-128; test -x /usr/local/bin/mpn; test ! -e /root/mpn-profile-smoke; install -d -m 700 /root/mpn-profile-smoke'
+          scp -O "${opts[@]}" -P "$LAB_PORT" "$d/mpn" scripts/ci/gullo-resource-profile.sh "$target:/root/mpn-profile-smoke/"
+          timeout 12m ssh -n "${opts[@]}" -p "$LAB_PORT" "$target" 'sh /root/mpn-profile-smoke/gullo-resource-profile.sh' | tee "$d/report.log"
+      - name: Remove current runner key
+        if: always()
+        run: |
+          d="$RUNNER_TEMP/gullo"
+          test -s "$d/key" && test -s "$d/known_hosts" || exit 0
+          ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -p "$LAB_PORT" "root@$LAB_HOST" "sed -i '/ mpn-profile-$GITHUB_RUN_ID$/d' /root/.ssh/authorized_keys" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gullo-resource-profile-report
+          path: ${{ runner.temp }}/gullo/report.log
+          if-no-files-found: warn
+          retention-days: 7
