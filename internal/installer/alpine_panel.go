@@ -15,11 +15,17 @@ func BuildAlpinePanel(osRelease, self string) (Plan, error) {
 	}
 	return Plan{
 		{"Experimental panel accounts and binary", []Action{
-			Run("apk", "add", "--no-cache", "openrc", "nginx", "nginx-openrc", "openssl", "curl", "shadow", "runuser", "tar", "gzip"),
+			Run("apk", "add", "--no-cache", "openrc", "nginx", "nginx-openrc", "openssl", "curl", "shadow", "runuser", "tar", "gzip", "openssh", "bash"),
 			Run("sh", "-ec", alpinePanelAccounts),
 			Run("install", "-d", "-o", "root", "-g", "root", "-m", "0755", "/var/lib/mpn"),
 			Run("install", "-d", "-o", "mpn-web", "-g", "mpn-web", "-m", "0750", "/var/lib/mpn-web"),
 			Run("install", "-m", "0755", self, "/usr/local/bin/mpn"),
+		}},
+		{"Loopback SSH for managed website accounts", []Action{
+			WriteFile("/etc/ssh/mpn-lab.conf", alpineSSHConfig, 0600),
+			WriteFile("/etc/init.d/mpn-ssh", alpineSSHService, 0755),
+			Run("rc-update", "add", "mpn-ssh", "default"),
+			Run("rc-service", "mpn-ssh", "start"),
 		}},
 		{"OpenRC root helper and isolated web listener", []Action{
 			WriteFile("/etc/init.d/mpn-root", alpineRootService, 0755),
@@ -41,12 +47,13 @@ func BuildAlpinePanel(osRelease, self string) (Plan, error) {
 
 const alpinePanelAccounts = `set -eu
 # Fresh disposable lab: refuse to adopt pre-existing accounts/groups.
-if id mpn-web >/dev/null 2>&1 || grep -q '^mpn-web:' /etc/group || grep -q '^mpn-front:' /etc/group; then
+if id mpn-web >/dev/null 2>&1 || grep -q '^mpn-web:' /etc/group || grep -q '^mpn-front:' /etc/group || grep -q '^mpn-site-ssh:' /etc/group; then
   echo 'panel lab requires fresh accounts' >&2; exit 1
 fi
 addgroup -S mpn-web
 adduser -S -D -H -s /sbin/nologin -G mpn-web mpn-web
 addgroup -S mpn-front
+addgroup -S mpn-site-ssh
 addgroup nginx mpn-front
 `
 
@@ -77,9 +84,47 @@ error_log=/var/log/mpn-web.log
 depend() { need mpn-root; }
 `
 
-// This is intentionally not the full production vhost. It has no public
-// bind, no file or terminal/SSH port claims, and no database browser.
-const alpinePanelNginx = `server {
+// This isolated service does not read or replace the host's sshd configuration.
+const alpineSSHConfig = `ListenAddress 127.0.0.1
+Port 22
+AddressFamily inet
+HostKey /etc/ssh/ssh_host_ed25519_key
+PermitRootLogin no
+AllowGroups mpn-site-ssh
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+StrictModes yes
+DisableForwarding yes
+PermitUserEnvironment no
+PermitUserRC no
+Subsystem sftp internal-sftp
+`
+
+const alpineSSHService = `#!/sbin/openrc-run
+description="Experimental Mini Panel loopback SSH"
+supervisor=supervise-daemon
+command=/usr/sbin/sshd
+command_args="-D -e -f /etc/ssh/mpn-lab.conf"
+respawn_delay=2
+respawn_max=5
+respawn_period=60
+output_log=/var/log/mpn-ssh.log
+error_log=/var/log/mpn-ssh.log
+depend() { need net; }
+start_pre() {
+    checkpath -d -m 0755 -o root:root /run/sshd
+    ssh-keygen -A || return 1
+    /usr/sbin/sshd -t -f /etc/ssh/mpn-lab.conf
+}
+`
+
+// This remains loopback-only, with no database browser.
+const alpinePanelNginx = `map $http_upgrade $mpn_lab_connection {
+    default upgrade;
+    '' close;
+}
+server {
     listen 127.0.0.1:2610 ssl;
     server_name localhost;
     ssl_certificate /etc/mpn/certs/_panel/fullchain.pem;
@@ -90,6 +135,9 @@ const alpinePanelNginx = `server {
     location / {
         proxy_pass http://unix:/run/mpn-web/web.sock:;
         proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $mpn_lab_connection;
+        proxy_read_timeout 3600s;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header CF-Connecting-IP "";

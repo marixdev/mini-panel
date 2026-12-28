@@ -116,7 +116,7 @@ func alpineCreateAccount(s site.Site) string {
   [ "$(getent passwd %[1]s | cut -d: -f6)" = /home/%[1]s ] || { echo 'unmanaged site account' >&2; exit 1; }
 else
   [ ! -e /home/%[1]s ] && [ ! -L /home/%[1]s ] && ! getent group %[1]s >/dev/null || { echo 'existing home or group' >&2; exit 1; }
-  useradd --user-group --create-home --home-dir /home/%[1]s --shell /sbin/nologin --comment '%[2]s' %[1]s
+  useradd --user-group --groups mpn-site-ssh --create-home --home-dir /home/%[1]s --shell /sbin/nologin --comment '%[2]s' %[1]s
 fi
 [ -d /home/%[1]s ] && [ ! -L /home/%[1]s ] && [ "$(stat -c %%u /home/%[1]s)" = "$(id -u %[1]s)" ]`, s.User, accountMark(s.Name))
 }

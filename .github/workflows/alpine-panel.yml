@@ -35,9 +35,10 @@ jobs:
           test "$(uname -m)" = "${{ matrix.machine }}"
           out="$RUNNER_TEMP/panel-lab"
           mkdir -p "$out"
-          go test ./internal/ctl ./internal/installer ./internal/provision ./internal/apps -run 'TestAlpinePanelPlan|TestAlpineSitePlan|TestAlpineTLSPlan|TestAlpineWordPressPlan|TestServer'
+          go test ./internal/ctl ./internal/installer ./internal/provision ./internal/apps ./internal/access -run 'TestAlpinePanelPlan|TestAlpineSitePlan|TestAlpineTLSPlan|TestAlpineWordPressPlan|TestServer|TestEnable|TestDisable'
           go build -trimpath -o "$out/mpn" ./cmd/mpn
           go test -c -o "$out/installer.test" ./internal/installer
+          go test -c -o "$out/web.test" ./internal/web
       - name: Test OpenRC lifecycle and access boundaries in Alpine
         shell: bash
         run: |
@@ -71,10 +72,10 @@ jobs:
           rc-service mariadb setup
           rc-service mariadb start
           test "$(mariadb -N -e 'SELECT @@bind_address')" = 127.0.0.1
-          trap 'cat /var/log/mpn-root.log /var/log/mpn-web.log 2>/dev/null || true' EXIT
+          trap 'cat /var/log/mpn-root.log /var/log/mpn-web.log /var/log/mpn-ssh.log 2>/dev/null || true' EXIT
           /opt/test/mpn alpine-plan -php none -engine none -panel
           MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabPanelApply$' -test.v -test.timeout=10m
-          for service in mpn-root mpn-web nginx; do
+          for service in mpn-root mpn-web nginx mpn-ssh; do
             rc-service "$service" status
             test -L "/etc/runlevels/default/$service"
           done
@@ -152,6 +153,44 @@ jobs:
           rpc '{"op":"site.add","site":"unsupported","kind":"node","hosts":["unsupported.example.test"],"user":"labnode"}' | grep -q '"ok":false'
           rpc '{"op":"site.apply","site":"php-example-test"}' | grep -q '"ok":true'
           probe php.example.test /probe.php '^8\.4\.'
+          # Test real SSH, SFTP and authenticated browser File Manager and Terminal.
+          # Do not expose SSH on an external interface, including IPv6.
+          awk '$2 ~ /:0016$/ && $4=="0A" { if ($2!="0100007F:0016") exit 1; found=1 } END {if (!found) exit 1}' /proc/net/tcp
+          if grep -Eq ':0016[[:space:]].*[[:space:]]0A[[:space:]]' /proc/net/tcp6; then exit 1; fi
+          printf '127.0.0.1 %s\n' "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" > /tmp/lab-known-hosts
+          chmod 644 /tmp/lab-known-hosts
+          panel_ssh() {
+            runuser -u mpn-web -- ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=/tmp/lab-known-hosts -o IdentitiesOnly=yes -o ConnectTimeout=5 \
+              -i /var/lib/mpn-web/ssh_ed25519 "labstatic@127.0.0.1" "$@"
+          }
+          if panel_ssh id; then exit 1; fi
+          sshpw="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          rpc "$(jq -nc --arg pw "$sshpw" '{op:"site.access",site:"static-example-test",enable:true,password:$pw}')" | jq -e '.ok' >/dev/null
+          test "$(panel_ssh 'id -un')" = labstatic
+          if panel_ssh 'cat /home/labphp/htdocs/probe.php'; then exit 1; fi
+          if panel_ssh 'echo "{}" | socat -t 2 - UNIX-CONNECT:/run/mpn/root.sock'; then exit 1; fi
+          staticpage="$base/sites/static-example-test"
+          csrf="$(curl -kfsS -b /tmp/cookies "$staticpage" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
+          test -n "$csrf"
+          curl -kfsS -b /tmp/cookies "$staticpage/files?path=htdocs" -o /tmp/fm-page
+          grep -q index.html /tmp/fm-page
+          curl -ksS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" \
+            --data-urlencode path=htdocs --data-urlencode name=alpine-fm.txt "$staticpage/files/newfile" -o /tmp/fm-create
+          test "$(stat -c '%U' /home/labstatic/htdocs/alpine-fm.txt)" = labstatic
+          panel_ssh 'printf AlpineSFTP > ~/htdocs/alpine-fm.txt'
+          test "$(curl -kfsS -b /tmp/cookies "$staticpage/files/download?path=htdocs/alpine-fm.txt")" = AlpineSFTP
+          curl -kfsS -b /tmp/cookies "$staticpage/terminal" -o /tmp/terminal-page
+          cookie="$(awk '$6=="__Host-mpn" {print $6 "=" $7}' /tmp/cookies)"
+          MPN_ALPINE_LAB=1 MPN_ALPINE_CSRF="$csrf" MPN_ALPINE_COOKIE="$cookie" MPN_ALPINE_SSH_PASSWORD="$sshpw" \
+            /opt/test/web.test -test.run '^TestAlpineLabTerminal$' -test.v -test.timeout=45s
+          unset sshpw cookie
+          rc-service mpn-ssh restart
+          test "$(panel_ssh 'id -un')" = labstatic
+          rpc '{"op":"site.access","site":"static-example-test"}' | jq -e '.ok' >/dev/null
+          test "$(getent passwd labstatic | cut -d: -f7)" = /sbin/nologin
+          if panel_ssh id; then exit 1; fi
+          echo 'PASS: loopback SSH, real SFTP file manager, terminal WebSocket and access isolation'
           # Verify real SQL and database isolation, not only the metadata.
           rpc '{"op":"db.add","site":"php-example-test","name":"php_example_test_probe"}' >/tmp/db-created
           jq -e '.ok == true' /tmp/db-created >/dev/null
@@ -313,6 +352,7 @@ jobs:
           rpc '{"op":"services.status"}' | grep -q '"ok":true'
           rc-service mpn-web stop
           rc-service mpn-root stop
+          rc-service mpn-ssh stop
           rc-service php-fpm84 stop
           rc-service mariadb stop
           rc-service nginx stop
@@ -320,6 +360,7 @@ jobs:
           ALPINE
           grep -Fxq 'PASS: OpenRC panel, HTTPS login, restart, root RPC and privilege boundaries' "$RUNNER_TEMP/panel-lab/report.log"
           grep -Fxq 'PASS: authenticated static/PHP website lifecycle and cross-site isolation' "$RUNNER_TEMP/panel-lab/report.log"
+          grep -Fxq 'PASS: loopback SSH, real SFTP file manager, terminal WebSocket and access isolation' "$RUNNER_TEMP/panel-lab/report.log"
           grep -Fxq 'PASS: local MariaDB create/list/reset/remove and account isolation' "$RUNNER_TEMP/panel-lab/report.log"
           grep -Fxq 'PASS: panel WordPress install, real post, restart persistence and purge' "$RUNNER_TEMP/panel-lab/report.log"
           grep -Fxq 'PASS: custom HTTPS, redirect, reapply, restart, CSR and SSL removal' "$RUNNER_TEMP/panel-lab/report.log"

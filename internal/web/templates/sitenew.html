@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="mx-auto max-w-3xl">
   <h1 class="h-page">{{T "new.title"}}{{if .Kind}} · {{T (printf "kind.%s" .Kind)}}{{end}}</h1>
-  {{if .AlpineLab}}<p class="alert-warn mt-3">Experimental Alpine: static/PHP 8.4, HTTP on loopback. WordPress is experimental; SSH/SFTP is not yet available.</p>{{end}}
+  {{if .AlpineLab}}<p class="alert-warn mt-3">Experimental Alpine: static/PHP 8.4, HTTP on loopback. WordPress is experimental; SSH/SFTP is disabled by default; enable it from the website overview for local access.</p>{{end}}
   {{if not .Kind}}
   <p class="mt-1 text-sm text-muted-foreground">{{T "new.sub"}}</p>
   <div class="mt-6 grid gap-4 sm:grid-cols-2">

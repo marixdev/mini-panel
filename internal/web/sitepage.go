@@ -26,7 +26,7 @@ type siteTabGroup struct {
 // site cannot have is left out, and so is a group left empty.
 func siteMenu(r siteRow) []siteTabGroup {
 	if distro.HostFamily() == distro.Alpine {
-		return []siteTabGroup{{"site", []siteTabLink{{"overview", ""}, {"ssl", "/ssl"}, {"activity", "/activity"}}}, {"data", []siteTabLink{{"databases", "/databases"}, {"backups", "/backups"}}}}
+		return []siteTabGroup{{"site", []siteTabLink{{"overview", ""}, {"files", "/files"}, {"ssl", "/ssl"}, {"activity", "/activity"}}}, {"data", []siteTabLink{{"databases", "/databases"}, {"backups", "/backups"}}}, {"advanced", []siteTabLink{{"terminal", "/terminal"}}}}
 	}
 	site := []siteTabLink{{"overview", ""}}
 	if r.App == "wordpress" { // the manager comes right after the overview: it is what a WordPress site is mostly used through
@@ -240,6 +240,9 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 // loadSSH fills in what the SSH/SFTP card of the Overview shows.
 func (s *Server) loadSSH(v *view, r *http.Request, row siteRow) {
 	v.SSHHost = hostOnly(r.Host)
+	if distro.HostFamily() == distro.Alpine {
+		v.SSHHost = "127.0.0.1"
+	}
 	v.SSHEnabled = access.Enabled(s.passwdFile(), row.User)
 	v.KeyStatus = "unknown"
 	if v.SSHEnabled && s.LoginCheck != nil {
@@ -256,7 +259,12 @@ func (s *Server) loginResult(r *http.Request, title string, row siteRow, passwor
 	res := s.runText(r, T, title, ctl.Request{Op: "site.access", Site: row.Name, Enable: true, Password: password})
 	res.Back = siteTab(row.Name, "")
 	if res.OK {
-		res.Output += "\n\n" + T("res.access", hostOnly(r.Host), row.User, password)
+		host := hostOnly(r.Host)
+		if distro.HostFamily() == distro.Alpine {
+			host = "127.0.0.1"
+			res.Output += "\n\nExperimental Alpine: SSH/SFTP is loopback-only; use the panel File Manager or Terminal."
+		}
+		res.Output += "\n\n" + T("res.access", host, row.User, password)
 	}
 	return res
 }

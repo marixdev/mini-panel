@@ -364,7 +364,7 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		res.Back = "/sites/new"
 		if res.OK {
 			res.Back = siteTab(name, "")
-			res.Output += "\n\nExperimental Alpine: HTTP on loopback only; SSH/SFTP is not enabled."
+			res.Output += "\n\nExperimental Alpine: HTTP on loopback only; SSH/SFTP is disabled by default; enable it from the website overview."
 			if app.App != "" {
 				ar := s.runText(r, T, T("act.app.install", appLabel(app.App), name), app.request(name))
 				res.Output += "\n\n" + ar.Output

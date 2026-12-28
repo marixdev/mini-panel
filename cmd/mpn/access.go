@@ -10,6 +10,8 @@ import (
 
 	"mpn/internal/access"
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
+	"mpn/internal/provision"
 	"mpn/internal/panelkey"
 	"mpn/internal/site"
 )
@@ -48,6 +50,9 @@ func siteAccess(args []string) {
 	defer st.Close()
 	s, err := st.GetSite(*name)
 	fail(err)
+	if distro.HostFamily() == distro.Alpine {
+		fail(provision.AlpineValidate(s))
+	}
 	if !*apply {
 		switch {
 		case *enable:

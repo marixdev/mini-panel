@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 	"mpn/internal/provision"
 	"mpn/internal/site"
 )
@@ -120,7 +121,11 @@ func Disable(r Runner, s site.Site) error {
 	if err != nil {
 		return err
 	}
-	if out, err := r.Run("", "usermod", "-s", NoShell, s.User); err != nil {
+	shell := NoShell
+	if distro.HostFamily() == distro.Alpine {
+		shell = "/sbin/nologin"
+	}
+	if out, err := r.Run("", "usermod", "-s", shell, s.User); err != nil {
 		return fmt.Errorf("usermod: %s", strings.TrimSpace(out))
 	}
 	if out, err := r.Run("", "passwd", "-l", s.User); err != nil {
