@@ -4,6 +4,11 @@ on:
     branches: [test/alpine-compatibility]
     paths:
       - 'internal/installer/alpine*.go'
+      - 'internal/distro/*.go'
+      - 'internal/monitor/openrc*.go'
+      - 'internal/services/alpine*.go'
+      - 'cmd/mpn/alpineservices.go'
+      - 'cmd/mpn/services.go'
       - 'cmd/mpn/alpineplan.go'
       - 'cmd/mpn/main.go'
       - '.github/workflows/alpine-base.yml'
@@ -43,6 +48,7 @@ jobs:
           export CGO_ENABLED=0
           out="$RUNNER_TEMP/alpine-base"
           mkdir -p "$out"
+          go test ./internal/distro ./internal/services ./internal/monitor
           go test ./internal/installer -run '^TestAlpineBase' -v
           go test -c -o "$out/installer.test" ./internal/installer
           go build -trimpath -o "$out/mpn" ./cmd/mpn
@@ -74,6 +80,19 @@ jobs:
             rc-service "$service" status
             test -L "/etc/runlevels/default/$service"
           done
+          # Test the actual Mini Panel service CLI, not just direct rc-service.
+          /opt/test/mpn services status -json
+          /opt/test/mpn services status >/tmp/mpn-service-status
+          for key in nginx database php-8.4; do
+            grep -E "^$key +installed=true state=active$" /tmp/mpn-service-status
+          done
+          /opt/test/mpn services control -key nginx -action reload -apply
+          /opt/test/mpn services control -key php-8.4 -action stop -apply
+          /opt/test/mpn services status | grep -E '^php-8.4 +installed=true state=inactive$'
+          /opt/test/mpn services control -key php-8.4 -action start -apply
+          /opt/test/mpn services control -key database -action restart -apply
+          if /opt/test/mpn services control -key nginx -action stop -apply; then exit 1; fi
+          if /opt/test/mpn services install -key php-7.4; then exit 1; fi
           mkdir -p /var/www/mpn-alpine-lab /run/mpn-alpine
           printf '%s\n' '<?php echo "mpn-alpine-php-ok";' >/var/www/mpn-alpine-lab/health.php
           cat >/etc/php84/php-fpm.d/mpn-alpine-lab.conf <<'POOL'

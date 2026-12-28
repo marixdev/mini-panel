@@ -290,6 +290,16 @@ func runServices(args []string) {
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
 
+	if distro.HostFamily() == distro.Alpine {
+		raw, err := os.ReadFile("/etc/os-release")
+		fail(err)
+		if !distro.ExperimentalAlpine(string(raw)) {
+			fail(fmt.Errorf("experimental service management requires Alpine 3.25"))
+		}
+		runAlpineServices(sub, *key, *action, *asJSON, *apply)
+		return
+	}
+
 	switch sub {
 	case "status":
 		items := services.Status(servicesProbe())

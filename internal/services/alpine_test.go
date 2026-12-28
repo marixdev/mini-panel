@@ -1,0 +1,36 @@
+package services
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestAlpineServiceAllowlist(t *testing.T) {
+	state := func(name string) (string, string) { return name, "active" }
+	items := AlpineStatus(state)
+	if len(items) != 3 {
+		t.Fatalf("expected 3 ported services: %+v", items)
+	}
+	for _, it := range items {
+		if !it.Active || it.Installable || it.Removable || !it.Installed {
+			t.Fatalf("unexpected item: %+v", it)
+		}
+	}
+	p, err := AlpineControl("nginx", Restart, state)
+	if err != nil || len(p) != 1 || len(p[0].Actions) != 2 {
+		t.Fatalf("restart plan: %v %v", p, err)
+	}
+	if !slices.Equal(p[0].Actions[0].Args, []string{"rc-service", "nginx", "checkconfig"}) ||
+		!slices.Equal(p[0].Actions[1].Args, []string{"rc-service", "nginx", "restart"}) {
+		t.Fatalf("nginx must be checked before restart: %v", p)
+	}
+	for _, c := range [][2]string{{"nginx", Stop}, {"ssh", Stop}, {"php-7.4", Start}, {"database", Reload}, {"../nginx", Restart}} {
+		if _, err := AlpineControl(c[0], c[1], state); err == nil {
+			t.Errorf("accepted unported action: %v", c)
+		}
+	}
+	missing := func(name string) (string, string) { return "", "" }
+	if _, err := AlpineControl("database", Start, missing); err == nil {
+		t.Error("accepted absent service")
+	}
+}

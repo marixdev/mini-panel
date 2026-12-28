@@ -1,6 +1,7 @@
 // Package distro holds the paths, names and commands that differ between the Debian family (Debian, Ubuntu) and the RHEL family
 // (AlmaLinux, Rocky Linux, CentOS Stream). Every other package asks this one instead of writing a path of either family itself.
 //
+// Alpine is recognized by DetectFamily, but the legacy Current path remains unchanged until all installers are ported.
 // The family is read once from /etc/os-release when the program starts. A machine whose family cannot be told (a developer's
 // laptop, a test) is treated as Debian, which is what the panel was written for first.
 package distro
@@ -18,6 +19,7 @@ type Family int
 const (
 	Debian Family = iota // Debian and Ubuntu
 	EL                   // AlmaLinux, Rocky Linux, CentOS Stream
+	Alpine               // Alpine OpenRC (experimental; use DetectFamily explicitly)
 )
 
 var (
@@ -25,7 +27,8 @@ var (
 	current Family
 )
 
-// Current returns the family of the running system.
+// Current returns the legacy platform family used by the supported installers.
+// Alpine experiments use DetectFamily or HostFamily explicitly until all callers are ported.
 func Current() Family {
 	once.Do(func() {
 		b, err := os.ReadFile("/etc/os-release")
@@ -63,24 +66,30 @@ func IsEL() bool { return Current() == EL }
 // ---- the web server ----------------------------------------------------------------------------------------------------------
 
 // WebUser is the account nginx's workers run as, and the group that may read the sites' files.
-func WebUser() string {
-	if IsEL() {
+func WebUser() string { return Current().WebUser() }
+
+func (f Family) WebUser() string {
+	if f == EL || f == Alpine {
 		return "nginx"
 	}
 	return "www-data"
 }
 
 // LogGroup is the group that may read logs (adm on Debian; root on EL, which has no adm group for logs).
-func LogGroup() string {
-	if IsEL() {
+func LogGroup() string { return Current().LogGroup() }
+
+func (f Family) LogGroup() string {
+	if f == EL {
 		return "root"
 	}
 	return "adm"
 }
 
 // NginxModuleDir is where nginx's dynamic modules are.
-func NginxModuleDir() string {
-	if IsEL() {
+func NginxModuleDir() string { return Current().NginxModuleDir() }
+
+func (f Family) NginxModuleDir() string {
+	if f == EL {
 		return "/usr/lib64/nginx/modules"
 	}
 	return "/usr/lib/nginx/modules"
@@ -96,25 +105,37 @@ func NginxModuleDir() string {
 func short(v string) string { return strings.ReplaceAll(v, ".", "") }
 
 // OwnPHP reports whether this PHP version comes from mpn-packages on EL rather than from Remi.
-func OwnPHP(v string) bool { return IsEL() && v < "7.4" }
+func OwnPHP(v string) bool { return Current().OwnPHP(v) }
+
+func (f Family) OwnPHP(v string) bool { return f == EL && v < "7.4" }
 
 // PHPPoolDir is the folder of the pools of one PHP version, with a trailing slash.
-func PHPPoolDir(v string) string {
+func PHPPoolDir(v string) string { return Current().PHPPoolDir(v) }
+
+func (f Family) PHPPoolDir(v string) string {
+	if f == Alpine {
+		return "/etc/php" + short(v) + "/php-fpm.d/"
+	}
 	switch {
-	case OwnPHP(v):
+	case f.OwnPHP(v):
 		return "/opt/mpn/php/" + v + "/etc/php-fpm.d/"
-	case IsEL():
+	case f == EL:
 		return "/etc/opt/remi/php" + short(v) + "/php-fpm.d/"
 	}
 	return "/etc/php/" + v + "/fpm/pool.d/"
 }
 
 // PHPConfDir is the folder of the extra settings of the FPM of one version, with a trailing slash.
-func PHPConfDir(v string) string {
+func PHPConfDir(v string) string { return Current().PHPConfDir(v) }
+
+func (f Family) PHPConfDir(v string) string {
+	if f == Alpine {
+		return "/etc/php" + short(v) + "/conf.d/"
+	}
 	switch {
-	case OwnPHP(v):
+	case f.OwnPHP(v):
 		return "/opt/mpn/php/" + v + "/etc/conf.d/"
-	case IsEL():
+	case f == EL:
 		return "/etc/opt/remi/php" + short(v) + "/php.d/"
 	}
 	return "/etc/php/" + v + "/fpm/conf.d/"
@@ -123,34 +144,49 @@ func PHPConfDir(v string) string {
 // PHPDefaultPool is the pool the package installs, which mpn turns off so that only the sites' pools run.
 func PHPDefaultPool(v string) string { return PHPPoolDir(v) + "www.conf" }
 
-// PHPService is the systemd unit of the FPM of one version.
-func PHPService(v string) string {
+// PHPService is the service name of the FPM of one version.
+func PHPService(v string) string { return Current().PHPService(v) }
+
+func (f Family) PHPService(v string) string {
+	if f == Alpine {
+		return "php-fpm" + short(v)
+	}
 	switch {
-	case OwnPHP(v):
+	case f.OwnPHP(v):
 		return "mpn-php" + short(v) + "-fpm"
-	case IsEL():
+	case f == EL:
 		return "php" + short(v) + "-php-fpm"
 	}
 	return "php" + v + "-fpm"
 }
 
 // PHPFPMBinary is the FPM program of one version.
-func PHPFPMBinary(v string) string {
+func PHPFPMBinary(v string) string { return Current().PHPFPMBinary(v) }
+
+func (f Family) PHPFPMBinary(v string) string {
+	if f == Alpine {
+		return "/usr/sbin/php-fpm" + short(v)
+	}
 	switch {
-	case OwnPHP(v):
+	case f.OwnPHP(v):
 		return "/opt/mpn/php/" + v + "/sbin/php-fpm"
-	case IsEL():
+	case f == EL:
 		return "/opt/remi/php" + short(v) + "/root/usr/sbin/php-fpm"
 	}
 	return "/usr/sbin/php-fpm" + v
 }
 
 // PHPCLIBinary is the command line program of one version.
-func PHPCLIBinary(v string) string {
+func PHPCLIBinary(v string) string { return Current().PHPCLIBinary(v) }
+
+func (f Family) PHPCLIBinary(v string) string {
+	if f == Alpine {
+		return "/usr/bin/php" + short(v)
+	}
 	switch {
-	case OwnPHP(v):
+	case f.OwnPHP(v):
 		return "/opt/mpn/php/" + v + "/bin/php"
-	case IsEL():
+	case f == EL:
 		return "/opt/remi/php" + short(v) + "/root/usr/bin/php"
 	}
 	return "/usr/bin/php" + v
@@ -158,13 +194,42 @@ func PHPCLIBinary(v string) string {
 
 // PHPPackages are the packages of one version with the given extensions ("fpm", "cli", "mysql", ...), in the names of the family.
 // On EL, PHP 7.0 to 7.3 are not packages (see OwnPHP); the result is then empty.
-func PHPPackages(v string, exts []string) []string {
-	if OwnPHP(v) {
+func PHPPackages(v string, exts []string) []string { return Current().PHPPackages(v, exts) }
+
+func (f Family) PHPPackages(v string, exts []string) []string {
+	if f == Alpine {
+		// Only the package family that has passed the Alpine lab is offered.
+		if v != "8.4" {
+			return nil
+		}
+		prefix := "php" + short(v)
+		var packages []string
+		for _, e := range exts {
+			var add []string
+			switch e {
+			case "cli":
+				add = []string{prefix}
+			case "mysql":
+				add = []string{prefix + "-mysqli", prefix + "-pdo_mysql"}
+			case "fpm", "opcache", "curl", "mbstring", "xml", "gd", "zip", "phar", "openssl", "tokenizer", "dom", "simplexml", "session", "ctype", "iconv", "fileinfo", "posix", "xmlreader", "xmlwriter":
+				add = []string{prefix + "-" + e}
+			default:
+				return nil // do not guess names of unported extensions
+			}
+			for _, p := range add {
+				if !slices.Contains(packages, p) {
+					packages = append(packages, p)
+				}
+			}
+		}
+		return packages
+	}
+	if f.OwnPHP(v) {
 		return nil
 	}
 	var out []string
 	for _, e := range exts {
-		if !IsEL() {
+		if f != EL {
 			out = append(out, "php"+v+"-"+e)
 			continue
 		}
@@ -193,8 +258,16 @@ func PHPPackages(v string, exts []string) []string {
 // ---- databases ------------------------------------------------------------------------------------------------------------------
 
 // DBConfFile is where mpn writes its tuning of the database server.
-func DBConfFile(engine string) string {
-	if IsEL() {
+func DBConfFile(engine string) string { return Current().DBConfFile(engine) }
+
+func (f Family) DBConfFile(engine string) string {
+	if f == Alpine {
+		if engine != "mariadb" {
+			return ""
+		}
+		return "/etc/my.cnf.d/zz-mpn.cnf"
+	}
+	if f == EL {
 		return "/etc/my.cnf.d/99-mpn.cnf"
 	}
 	if engine == "mysql" {
@@ -203,10 +276,15 @@ func DBConfFile(engine string) string {
 	return "/etc/mysql/mariadb.conf.d/99-mpn.cnf"
 }
 
-// DBService is the systemd unit of the database server.
-func DBService(engine string) string {
+// DBService is the service name of the database server.
+func DBService(engine string) string { return Current().DBService(engine) }
+
+func (f Family) DBService(engine string) string {
+	if f == Alpine && engine != "mariadb" {
+		return ""
+	}
 	if engine == "mysql" {
-		if IsEL() {
+		if f == EL {
 			return "mysqld"
 		}
 		return "mysql"
@@ -215,11 +293,19 @@ func DBService(engine string) string {
 }
 
 // DBPackage is the server package of an engine.
-func DBPackage(engine string) string {
+func DBPackage(engine string) string { return Current().DBPackage(engine) }
+
+func (f Family) DBPackage(engine string) string {
+	if f == Alpine {
+		if engine == "mariadb" {
+			return "mariadb"
+		}
+		return ""
+	}
 	if engine == "mysql" {
 		return "mysql-community-server"
 	}
-	if IsEL() {
+	if f == EL {
 		return "MariaDB-server"
 	}
 	return "mariadb-server"
@@ -254,16 +340,27 @@ func GPGVPackage() string {
 // ---- packages -------------------------------------------------------------------------------------------------------------------
 
 // InstallCommand is the command that installs packages without questions, waiting for another package manager to finish.
-func InstallCommand(pkgs ...string) []string {
-	if IsEL() {
+func InstallCommand(pkgs ...string) []string { return Current().InstallCommand(pkgs...) }
+
+func (f Family) InstallCommand(pkgs ...string) []string {
+	if f == Alpine {
+		return append([]string{"apk", "add", "--no-cache"}, pkgs...)
+	}
+	if f == EL {
 		return append([]string{"dnf", "-y", "-q", "--setopt=install_weak_deps=False", "install"}, pkgs...)
 	}
 	return append([]string{"env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-o", "DPkg::Lock::Timeout=300", "install", "-y"}, pkgs...)
 }
 
 // RefreshScript reads the package lists again, retrying for about five minutes: a fresh server often runs its own updates first.
-func RefreshScript() string {
-	if IsEL() {
+func RefreshScript() string { return Current().RefreshScript() }
+
+func (f Family) RefreshScript() string {
+	if f == Alpine {
+		return `for i in $(seq 1 30); do apk update && exit 0; sleep 10; done
+echo "apk update kept failing for about 5 minutes" >&2; exit 1`
+	}
+	if f == EL {
 		return `for i in $(seq 1 30); do dnf -q makecache && exit 0; sleep 10; done
 echo "dnf makecache kept failing for about 5 minutes" >&2; exit 1`
 	}
