@@ -22,12 +22,18 @@ chmod 0755 "$root"
 dbpass="$(openssl rand -hex 24)"
 adminpass="$(openssl rand -hex 24)"
 mariadb -e "CREATE DATABASE mpn_wp_lab; CREATE USER 'mpn_wp_lab'@'127.0.0.1' IDENTIFIED BY '$dbpass'; GRANT ALL ON mpn_wp_lab.* TO 'mpn_wp_lab'@'127.0.0.1';"
+# WP-CLI's in-process archive extractor needs more than Alpine's stock
+# 128 MiB CLI cap. Keep the site FPM cap and the container cap unchanged.
+# Mini Panel normally allows 512M for WP-CLI; use 256M for this small-host lab.
 wp() {
   # All callers supply fixed commands and hex-only generated secrets in this lab.
-  su -s /bin/sh -c "/usr/bin/php84 /usr/local/bin/wp-cli.phar --path=$root --no-color $*" mpn-wp-lab
+  su -s /bin/sh -c "/usr/bin/php84 -d memory_limit=256M /usr/local/bin/wp-cli.phar --path=$root --no-color $*" mpn-wp-lab
 }
 wp cli version
+echo "WP-CLI PHP memory limit: $(php84 -d memory_limit=256M -r 'echo ini_get("memory_limit");')"
+echo "before_wp_download_memory_current=$(cat /sys/fs/cgroup/memory.current)"
 wp core download --locale=en_US
+echo "after_wp_download_memory_current=$(cat /sys/fs/cgroup/memory.current)"
 wp core verify-checksums
 wp config create --dbname=mpn_wp_lab --dbuser=mpn_wp_lab --dbpass="$dbpass" --dbhost=127.0.0.1
 chmod 0600 "$root/wp-config.php"
