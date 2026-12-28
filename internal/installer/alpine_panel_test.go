@@ -10,7 +10,9 @@ func TestAlpinePanelPlan(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	s := p.String()
 	for _, step := range p {
-		for _, a := range step.Actions { s += "\n" + a.Content }
+		for _, a := range step.Actions {
+			s += "\n" + a.Content + "\n" + strings.Join(a.Args, " ")
+		}
 	}
 	for _, want := range []string{"rc-service mpn-root start", "rc-service mpn-web start", "supervise-daemon", "web openrc", "127.0.0.1:2610", "mpn-front"} {
 		if !strings.Contains(s, want) { t.Errorf("missing %q", want) }
