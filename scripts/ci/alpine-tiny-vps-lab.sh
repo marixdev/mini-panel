@@ -95,8 +95,9 @@ probe() {
 }
 for i in $(seq 1 15); do if probe; then break; fi; sleep 1; done
 probe
-curl --noproxy "*" -kfsSL --max-time 30 https://127.0.0.1:2610/login -o /dev/null
- echo PANEL_HTTP_PASS
+panel_status="$(curl --noproxy '*' -ksS --max-time 30 -o /dev/null -w '%{http_code}' https://127.0.0.1:2610/setup)"
+echo "PANEL_SETUP_HTTP $panel_status (403 expected for uninitialized panel without setup key)"
+test "$panel_status" = 403
 sleep 20
 snapshot wordpress_idle
 for i in $(seq 1 20); do probe; done
