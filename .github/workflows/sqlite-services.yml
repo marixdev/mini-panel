@@ -1,0 +1,43 @@
+name: SQLite Services integration (experimental)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/sqlite-services.yml'
+      - 'internal/installer/sqlite*.go'
+      - 'internal/services/sqlite*.go'
+      - 'cmd/mpn/alpineservices.go'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Unit tests and formatting
+        run: |
+          files='internal/installer/sqlite.go internal/installer/sqlite_test.go internal/services/sqlite.go internal/services/sqlite_test.go internal/services/services.go cmd/mpn/alpineservices.go cmd/mpn/services.go cmd/mpn/root.go'
+          test -z "$(gofmt -l $files)"
+          go test ./internal/services ./internal/installer ./internal/ctl ./internal/web
+      - name: Build CLI
+        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/mpn" ./cmd/mpn
+      - name: SQLite package and SQL operations
+        run: |
+          set -euo pipefail
+          for image in debian:13 rockylinux:9 alpine:3.25; do
+            echo "Testing $image"
+            docker run --rm -v "$RUNNER_TEMP/mpn:/mpn:ro" "$image" sh -ec '
+              if ! test -x /usr/bin/sqlite3; then /mpn services install -key sqlite -apply; fi
+              /usr/bin/sqlite3 --version
+              test "$(/usr/bin/sqlite3 /tmp/test.db "CREATE TABLE items (value TEXT); INSERT INTO items VALUES (42); SELECT value FROM items;")" = 42
+              /mpn services status -json > /tmp/status.json
+              grep -q "\"key\"[[:space:]]*:[[:space:]]*\"sqlite\"" /tmp/status.json
+              if /mpn services control -key sqlite -action start >/dev/null 2>&1; then exit 1; fi
+              echo "SQLITE_PASS"
+            '
+          done

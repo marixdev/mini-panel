@@ -64,7 +64,7 @@ func runRoot(args []string) {
 	if distro.HostFamily() == distro.Alpine {
 		srv.AllowOperation = func(op string) bool {
 			switch op {
-			case "services.status", "services.control", "site.list", "site.add", "site.apply", "site.info", "site.remove", "site.access", "site.panelkey", "db.list", "db.add", "db.passwd", "db.remove", "app.install", "site.sslcustom", "site.csr", "site.sslinfo", "site.ssloff", "site.sslredirect", "backup.list", "backup.create", "backup.restore", "backup.keepinfo", "backup.keep", "backup.prune", "audit.list", "audit.note":
+			case "services.status", "services.control", "services.install", "site.list", "site.add", "site.apply", "site.info", "site.remove", "site.access", "site.panelkey", "db.list", "db.add", "db.passwd", "db.remove", "app.install", "site.sslcustom", "site.csr", "site.sslinfo", "site.ssloff", "site.sslredirect", "backup.list", "backup.create", "backup.restore", "backup.keepinfo", "backup.keep", "backup.prune", "audit.list", "audit.note":
 				return true
 			}
 			return false

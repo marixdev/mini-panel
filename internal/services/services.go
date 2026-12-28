@@ -69,6 +69,7 @@ const (
 	PhpMyAdmin = "phpmyadmin"
 	Adminer    = "adminer"
 	Postgres   = "postgresql"
+	SQLite     = "sqlite"
 	// Redis and Memcached are programs here; each website that wants one runs its own server (see installer/cache.go), so the rows have
 	// no start or stop of their own.
 	Redis     = "redis"
@@ -134,7 +135,7 @@ func ValidAction(key, action string) error {
 // server.
 func ValidInstall(key string) error {
 	switch key {
-	case PhpMyAdmin, Adminer, Postgres, Redis, Memcached, "mariadb", "mysql":
+	case PhpMyAdmin, Adminer, Postgres, SQLite, Redis, Memcached, "mariadb", "mysql":
 		return nil
 	}
 	if _, ok := phpVersion(key); ok {
@@ -311,6 +312,7 @@ func Status(p Probe) []Item {
 		}
 		out = append(out, it)
 	}
+	out = append(out, SQLiteStatus(p.Exists))
 	for _, c := range []struct{ key, label string }{{Redis, "Redis"}, {Memcached, "Memcached"}} {
 		it := Item{Key: c.key, Label: c.label, Group: GroupCache}
 		for _, b := range installer.CacheBinaries(c.key) {

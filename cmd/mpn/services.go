@@ -110,6 +110,8 @@ func alreadyInstalled(key string) bool {
 		return postgresInstalled()
 	case key == services.Adminer:
 		return fileExists(installer.AdminerVersionFile)
+	case key == services.SQLite:
+		return fileExists(services.SQLiteBinary)
 	case key == services.Redis || key == services.Memcached:
 		return slices.ContainsFunc(installer.CacheBinaries(key), fileExists)
 	}
@@ -182,6 +184,8 @@ func installPlan(key, series string) (installer.Plan, error) {
 			return nil, fmt.Errorf("Adminer needs PostgreSQL, and it is not installed on this machine")
 		}
 		return installer.AdminerPlan(installer.Options{Target: t, Profile: hostProfile(), PanelPort: panelPortOf(), PHPVersions: site.InstalledPHP()})
+	case services.SQLite:
+		return installer.SQLitePlan(distro.Current())
 	case services.Redis, services.Memcached:
 		return installer.CachePlan(key, t, site.InstalledPHP())
 	}
@@ -295,6 +299,9 @@ func runServices(args []string) {
 		fail(err)
 		if !distro.ExperimentalAlpine(string(raw)) {
 			fail(fmt.Errorf("experimental service management requires Alpine 3.25"))
+		}
+		if *series != "" {
+			fail(fmt.Errorf("Alpine service management does not accept -series"))
 		}
 		runAlpineServices(sub, *key, *action, *asJSON, *apply)
 		return
