@@ -1,0 +1,90 @@
+name: Alpine real Linode 256 and 128 MiB benchmark (temporary)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['.github/workflows/alpine-tiny-vps-lab.yml', 'scripts/ci/alpine-tiny-vps-lab.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      LAB_IP: 139.162.58.159
+      LAB_RAM_LIMIT_MIB: 256
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ephemeral SSH key (public half only)
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/vps"
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/vps/key" -C "mpn-vps-lab-$GITHUB_RUN_ID"
+          cat "$RUNNER_TEMP/vps/key.pub"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-runner-public-key
+          path: ${{ runner.temp }}/vps/key.pub
+          retention-days: 1
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build native Linux binaries
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/vps/mpn" ./cmd/mpn
+          go build -trimpath -o "$RUNNER_TEMP/vps/apply" ./tools/alpine-vps-lab
+      - name: Connect to the dedicated Linode after public key enrollment
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/vps"
+          port=22
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o HashKnownHosts=no -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts")
+          ready=0
+          # During provisioning, a first boot host key can change. Clear only
+          # the dedicated lab known_hosts file until authentication succeeds.
+          for i in $(seq 1 100); do
+            rm -f "$d/known_hosts"
+            if ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'grep -q "^ID=alpine$" /etc/os-release && test "$(grep MemTotal /proc/meminfo | tr -s " " | cut -d " " -f2)" -le 262144 && test "$(grep MemTotal /proc/meminfo | tr -s " " | cut -d " " -f2)" -gt 131072'; then ready=1; break; fi
+            sleep 8
+          done
+          test "$ready" = 1
+          # Keep the provider SSH listener unchanged; Mini Panel uses loopback port 22022.
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
+          ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'set -eu; test ! -e /etc/mpn-vps-lab; printf "115042217\n" >/etc/mpn-vps-lab; mkdir -m 700 -p /root/mpn-lab'
+          scp "${opts[@]}" -P "$port" "$d/mpn" "$d/apply" scripts/ci/alpine-tiny-vps-lab.sh "root@$LAB_IP:/root/mpn-lab/"
+          ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'cat /proc/sys/kernel/random/boot_id' > "$d/boot-id"
+          timeout 15m ssh -n "${opts[@]}" -p "$port" "root@$LAB_IP" 'sh /root/mpn-lab/alpine-tiny-vps-lab.sh install' 2>&1 | tee "$d/benchmark-256.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpine-256-mib-benchmark
+          path: ${{ runner.temp }}/vps/benchmark-256.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Wait for the same VM to reboot with 128 MiB limit
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/vps"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
+          old=$(cat "$d/boot-id")
+          ready=0
+          for i in $(seq 1 150); do
+            if result=$(ssh -n "${opts[@]}" "root@$LAB_IP" 'cat /proc/sys/kernel/random/boot_id; grep MemTotal /proc/meminfo | tr -s " " | cut -d " " -f2'); then
+              boot=$(echo "$result" | head -n1)
+              mem=$(echo "$result" | tail -n1)
+              if [[ "$boot" != "$old" && "$mem" =~ ^[0-9]+$ ]] && (( mem <= 131072 && mem >= 32768 )); then ready=1; echo "New boot with guest RAM $mem KiB"; break; fi
+            fi
+            sleep 8
+          done
+          test "$ready" = 1
+          timeout 15m ssh -n "${opts[@]}" "root@$LAB_IP" 'sh /root/mpn-lab/alpine-tiny-vps-lab.sh reboot' 2>&1 | tee "$d/benchmark-128.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpine-128-mib-benchmark
+          path: ${{ runner.temp }}/vps/benchmark-128.log
+          if-no-files-found: warn
+          retention-days: 7
