@@ -160,7 +160,7 @@ jobs:
           printf '127.0.0.1 %s\n' "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" > /tmp/lab-known-hosts
           chmod 644 /tmp/lab-known-hosts
           panel_ssh() {
-            runuser -u mpn-web -- ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            runuser -u mpn-web -- ssh -n -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile=/tmp/lab-known-hosts -o IdentitiesOnly=yes -o ConnectTimeout=5 \
               -i /var/lib/mpn-web/ssh_ed25519 "labstatic@127.0.0.1" "$@"
           }
