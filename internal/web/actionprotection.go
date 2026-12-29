@@ -1,8 +1,8 @@
 package web
 
 import (
-	"log"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"net/url"
@@ -18,7 +18,7 @@ import (
 // A policy is an opt-in list of operations, not a new source of authorization.
 // Every listed route still passes the normal access rules and CSRF check.
 type actionGroupDef struct {
-	ID string
+	ID     string
 	Routes []string
 }
 
@@ -57,21 +57,32 @@ type actionChoice struct {
 func (s *Server) actionChoices(sa settingsAccount) []actionChoice {
 	var out []actionChoice
 	if sa.delegated {
-		if u, ok := s.delegatedUser(sa.user.Name); ok { sa.user.Sites = u.Sites } else { sa.user.Sites = nil }
+		if u, ok := s.delegatedUser(sa.user.Name); ok {
+			sa.user.Sites = u.Sites
+		} else {
+			sa.user.Sites = nil
+		}
 	}
 	for _, g := range actionGroups {
 		available := false
 		for _, pattern := range g.Routes {
 			rl := accessRules[pattern]
-			if sa.delegated && rl.admin { continue }
+			if sa.delegated && rl.admin {
+				continue
+			}
 			path := strings.TrimPrefix(pattern, "POST ")
 			path = strings.NewReplacer("{name}", "example", "{id}", "1", "{key}", "nginx", "{action}", "install").Replace(path)
-			if !resourcePath(s.Resource, path) { continue }
+			if !resourcePath(s.Resource, path) {
+				continue
+			}
 			if !sa.delegated || rl.min == "" {
 				available = true
 			} else {
 				for _, role := range sa.user.Sites {
-					if role.AtLeast(rl.min) { available = true; break }
+					if role.AtLeast(rl.min) {
+						available = true
+						break
+					}
 				}
 			}
 		}
@@ -96,14 +107,19 @@ func (s *Server) saveActionProtection(w http.ResponseWriter, r *http.Request, ss
 		return
 	}
 	allowed := map[string]bool{}
-	for _, c := range s.actionChoices(sa) { allowed[c.ID] = true }
+	for _, c := range s.actionChoices(sa) {
+		allowed[c.ID] = true
+	}
 	var selected []string
 	switch r.PostFormValue("mode") {
 	case "login":
 	case "actions":
 		wants := r.PostForm["protect"]
 		for _, id := range wants {
-			if !allowed[id] { s.actionSettingsError(w, r, ss, http.StatusBadRequest, "action.invalid"); return }
+			if !allowed[id] {
+				s.actionSettingsError(w, r, ss, http.StatusBadRequest, "action.invalid")
+				return
+			}
 		}
 		for _, g := range actionGroups {
 			// Preserve selections temporarily unavailable because of a RAM tier or role change.
@@ -111,7 +127,10 @@ func (s *Server) saveActionProtection(w http.ResponseWriter, r *http.Request, ss
 				selected = append(selected, g.ID)
 			}
 		}
-		if len(selected) == 0 { s.actionSettingsError(w, r, ss, http.StatusBadRequest, "action.invalid"); return }
+		if len(selected) == 0 {
+			s.actionSettingsError(w, r, ss, http.StatusBadRequest, "action.invalid")
+			return
+		}
 	default:
 		s.actionSettingsError(w, r, ss, http.StatusBadRequest, "action.invalid")
 		return
@@ -135,7 +154,9 @@ func (s *Server) saveActionProtection(w http.ResponseWriter, r *http.Request, ss
 func (s *Server) verifyActionCode(r *http.Request, sa *settingsAccount, code, group, target string) int {
 	key := "action2fa:" + sa.acct.User
 	release, delay := s.Throttle.Admit(key)
-	if delay > 0 { return http.StatusTooManyRequests }
+	if delay > 0 {
+		return http.StatusTooManyRequests
+	}
 	defer release()
 	step, good := webauth.VerifyTOTP(sa.acct.TOTP, code, time.Now(), sa.acct.TOTPStep)
 	if sa.acct.TOTP == "" || !good {
@@ -144,9 +165,13 @@ func (s *Server) verifyActionCode(r *http.Request, sa *settingsAccount, code, gr
 		log.Printf("login failed from %s", s.clientAddr(r))
 		return http.StatusUnauthorized
 	}
-	if !s.canSave(*sa) { return http.StatusServiceUnavailable }
+	if !s.canSave(*sa) {
+		return http.StatusServiceUnavailable
+	}
 	sa.acct.TOTPStep = step
-	if err := s.saveSettingsAccount(*sa); err != nil { return http.StatusServiceUnavailable }
+	if err := s.saveSettingsAccount(*sa); err != nil {
+		return http.StatusServiceUnavailable
+	}
 	s.Throttle.Reset(key)
 	s.note(r, "account.action_2fa", target, "user="+sa.acct.User+" action="+group, false)
 	return 0
@@ -154,9 +179,12 @@ func (s *Server) verifyActionCode(r *http.Request, sa *settingsAccount, code, gr
 
 func actionError(status int) string {
 	switch status {
-	case http.StatusTooManyRequests: return "action.locked"
-	case http.StatusServiceUnavailable: return "set.save"
-	default: return "action.wrong"
+	case http.StatusTooManyRequests:
+		return "action.locked"
+	case http.StatusServiceUnavailable:
+		return "set.save"
+	default:
+		return "action.wrong"
 	}
 }
 
@@ -165,24 +193,24 @@ const maxActionPending = 16
 
 type pendingAction struct {
 	session, user, uri, pattern, group, policy, target, generation string
-	form url.Values
-	expires time.Time
-	tries int
+	form                                                           url.Values
+	expires                                                        time.Time
+	tries                                                          int
 }
 
 type terminalGrant struct {
 	policy, generation string
-	expires time.Time
+	expires            time.Time
 }
 
 type actionProtection struct {
-	mu sync.Mutex
-	pending map[string]*pendingAction
+	mu       sync.Mutex
+	pending  map[string]*pendingAction
 	terminal map[string]terminalGrant
 }
 
 func actionPolicy(a webauth.Account) string {
-	return flashKey(a.TOTP+"\x00"+strings.Join(a.ProtectedActions, ","))
+	return flashKey(a.TOTP + "\x00" + strings.Join(a.ProtectedActions, ","))
 }
 
 func actionSelected(a webauth.Account, group string) bool {
@@ -195,13 +223,19 @@ func (s *Server) actionTarget(r *http.Request) string {
 		return name
 	}
 	name := r.PathValue("name")
-	if name == "" { name = r.PostFormValue("site") }
-	if site.ValidName(name) { return name }
+	if name == "" {
+		name = r.PostFormValue("site")
+	}
+	if site.ValidName(name) {
+		return name
+	}
 	return ""
 }
 
 func actionGeneration(s *Server, target string) (string, bool) {
-	if target == "" { return "", true }
+	if target == "" {
+		return "", true
+	}
 	live, err := s.liveSiteGenerations()
 	return live[target], err == nil && live[target] != ""
 }
@@ -210,11 +244,17 @@ func (s *Server) newAction(p *pendingAction) string {
 	a := &s.actions
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.pending == nil { a.pending = map[string]*pendingAction{} }
-	for k, old := range a.pending {
-		if time.Now().After(old.expires) { delete(a.pending, k) }
+	if a.pending == nil {
+		a.pending = map[string]*pendingAction{}
 	}
-	if len(a.pending) >= maxActionPending { return "" }
+	for k, old := range a.pending {
+		if time.Now().After(old.expires) {
+			delete(a.pending, k)
+		}
+	}
+	if len(a.pending) >= maxActionPending {
+		return ""
+	}
 	tok := newToken()
 	key := flashKey(tok)
 	p.expires = time.Now().Add(actionTTL)
@@ -244,10 +284,14 @@ func (s *Server) dropAction(tok string, p *pendingAction, failed bool) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	key := flashKey(tok)
-	if a.pending[key] != p || time.Now().After(p.expires) { return false }
+	if a.pending[key] != p || time.Now().After(p.expires) {
+		return false
+	}
 	if failed {
 		p.tries++
-		if p.tries < maxCodeTries { return true }
+		if p.tries < maxCodeTries {
+			return true
+		}
 	}
 	delete(a.pending, key)
 	return !failed
@@ -255,7 +299,7 @@ func (s *Server) dropAction(tok string, p *pendingAction, failed bool) bool {
 
 type actionChallengeView struct {
 	Group, URI, Token, Error, Back string
-	Details []string
+	Details                        []string
 }
 
 func actionDetails(r *http.Request) []string {
@@ -263,7 +307,9 @@ func actionDetails(r *http.Request) []string {
 	d := []string{r.URL.Path}
 	for _, k := range []string{"site", "hosts", "name", "from_kind", "kind", "version", "engine", "backup", "mode", "purge", "action"} {
 		if v := r.PostFormValue(k); v != "" {
-			if len(v) > 256 { v = v[:256] }
+			if len(v) > 256 {
+				v = v[:256]
+			}
 			d = append(d, k+": "+v)
 		}
 	}
@@ -277,14 +323,22 @@ func (s *Server) showAction(w http.ResponseWriter, r *http.Request, ss webauth.S
 }
 
 func actionBack(group, target string) string {
-	if target != "" { return "/sites/"+url.PathEscape(target) }
+	if target != "" {
+		return "/sites/" + url.PathEscape(target)
+	}
 	switch group {
-	case "password": return "/settings"
-	case "users": return "/users"
-	case "site_create": return "/sites/new"
-	case "services": return "/services"
-	case "security": return "/security"
-	case "update", "uninstall": return "/update"
+	case "password":
+		return "/settings"
+	case "users":
+		return "/users"
+	case "site_create":
+		return "/sites/new"
+	case "services":
+		return "/services"
+	case "security":
+		return "/security"
+	case "update", "uninstall":
+		return "/update"
 	}
 	return "/"
 }
@@ -295,12 +349,16 @@ func restoreActionForm(r *http.Request, p *pendingAction) {
 	r.ContentLength = int64(len(encoded))
 	r.PostForm = cloneActionValues(p.form)
 	r.Form = cloneActionValues(p.form)
-	for k, v := range r.URL.Query() { r.Form[k] = append(r.Form[k], v...) }
+	for k, v := range r.URL.Query() {
+		r.Form[k] = append(r.Form[k], v...)
+	}
 }
 
 func cloneActionValues(v url.Values) url.Values {
 	out := make(url.Values, len(v))
-	for k, x := range v { out[k] = slices.Clone(x) }
+	for k, x := range v {
+		out[k] = slices.Clone(x)
+	}
 	return out
 }
 
@@ -314,7 +372,10 @@ func (s *Server) authorizeAction(w http.ResponseWriter, r *http.Request, ss weba
 	var p *pendingAction
 	if token != "" {
 		media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if media != "application/x-www-form-urlencoded" { http.Error(w, "invalid confirmation form", http.StatusBadRequest); return false }
+		if media != "application/x-www-form-urlencoded" {
+			http.Error(w, "invalid confirmation form", http.StatusBadRequest)
+			return false
+		}
 		p = s.pendingAction(token, r, ss)
 		if p == nil || group == "" || p.group != group {
 			http.Error(w, translatorForWriter(w)("action.expired"), http.StatusForbidden)
@@ -327,12 +388,19 @@ func (s *Server) authorizeAction(w http.ResponseWriter, r *http.Request, ss weba
 		return false
 	}
 	// The terminal has its own one-use grant, checked again at the WebSocket.
-	if group == "" || group == "terminal" { return p == nil }
+	if group == "" || group == "terminal" {
+		return p == nil
+	}
 	s.accountMu.Lock()
 	sa, err := s.loadSettingsAccount(ss)
 	s.accountMu.Unlock()
-	if err != nil { http.Error(w, "account unavailable", http.StatusServiceUnavailable); return false }
-	if p == nil && !actionSelected(sa.acct, group) { return true }
+	if err != nil {
+		http.Error(w, "account unavailable", http.StatusServiceUnavailable)
+		return false
+	}
+	if p == nil && !actionSelected(sa.acct, group) {
+		return true
+	}
 	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if r.Method != http.MethodPost || media != "application/x-www-form-urlencoded" || r.MultipartForm != nil || len(r.PostForm.Encode()) > maxBody {
 		http.Error(w, "unsupported protected form", http.StatusBadRequest)
@@ -342,13 +410,19 @@ func (s *Server) authorizeAction(w http.ResponseWriter, r *http.Request, ss weba
 	back := actionBack(group, target)
 	if p == nil {
 		generation, ok := actionGeneration(s, target)
-		if !ok { http.Error(w, "site unavailable", http.StatusConflict); return false }
+		if !ok {
+			http.Error(w, "site unavailable", http.StatusConflict)
+			return false
+		}
 		p = &pendingAction{session: flashKey(s.sessionToken(r)), user: ss.User, uri: r.URL.RequestURI(), pattern: r.Pattern,
 			group: group, policy: actionPolicy(sa.acct), target: target, generation: generation, form: cloneActionValues(r.PostForm)}
 		delete(p.form, "_action_pending")
 		delete(p.form, "_action_code")
 		token = s.newAction(p)
-		if token == "" { http.Error(w, translatorForWriter(w)("action.locked"), http.StatusTooManyRequests); return false }
+		if token == "" {
+			http.Error(w, translatorForWriter(w)("action.locked"), http.StatusTooManyRequests)
+			return false
+		}
 		s.showAction(w, r, ss, http.StatusOK, group, token, p.uri, "", back)
 		return false
 	}
@@ -379,7 +453,7 @@ func (s *Server) authorizeAction(w http.ResponseWriter, r *http.Request, ss weba
 	return true
 }
 
-func terminalGrantKey(session, site string) string { return flashKey(session+"\x00"+site) }
+func terminalGrantKey(session, site string) string { return flashKey(session + "\x00" + site) }
 
 func (s *Server) hasTerminalGrant(r *http.Request, row siteRow, acct webauth.Account, consume bool) bool {
 	a := &s.actions
@@ -391,15 +465,22 @@ func (s *Server) hasTerminalGrant(r *http.Request, row siteRow, acct webauth.Acc
 		delete(a.terminal, key)
 		return false
 	}
-	if consume { delete(a.terminal, key) }
+	if consume {
+		delete(a.terminal, key)
+	}
 	return true
 }
 
 func (s *Server) terminalPageAllowed(w http.ResponseWriter, r *http.Request, ss webauth.Session, row siteRow) bool {
 	sa, err := s.loadSettingsAccount(ss)
-	if err != nil { http.Error(w, "account unavailable", http.StatusServiceUnavailable); return false }
-	if !actionSelected(sa.acct, "terminal") || s.hasTerminalGrant(r, row, sa.acct, false) { return true }
-	back := "/sites/"+url.PathEscape(row.Name)
+	if err != nil {
+		http.Error(w, "account unavailable", http.StatusServiceUnavailable)
+		return false
+	}
+	if !actionSelected(sa.acct, "terminal") || s.hasTerminalGrant(r, row, sa.acct, false) {
+		return true
+	}
+	back := "/sites/" + url.PathEscape(row.Name)
 	s.showAction(w, r, ss, http.StatusOK, "terminal", "", back+"/terminal/authorize", "", back)
 	return false
 }
@@ -410,8 +491,11 @@ func (s *Server) terminalAuthorize(w http.ResponseWriter, r *http.Request, ss we
 	sa, err := s.loadSettingsAccount(ss)
 	T := translatorForWriter(w)
 	row, status, problem := s.findSiteText(T, r.PathValue("name"))
-	if status != 0 { http.Error(w, problem, status); return }
-	back := "/sites/"+url.PathEscape(row.Name)
+	if status != 0 {
+		http.Error(w, problem, status)
+		return
+	}
+	back := "/sites/" + url.PathEscape(row.Name)
 	_, sessionOK := s.Sessions.Get(s.sessionToken(r))
 	if err != nil || !sessionOK || !actionSelected(sa.acct, "terminal") || row.Generation == "" || !s.allowed(r, ss) {
 		http.Error(w, T("action.expired"), http.StatusForbidden)
@@ -424,16 +508,28 @@ func (s *Server) terminalAuthorize(w http.ResponseWriter, r *http.Request, ss we
 	}
 	a := &s.actions
 	a.mu.Lock()
-	if a.terminal == nil { a.terminal = map[string]terminalGrant{} }
-	for k, g := range a.terminal { if time.Now().After(g.expires) { delete(a.terminal, k) } }
-	if len(a.terminal) >= maxActionPending { a.mu.Unlock(); http.Error(w, T("action.locked"), http.StatusTooManyRequests); return }
+	if a.terminal == nil {
+		a.terminal = map[string]terminalGrant{}
+	}
+	for k, g := range a.terminal {
+		if time.Now().After(g.expires) {
+			delete(a.terminal, k)
+		}
+	}
+	if len(a.terminal) >= maxActionPending {
+		a.mu.Unlock()
+		http.Error(w, T("action.locked"), http.StatusTooManyRequests)
+		return
+	}
 	key := terminalGrantKey(s.sessionToken(r), row.Name)
 	g := terminalGrant{policy: actionPolicy(sa.acct), generation: row.Generation, expires: time.Now().Add(actionTTL)}
 	a.terminal[key] = g
 	a.mu.Unlock()
 	time.AfterFunc(actionTTL, func() {
 		a.mu.Lock()
-		if a.terminal[key] == g { delete(a.terminal, key) }
+		if a.terminal[key] == g {
+			delete(a.terminal, key)
+		}
 		a.mu.Unlock()
 	})
 	http.Redirect(w, r, back+"/terminal", http.StatusSeeOther)
@@ -441,8 +537,13 @@ func (s *Server) terminalAuthorize(w http.ResponseWriter, r *http.Request, ss we
 
 func (s *Server) terminalSocketAllowed(w http.ResponseWriter, r *http.Request, ss webauth.Session, row siteRow) bool {
 	sa, err := s.loadSettingsAccount(ss)
-	if err != nil { http.Error(w, "account unavailable", http.StatusServiceUnavailable); return false }
-	if !actionSelected(sa.acct, "terminal") || s.hasTerminalGrant(r, row, sa.acct, true) { return true }
+	if err != nil {
+		http.Error(w, "account unavailable", http.StatusServiceUnavailable)
+		return false
+	}
+	if !actionSelected(sa.acct, "terminal") || s.hasTerminalGrant(r, row, sa.acct, true) {
+		return true
+	}
 	http.Error(w, translatorForWriter(w)("action.expired"), http.StatusForbidden)
 	return false
 }

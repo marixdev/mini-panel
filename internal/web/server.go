@@ -3,8 +3,8 @@
 package web
 
 import (
-	"mpn/internal/resourceprofile"
 	"log"
+	"mpn/internal/resourceprofile"
 	"net"
 	"net/http"
 	"net/url"
@@ -191,7 +191,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}
 		}
-		if !resourcePath(s.Resource, r.URL.Path) { http.NotFound(w, r); return }
+		if !resourcePath(s.Resource, r.URL.Path) {
+			http.NotFound(w, r)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -283,7 +286,10 @@ func (s *Server) auth(h func(http.ResponseWriter, *http.Request, webauth.Session
 			return
 		}
 		if r.Method == http.MethodPost && actionGroup(r) != "" && strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
-			if err := r.ParseForm(); err != nil { http.Error(w, "invalid form", http.StatusBadRequest); return }
+			if err := r.ParseForm(); err != nil {
+				http.Error(w, "invalid form", http.StatusBadRequest)
+				return
+			}
 		}
 		if r.Method == http.MethodPost && !s.Sessions.CheckCSRF(c.Value, r.PostFormValue("csrf")) {
 			http.Error(w, "invalid form token; go back, reload the page and try again", http.StatusForbidden)
@@ -381,8 +387,8 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, ss webauth.Sessi
 }
 
 type view struct {
-	Resource resourceprofile.Mode
-	AlpineLab bool
+	Resource                                    resourceprofile.Mode
+	AlpineLab                                   bool
 	ChangeKind                                  string
 	Page, User, CSRF, Error, Title, Nav, Kind   string
 	SetupLocked                                 bool // the setup page was opened without the key of the setup link
@@ -443,7 +449,7 @@ type view struct {
 	CF                                         *cfView
 	SM                                         *siteMailView
 	Settings                                   *settingsView
-	Action2FA *actionChallengeView
+	Action2FA                                  *actionChallengeView
 	Users                                      *usersView
 	Need2FA                                    bool   // the sign-in page asks for the code of the app
 	Pending                                    string // the sign-in that waits for it

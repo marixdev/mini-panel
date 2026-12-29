@@ -57,7 +57,9 @@ func (s *Server) terminalPage(w http.ResponseWriter, r *http.Request, ss webauth
 		http.Error(w, msg, status)
 		return
 	}
-	if !s.terminalPageAllowed(w, r, ss, row) { return }
+	if !s.terminalPageAllowed(w, r, ss, row) {
+		return
+	}
 	raw := make([]byte, 16)
 	_, _ = rand.Read(raw)
 	nonce := base64.RawURLEncoding.EncodeToString(raw)
@@ -100,7 +102,9 @@ func (s *Server) terminalSocket(w http.ResponseWriter, r *http.Request, ss webau
 		http.Error(w, "invalid form token", http.StatusForbidden)
 		return
 	}
-	if !s.terminalSocketAllowed(w, r, ss, row) { return }
+	if !s.terminalSocketAllowed(w, r, ss, row) {
+		return
+	}
 	if s.Dialer == nil {
 		http.Error(w, T("err.nohelper"), http.StatusServiceUnavailable)
 		return

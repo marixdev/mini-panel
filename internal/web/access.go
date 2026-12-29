@@ -59,13 +59,13 @@ var accessRules = map[string]rule{
 
 	// The Settings page and its actions act on the administrator's account. Delegated users cannot reach them until
 	// their own settings are built.
-	"GET /settings":               anyUser, // the administrator's account, or a delegated user's own password and 2FA
-	"GET /settings/2fa":           anyUser,
-	"POST /settings/password":     anyUser,
-	"POST /settings/2fa/enable":   anyUser,
-	"POST /settings/2fa/disable":  anyUser,
+	"GET /settings":                 anyUser, // the administrator's account, or a delegated user's own password and 2FA
+	"GET /settings/2fa":             anyUser,
+	"POST /settings/password":       anyUser,
+	"POST /settings/2fa/enable":     anyUser,
+	"POST /settings/2fa/disable":    anyUser,
 	"POST /settings/2fa/protection": anyUser,
-	"POST /settings/sessions/end": anyUser,
+	"POST /settings/sessions/end":   anyUser,
 
 	// Website pages (view).
 	"GET /sites/{name}":                onPath(webauth.RoleView),
@@ -158,26 +158,26 @@ var accessRules = map[string]rule{
 	"GET /sites/{name}/terminal/history": adminOnly,
 
 	// Full: terminal, SSH/SFTP, SSL, domain, vhost.
-	"GET /sites/{name}/terminal":           onPath(webauth.RoleFull),
+	"GET /sites/{name}/terminal":            onPath(webauth.RoleFull),
 	"POST /sites/{name}/terminal/authorize": onPath(webauth.RoleFull),
-	"GET /sites/{name}/terminal/ws":        onPath(webauth.RoleFull),
-	"GET /sites/{name}/terminal/snippets":  onPath(webauth.RoleFull),
-	"POST /sites/{name}/terminal/snippets": onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssh/enable":        onPath(webauth.RoleFull),
-	"GET /sites/{name}/ssh/reset":          onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssh/reset":         onPath(webauth.RoleFull),
-	"GET /sites/{name}/ssh/disable":        onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssh/disable":       onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssh/panelkey":      onPath(webauth.RoleFull),
-	"POST /sites/{name}/vhost":             adminOnly,
-	"POST /sites/{name}/vhost/reset":       adminOnly,
-	"POST /sites/{name}/domain":            onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssl/letsencrypt":   onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssl/cloudflare":    onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssl/custom":        onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssl/csr":           onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssl/off":           onPath(webauth.RoleFull),
-	"POST /sites/{name}/ssl/redirect":      onPath(webauth.RoleFull),
+	"GET /sites/{name}/terminal/ws":         onPath(webauth.RoleFull),
+	"GET /sites/{name}/terminal/snippets":   onPath(webauth.RoleFull),
+	"POST /sites/{name}/terminal/snippets":  onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssh/enable":         onPath(webauth.RoleFull),
+	"GET /sites/{name}/ssh/reset":           onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssh/reset":          onPath(webauth.RoleFull),
+	"GET /sites/{name}/ssh/disable":         onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssh/disable":        onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssh/panelkey":       onPath(webauth.RoleFull),
+	"POST /sites/{name}/vhost":              adminOnly,
+	"POST /sites/{name}/vhost/reset":        adminOnly,
+	"POST /sites/{name}/domain":             onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssl/letsencrypt":    onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssl/cloudflare":     onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssl/custom":         onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssl/csr":            onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssl/off":            onPath(webauth.RoleFull),
+	"POST /sites/{name}/ssl/redirect":       onPath(webauth.RoleFull),
 
 	// Databases: the database name must belong to the website that is checked (dbadmin.OwnedBy).
 	"POST /databases/add":     onPost(webauth.RoleManage, "site"),
@@ -480,7 +480,7 @@ func (s *Server) liveSiteGenerations() (map[string]string, error) {
 		return nil, errNoHelper
 	}
 	var rows []struct {
-		Name string `json:"name"`
+		Name       string `json:"name"`
 		Generation string `json:"generation"`
 	}
 	if err := json.Unmarshal([]byte(resp.Output), &rows); err != nil {

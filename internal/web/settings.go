@@ -136,20 +136,20 @@ func (t *twoFactor) dropSetup(session string) {
 
 // settingsView is what the Settings page draws.
 type settingsView struct {
-	TOTPOn    bool
-	Protection []actionChoice
+	TOTPOn         bool
+	Protection     []actionChoice
 	ProtectActions bool
-	Setup     bool          // the page shows the code to add to an app
-	QR        template.HTML // the code, as an SVG
-	Secret    string        // in groups of four, for typing
-	SecretRaw string        // as the app wants it, for copying
-	Error     string
-	Which     string // the card the error belongs to: "password" or "2fa"
-	Min       int
-	Version   string // of the program that runs
-	UpdateLog string // the last update, as mpn update wrote it
-	Sessions  int    // browsers signed in now, this one included
-	Delegated bool   // a delegated user is signed in: the page shows its own account only
+	Setup          bool          // the page shows the code to add to an app
+	QR             template.HTML // the code, as an SVG
+	Secret         string        // in groups of four, for typing
+	SecretRaw      string        // as the app wants it, for copying
+	Error          string
+	Which          string // the card the error belongs to: "password" or "2fa"
+	Min            int
+	Version        string // of the program that runs
+	UpdateLog      string // the last update, as mpn update wrote it
+	Sessions       int    // browsers signed in now, this one included
+	Delegated      bool   // a delegated user is signed in: the page shows its own account only
 }
 
 // updateLog is what the last "mpn update" wrote; the root helper makes the file and gives it to mpn-web.
