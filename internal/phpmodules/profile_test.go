@@ -65,7 +65,7 @@ func TestCompilerOnlyChangesDedicatedOptionalModules(t *testing.T) {
 }
 
 func TestParseModules(t *testing.T) {
-	got, err := ParseModules("[PHP Modules]\nCore\nPDO\nionCube Loader\nZend OPcache\n\n[Zend Modules]\nionCube Loader\nZend OPcache\n")
+	got, err := ParseModules("[PHP Modules]\nCore\nPDO\nionCube Loader\nZend OPcache\n\n[Zend Modules]\nthe ionCube PHP Loader\nZend OPcache\n")
 	if err != nil || !slices.Equal(got, []string{"core", "ioncube", "opcache", "pdo"}) {
 		t.Fatalf("%v %v", got, err)
 	}

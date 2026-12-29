@@ -37,6 +37,19 @@ Test cross-site tickets, traversal, symlinks, ATTACH, expired and reused
 tickets, database backups and restore. Preserve PostgreSQL Adminer.
 Do not expose SQLite Adminer until these checks pass.
 
+### SQLite private file and snapshot foundation (candidate)
+
+`internal/sqlitefiles` now opens a site's private `~/.mpn-sqlite`
+directory only under that website's Unix account, refusing root, paths from
+the user, symbolic links, hard-linked files and non-private permissions.
+The generated database ID determines the file. Its SQLite-managed read-only
+snapshot exports committed WAL data into a fresh private filename; the
+unit tests exercise an active WAL and link/path rejection. A production
+browser and the panel backup manifest/restore workflow are still pending.
+The Unix account is the security boundary: filesystem identity checks
+around operations are additional safeguards, not a claim of race-proof
+SQLite VFS sandboxing against the same UID.
+
 ## PHP extensions in website Overview
 
 Show actual runtime version, installed modules and per-site effective
