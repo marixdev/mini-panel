@@ -123,6 +123,9 @@ start_pre() {
 }
 reload() {
     "$command" -t || return 1
-    start-stop-daemon --stop --signal USR2 --pidfile "$pidfile"
+    pid="$(cat "$pidfile")" || return 1
+    case "$pid" in ''|*[!0-9]*) return 1;; esac
+    [ "$(readlink "/proc/$pid/exe")" = "$command" ] || return 1
+    kill -USR2 "$pid"
 }
 `

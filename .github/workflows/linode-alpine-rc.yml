@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: linode-alpine-rc-115042217
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   preview:
     if: github.ref == 'refs/heads/test/alpine-compatibility'
