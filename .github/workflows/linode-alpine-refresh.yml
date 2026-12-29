@@ -1,0 +1,88 @@
+name: Refresh existing Alpine Linode review candidate
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['docs/experimental/linode-refresh-request.txt']
+  workflow_dispatch:
+    inputs:
+      host_fingerprint:
+        description: 'Independently verified SSH ED25519 SHA256 host fingerprint'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: linode-alpine-rc-115042217
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      LAB_IP: "139.162.58.159"
+      REQUEST_FINGERPRINT: ${{ inputs.host_fingerprint }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and verify exact review candidate
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/linode-review"
+          mkdir -m 700 "$d"
+          go test ./internal/installer ./internal/provision ./internal/phpmodules ./internal/ctl ./internal/web
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=1.5.0-rc1" -o "$d/rc.next" ./cmd/mpn
+          sha256sum "$d/rc.next" | cut -d" " -f1 >"$d/sha"
+      - name: Pin existing review host and generate runner-only key
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/linode-review"
+          expected="$REQUEST_FINGERPRINT"
+          if [ -z "$expected" ]; then expected="$(cat docs/experimental/linode-refresh-request.txt)"; fi
+          printf '%s\n' "$expected" | grep -Eq '^SHA256:[A-Za-z0-9+/]{43}$'
+          ssh-keyscan -T 10 -t ed25519 "$LAB_IP" >"$d/known_hosts"
+          actual="$(ssh-keygen -lf "$d/known_hosts" | awk '{print $2}')"
+          test "$actual" = "$expected"
+          ssh-keygen -q -t ed25519 -N "" -f "$d/key" -C "mpn-refresh-$GITHUB_RUN_ID"
+          cat "$d/key.pub"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linode-refresh-public-key
+          path: ${{ runner.temp }}/linode-review/key.pub
+          retention-days: 1
+          if-no-files-found: error
+      - name: Wait for temporary key enrollment and verify existing lab
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/linode-review"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o UserKnownHostsFile="$d/known_hosts")
+          ready=0
+          for i in $(seq 1 180); do
+            if ssh -n "${opts[@]}" "root@$LAB_IP" 'set -eu; test "$(cat /etc/mpn-vps-lab)" = 115042217; grep -q "^ID=alpine$" /etc/os-release; test -x /usr/local/bin/mpn; test -d /root/mpn-lab; test ! -L /root/mpn-lab/rc.next; test ! -L /root/mpn-lab/refresh.sh'; then ready=1; break; fi
+            sleep 5
+          done
+          test "$ready" = 1
+      - name: Update in place with verified snapshot and rollback
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/linode-review"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
+          scp "${opts[@]}" "$d/rc.next" "root@$LAB_IP:/root/mpn-lab/rc.next"
+          scp "${opts[@]}" scripts/ci/alpine-review-refresh.sh "root@$LAB_IP:/root/mpn-lab/refresh.sh"
+          sha="$(cat "$d/sha")"
+          ssh -n "${opts[@]}" "root@$LAB_IP" "chmod 700 /root/mpn-lab/rc.next /root/mpn-lab/refresh.sh && sh /root/mpn-lab/refresh.sh '$sha'"
+          echo "Review commit: $GITHUB_SHA; candidate: $sha"
+      - name: Remove temporary runner key
+        if: always()
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/linode-review"
+          if [ -f "$d/key" ] && [ -f "$d/known_hosts" ]; then
+            marker="mpn-refresh-$GITHUB_RUN_ID"
+            ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o UserKnownHostsFile="$d/known_hosts" "root@$LAB_IP" "sed -i '/ $marker\$/d' /root/.ssh/authorized_keys" || true
+          fi
+          rm -f "$d/key" "$d/key.pub"

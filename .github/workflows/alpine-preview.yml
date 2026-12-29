@@ -8,6 +8,7 @@ on:
       - 'internal/installer/alpine_preview*.go'
       - 'internal/installer/alpine.go'
       - 'internal/installer/alpine_panel.go'
+      - 'scripts/ci/alpine-review-refresh.sh'
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,7 +45,8 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm --init -i --memory="${RAM}m" --memory-swap="${RAM}m" --cpus=1 -e PHP \
-            -v "$RUNNER_TEMP/preview:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
+            -v "$RUNNER_TEMP/preview:/opt/test:ro" \
+            -v "$PWD/scripts/ci:/opt/ci:ro" alpine:3.25 sh -es <<'ALPINE'
           set -eu
           apk add --no-cache openrc
           printf '\nrc_sys="docker"\n' >> /etc/rc.conf
@@ -76,6 +78,27 @@ jobs:
           if test "$PHP" = 8.2; then
             test "$(/opt/mpn/php/8.2/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')" = 8.2
             if rc-service mpn-php82-fpm status; then echo "unused PHP started"; exit 1; fi
+          fi
+          if test "$PHP" = 8.2; then
+            # Use the exact designated marker only in this disposable fixture.
+            mkdir -m 0700 /root/mpn-lab
+            printf '115042217\n' >/etc/mpn-vps-lab
+            install -m 0700 /opt/test/mpn /root/mpn-lab/rc.next
+            sha="$(sha256sum /root/mpn-lab/rc.next | cut -d' ' -f1)"
+            sh /opt/ci/alpine-review-refresh.sh "$sha"
+            test "$(cat /root/mpn-lab/installed-sha256)" = "$sha"
+            curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+            # A candidate that reports a version but fails database migration
+            # must restore the old binary and data, not reinstall the machine.
+            printf '%s\n' '#!/bin/sh' 'if [ "$1" = version ]; then echo test-failure; exit 0; fi' 'exit 42' >/root/mpn-lab/rc.next
+            chmod 0700 /root/mpn-lab/rc.next
+            badsha="$(sha256sum /root/mpn-lab/rc.next | cut -d' ' -f1)"
+            if sh /opt/ci/alpine-review-refresh.sh "$badsha"; then echo "broken candidate was accepted"; exit 1; fi
+            test "$(sha256sum /usr/local/bin/mpn | cut -d' ' -f1)" = "$sha"
+            mpn site list | grep -F preview
+            curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+            curl --noproxy '*' -kfsS --max-time 15 -o /dev/null https://127.0.0.1:2610/
+            test ! -e /run/mpn-review-refresh.lock
           fi
           echo ALPINE_PREVIEW_PASS
           ALPINE
