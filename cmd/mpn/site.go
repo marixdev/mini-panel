@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -189,6 +190,12 @@ func siteAdd(args []string) {
 	}
 	if distro.HostFamily() == distro.Alpine {
 		fail(provision.AlpineValidate(s))
+		if s.Kind == site.Node && !slices.Contains(site.InstalledNode(unit.NodeRoot), s.NodeVersion) {
+			fail(fmt.Errorf("Node.js %s is not installed; install the native Alpine nodejs package first", s.NodeVersion))
+		}
+		if s.Kind == site.Python && !slices.Contains(site.InstalledPython("/usr/bin"), s.PyVersion) {
+			fail(fmt.Errorf("Python %s is not installed; install the native Alpine python3 and py3-pip packages first", s.PyVersion))
+		}
 		if *r.tls {
 			fail(fmt.Errorf("Alpine TLS not ported"))
 		}

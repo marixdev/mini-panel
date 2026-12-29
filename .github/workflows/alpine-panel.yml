@@ -1,7 +1,7 @@
 name: Alpine panel OpenRC (experimental)
 on:
   push:
-    branches: [test/alpine-compatibility]
+    branches: [test/alpine-compatibility, test/alpine-app-runtimes]
   workflow_dispatch:
 
 permissions:
@@ -35,8 +35,9 @@ jobs:
           test "$(uname -m)" = "${{ matrix.machine }}"
           out="$RUNNER_TEMP/panel-lab"
           mkdir -p "$out"
-          go test ./internal/ctl ./internal/installer ./internal/provision ./internal/apps ./internal/access -run 'TestAlpineBasePlan|TestAlpinePanelPlan|TestAlpineSitePlan|TestAlpineProxyLifecycle|TestAlpineTLSPlan|TestAlpineWordPressPlan|TestServer|TestEnable|TestDisable'
+          go test ./internal/ctl ./internal/installer ./internal/provision ./internal/apps ./internal/access -run 'TestAlpineBasePlan|TestAlpinePanelPlan|TestAlpineSitePlan|TestAlpineProxyLifecycle|TestAlpineAppRuntimePlans|TestAlpineTLSPlan|TestAlpineWordPressPlan|TestServer|TestEnable|TestDisable'
           go build -trimpath -o "$out/mpn" ./cmd/mpn
+          go build -trimpath -o "$out/go-fixture" ./scripts/ci/alpine-app-fixture
           go test -c -o "$out/installer.test" ./internal/installer
           go test -c -o "$out/web.test" ./internal/web
       - name: Test OpenRC lifecycle and access boundaries in Alpine

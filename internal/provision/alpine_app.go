@@ -39,7 +39,7 @@ func alpineAppScript(s site.Site, o Options) string {
 func alpineAppInit(s site.Site) string {
 	start := ""
 	if s.UsesSocket() {
-		start = fmt.Sprintf("    install -d -o root -g root -m 0755 /run/mpn-app\n    install -d -o %s -g nginx -m 2750 %s\n", s.User, site.AppSocketDir(s.Name))
+		start = fmt.Sprintf("    install -d -o root -g root -m 0755 /run/mpn-app || return 1\n    install -d -o %s -g nginx -m 2750 %s || return 1\n", s.User, site.AppSocketDir(s.Name))
 	}
 	return fmt.Sprintf("#!/sbin/openrc-run\nsupervisor=supervise-daemon\ncommand=%s\ncommand_user=%s:%s\nrespawn_delay=3\nrespawn_max=5\nrespawn_period=60\ndepend() { need net; }\nstart_pre() {\n%s    return 0\n}\n", alpineAppLauncher(s), s.User, s.User, start)
 }
@@ -57,15 +57,14 @@ func alpineAppStep(s site.Site, o Options, requireReady bool) installer.Step {
 		a = append(a, installer.Run("sh", "-ec", venvScript(s)))
 	}
 	a = append(a, installer.WriteFile(alpineAppLauncher(s), alpineAppScript(s, o), 0755),
-		installer.WriteFile("/etc/init.d/"+service, alpineAppInit(s), 0755),
-		installer.Run("rc-update", "add", service, "default"))
+		installer.WriteFile("/etc/init.d/"+service, alpineAppInit(s), 0755))
 	// Go starts only after the website owner has uploaded an executable.
 	if s.Kind == site.Go && !requireReady {
-		a = append(a, installer.Run("sh", "-ec", `if runuser -u "$1" -- test -x "$2"; then rc-service "$3" restart; else
+		a = append(a, installer.Run("sh", "-ec", `if runuser -u "$1" -- test -x "$2"; then rc-update add "$3" default; rc-service "$3" restart; else
 if rc-service "$3" status >/dev/null 2>&1; then rc-service "$3" stop; fi
 fi`, "mpn-go-start", s.User, s.Root+"/"+s.Entry, service))
 	} else {
-		a = append(a, installer.Run("rc-service", service, "restart"))
+		a = append(a, installer.Run("rc-update", "add", service, "default"), installer.Run("rc-service", service, "restart"))
 	}
 	if requireReady || s.Kind != site.Go {
 		args := []string{"curl", "--noproxy", "*", "--silent", "--show-error", "--output", "/dev/null", "--max-time", "2", "--write-out", "%{http_code}"}
