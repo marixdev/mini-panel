@@ -58,6 +58,7 @@ type Request struct {
 	Entry        string           `json:"entry,omitempty"`
 	Upstream     string           `json:"upstream,omitempty"`
 	Purge        bool             `json:"purge,omitempty"`
+	SQLiteAs     string `json:"sqlite_as,omitempty"`
 	Backup       string           `json:"backup,omitempty"` // a backup name, or "latest"
 	Files        bool             `json:"files,omitempty"`
 	All          bool             `json:"all,omitempty"`
@@ -273,6 +274,7 @@ var writes = map[string]bool{
 	"mail.aliasset": true, "mail.aliasdel": true, // aliases
 	"app.install": true, // download and set up WordPress or a framework in a PHP site
 	"wp.run":      true, // an action of the WordPress manager
+	"db.sqlite.create": true, "db.sqlite.restore": true,
 	"db.add":      true, "db.passwd": true, "db.remove": true, "db.remote": true, "db.settings": true,
 	"db.pma": true, "db.pmadrop": true, "db.pmaclean": true, // the temporary users of the database browser
 	"db.adminer": true, "db.adminerdrop": true, // the temporary roles of Adminer
@@ -285,7 +287,7 @@ var writes = map[string]bool{
 	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"db.sqlite.list": true, "localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
 
 // hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
 var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
@@ -821,6 +823,23 @@ func (r Request) Argv() ([]string, error) {
 			return nil, fmt.Errorf("invalid password: 12 to 64 printable characters without space, quotes, backslash or backtick")
 		}
 		return []string{"site", "access", "-name", r.Site, "-enable", "-stdin", "-apply"}, nil
+	case "db.sqlite.list", "db.sqlite.create", "db.sqlite.restore":
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		if r.Op == "db.sqlite.list" {
+			return []string{"sqlite", "list", "-site", r.Site}, nil
+		}
+		if !backup.ValidSQLiteID(r.Name) {
+			return nil, fmt.Errorf("invalid SQLite database ID")
+		}
+		if r.Op == "db.sqlite.create" {
+			return []string{"sqlite", "create", "-site", r.Site, "-id", r.Name, "-apply"}, nil
+		}
+		if !backup.ValidStamp(r.Backup) || !backup.ValidSQLiteID(r.SQLiteAs) || r.SQLiteAs == r.Name {
+			return nil, fmt.Errorf("invalid SQLite restore destination or backup")
+		}
+		return []string{"sqlite", "restore", "-site", r.Site, "-backup", r.Backup, "-id", r.Name, "-as", r.SQLiteAs, "-apply"}, nil
 	case "db.list":
 		if err := optionalSite(r.Site); err != nil {
 			return nil, err

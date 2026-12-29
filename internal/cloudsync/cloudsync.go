@@ -34,7 +34,7 @@ type Remote interface {
 }
 
 // fileRe names the files of a backup that are uploaded; anything else in the folder stays where it is.
-var fileRe = regexp.MustCompile(`^(files\.tar\.gz|[A-Za-z0-9_]{1,64}\.sql\.gz|MANIFEST)$`)
+var fileRe = regexp.MustCompile(`^(files\.tar\.gz|[A-Za-z0-9_]{1,64}\.sql\.gz|sqlite-[a-z0-9][a-z0-9_]{0,31}\.sqlite3\.gz|MANIFEST)$`)
 
 // Result says what a sync did.
 type Result struct {

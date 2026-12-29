@@ -49,6 +49,9 @@ func (r Request) AuditDetail() string {
 	add("domain", r.Domain)
 	add("www", r.WWW)
 	add("backup", r.Backup)
+	if r.Op == "db.sqlite.restore" {
+		add("sqlite_as", r.SQLiteAs)
+	}
 	if len(r.Databases) > 0 {
 		add("databases", strings.Join(r.Databases, ","))
 	}

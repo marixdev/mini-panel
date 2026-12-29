@@ -42,3 +42,27 @@ func TestVerifyLocalBeforeRestore(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "MANIFEST"), []byte(m.Sign([]byte("wrong key"))), 0600); err != nil { t.Fatal(err) }
 	if _, err := VerifyLocal(dir, "demo", stamp, true, m.DBs, key, true); err == nil { t.Fatal("accepted bad MAC in legacy mode") }
 }
+
+func TestSQLitePayloadAuthenticated(t *testing.T) {
+	dir := t.TempDir()
+	key := []byte("01234567890123456789012345678901")
+	m := Manifest{Site: "demo", Stamp: "20261104-031500", Files: true, SQLiteIDs: []string{"blog"}}
+	writeGzip(t, filepath.Join(dir, "files.tar.gz"), "files")
+	p := filepath.Join(dir, SQLiteFile("blog"))
+	writeGzip(t, p, "SQLite snapshot")
+	if err := Seal(dir, m, key); err != nil {
+		t.Fatal(err)
+	}
+	got, err := VerifyLocal(dir, m.Site, m.Stamp, false, nil, key, false)
+	if err != nil || len(got.SQLiteIDs) != 1 || got.SQLiteIDs[0] != "blog" {
+		t.Fatalf("SQLite manifest: %v %v", got, err)
+	}
+	writeGzip(t, p, "tampered")
+	if _, err := VerifyLocal(dir, m.Site, m.Stamp, true, nil, key, false); err == nil {
+		t.Fatal("selective restore ignored tampered SQLite payload")
+	}
+	m.SQLiteIDs = []string{"../bad"}
+	if err := Seal(dir, m, key); err == nil {
+		t.Fatal("accepted invalid SQLite ID")
+	}
+}

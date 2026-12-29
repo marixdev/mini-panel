@@ -27,6 +27,14 @@ import (
 // Base is the directory that holds every site's backups. Only root can enter it.
 const Base = "/var/backups/mpn"
 
+var sqliteIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_]{0,31}$`)
+
+// ValidSQLiteID checks a canonical private database ID.
+func ValidSQLiteID(id string) bool { return sqliteIDRe.MatchString(id) }
+
+// SQLiteFile is the fixed archive payload name for a private database ID.
+func SQLiteFile(id string) string { return "sqlite-" + id + ".sqlite3.gz" }
+
 var stampRe = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}$`)
 
 // ValidStamp reports whether s looks like 20261104-031500, the name of one backup.
@@ -51,6 +59,7 @@ type Manifest struct {
 	Files  bool
 	Htdocs bool
 	DBs    []string
+	SQLiteIDs []string // private database IDs belonging to the site's Unix account
 	PGDBs  []string          // the databases of DBs that are on PostgreSQL (pg_dump), the others are on MariaDB or MySQL
 	Sums   map[string]string // file name to SHA-256, in hex
 	Signed bool              // the mac line was there and is right for this server's key (set by ParseManifest)
@@ -76,6 +85,9 @@ func (m Manifest) body() string {
 	}
 	for _, d := range m.PGDBs {
 		fmt.Fprintf(&b, "pgdb=%s\n", d)
+	}
+	for _, id := range m.SQLiteIDs {
+		fmt.Fprintf(&b, "sqlite=%s\n", id)
 	}
 	names := make([]string, 0, len(m.Sums))
 	for n := range m.Sums {
@@ -162,9 +174,14 @@ func ParseManifest(text string, key ...[]byte) (Manifest, error) {
 				return Manifest{}, fmt.Errorf("manifest has an invalid database name %q", v)
 			}
 			m.PGDBs = append(m.PGDBs, v)
+		case "sqlite":
+			if !sqliteIDRe.MatchString(v) || contains(m.SQLiteIDs, v) || len(m.SQLiteIDs) >= 256 {
+				return Manifest{}, fmt.Errorf("manifest has an invalid or duplicate SQLite database ID")
+			}
+			m.SQLiteIDs = append(m.SQLiteIDs, v)
 		case "sum":
 			n, h, ok := strings.Cut(v, ":")
-			if !ok || !sumRe.MatchString(h) || (n != "files.tar.gz" && !(strings.HasSuffix(n, ".sql.gz") && dbadmin.ValidName(strings.TrimSuffix(n, ".sql.gz")))) {
+			if !ok || !sumRe.MatchString(h) || (n != "files.tar.gz" && !(strings.HasSuffix(n, ".sql.gz") && dbadmin.ValidName(strings.TrimSuffix(n, ".sql.gz"))) && !(strings.HasPrefix(n, "sqlite-") && strings.HasSuffix(n, ".sqlite3.gz") && sqliteIDRe.MatchString(strings.TrimSuffix(strings.TrimPrefix(n, "sqlite-"), ".sqlite3.gz")))) {
 				return Manifest{}, fmt.Errorf("manifest has an invalid sum line %q", v)
 			}
 			if m.Sums == nil {
@@ -311,6 +328,7 @@ func CreatePlan(s site.Site, stamp string, dbs []string, dump string, pgs ...PG)
 	for _, d := range pg.DBs {
 		args = append(args, "-pgdbname", d)
 	}
+	args = append(args, "-sqlite-user", s.User)
 	return append(plan, installer.Step{Name: "manifest", Actions: []installer.Action{
 		installer.Run(append([]string{"/usr/local/bin/mpn"}, args...)...),
 	}}), nil
@@ -324,6 +342,12 @@ func Seal(dir string, m Manifest, key []byte) error {
 	}
 	for _, d := range m.DBs {
 		names = append(names, d+".sql.gz")
+	}
+	for _, id := range m.SQLiteIDs {
+		if !sqliteIDRe.MatchString(id) {
+			return fmt.Errorf("invalid SQLite database ID")
+		}
+		names = append(names, SQLiteFile(id))
 	}
 	m.Sums = map[string]string{}
 	for _, n := range names {
@@ -543,7 +567,7 @@ func VerifyLocal(dir, name, stamp string, files bool, dbs []string, key []byte, 
 	m, err := ParseManifest(string(raw), key)
 	if err != nil { return bad(err) }
 	if m.Site != name || m.Stamp != stamp { return bad(fmt.Errorf("backup identity mismatch")) }
-	legacy := allowLegacy && len(m.Sums) == 0 && !strings.Contains("\n"+string(raw), "\nmac=")
+	legacy := allowLegacy && len(m.SQLiteIDs) == 0 && len(m.Sums) == 0 && !strings.Contains("\n"+string(raw), "\nmac=")
 	if !m.Signed && !legacy { return bad(fmt.Errorf("backup authentication failed")) }
 	if files && !m.Files { return bad(fmt.Errorf("backup has no files")) }
 	if err := checkDBs(name, dbs); err != nil { return bad(err) }
@@ -552,6 +576,11 @@ func VerifyLocal(dir, name, stamp string, files bool, dbs []string, key []byte, 
 	for _, d := range dbs {
 		if !contains(m.DBs, d) { return bad(fmt.Errorf("database %q missing from backup", d)) }
 		paths = append(paths, d+".sql.gz")
+	}
+	// SQLite payloads are authenticated even during a selective restore:
+	// retention and explicit verify must never certify a partial snapshot.
+	for _, id := range m.SQLiteIDs {
+		paths = append(paths, SQLiteFile(id))
 	}
 	if len(paths) == 0 { return bad(fmt.Errorf("nothing selected for restore")) }
 	for _, p := range paths {

@@ -306,7 +306,7 @@ type actionChallengeView struct {
 func actionDetails(r *http.Request) []string {
 	// Only show operation identifiers, never arbitrary passwords, keys or file contents.
 	d := []string{r.URL.Path}
-	for _, k := range []string{"site", "hosts", "name", "from_kind", "kind", "version", "engine", "backup", "mode", "purge", "action"} {
+	for _, k := range []string{"site", "hosts", "name", "from_kind", "kind", "version", "engine", "backup", "sqlite", "sqlite_as", "mode", "purge", "action"} {
 		if v := r.PostFormValue(k); v != "" {
 			if len(v) > 256 {
 				v = v[:256]

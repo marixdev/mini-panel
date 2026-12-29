@@ -123,6 +123,7 @@ func backupSeal(args []string) {
 	name := fs.String("site", "", "site")
 	stamp := fs.String("stamp", "", "name of the backup")
 	htdocs := fs.Bool("htdocs", false, "files.tar.gz holds the whole htdocs")
+	sqliteUser := fs.String("sqlite-user", "", "marked account for SQLite snapshots")
 	var dbs, pgdbs multiFlag
 	fs.Var(&dbs, "dbname", "a database in the backup (repeat)")
 	fs.Var(&pgdbs, "pgdbname", "a PostgreSQL database in the backup (repeat)")
@@ -142,7 +143,12 @@ func backupSeal(args []string) {
 	key, err := backup.LoadKey(backup.KeyFile)
 	fail(err)
 	all := append(append([]string{}, dbs...), pgdbs...)
-	fail(backup.Seal(*dir, backup.Manifest{Site: *name, Stamp: *stamp, Files: true, Htdocs: *htdocs, DBs: all, PGDBs: pgdbs, PHPBackend: *backend}, key))
+	var sqliteIDs []string
+	if *sqliteUser != "" {
+		sqliteIDs, err = sqliteArchive(sqliteIdentity(*name, *sqliteUser), *dir)
+		fail(err)
+	}
+	fail(backup.Seal(*dir, backup.Manifest{Site: *name, Stamp: *stamp, Files: true, Htdocs: *htdocs, DBs: all, PGDBs: pgdbs, SQLiteIDs: sqliteIDs, PHPBackend: *backend}, key))
 }
 
 // multiFlag is a flag that may be given more than once.
@@ -301,7 +307,7 @@ func backupList(args []string) {
 				continue
 			}
 			dbs := append([]string{}, m.DBs...)
-			rows = append(rows, backupRow{Site: n, Backup: s, State: "ok", Files: m.Files, Databases: dbs, SizeMB: dirSizeMB(backup.Dir(n, s))})
+			rows = append(rows, backupRow{Site: n, Backup: s, State: "ok", Files: m.Files, Databases: dbs, SQLiteIDs: m.SQLiteIDs, SizeMB: dirSizeMB(backup.Dir(n, s))})
 		}
 	}
 	if *asJSON {
@@ -319,7 +325,7 @@ func backupList(args []string) {
 			fmt.Fprintf(w, "%s\t%s\t%s\t\t\t\n", r.Site, r.Backup, strings.ToUpper(r.State))
 			continue
 		}
-		fmt.Fprintf(w, "%s\t%s\tok\t%s\t%s\t%.1f MB\n", r.Site, r.Backup, files, strings.Join(r.Databases, ","), r.SizeMB)
+		fmt.Fprintf(w, "%s\t%s\tok\t%s\t%s\t%.1f MB\n", r.Site, r.Backup, files, strings.Join(append(append([]string{}, r.Databases...), r.SQLiteIDs...), ","), r.SizeMB)
 	}
 	fail(w.Flush())
 }
@@ -393,6 +399,9 @@ func backupRestore(args []string) {
 	fail(err)
 	if m.Site != s.Name || m.Stamp != *stamp { fail(errors.New("backup identity mismatch")) }
 	if *all {
+		if len(m.SQLiteIDs) > 0 {
+			fail(errors.New("backup contains SQLite; restore it to a new ID with mpn sqlite restore, and explicitly select the other files/databases"))
+		}
 		*files, dbs = m.Files, m.DBs
 	}
 	if distro.HostFamily() == distro.Alpine {

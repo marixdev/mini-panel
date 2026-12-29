@@ -12,6 +12,7 @@ import (
 
 // dbRow is one line of `mpn db list -json`.
 type dbRow struct{ Name, Site, Engine string }
+type sqliteRow struct{ ID, Path string }
 
 // Postgres says the database is on PostgreSQL.
 func (d dbRow) Postgres() bool { return d.Engine == dbadmin.EnginePostgres }
@@ -115,6 +116,12 @@ func (s *Server) addDB(w http.ResponseWriter, r *http.Request, ss webauth.Sessio
 	T := translatorForWriter(w)
 	site := r.PostFormValue("site")
 	back := safeBack(r.PostFormValue("back"), siteTab(site, "databases"))
+	if r.PostFormValue("engine") == "sqlite" {
+		res := s.runText(r, T, "SQLite: "+T("db.add"), ctl.Request{Op: "db.sqlite.create", Site: site, Name: r.PostFormValue("name")})
+		res.Back = back
+		s.finish(w, r, res)
+		return
+	}
 	name, problem := dbNameForText(T, site, r.PostFormValue("name"))
 	if problem != "" {
 		// Said here, in Vietnamese, before the helper is asked: its own message is for the command line.

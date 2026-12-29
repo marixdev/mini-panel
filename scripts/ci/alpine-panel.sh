@@ -326,6 +326,18 @@ wp_probe
 rpc '{"op":"site.csr","site":"wp-example-test","algo":"ecdsa"}' | jq -e '.ok and (.output | contains("BEGIN CERTIFICATE REQUEST"))' >/dev/null
 test "$(stat -c '%U:%a' /etc/mpn/certs/wp-example-test/pending.key)" = root:600
 echo 'PASS: custom HTTPS, redirect, reapply, restart, CSR and SSL removal'
+# Create a private SQLite database through the authenticated panel.
+apk add --no-cache sqlite
+csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/wp-example-test/databases" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
+test -n "$csrf"
+curl -ksS --max-time 120 -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode site=wp-example-test --data-urlencode engine=sqlite --data-urlencode name=lab_db "$base/databases/add" -o /tmp/sqlite-create
+sq="/home/labwp/.mpn-sqlite/lab_db.sqlite3"
+test "$(stat -c '%U:%a' "$sq")" = labwp:600
+test "$(stat -c '%U:%a' /home/labwp/.mpn-sqlite)" = labwp:700
+runuser -u labwp -- sqlite3 "$sq" 'CREATE TABLE items(n INTEGER); INSERT INTO items VALUES(42);'
+rpc '{"op":"db.sqlite.list","site":"wp-example-test"}' | jq -e '.ok and (.output | fromjson | any(.ID=="lab_db"))' >/dev/null
+rpc '{"op":"db.sqlite.create","site":"wp-example-test","name":"../other"}' | jq -e '.ok == false' >/dev/null
+if /usr/local/bin/mpn sqlite-worker list wp-example-test labwp ''; then exit 1; fi
 # Back up a real WordPress website with a file and its database.
 runuser -u labwp -- sh -c 'echo AlpineBackupOriginal > /home/labwp/htdocs/backup-probe.txt'
 csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/wp-example-test/backups" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
@@ -339,20 +351,22 @@ test -f "$backupdir/MANIFEST"
 test "$(stat -c '%U:%a' "$backupdir")" = root:700
 test "$(stat -c '%U:%a' /etc/mpn/backup.key)" = root:600
 grep -q '^mac=' "$backupdir/MANIFEST"
+grep -Fxq 'sqlite=lab_db' "$backupdir/MANIFEST"
+test -f "$backupdir/sqlite-lab_db.sqlite3.gz"
 /usr/local/bin/mpn backup verify -site wp-example-test -backup "$stamp"
 runuser -u labwp -- sh -c 'echo ChangedFile > /home/labwp/htdocs/backup-probe.txt'
 wp post update "$post" --post_content=ChangedDatabase >/dev/null
 cp "$backupdir/files.tar.gz" /tmp/original.tar.gz
 printf 'tampered' >> "$backupdir/files.tar.gz"
 if /usr/local/bin/mpn backup verify -site wp-example-test -backup "$stamp"; then exit 1; fi
-rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","all":true}' | jq -e '.ok == false' >/dev/null
+rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","files":true,"databases":["wp_example_test"]}' | jq -e '.ok == false' >/dev/null
 grep -Fxq ChangedFile /home/labwp/htdocs/backup-probe.txt
 test "$(wp post get "$post" --field=post_content)" = ChangedDatabase
 cat /tmp/original.tar.gz > "$backupdir/files.tar.gz"
 # A bad database must be detected before touching even a valid file archive.
 cp "$backupdir/wp_example_test.sql.gz" /tmp/original.sql.gz
 printf 'tampered' >> "$backupdir/wp_example_test.sql.gz"
-rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","all":true}' | jq -e '.ok == false' >/dev/null
+rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","files":true,"databases":["wp_example_test"]}' | jq -e '.ok == false' >/dev/null
 grep -Fxq ChangedFile /home/labwp/htdocs/backup-probe.txt
 test "$(wp post get "$post" --field=post_content)" = ChangedDatabase
 cat /tmp/original.sql.gz > "$backupdir/wp_example_test.sql.gz"
@@ -363,6 +377,17 @@ curl -ksS --max-time 120 -b /tmp/cookies -H "Origin: $base" --data-urlencode "cs
 grep -Fxq AlpineBackupOriginal /home/labwp/htdocs/backup-probe.txt
 wp_probe
 test "$(stat -c '%U:%a' /home/labwp/htdocs/wp-config.php)" = labwp:600
+runuser -u labwp -- sqlite3 "$sq" 'INSERT INTO items VALUES(43);'
+cp "$backupdir/sqlite-lab_db.sqlite3.gz" /tmp/original.sqlite.gz
+printf 'tampered' >> "$backupdir/sqlite-lab_db.sqlite3.gz"
+rpc "$(jq -nc --arg stamp "$stamp" '{op:"db.sqlite.restore",site:"wp-example-test",backup:$stamp,name:"lab_db",sqlite_as:"recovered"}')" | jq -e '.ok == false' >/dev/null
+test ! -e /home/labwp/.mpn-sqlite/recovered.sqlite3
+cat /tmp/original.sqlite.gz > "$backupdir/sqlite-lab_db.sqlite3.gz"
+curl -ksS --max-time 120 -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode site=wp-example-test --data-urlencode "backup=$stamp" --data-urlencode confirm=wp-example-test --data-urlencode sqlite=lab_db --data-urlencode sqlite_as=recovered "$base/backups/restore" -o /tmp/sqlite-restore
+test "$(runuser -u labwp -- sqlite3 /home/labwp/.mpn-sqlite/recovered.sqlite3 'SELECT n FROM items;')" = 42
+test "$(runuser -u labwp -- sqlite3 "$sq" 'SELECT COUNT(*) FROM items;')" = 2
+rpc "$(jq -nc --arg stamp "$stamp" '{op:"db.sqlite.restore",site:"wp-example-test",backup:$stamp,name:"lab_db",sqlite_as:"recovered"}')" | jq -e '.ok == false' >/dev/null
+echo 'PASS: SQLite website UI, signed archive, tamper rejection, and restore to new ID'
 echo 'PASS: local signed backup, tamper refusal and WordPress files/database restore'
 rpc '{"op":"site.remove","site":"wp-example-test","purge":true}' | grep -q '"ok":true'
 test ! -e /home/labwp
@@ -395,3 +420,4 @@ grep -Fxq 'PASS: local MariaDB create/list/reset/remove and account isolation' "
 grep -Fxq 'PASS: panel WordPress install, real post, restart persistence and purge' "$RUNNER_TEMP/panel-lab/report.log"
 grep -Fxq 'PASS: custom HTTPS, redirect, reapply, restart, CSR and SSL removal' "$RUNNER_TEMP/panel-lab/report.log"
 grep -Fxq 'PASS: local signed backup, tamper refusal and WordPress files/database restore' "$RUNNER_TEMP/panel-lab/report.log"
+grep -Fxq 'PASS: SQLite website UI, signed archive, tamper rejection, and restore to new ID' "$RUNNER_TEMP/panel-lab/report.log"

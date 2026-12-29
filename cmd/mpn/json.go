@@ -38,6 +38,7 @@ type backupRow struct {
 	State     string   `json:"state"` // ok, incomplete or unreadable
 	Files     bool     `json:"files"`
 	Databases []string `json:"databases"`
+	SQLiteIDs []string `json:"sqlite_ids,omitempty"`
 	SizeMB    float64  `json:"size_mb"`
 }
 

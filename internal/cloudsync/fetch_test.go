@@ -301,3 +301,35 @@ func TestAFetchRefusesADatabaseThatTheRecordsGiveToAnotherSite(t *testing.T) {
 		t.Error("the backup was kept")
 	}
 }
+
+func TestSQLiteCloudRoundTrip(t *testing.T) {
+	const stamp = "20261101-030000"
+	root := t.TempDir()
+	realBackup(t, root, "blog", stamp, "blog")
+	src := filepath.Join(root, stamp)
+	p := backup.SQLiteFile("private_db")
+	if err := os.WriteFile(filepath.Join(src, p), gz(t, "private SQLite snapshot"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := backup.Manifest{Site: "blog", Stamp: stamp, Files: true, DBs: []string{"blog"}, SQLiteIDs: []string{"private_db"}}
+	if err := backup.Seal(src, m, testKey); err != nil {
+		t.Fatal(err)
+	}
+	remote := newMem()
+	if _, err := SyncSite(context.Background(), remote, "blog", []string{stamp}, func(string) string { return src }, 7, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	dest := t.TempDir()
+	if err := fetch(remote, "blog", stamp, dest, -1); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := os.ReadFile(filepath.Join(src, p))
+	got, err := os.ReadFile(filepath.Join(dest, stamp, p))
+	if err != nil || !bytes.Equal(want, got) {
+		t.Fatalf("SQLite round trip: %v", err)
+	}
+	remote.files["blog/"+stamp+"/"+p] = gz(t, "changed")
+	if err := fetch(remote, "blog", stamp, t.TempDir(), -1); err == nil {
+		t.Fatal("tampered SQLite upload accepted")
+	}
+}

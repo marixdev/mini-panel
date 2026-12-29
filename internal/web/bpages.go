@@ -15,6 +15,7 @@ type backupRow struct {
 	Site, Backup, State string
 	Files               bool
 	Databases           []string
+	SQLiteIDs           []string `json:"sqlite_ids"`
 	SizeMB              float64 `json:"size_mb"`
 }
 
@@ -100,10 +101,20 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request, ss webaut
 	T := translatorForWriter(w)
 	name, stamp := r.PostFormValue("site"), r.PostFormValue("backup")
 	files, dbs := r.PostFormValue("files") != "", r.PostForm["database"]
+	sqliteID := r.PostFormValue("sqlite")
 	back := safeBack(r.PostFormValue("back"), "/backups")
 	switch {
 	case !site.ValidName(name) || !backup.ValidStamp(stamp) || r.PostFormValue("confirm") != name:
 		s.refuseTo(w, ss, back, T("bk.rs.fail"), T("err.confirm"))
+	case sqliteID != "":
+		if files || len(dbs) > 0 {
+			s.refuseTo(w, ss, back, T("bk.rs.fail"), T("err.pick"))
+			return
+		}
+		req := ctl.Request{Op: "db.sqlite.restore", Site: name, Backup: stamp, Name: sqliteID, SQLiteAs: r.PostFormValue("sqlite_as")}
+		res := s.runText(r, T, "SQLite: "+T("bk.restore"), req)
+		res.Back = back
+		s.finish(w, r, res)
 	case !files && len(dbs) == 0:
 		s.refuseTo(w, ss, back, T("bk.rs.fail"), T("err.pick"))
 	default:

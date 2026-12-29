@@ -165,3 +165,19 @@ under Enforcing. Modern EL profiles are available in the candidate, while
 other PHP versions, architectures and memory tiers still need separate
 coverage. Debian/Ubuntu and EL legacy extension profiles remain separate
 release work; do not advertise them as enabled.
+
+### Managed SQLite archive integration (pending CI)
+
+The database tab now uses the marked website Unix account for private SQLite
+creation and listing. Local backup archives contain a compressed WAL-consistent
+snapshot per canonical ID, authenticated by the signed manifest; retention,
+verification and cloud upload/fetch understand the separate payload filenames.
+Restore uses the existing full-role, action-protected POST route, into an
+explicit NEW database ID, never overwriting an active database. CLI equivalents:
+`mpn sqlite create -site NAME -id ID -apply`, `mpn sqlite list -site NAME`, and
+`mpn sqlite restore -site NAME -backup STAMP -id ID -as NEW_ID -apply`.
+SQLite images are limited to 64 GiB, and each site's managed directory to 256
+IDs. Existing non-managed SQLite files are not discovered automatically.
+Browser SQL editing, safe deletion of active files, cross-platform lifecycle
+checks and translations are still separate gates. SQLite snapshots do not make
+a multi-database website restore atomic.

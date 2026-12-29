@@ -465,6 +465,9 @@ type view struct {
 	Locales                                    []string
 	Mon                                        *monView
 	DBs                                        []dbRow
+	SQLiteDBs                                  []sqliteRow
+	SQLiteOn                                   bool
+	SQLiteError                                string
 	DBRemote                                   *dbRemote
 	DBSet                                      *dbSetView
 	Backups                                    []backupRow

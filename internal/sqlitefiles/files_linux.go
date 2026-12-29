@@ -41,6 +41,15 @@ type Store struct {
 }
 
 func OpenSite(s site.Site) (*Store, error) {
+	return openSite(s, true)
+}
+
+// OpenExistingSite never creates the SQLite directory during backup/list.
+func OpenExistingSite(s site.Site) (*Store, error) {
+	return openSite(s, false)
+}
+
+func openSite(s site.Site, create bool) (*Store, error) {
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
@@ -52,10 +61,12 @@ func OpenSite(s site.Site) (*Store, error) {
 	if err != nil || uid <= 0 || uid != os.Geteuid() || u.HomeDir != "/home/"+s.User {
 		return nil, fmt.Errorf("SQLite operations must run as the website account")
 	}
-	return openHome(u.HomeDir)
+	return openHomeMode(u.HomeDir, create)
 }
 
-func openHome(home string) (*Store, error) {
+func openHome(home string) (*Store, error) { return openHomeMode(home, true) }
+
+func openHomeMode(home string, create bool) (*Store, error) {
 	if os.Geteuid() == 0 {
 		return nil, fmt.Errorf("SQLite file access may not run as root")
 	}
@@ -73,8 +84,10 @@ func openHome(home string) (*Store, error) {
 	if st.Uid != uid || st.Mode&0022 != 0 {
 		return nil, fmt.Errorf("unsafe website home")
 	}
-	if err := unix.Mkdirat(fd, directory, 0700); err != nil && err != unix.EEXIST {
-		return nil, err
+	if create {
+		if err := unix.Mkdirat(fd, directory, 0700); err != nil && err != unix.EEXIST {
+			return nil, err
+		}
 	}
 	child, err := unix.Openat(fd, directory, flags, 0)
 	if err != nil {
@@ -268,6 +281,9 @@ func (s *Store) List() ([]string, error) {
 				return nil, fmt.Errorf("database %q: %w", id, err)
 			}
 			ids = append(ids, id)
+			if len(ids) > 256 {
+				return nil, fmt.Errorf("too many managed SQLite databases (maximum 256)")
+			}
 		}
 		if err == io.EOF {
 			break

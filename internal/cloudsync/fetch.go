@@ -223,6 +223,9 @@ func FetchBackup(ctx context.Context, r Remote, siteName, stamp, siteDir string,
 		}
 		want = append(want, db+".sql.gz")
 	}
+	for _, id := range m.SQLiteIDs {
+		want = append(want, backup.SQLiteFile(id))
+	}
 	var total int64
 	for _, n := range want {
 		f, ok := files[n]

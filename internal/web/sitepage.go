@@ -213,6 +213,10 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 			v.PostgresOn = s.postgresOn()
 		}
 		v.Error = s.listText(T, ctl.Request{Op: "db.list", Site: row.Name}, &v.DBs)
+		if !s.Resource.Limited() {
+			v.SQLiteError = s.listText(T, ctl.Request{Op: "db.sqlite.list", Site: row.Name}, &v.SQLiteDBs)
+			v.SQLiteOn = v.SQLiteError == ""
+		}
 	case "backups":
 		v.Error = s.listText(T, ctl.Request{Op: "backup.list", Site: row.Name}, &v.Backups)
 		var k struct{ Keep int }
