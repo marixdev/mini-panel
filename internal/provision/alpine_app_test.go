@@ -20,7 +20,7 @@ func TestAlpineAppRuntimePlans(t *testing.T) {
 		plan, err := AlpinePlan(s, o)
 		if err != nil { t.Fatal(err) }
 		if len(plan) < 3 { t.Fatal("application service missing") }
-		if script := alpineAppScript(s, o); !strings.Contains(script, "/usr/bin/setpriv --no-new-privs") || !strings.Contains(script, "id -u") { t.Fatal(script) }
+		if script := alpineAppScript(s, o); !strings.Contains(script, "NoNewPrivs") || !strings.Contains(script, "id -u") { t.Fatal(script) }
 		if init := alpineAppInit(s); !strings.Contains(init, "--reuid=runtime --regid=runtime --init-groups --no-new-privs") || !strings.Contains(init, "supervise-daemon") { t.Fatal(init) }
 		if _, err := AlpineRemovePlan(s, true); err != nil { t.Fatal(err) }
 		s.MemMB = 64
