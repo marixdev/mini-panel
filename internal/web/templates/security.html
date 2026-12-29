@@ -123,7 +123,7 @@
 </section>
 {{end}}
 
-{{if not .Resource.Limited}}
+{{if and (not .Resource.Limited) (or (not .AlpineLab) $s.WAFInstalled)}}
 <form method="post" action="/security/waf" class="card p-6">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <div class="flex flex-wrap items-start justify-between gap-3">
@@ -154,7 +154,9 @@
   {{if not $s.WAFInstalled}}<p class="hint">{{T "sec.waf.pkg"}}</p>{{end}}
   <p class="hint">{{T "sec.waf.where"}}</p>
 </form>
+{{end}}
 
+{{if and (not .Resource.Limited) (not .AlpineLab)}}
 <section class="card mt-4 p-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0">

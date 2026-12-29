@@ -18,7 +18,7 @@ import (
 )
 
 func securityUsage() {
-	fmt.Fprintln(os.Stderr, "usage: mpn security <status|waf|f2b|cloudflare|unban> [flags]   (add -h for the flags)")
+	fmt.Fprintln(os.Stderr, "usage: mpn security <status|waf|waf-stage|f2b|cloudflare|unban> [flags]   (add -h for the flags)")
 	os.Exit(2)
 }
 
@@ -102,6 +102,13 @@ func currentSecurity(st *store.Store) secStatus {
 	mode, _ := st.Setting(settingWAF, security.ModeOff)
 	f2b, _ := st.Setting(settingF2B, "off")
 	s := secStatus{WAFMode: mode, F2BOn: f2b == "on", Ignore: ignoreList(st), Jails: []jailInfo{}, CloudflareIP: fileExists(security.CloudflareConf)}
+	if distro.HostFamily() == distro.Alpine {
+		s.WAFInstalled = alpineWAFReady()
+		if s.WAFInstalled {
+			s.CRSVersion = installer.CRSVersion
+		}
+		return s
+	}
 	s.WAFInstalled = fileExists(modsecModule()) && fileExists(security.CRSRules)
 	if s.WAFInstalled {
 		s.CRSVersion = strings.TrimSpace(out(5*time.Second, "sh", "-c", crsVersionScript()))
@@ -220,6 +227,9 @@ func runSecurity(args []string) {
 	fs := flag.NewFlagSet("security "+sub, flag.ExitOnError)
 	db := fs.String("db", defaultDB, "database path")
 	asJSON := fs.Bool("json", false, "status: print JSON")
+	module := fs.String("module", "", "waf-stage: local root-owned native module")
+	moduleDigest := fs.String("module-sha256", "", "waf-stage: trusted module SHA-256")
+	crs := fs.String("crs", "", "waf-stage: pinned CRS archive")
 	mode := fs.String("mode", "", "waf: off, detect or block")
 	on := fs.Bool("on", true, "f2b, cloudflare: turn it on (false turns it off)")
 	ignore := fs.String("ignore", "", "f2b: addresses and networks that are never banned, separated by commas; empty keeps the saved list")
@@ -230,7 +240,18 @@ func runSecurity(args []string) {
 	st := openStore(*db)
 	defer st.Close()
 
+	if distro.HostFamily() == distro.Alpine && sub != "status" && sub != "waf" && sub != "waf-stage" {
+		fail(fmt.Errorf("security operation not ported on Alpine"))
+	}
 	switch sub {
+	case "waf-stage":
+		if !*apply {
+			fmt.Println("# dry run: use -apply to stage a trusted Alpine native WAF artifact")
+			return
+		}
+		requireLinuxRoot()
+		fail(stageAlpineWAF(*module, *moduleDigest, *crs))
+		fmt.Println("native WAF staged; it is not loaded until enabled")
 	case "status":
 		s := currentSecurity(st)
 		if *asJSON {
@@ -248,6 +269,11 @@ func runSecurity(args []string) {
 			return
 		}
 		requireLinuxRoot()
+		if distro.HostFamily() == distro.Alpine {
+			fail(setAlpineWAF(st, *mode))
+			fmt.Printf("the web application firewall is %s\n", *mode)
+			return
+		}
 		if *mode == security.ModeOff {
 			fail(runPlanQuiet(wafOffPlan()))
 		} else {

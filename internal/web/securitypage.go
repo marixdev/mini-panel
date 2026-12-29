@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"mpn/internal/ctl"
+	"mpn/internal/distro"
 	"mpn/internal/security"
 	"mpn/internal/webauth"
 )
@@ -51,9 +52,14 @@ func (s *Server) securityPage(w http.ResponseWriter, r *http.Request, ss webauth
 	v := &secView{Client: s.clientAddr(r)}
 	v.Error = s.listText(T, ctl.Request{Op: "security.status"}, v)
 	v.IgnoreText = strings.Join(v.Ignore, "\n")
-	v.PSSL = s.loadPanelSSL(r)
-	if !s.Resource.Limited() { v.Scan = s.loadScan(T) }
-	s.show(w, 200, ss, view{Page: "security", Sec: v})
+	alpine := distro.HostFamily() == distro.Alpine
+	if !alpine {
+		v.PSSL = s.loadPanelSSL(r)
+		if !s.Resource.Limited() {
+			v.Scan = s.loadScan(T)
+		}
+	}
+	s.show(w, 200, ss, view{Page: "security", Sec: v, AlpineLab: alpine})
 }
 
 // secAction runs one operation and shows the result, with the sentence that says what a known failure means.

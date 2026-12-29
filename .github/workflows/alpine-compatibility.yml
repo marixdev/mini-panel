@@ -178,6 +178,15 @@ jobs:
           ALPINE
           grep -Fxq "PASS: native binaries, selected tests, login and reverse proxy." "$RUNNER_TEMP/alpine-report/compatibility.log"
           grep -Fxq "PASS: ModSecurity blocked synthetic test request; Mini Panel login still works." "$RUNNER_TEMP/alpine-report/compatibility.log"
+      - name: Test staged WAF lifecycle in a 512 MiB Alpine preview
+        run: |
+          set -euo pipefail
+          docker run --rm --init --memory=512m --memory-swap=512m --cpus=1 \
+            -v "$RUNNER_TEMP/alpine-bin:/opt/test:ro" \
+            -v "$RUNNER_TEMP/alpine-modules:/opt/modules:ro" \
+            -v "$PWD/scripts/ci/alpine-waf.sh:/test.sh:ro" \
+            "$TEST_IMAGE" sh /test.sh 2>&1 | tee "$RUNNER_TEMP/alpine-report/waf-lifecycle.log"
+          grep -Fx ALPINE_WAF_PASS "$RUNNER_TEMP/alpine-report/waf-lifecycle.log"
       - name: Upload compatibility logs
         if: always()
         uses: actions/upload-artifact@v4
