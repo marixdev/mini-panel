@@ -49,6 +49,7 @@ type User struct {
 	Hash     string          `json:"hash"`
 	Disabled bool            `json:"disabled,omitempty"`
 	Sites    map[string]Role `json:"sites"`
+	SiteGenerations map[string]string `json:"site_generations,omitempty"` // matching immutable identity required for each role
 	TOTP     string          `json:"totp,omitempty"`
 	TOTPStep int64           `json:"totp_step,omitempty"`
 	Created  int64           `json:"created,omitempty"`

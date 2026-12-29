@@ -94,11 +94,11 @@ user who may not open it, and a group left empty has no heading. */}}
 {{define "sitenavlist"}}
 {{$menu := siteMenu .Site}}
 <div class="site-nav-list">
-{{range $g := $menu}}{{$shown := false}}{{range $g.Tabs}}{{if or (ne .Key "terminal") (call $.Can "full")}}{{$shown = true}}{{end}}{{end}}{{if $shown}}
+{{range $g := $menu}}{{$shown := false}}{{range $g.Tabs}}{{if and (or (ne .Key "vhost") $.Admin) (or (ne .Key "terminal") (call $.Can "full"))}}{{$shown = true}}{{end}}{{end}}{{if $shown}}
   <div class="site-nav-group">
     <p class="site-nav-heading">{{T (printf "sgroup.%s" $g.Key)}}</p>
     <ul>
-    {{range $t := $g.Tabs}}{{if or (ne $t.Key "terminal") (call $.Can "full")}}<li><a class="side-tab" href="/sites/{{$.Site.Name}}{{$t.Path}}"{{if eq $.Tab $t.Key}} aria-current="page"{{end}}>{{template "tabicon" $t.Key}}<span>{{T (printf "tab.%s" $t.Key)}}</span></a></li>{{end}}
+    {{range $t := $g.Tabs}}{{if and (or (ne $t.Key "vhost") $.Admin) (or (ne $t.Key "terminal") (call $.Can "full"))}}<li><a class="side-tab" href="/sites/{{$.Site.Name}}{{$t.Path}}"{{if eq $.Tab $t.Key}} aria-current="page"{{end}}>{{template "tabicon" $t.Key}}<span>{{T (printf "tab.%s" $t.Key)}}</span></a></li>{{end}}
     {{end}}</ul>
   </div>{{end}}
 {{end}}

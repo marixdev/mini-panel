@@ -50,6 +50,7 @@ var NodeVersions = []string{"18", "20", "22", "24"}
 var entryRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/-]*$`)
 
 type Site struct {
+	Generation string `json:"-"` // immutable database identity for delegated access, never imported from a backup
 	Name        string
 	Kind        Kind
 	User        string   // system account that owns the files and runs the app

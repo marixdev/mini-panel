@@ -27,7 +27,7 @@ func delegatedPanel(t *testing.T, users []webauth.User, liveSites []string) (htt
 		if i > 0 {
 			rows += ","
 		}
-		rows += `{"name":"` + n + `"}`
+		rows += `{"name":"` + n + `","generation":"test-` + n + `"}`
 	}
 	rows += "]"
 	f := &fakeHelper{answer: okAnswer(rows)}
@@ -43,7 +43,11 @@ func userWith(t *testing.T, name string, sites map[string]webauth.Role) webauth.
 	if err != nil {
 		t.Fatal(err)
 	}
-	return webauth.User{Name: name, Hash: h, Sites: sites}
+	ids := map[string]string{}
+	for siteName := range sites {
+		ids[siteName] = "test-" + siteName
+	}
+	return webauth.User{Name: name, Hash: h, Sites: sites, SiteGenerations: ids}
 }
 
 // signIn logs a user in and returns the session cookie.
@@ -305,5 +309,81 @@ func TestPMAAccessNeedsTheFlagAndManageOnTheOwner(t *testing.T) {
 	}
 	if got := try("cat"); got != 403 {
 		t.Errorf("flag on but no role on the owning site: %d, want 403", got)
+	}
+}
+
+func TestRecreatedSiteDoesNotReuseDelegatedRole(t *testing.T) {
+	ann := userWith(t, "ann", map[string]webauth.Role{"blog": webauth.RoleFull})
+	h, _, f := delegatedPanel(t, []webauth.User{ann}, []string{"blog"})
+	c := signIn(t, h, "ann", delegatedPW)
+	if w := do(h, "GET", "/sites/blog", nil, cookie(c)); w.Code != 200 {
+		t.Fatalf("before removal: %d", w.Code)
+	}
+	f.answer = okAnswer("[]")
+	if w := do(h, "GET", "/sites/blog", nil, cookie(c)); w.Code != 403 {
+		t.Fatalf("removed: %d", w.Code)
+	}
+	f.answer = okAnswer(`[{"name":"blog","generation":"new-blog"}]`)
+	if w := do(h, "GET", "/sites/blog", nil, cookie(c)); w.Code != 403 {
+		t.Fatalf("recreated: %d", w.Code)
+	}
+}
+
+func TestLegacyRoleNeedsExplicitRegrant(t *testing.T) {
+	ann := userWith(t, "ann", map[string]webauth.Role{"blog": webauth.RoleFull})
+	ann.SiteGenerations = nil
+	h, _, _ := delegatedPanel(t, []webauth.User{ann}, []string{"blog"})
+	c := signIn(t, h, "ann", delegatedPW)
+	if w := do(h, "GET", "/sites/blog", nil, cookie(c)); w.Code != 403 {
+		t.Fatalf("legacy role: %d", w.Code)
+	}
+	ac, tok := adminCookie(t, h)
+	form := url.Values{"csrf": {tok}, "name": {"ann"}, "site.blog": {"view"}}
+	if w := do(h, "POST", "/users/sites", form, cookie(ac)); w.Code != 303 {
+		t.Fatalf("regrant: %d", w.Code)
+	}
+	if w := do(h, "GET", "/sites/blog", nil, cookie(c)); w.Code != 200 {
+		t.Fatalf("after regrant: %d", w.Code)
+	}
+}
+
+func TestDelegatedCannotReadOrWriteRawVhost(t *testing.T) {
+	ann := userWith(t, "ann", map[string]webauth.Role{"blog": webauth.RoleFull})
+	h, _, f := delegatedPanel(t, []webauth.User{ann}, []string{"blog"})
+	c := signIn(t, h, "ann", delegatedPW)
+	tok := csrfOf(t, h, c)
+	for _, path := range []string{"/sites/blog/vhost", "/sites/blog/vhost/reset"} {
+		if w := do(h, "POST", path, url.Values{"csrf": {tok}, "vhost": {"server { return 204; }"}}, cookie(c)); w.Code != 403 {
+			t.Errorf("POST %s: %d", path, w.Code)
+		}
+	}
+	if w := do(h, "GET", "/sites/blog/vhost", nil, cookie(c)); w.Code != 403 {
+		t.Errorf("GET vhost: %d", w.Code)
+	}
+	for _, op := range []string{"site.vhostset", "site.vhostreset", "site.vhost"} {
+		if _, sent := lastOp(f, op); sent {
+			t.Errorf("delegated request reached %s", op)
+		}
+	}
+}
+
+func TestDelegatedRootFailureDoesNotExposeDiagnostic(t *testing.T) {
+	ann := userWith(t, "ann", map[string]webauth.Role{"blog": webauth.RoleFull})
+	h, _, f := delegatedPanel(t, []webauth.User{ann}, []string{"blog"})
+	base := f.answer
+	f.answer = func(r ctl.Request) (ctl.Response, error) {
+		if r.Op == "site.domain" {
+			return ctl.Response{Output: "private-diagnostic-canary", Error: "exit status 2"}, nil
+		}
+		return base(r)
+	}
+	c := signIn(t, h, "ann", delegatedPW)
+	tok := csrfOf(t, h, c)
+	w := followed(h, do(h, "POST", "/sites/blog/domain", url.Values{"csrf": {tok}, "domain": {"new.example.com"}}, cookie(c)), c)
+	if strings.Contains(w.Body.String(), "private-diagnostic-canary") {
+		t.Fatal("root diagnostic was shown to delegated user")
+	}
+	if _, sent := lastOp(f, "site.domain"); !sent {
+		t.Fatal("test did not exercise the helper failure")
 	}
 }

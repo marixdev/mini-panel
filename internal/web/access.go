@@ -69,7 +69,7 @@ var accessRules = map[string]rule{
 	// Website pages (view).
 	"GET /sites/{name}":                onPath(webauth.RoleView),
 	"GET /sites/{name}/ssl":            onPath(webauth.RoleView),
-	"GET /sites/{name}/vhost":          onPath(webauth.RoleView),
+	"GET /sites/{name}/vhost":          adminOnly,
 	"GET /sites/{name}/databases":      onPath(webauth.RoleView),
 	"GET /sites/{name}/backups":        onPath(webauth.RoleView),
 	"GET /sites/{name}/cron":           onPath(webauth.RoleView),
@@ -167,8 +167,8 @@ var accessRules = map[string]rule{
 	"GET /sites/{name}/ssh/disable":        onPath(webauth.RoleFull),
 	"POST /sites/{name}/ssh/disable":       onPath(webauth.RoleFull),
 	"POST /sites/{name}/ssh/panelkey":      onPath(webauth.RoleFull),
-	"POST /sites/{name}/vhost":             onPath(webauth.RoleFull),
-	"POST /sites/{name}/vhost/reset":       onPath(webauth.RoleFull),
+	"POST /sites/{name}/vhost":             adminOnly,
+	"POST /sites/{name}/vhost/reset":       adminOnly,
 	"POST /sites/{name}/domain":            onPath(webauth.RoleFull),
 	"POST /sites/{name}/ssl/letsencrypt":   onPath(webauth.RoleFull),
 	"POST /sites/{name}/ssl/cloudflare":    onPath(webauth.RoleFull),
@@ -379,7 +379,18 @@ func (s *Server) delegatedUser(name string) (webauth.User, bool) {
 	}
 	for _, u := range users {
 		if u.Name == name {
-			return u, !u.Disabled
+			// Name-only roles cannot prove which incarnation of a site they
+			// were granted on. Never silently bind those legacy grants.
+			if u.Disabled || len(u.Sites) == 0 {
+				return u, !u.Disabled
+			}
+			live, err := s.liveSiteGenerations()
+			if err != nil {
+				u.Sites = nil
+			} else {
+				u.Sites = boundRoles(u, live)
+			}
+			return u, true
 		}
 	}
 	return webauth.User{}, false
@@ -445,8 +456,20 @@ func (s *Server) siteLive(name string) bool {
 
 var errNoHelper = errors.New("the root helper did not answer")
 
-// liveSites lists the website names the root helper knows now.
-func (s *Server) liveSites() ([]string, error) {
+// boundRoles returns only grants for the exact current site generation.
+// Missing identities, stale roles and older helpers fail closed.
+func boundRoles(u webauth.User, live map[string]string) map[string]webauth.Role {
+	roles := make(map[string]webauth.Role)
+	for name, role := range u.Sites {
+		id := live[name]
+		if id != "" && u.SiteGenerations[name] == id {
+			roles[name] = role
+		}
+	}
+	return roles
+}
+
+func (s *Server) liveSiteGenerations() (map[string]string, error) {
 	if s.Call == nil {
 		return nil, errNoHelper
 	}
@@ -456,13 +479,27 @@ func (s *Server) liveSites() ([]string, error) {
 	}
 	var rows []struct {
 		Name string `json:"name"`
+		Generation string `json:"generation"`
 	}
 	if err := json.Unmarshal([]byte(resp.Output), &rows); err != nil {
 		return nil, err
 	}
-	names := make([]string, 0, len(rows))
+	live := make(map[string]string, len(rows))
 	for _, row := range rows {
-		names = append(names, row.Name)
+		live[row.Name] = row.Generation
+	}
+	return live, nil
+}
+
+// liveSites lists the website names the root helper knows now.
+func (s *Server) liveSites() ([]string, error) {
+	live, err := s.liveSiteGenerations()
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(live))
+	for name := range live {
+		names = append(names, name)
 	}
 	return names, nil
 }

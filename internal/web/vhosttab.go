@@ -35,6 +35,10 @@ func normalizeNewlines(s string) string {
 
 // vhostAction runs one operation on the nginx configuration of a site and shows the result on the vHost tab.
 func (s *Server) vhostAction(w http.ResponseWriter, r *http.Request, ss webauth.Session, title string, build func(row siteRow) (ctl.Request, string)) {
+	if !s.isAdmin(ss) {
+		s.deny(w, r, ss)
+		return
+	}
 	T := translatorForWriter(w)
 	row, status, msg := s.findSiteText(T, r.PathValue("name"))
 	if status != 0 {

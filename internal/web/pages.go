@@ -141,11 +141,25 @@ func (s *Server) run(title string, reqs ...ctl.Request) *result {
 func (s *Server) runText(r *http.Request, T translator, title string, reqs ...ctl.Request) *result {
 	res := &result{Title: title, OK: true}
 	var out []string
+	admin := false
+	if r == nil {
+		admin = true // internal callers, no browser response
+	} else if c, err := r.Cookie(s.cookieName()); err == nil {
+		if ss, ok := s.Sessions.Get(c.Value); ok {
+			admin = s.isAdmin(ss)
+		}
+	}
 	for _, rq := range reqs {
 		if r != nil {
 			rq.Actor = s.clientAddr(r)
 		}
 		resp, err := s.askText(T, rq)
+		if !admin && (err != nil || !resp.OK) {
+			// Root command diagnostics may contain privileged file text, even
+			// on failure. Keep them out of delegated result pages.
+			res.OK, res.Error = false, http.StatusText(http.StatusInternalServerError)
+			break
+		}
 		if t := strings.TrimRight(resp.Output, "\n"); t != "" {
 			out = append(out, t)
 		}

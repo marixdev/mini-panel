@@ -38,6 +38,14 @@ func TestRoundTripAllKinds(t *testing.T) {
 		}
 	}
 	got, err := s.ListSites()
+	if err == nil && len(got) == len(want) {
+		for i := range got {
+			if len(got[i].Generation) != 32 {
+				t.Fatalf("missing generation: %+v", got[i])
+			}
+			want[i].Generation = got[i].Generation
+		}
+	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("err=%v\ngot  %+v\nwant %+v", err, got, want)
 	}
@@ -153,6 +161,7 @@ func TestGoSiteRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := st.GetSite(native.Name)
+	native.Generation = got.Generation
 	if err != nil || !reflect.DeepEqual(got, native) {
 		t.Fatalf("got %+v, err %v; want %+v", got, err, native)
 	}
@@ -169,6 +178,10 @@ func TestChangeSiteKindPreservesSiteAndItsCronJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	old, err := st.GetSite(old.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
 	next := old
 	next.Kind, next.PHPVersion, next.NodeVersion, next.NodePort, next.Entry = site.Node, "", "22", 20000, "server.js"
 	if err := st.ChangeSiteKind(next, site.Static); err == nil {
@@ -185,4 +198,16 @@ func TestChangeSiteKindPreservesSiteAndItsCronJobs(t *testing.T) {
 	if err != nil || len(jobs) != 1 {
 		t.Fatalf("cron jobs lost: %v, %v", jobs, err)
 	}
+}
+
+func TestSiteGenerationChangesAfterDeleteAndRecreate(t *testing.T) {
+	s, _ := open(t)
+	st := phpSite("blog", "blog.example.com")
+	if err := s.AddSite(st); err != nil { t.Fatal(err) }
+	first, err := s.GetSite(st.Name)
+	if err != nil || len(first.Generation) != 32 { t.Fatalf("first: %+v %v", first, err) }
+	if err := s.DeleteSite(st.Name); err != nil { t.Fatal(err) }
+	if err := s.AddSite(first); err != nil { t.Fatal(err) }
+	second, err := s.GetSite(st.Name)
+	if err != nil || len(second.Generation) != 32 || second.Generation == first.Generation { t.Fatalf("second: %+v %v", second, err) }
 }

@@ -1,0 +1,22 @@
+name: Development regression
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '**.go'
+      - 'internal/web/templates/**'
+      - '.github/workflows/development-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run all Go tests
+        run: go test ./...

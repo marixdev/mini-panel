@@ -17,7 +17,7 @@ func activityAnswer(entries []audit.Entry) func(ctl.Request) (ctl.Response, erro
 	return func(r ctl.Request) (ctl.Response, error) {
 		switch r.Op {
 		case "site.list":
-			return ctl.Response{OK: true, Output: `[{"name":"blog"},{"name":"shop"}]`}, nil
+			return ctl.Response{OK: true, Output: `[{"name":"blog","generation":"test-blog"},{"name":"shop","generation":"test-shop"}]`}, nil
 		case "audit.list":
 			var out []audit.Entry
 			for _, e := range entries {

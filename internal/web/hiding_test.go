@@ -13,7 +13,7 @@ import (
 // website, blog, so the delegated users below hold a role on it.
 func hidingHelper() map[string]string {
 	m := backupHelper()
-	m["site.list"] = `[{"name":"blog","kind":"php","user":"blog","hostnames":["blog.example.com"],"detail":"php 8.4","tls":true}]`
+	m["site.list"] = `[{"name":"blog","generation":"test-blog","kind":"php","user":"blog","hostnames":["blog.example.com"],"detail":"php 8.4","tls":true}]`
 	m["site.info"] = phpInfo()
 	m["site.sslinfo"] = `{}`
 	return m

@@ -8,6 +8,7 @@ import (
 // The list commands print these with -json, which is what the web panel reads. Slices are never nil, so an empty
 // result is [] and not null.
 type siteRow struct {
+	Generation string `json:"generation"`
 	Name        string   `json:"name"`
 	Kind        string   `json:"kind"`
 	User        string   `json:"user"`

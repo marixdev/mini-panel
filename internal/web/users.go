@@ -114,7 +114,10 @@ func (s *Server) usersPage(w http.ResponseWriter, r *http.Request, ss webauth.Se
 	if err != nil && s.UsersFile != "" {
 		v.Error = err.Error()
 	}
+	live, _ := s.liveSiteGenerations()
 	for _, u := range users {
+		// Do not preselect unbound or stale roles: regranting them must be deliberate.
+		u.Sites = boundRoles(u, live)
 		row := userRow{Name: u.Name, Disabled: u.Disabled, TwoStep: u.TOTP != "", PMA: u.PMA}
 		names := make([]string, 0, len(u.Sites))
 		for name := range u.Sites {
@@ -216,21 +219,32 @@ func (s *Server) userSites(w http.ResponseWriter, r *http.Request, ss webauth.Se
 		s.usersDone(w, r, title, T("users.err.nouser"), true)
 		return
 	}
-	live := s.siteNames()
+	live, err := s.liveSiteGenerations()
+	if err != nil {
+		s.usersDone(w, r, title, T("users.err.load"), true)
+		return
+	}
 	sites := map[string]webauth.Role{}
-	for _, sn := range live {
+	generations := map[string]string{}
+	for sn, generation := range live {
 		role := webauth.Role(r.PostFormValue("site." + sn))
 		switch role {
 		case "":
 			continue
 		case webauth.RoleView, webauth.RoleManage, webauth.RoleFull:
+			if generation == "" {
+				s.usersDone(w, r, title, T("users.err.load"), true)
+				return
+			}
 			sites[sn] = role
+			generations[sn] = generation
 		default:
 			s.usersDone(w, r, title, T("users.err.role"), true)
 			return
 		}
 	}
 	users[i].Sites = sites
+	users[i].SiteGenerations = generations
 	if err := s.saveUsersFile(users); err != nil {
 		log.Printf("users: could not save %s: %v", s.UsersFile, err)
 		s.usersDone(w, r, title, T("users.err.save"), true)

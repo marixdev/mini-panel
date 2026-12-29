@@ -13,7 +13,7 @@ import (
 	"mpn/internal/ctl"
 )
 
-const blogList = `[{"name":"blog","kind":"php","user":"blog","hostnames":["blog.example.com","www.blog.example.com"],"detail":"php 8.4","tls":true,"root":"/home/blog/htdocs"}]`
+const blogList = `[{"name":"blog","generation":"test-blog","kind":"php","user":"blog","hostnames":["blog.example.com","www.blog.example.com"],"detail":"php 8.4","tls":true,"root":"/home/blog/htdocs"}]`
 
 func sitePageAnswers() func(ctl.Request) (ctl.Response, error) {
 	return byOp(map[string]string{"site.list": blogList, "site.access": "login set", "site.panelkey": "key put back",

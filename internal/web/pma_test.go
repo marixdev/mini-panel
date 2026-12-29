@@ -254,3 +254,16 @@ func TestTheDatabasesTabOffersTheButtonOnlyWhenTheBrowserIsOn(t *testing.T) {
 		}
 	}
 }
+
+func TestPMARejectsHelperDatabaseMismatch(t *testing.T) {
+	h, _, c, tok := setupWith(t, func(r ctl.Request) (ctl.Response, error) {
+		if r.Op == "db.pma" {
+			return ctl.Response{OK: true, Output: `{"user":"` + pmaTestUser + `","password":"` + pmaTestPass + `","database":"other","expires":1893456000}`}, nil
+		}
+		return pmaAnswers()(r)
+	}, withPMA)
+	w := do(h, "POST", "/databases/pma", url.Values{"csrf": {tok}, "name": {"blog"}}, cookie(c))
+	if w.Code != 502 || ticketRe.MatchString(w.Body.String()) || strings.Contains(w.Body.String(), pmaTestPass) {
+		t.Fatalf("mismatched database response: %d", w.Code)
+	}
+}

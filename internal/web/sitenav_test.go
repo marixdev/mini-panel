@@ -67,8 +67,16 @@ func TestSideMenuLeavesTheTerminalOutForUsersBelowFull(t *testing.T) {
 	if strings.Contains(page, `href="/sites/blog/terminal"`) {
 		t.Error("a manage user sees the terminal")
 	}
-	if !strings.Contains(page, `href="/sites/blog/vhost"`) {
-		t.Error("the Advanced group lost the vHost entry")
+	if strings.Contains(page, `href="/sites/blog/vhost"`) {
+		t.Error("a manage user sees raw vHost")
+	}
+	full := hidingPage(t, h, c["full"], "/sites/blog")
+	if strings.Contains(full, `href="/sites/blog/vhost"`) {
+		t.Error("a delegated full user sees raw vHost")
+	}
+	admin := hidingPage(t, h, c["admin"], "/sites/blog")
+	if !strings.Contains(admin, `href="/sites/blog/vhost"`) {
+		t.Error("the administrator lost raw vHost access")
 	}
 }
 

@@ -135,7 +135,7 @@ func (s *Server) pmaOpen(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		User, Password, Database string
 		Expires                  int64
 	}
-	if json.Unmarshal([]byte(resp.Output), &visit) != nil || !dbadmin.ValidTempName(visit.User) {
+	if json.Unmarshal([]byte(resp.Output), &visit) != nil || !dbadmin.ValidTempName(visit.User) || visit.Database != name {
 		fail(T("err.badanswer"))
 		return
 	}
