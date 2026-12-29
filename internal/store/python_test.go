@@ -21,10 +21,13 @@ func TestAPythonSiteIsStoredAndUpdated(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.GetSite("py")
-	if err != nil || !reflect.DeepEqual(got, pySite()) {
+	want := pySite()
+	want.Generation = got.Generation
+	if err != nil || len(got.Generation) != 32 || !reflect.DeepEqual(got, want) {
 		t.Fatalf("err=%v\ngot  %+v\nwant %+v", err, got, pySite())
 	}
 	next := pySite()
+	next.Generation = got.Generation
 	next.PyVersion, next.Entry, next.NodePort, next.MemMB = "3.11", "-m myapp", 20008, 0
 	if err := s.UpdateSite(next); err != nil {
 		t.Fatal(err)

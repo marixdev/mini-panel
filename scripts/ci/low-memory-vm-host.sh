@@ -75,6 +75,7 @@ boot() {
     fi
     sleep 4
   done
+  guest "test -f /root/mpn-vm-lab/cloud-ready" || true
   tail -100 "$d/serial-$phase.log" || true
   return 1
 }

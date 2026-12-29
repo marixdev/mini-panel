@@ -86,6 +86,15 @@ PHP
   swapoff -a
   rm -f /root/mpn-vm-lab/install.swap
   snapshot no_swap_after_install
+  # The disposable Alpine image's external SSH daemon is independent of
+  # Mini Panel's loopback SSH service. Keep the lab transport boot-enabled.
+  if [ "$ID" = alpine ]; then
+    rc-update add sshd default
+    /usr/sbin/sshd -t
+    rc-update show -v
+    rc-service sshd status || true
+    rc-service mpn-ssh status
+  fi
   echo INSTALL_PASS
   exit 0
 fi

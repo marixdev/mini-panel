@@ -99,6 +99,7 @@ depend() { need mpn-root; }
 // This isolated service does not read or replace the host's sshd configuration.
 const alpineSSHConfig = `ListenAddress 127.0.0.1
 Port 22022
+PidFile /run/mpn-ssh.pid
 AddressFamily inet
 HostKey /etc/ssh/ssh_host_ed25519_key
 PermitRootLogin no
