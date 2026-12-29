@@ -6,6 +6,7 @@ on:
       - '.github/workflows/alpine-php-native.yml'
       - 'internal/installer/alpine_php*.go'
       - 'internal/installer/ioncube*.go'
+      - 'internal/phpmodules/**'
       - 'internal/provision/alpine.go'
       - 'internal/distro/platform.go'
       - 'internal/apps/install.go'
@@ -30,12 +31,13 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Unit tests
-        run: go test ./internal/distro ./internal/installer ./internal/services ./internal/provision ./internal/apps ./internal/ctl ./internal/web
+        run: go test ./internal/distro ./internal/installer ./internal/services ./internal/provision ./internal/phpmodules ./internal/apps ./internal/ctl ./internal/web
       - name: Build CLI and lab installer
         run: |
           mkdir -p "$RUNNER_TEMP/php-lab"
           CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/php-lab/mpn" ./cmd/mpn
           CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/php-lab/installer.test" ./internal/installer
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/php-lab/phpmodules.test" ./internal/phpmodules
       - name: Native installations, versioned FPM sockets and SQLite
         run: |
           set -euo pipefail
@@ -68,6 +70,7 @@ jobs:
             else
               test ! -e "$loader"
             fi
+            MPN_TEST_PHP_PROFILE="$version" /opt/test/phpmodules.test -test.run "^TestRealAlpinePHPProfile$" -test.v
             if rc-service "php-fpm$short" status; then echo "unexpected running unused PHP"; exit 1; fi
             mpn services status -json | jq -e --arg key "php-$version" '.[] | select(.key==$key) | .installed and (.active|not)'
             "php$short" -r 'if(!class_exists("SQLite3") || !in_array("sqlite", PDO::getAvailableDrivers())) exit(1);'

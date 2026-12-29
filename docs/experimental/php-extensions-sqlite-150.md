@@ -58,6 +58,20 @@ phpenmod/phpdismod change is a per-site switch or restart other websites.
 
 Reference: https://www.php.net/install.fpm.configuration
 
+### Startup profile compiler (candidate)
+
+The `internal/phpmodules` compiler clones trusted, root-owned scan files,
+accepts a finite extension ID list, refuses ambiguous or built-in modules,
+and keeps required/inherited modules unchanged. It can omit a uniquely
+identified standalone dynamic extension snippet or stage a verified ionCube
+loader from its fixed installation location. It compares the actual FPM and
+CLI module sets after startup, including dependencies, before any profile
+may be used. Native Alpine CI exercises the generated profiles without
+modifying the installed runtime. This is groundwork only: the isolated
+service lifecycle, persisted per-website profile, backup/restore, user
+controls and cross-distribution tests must be completed before enabling it
+in production.
+
 ## ionCube Loader
 
 Install the matching official ionCube Loader artifact as part of installing a
