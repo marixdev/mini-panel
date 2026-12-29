@@ -6,6 +6,10 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 
 ## [Unreleased]
 
+- Sürüm adayı bellek profilleri: en az 256 MiB hedefi, ekonomik ayarlarla 512 MiB önerilir; 128 MiB deneysel olup artık yayın koşulu değildir.
+- SQLite komut satırı hizmeti, hesap işlemleri için yapılandırılabilir TOTP koruması ve güçlendirilmiş yetki devri.
+- Deneysel Alpine 3.25: x86_64 ve arm64 üzerinde PHP 5.6, 7.0–7.4 ve 8.0–8.5; PHP-FPM/SQLite yaşam döngüsü testleri geçti. Üretim desteği, ortak nginx ve site başına eklenti kontrolü henüz tamamlanmadı.
+
 ## [1.4.1] - 2026-12-27
 
 - AlmaLinux, Rocky Linux, CentOS Stream ve RHEL üzerinde otomatik BIND9 kurulumu ve birincil Yerel DNS desteği eklendi. Hizmet yerel RPM paketleri ve SELinux etiketlerini kullanır; mevcut Debian ve Ubuntu yapılandırmaları korunur.

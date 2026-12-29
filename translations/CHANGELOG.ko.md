@@ -6,6 +6,10 @@ Mini Panel의 모든 주요 변경 사항은 여기에 기록합니다. 버전 �
 
 ## [Unreleased]
 
+- 릴리스 후보 메모리 프로필: 최소 목표 256 MiB, 절약 설정의 512 MiB 권장. 128 MiB는 실험적이며 릴리스 필수 조건에서 제외.
+- SQLite CLI 서비스, 계정 작업별 TOTP 보호 설정, 위임 권한 강화.
+- 실험적 Alpine 3.25: x86_64 및 arm64의 PHP 5.6, 7.0–7.4, 8.0–8.5에서 PHP-FPM/SQLite 수명 주기 테스트 통과. 프로덕션 지원, nginx 통합, 사이트별 확장 제어는 아직 완료되지 않음.
+
 ## [1.4.1] - 2026-12-27
 
 - AlmaLinux, Rocky Linux, CentOS Stream, RHEL에서 BIND9 자동 설치와 기본 로컬 DNS를 지원합니다. 기본 RPM 패키지와 SELinux 레이블을 사용하며 기존 Debian 및 Ubuntu 설정은 유지합니다.

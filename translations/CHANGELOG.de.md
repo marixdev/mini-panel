@@ -6,6 +6,10 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 
 ## [Unreleased]
 
+- Speicherprofile im Release-Kandidaten: Ziel mindestens 256 MiB, empfohlen 512 MiB mit sparsamen Vorgaben; 128 MiB wird nur nach Möglichkeit unterstützt und ist kein Freigabekriterium mehr.
+- SQLite-Kommandozeilendienst, konfigurierbarer TOTP-Schutz für ausgewählte Kontoaktionen und stärkere delegierte Berechtigungen.
+- Experimentelles Alpine 3.25: PHP 5.6, 7.0–7.4 und 8.0–8.5 auf x86_64 und arm64; PHP-FPM/SQLite-Lebenszyklustests bestanden. Produktionsunterstützung, einheitliches nginx und Erweiterungssteuerung pro Website sind noch nicht abgeschlossen.
+
 ## [1.4.1] - 2026-12-27
 
 - Automatische BIND9-Installation und primäres lokales DNS für AlmaLinux, Rocky Linux, CentOS Stream und RHEL. Der Dienst nutzt native RPM-Pakete und SELinux-Kontexte; bestehende Debian- und Ubuntu-Konfigurationen bleiben unverändert.

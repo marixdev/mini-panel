@@ -6,6 +6,10 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [Unreleased]
 
+- Hồ sơ RAM của bản thử nghiệm: mục tiêu tối thiểu 256 MiB, khuyến nghị 512 MiB với thiết lập tiết kiệm; 128 MiB chỉ hỗ trợ cố gắng tối đa và không còn là điều kiện phát hành.
+- Thêm dịch vụ dòng lệnh SQLite, tùy chọn bảo vệ thao tác tài khoản bằng TOTP và tăng cường phân quyền được ủy quyền.
+- Alpine 3.25 thử nghiệm: PHP 5.6, 7.0–7.4 và 8.0–8.5 trên x86_64 và arm64; đã đạt kiểm thử vòng đời PHP-FPM/SQLite. Hỗ trợ Alpine chính thức, đồng nhất nginx và điều khiển extension theo website chưa hoàn tất.
+
 ## [1.4.1] - 2026-12-27
 
 - Hỗ trợ tự động cài BIND9 và chạy Local DNS trên máy chính dùng AlmaLinux, Rocky Linux, CentOS Stream và RHEL. Dịch vụ sử dụng gói RPM và nhãn SELinux phù hợp, giữ nguyên cấu hình Debian và Ubuntu hiện có.

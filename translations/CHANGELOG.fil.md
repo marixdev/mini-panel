@@ -6,6 +6,10 @@ Isinalin mula sa [CHANGELOG.md](../CHANGELOG.md) (Ingles). Iba pang wika: [Engli
 
 ## [Unreleased]
 
+- Mga memory profile ng kandidato: target na minimum na 256 MiB, inirerekomendang 512 MiB na may matipid na setting; eksperimental lamang ang 128 MiB at hindi na kailangan para sa release.
+- SQLite command-line service, nako-configure na proteksiyon ng TOTP para sa mga aksiyon ng account, at mas mahigpit na delegated authorization.
+- Eksperimental na Alpine 3.25: PHP 5.6, 7.0–7.4 at 8.0–8.5 sa x86_64 at arm64; pumasa ang PHP-FPM/SQLite lifecycle tests. Hindi pa tapos ang production support, unified nginx at extension controls bawat site.
+
 ## [1.4.1] - 2026-12-27
 
 - Awtomatikong pag-install ng BIND9 at pangunahing lokal na DNS sa AlmaLinux, Rocky Linux, CentOS Stream at RHEL. Gumagamit ang service ng native RPM package at SELinux label nang hindi binabago ang kasalukuyang configuration sa Debian at Ubuntu.

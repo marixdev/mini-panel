@@ -6,6 +6,10 @@ Mini Panel のすべての重要な変更はここに記録します。バージ
 
 ## [Unreleased]
 
+- リリース候補のメモリプロファイル：最小目標 256 MiB、省メモリ設定で 512 MiB を推奨。128 MiB はベストエフォートで、リリース条件から除外。
+- SQLite CLI サービス、アカウント操作ごとの TOTP 保護設定、委任された権限の強化。
+- 実験的な Alpine 3.25：x86_64 と arm64 で PHP 5.6、7.0–7.4、8.0–8.5 の PHP-FPM/SQLite ライフサイクル試験に合格。本番サポート、nginx の統一、サイト別拡張機能制御は未完了。
+
 ## [1.4.1] - 2026-12-27
 
 - AlmaLinux、Rocky Linux、CentOS Stream、RHEL で BIND9 の自動インストールとプライマリのローカル DNS に対応しました。標準の RPM パッケージと SELinux ラベルを使用し、既存の Debian・Ubuntu の設定は変更しません。

@@ -6,6 +6,10 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 
 ## [Unreleased]
 
+- 候选版内存配置：最低目标 256 MiB，推荐使用带节省内存设置的 512 MiB；128 MiB 仅尽力支持，不再作为发布条件。
+- 新增 SQLite 命令行服务、可配置的账户操作 TOTP 保护并强化委派授权。
+- 实验性 Alpine 3.25：在 x86_64 和 arm64 上通过 PHP 5.6、7.0–7.4、8.0–8.5 的 PHP-FPM/SQLite 生命周期测试。正式生产支持、统一 nginx 及站点级扩展控制尚未完成。
+
 ## [1.4.1] - 2026-12-27
 
 - 新增 AlmaLinux、Rocky Linux、CentOS Stream 和 RHEL 上的 BIND9 自动安装及本地 DNS 主服务器支持。服务使用原生 RPM 软件包和 SELinux 标签，保留现有的 Debian 和 Ubuntu 配置。

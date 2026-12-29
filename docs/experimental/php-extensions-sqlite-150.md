@@ -2,15 +2,15 @@
 
 ## Support target
 
-Aim for 256 MiB minimum with disk swap, 512 MiB recommended. The Alpine
-single-site clean install passed the short 256 MiB benchmark; reboot
-readiness is not yet proven (SSH refused both at 128 and restored 256).
-Do not claim production support until boot, install, upgrade and endurance
-tests pass. Keep existing 512 MiB tuning floor until an independently
-measured lower-tier profile is ready. SQLite must not require MariaDB,
-PostgreSQL, or a new daemon. Existing WordPress sites must not be migrated
-automatically. The SQLite Services row initially installs the native CLI
-and its dependencies only; PHP drivers and website DB integration follow.
+The support target is 256 MiB minimum, 512 MiB recommended; 128 MiB is
+best effort and intentionally outside the release gate. The four booted
+Alpine/Debian 256/512 MiB tests with no runtime swap passed in
+[run 52455725773](https://github.com/marixdev/mini-panel/actions/runs/52455725773).
+Alpine is still an experimental platform, not a production-supported install
+target. SQLite requires neither MariaDB nor PostgreSQL nor a new daemon.
+Existing WordPress sites must not be migrated automatically.
+The SQLite Services row installs the native CLI and its dependencies;
+PHP SQLite/PDO drivers are verified by integration tests.
 
 ## Adminer and secure SQLite database access
 
@@ -80,16 +80,11 @@ release from 15.5.0).
 
 The existing common list is 5.6, 7.0–7.4, 8.0–8.5. Current supported targets:
 Debian 12/13; Ubuntu 22.04/24.04/26.04; AlmaLinux, Rocky Linux, CentOS
-Stream 9/10. Alpine 3.25 is experimental and currently only PHP 8.4 is
-ported. Alpine has PHP 8.3/8.4/8.5 native packages; verify all native
-versions per architecture. Older versions cannot be obtained merely by
-changing an apk package prefix. Plan independent, parallel-installable
-musl runtime builds with matching dependencies and patches (in
-mpn-packages), separate versioned INI paths, CLI, FPM, extensions, OpenRC
-service definitions and security/EOL labeling. Do not depend on mixing
-Alpine release repositories. Verify SQLite PDO and sqlite3, ionCube
-availability, app install, site isolation, PHP version switch, service
-restart, uninstall and upgrade. Add CI matrix for each available PHP
-version and OS across x86_64/aarch64, including real VM boot and 256 MiB
-load tests. Only advertise combinations that pass; do not promise a vendor
-loader for every legacy musl/architecture combination.
+Stream 9/10. Alpine 3.25 is experimental. PHP 8.3/8.4/8.5 use native packages;
+PHP 5.6, 7.0–7.4 and 8.0–8.2 use parallel-installable source builds with
+pinned SHA-256 archives and dependency lists. Both architectures passed
+the [source PHP lifecycle test](https://github.com/marixdev/mini-panel/actions/runs/52457545342)
+(install, PHP-FPM web requests, SQLite, reload and remove).
+This does not establish production readiness, complete per-site extension
+controls, every application compatibility combination or vendor loader
+availability. Legacy/EOL PHP versions remain explicitly risky.

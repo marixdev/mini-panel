@@ -6,6 +6,10 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
+- Candidate memory profiles: 256 MiB minimum target, 512 MiB recommended with economy defaults; 128 MiB is best effort and no longer a release gate.
+- Add the SQLite CLI service and configurable TOTP protection for selected account actions, and strengthen delegated authorization.
+- Experimental Alpine 3.25: PHP 5.6, 7.0–7.4 and 8.0–8.5 on x86_64 and arm64; the PHP-FPM/SQLite lifecycle tests passed. Alpine production support, unified nginx and per-site extension controls are not yet finalized.
+
 ## [1.4.1] - 2026-12-27
 
 ### Added
