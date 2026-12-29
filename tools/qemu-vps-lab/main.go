@@ -23,7 +23,7 @@ func main() {
 	if err != nil { panic(err) }
 	ram := resourceprofile.RAMMiB()
 	mode := resourceprofile.ForRAM(ram)
-	if mode == resourceprofile.Tiny || ram < 192 || ram >= 768 { panic(fmt.Sprintf("unexpected guest memory: %d",ram)) }
+	if ram < 64 || ram >= 768 { panic(fmt.Sprintf("unexpected guest memory: %d",ram)) }
 	engine := "mariadb"
 	if mode.Limited() { engine = "none" }
 	p, err := installer.BuildAlpineBase(string(raw),"8.4",engine,tune.New(tune.Input{RAMMB:ram,CPUs:1}))

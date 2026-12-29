@@ -8,11 +8,11 @@ test "$(hostname)" = mpn-qemu-lab
 phase="${1:?}"
 ram="${2:?}"
 case "$phase" in install|verify) ;; *) exit 2;; esac
-case "$ram" in 256|512) ;; *) exit 2;; esac
+case "$ram" in 128|256|512) ;; *) exit 2;; esac
 . /etc/os-release
 case "$ID" in alpine|debian) ;; *) exit 2;; esac
 test "$(uname -m)" = x86_64
-awk -v ram="$ram" '/^MemTotal:/ {print "GUEST_RAM_KIB",$2; if (ram==256 && ($2<196608 || $2>262144)) exit 1; if (ram==512 && ($2<458752 || $2>524288)) exit 1; seen=1} END {if (!seen) exit 1}' /proc/meminfo
+awk -v ram="$ram" '/^MemTotal:/ {print "GUEST_RAM_KIB",$2; if (ram==128 && ($2<65536 || $2>131072)) exit 1; if (ram==256 && ($2<196608 || $2>262144)) exit 1; if (ram==512 && ($2<458752 || $2>524288)) exit 1; seen=1} END {if (!seen) exit 1}' /proc/meminfo
 echo "OS=$ID VERSION=$VERSION_ID DMI=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)"
 echo "BOOT_ID=$(cat /proc/sys/kernel/random/boot_id)"
 snapshot() {
@@ -89,10 +89,28 @@ if [ "$phase" = install ]; then
     php=php84
     pool=/etc/php84/php-fpm.d/mpn-site-labphp.conf
   else
-    /root/mpn-vm-lab/mpn plan -apply -panel -php 8.4 -engine "$(if [ "$ram" = 256 ]; then echo none; else echo mariadb; fi)" -pma=false
+    /root/mpn-vm-lab/mpn plan -apply -panel -php "$(if [ "$ram" = 128 ]; then echo none; else echo 8.4; fi)" -engine "$(if [ "$ram" = 512 ]; then echo mariadb; else echo none; fi)" -pma=false
     php=php8.4
     pool=/etc/php/8.4/fpm/pool.d/labphp.conf
   fi
+  if [ "$ram" = 128 ]; then
+    # The tiny tier must neither install PHP/database software nor permit it.
+    for key in php-8.4 sqlite mariadb; do
+      if mpn services install -key "$key" -apply >/root/mpn-vm-lab/blocked.log 2>&1; then
+        echo "tiny install was allowed: $key" >&2; exit 1
+      fi
+      grep -Fq 'service unavailable on this memory profile' /root/mpn-vm-lab/blocked.log
+    done
+    for bin in php84 php8.4 mariadbd; do
+      if command -v "$bin" >/dev/null; then echo "unexpected tiny-tier binary: $bin" >&2; exit 1; fi
+    done
+    mpn site add -name labstatic -kind static -host labstatic.test -user labstatic
+    mpn site apply -name labstatic -apply
+    printf '42\n' >/home/labstatic/htdocs/probe.txt
+    chown labstatic:labstatic /home/labstatic/htdocs/probe.txt
+    chmod 644 /home/labstatic/htdocs/probe.txt
+    echo TINY_POLICY_PASS
+  else
   command -v sqlite3 >/dev/null || mpn services install -key sqlite -apply
   "$php" -r 'exit(class_exists("SQLite3") && in_array("sqlite",PDO::getAvailableDrivers()) ? 0 : 1);'
   mpn site add -name labphp -kind php -php 8.4 -host labphp.test -user labphp
@@ -124,6 +142,7 @@ PHP
   fi
   chown labphp:labphp /home/labphp/htdocs/probe.php
   chmod 644 /home/labphp/htdocs/probe.php
+  fi
   wait_panel
   test "$(oom)" = "$before"
   snapshot installed
@@ -152,15 +171,28 @@ if [ "$ID" = alpine ]; then
   rc-service mpn-web status
 fi
 wait_panel
-if [ "$ram" = 256 ]; then
+if [ "$ram" = 128 ] || [ "$ram" = 256 ]; then
   for path in /email /notify /dns/local /pagespeed /security/scan/run /services/mariadb/install; do
     test "$(curl --noproxy '*' -ksS -o /dev/null -w '%{http_code}' --max-time 5 "https://127.0.0.1:2610$path")" = 404
   done
   echo HIDDEN_ROUTES_PASS
 fi
+if [ "$ram" = 128 ]; then
+  for key in php-8.4 sqlite mariadb; do
+    if mpn services install -key "$key" -apply >/root/mpn-vm-lab/blocked.log 2>&1; then exit 1; fi
+    grep -Fq 'service unavailable on this memory profile' /root/mpn-vm-lab/blocked.log
+  done
+  for bin in php84 php8.4 mariadbd; do
+    if command -v "$bin" >/dev/null; then echo "unexpected tiny-tier binary: $bin" >&2; exit 1; fi
+  done
+fi
 nginx -v 2>&1
 probe() {
-  test "$(curl --noproxy '*' -fsS --max-time 15 -H 'Host: labphp.test' http://127.0.0.1/probe.php)" = 42
+  if [ "$ram" = 128 ]; then
+    test "$(curl --noproxy '*' -fsS --max-time 15 -H 'Host: labstatic.test' http://127.0.0.1/probe.txt)" = 42
+  else
+    test "$(curl --noproxy '*' -fsS --max-time 15 -H 'Host: labphp.test' http://127.0.0.1/probe.php)" = 42
+  fi
 }
 for i in $(seq 1 30); do if probe; then break; fi; sleep 1; done
 probe

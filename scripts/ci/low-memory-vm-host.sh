@@ -4,7 +4,7 @@ set -euo pipefail
 d="${LAB_DIR:?}"
 ram="${LAB_RAM:?}"
 os="${LAB_OS:?}"
-case "$ram" in 256|512) ;; *) exit 2;; esac
+case "$ram" in 128|256|512) ;; *) exit 2;; esac
 case "$os" in alpine|debian) ;; *) exit 2;; esac
 mkdir -p "$d"
 cd "$d"

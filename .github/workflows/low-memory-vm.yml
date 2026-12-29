@@ -20,7 +20,7 @@ jobs:
       max-parallel: 4
       matrix:
         os: [alpine, debian]
-        ram: [256, 512]
+        ram: [128, 256, 512]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
