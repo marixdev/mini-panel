@@ -12,7 +12,7 @@ permissions:
 jobs:
   qemu:
     if: github.ref == 'refs/heads/test/alpine-compatibility'
-    name: Booted VM / ${{ matrix.os }} / ${{ matrix.ram }} MiB
+    name: Booted VM / ${{ matrix.os }} / ${{ matrix.ram }} MiB / ${{ matrix.swap }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -21,6 +21,10 @@ jobs:
       matrix:
         os: [alpine, debian]
         ram: [128, 256, 512]
+        swap: [none]
+        include:
+          - {os: alpine, ram: 128, swap: persistent}
+          - {os: debian, ram: 128, swap: persistent}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -42,12 +46,13 @@ jobs:
         env:
           LAB_OS: ${{ matrix.os }}
           LAB_RAM: ${{ matrix.ram }}
+          LAB_SWAP: ${{ matrix.swap }}
           LAB_DIR: ${{ runner.temp }}/mpn-vm
         run: bash scripts/ci/low-memory-vm-host.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: vm-${{ matrix.os }}-${{ matrix.ram }}-report
+          name: vm-${{ matrix.os }}-${{ matrix.ram }}-${{ matrix.swap }}-report
           path: |
             ${{ runner.temp }}/mpn-vm/*.log
           if-no-files-found: warn

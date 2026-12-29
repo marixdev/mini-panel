@@ -74,7 +74,7 @@ func TestAssetsAreVersionedSoABrowserNeverRunsAStaleScript(t *testing.T) {
 	h, _, c, _ := setup(t, okAnswer(""))
 	body := do(h, "GET", "/", nil, cookie(c)).Body.String()
 	for _, name := range []string{"app.css", "app.js", "theme.js"} {
-		url := "/static/" + name + "?v=" + assetVersion[name]
+		url := "/static/" + name + "?v=" + assetVersion(name)
 		if !strings.Contains(body, url) {
 			t.Errorf("the main app page must link %s", url)
 		}
@@ -86,8 +86,8 @@ func TestAssetsAreVersionedSoABrowserNeverRunsAStaleScript(t *testing.T) {
 			t.Errorf("%s: an unchanged file must answer 304, got %d", name, w2.Code)
 		}
 	}
-	if assetVersion["app.js"] == assetVersion["theme.js"] || len(assetVersion["app.css"]) != 8 {
-		t.Errorf("versions: %v", assetVersion)
+	if assetVersion("app.js") == assetVersion("theme.js") || len(assetVersion("app.css")) != 8 {
+		t.Errorf("unexpected asset versions: app.js=%q theme.js=%q app.css=%q", assetVersion("app.js"), assetVersion("theme.js"), assetVersion("app.css"))
 	}
 }
 

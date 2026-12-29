@@ -4,6 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime"
+	"runtime/debug"
+
+	"mpn/internal/resourceprofile"
 
 	"mpn/internal/tune"
 )
@@ -18,6 +22,19 @@ func usage() {
 }
 
 func main() {
+	// The tiny profile includes every helper subprocess as well as the web
+	// server. Limit runtime memory growth without imposing a hard RSS cap.
+	if resourceprofile.Detect() == resourceprofile.Tiny {
+		if debug.SetMemoryLimit(-1) > 16<<20 {
+			debug.SetMemoryLimit(16 << 20)
+		}
+		if prev := debug.SetGCPercent(30); prev >= 0 && prev < 30 {
+			debug.SetGCPercent(prev)
+		}
+		if runtime.GOMAXPROCS(0) > 1 {
+			runtime.GOMAXPROCS(1)
+		}
+	}
 	if len(os.Args) < 2 {
 		if isTerminal() {
 			runRescue() // a person at a terminal: the rescue menu

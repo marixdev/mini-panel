@@ -7,6 +7,9 @@ test ! -e /.dockerenv
 test "$(hostname)" = mpn-qemu-lab
 phase="${1:?}"
 ram="${2:?}"
+swap_mode="${3:-none}"
+case "$swap_mode" in none) ;; persistent) test "$ram" = 128;; *) exit 2;; esac
+echo "SWAP_MODE=$swap_mode"
 case "$phase" in install|verify) ;; *) exit 2;; esac
 case "$ram" in 128|256|512) ;; *) exit 2;; esac
 . /etc/os-release
@@ -20,6 +23,11 @@ snapshot() {
   $1=="MemTotal:"{t=$2} $1=="MemAvailable:"{a=$2} $1=="SwapTotal:"{st=$2} $1=="SwapFree:"{sf=$2}
   END{printf "MEMORY stage=%s total_mib=%.2f available_mib=%.2f used_mib=%.2f swap_total_mib=%.2f swap_used_mib=%.2f\n",stage,t/1024,a/1024,(t-a)/1024,st/1024,(st-sf)/1024}' /proc/meminfo
   awk '/^oom_kill / {print "OOM_KILL_COUNT",$2}' /proc/vmstat
+  for p in /proc/[0-9]*/smaps_rollup; do
+    pid="${p%/smaps_rollup}"; pid="${pid##*/}"
+    [ "$(cat "/proc/$pid/comm" 2>/dev/null || true)" = mpn ] || continue
+    awk -v pid="$pid" '/^Pss:/ {print "MPN_PSS_KIB pid="pid,$2}' "$p" 2>/dev/null || true
+  done
 }
 oom() { awk '/^oom_kill /{print $2}' /proc/vmstat; }
 # Preserve evidence from the original failing boot; never restart a service
@@ -158,7 +166,13 @@ PHP
     if grep -Eq '^[[:space:]]*/root/mpn-vm-lab/install\.swap[[:space:]]' /etc/fstab; then
       echo 'installation swap must not be persistent' >&2; exit 1
     fi
-    snapshot before_reboot_transient_swap
+    if [ "$swap_mode" = persistent ]; then
+      # Separate, explicitly labeled 128 MiB test with real disk swap.
+      printf '/root/mpn-vm-lab/install.swap none swap sw 0 0\n' >> /etc/fstab
+      snapshot before_reboot_persistent_swap
+    else
+      snapshot before_reboot_transient_swap
+    fi
   else
     swapoff -a
     rm -f /root/mpn-vm-lab/install.swap
@@ -177,10 +191,21 @@ PHP
   echo INSTALL_PASS
   exit 0
 fi
-# With a fresh kernel and no swap, verify both panel/services and actual workload.
-test "$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)" = 0
-rm -f /root/mpn-vm-lab/install.swap
+# The no-swap test remains strict; the separate swap test measures actual disk swap.
+check_swap_mode() {
+  total="$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)"
+  if [ "$swap_mode" = persistent ]; then
+    test "$total" -ge 1040000
+    grep -q '^/root/mpn-vm-lab/install.swap[[:space:]]' /proc/swaps
+  else
+    test "$total" = 0
+  fi
+}
+check_swap_mode
+if [ "$swap_mode" = none ]; then rm -f /root/mpn-vm-lab/install.swap; fi
 before="$(oom)"
+# A reboot must not hide killed processes before the HTTP test starts.
+if [ "$before" != 0 ]; then echo "OOM during boot: $before" >&2; exit 1; fi
 if [ "$ID" = debian ] && [ "$ram" = 128 ]; then
   systemctl is-active --quiet mpn-runtime-space.service
   df -Pk /run/systemd
@@ -233,5 +258,5 @@ sleep 10
 snapshot recovered
 wait_panel
 test "$(oom)" = "$before"
-test "$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)" = 0
-echo "VM_PROFILE_PASS ram=$ram"
+check_swap_mode
+echo "VM_PROFILE_PASS ram=$ram swap=$swap_mode"

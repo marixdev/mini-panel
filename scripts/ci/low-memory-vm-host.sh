@@ -4,6 +4,8 @@ set -euo pipefail
 d="${LAB_DIR:?}"
 ram="${LAB_RAM:?}"
 os="${LAB_OS:?}"
+swap_mode="${LAB_SWAP:-none}"
+case "$swap_mode" in none) ;; persistent) test "$ram" = 128;; *) exit 2;; esac
 case "$ram" in 128|256|512) ;; *) exit 2;; esac
 case "$os" in alpine|debian) ;; *) exit 2;; esac
 mkdir -p "$d"
@@ -114,11 +116,11 @@ done
 echo GUEST_FILES_COPIED
 shutdown_guest
 boot "$ram" install
-guest "sh /root/mpn-vm-lab/low-memory-vm-guest.sh install $ram" 2>&1 | tee install.log
+guest "sh /root/mpn-vm-lab/low-memory-vm-guest.sh install $ram $swap_mode" 2>&1 | tee install.log
 bootid="$(guest cat /proc/sys/kernel/random/boot_id)"
 shutdown_guest
 boot "$ram" verify
 test "$(guest cat /proc/sys/kernel/random/boot_id)" != "$bootid"
-guest "sh /root/mpn-vm-lab/low-memory-vm-guest.sh verify $ram" 2>&1 | tee verify.log
-grep -Fxq "VM_PROFILE_PASS ram=$ram" verify.log
+guest "sh /root/mpn-vm-lab/low-memory-vm-guest.sh verify $ram $swap_mode" 2>&1 | tee verify.log
+grep -Fxq "VM_PROFILE_PASS ram=$ram swap=$swap_mode" verify.log
 shutdown_guest

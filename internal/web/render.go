@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 
 	"mpn/internal/svcport"
 )
@@ -21,20 +22,22 @@ var assetFS embed.FS
 
 // page is a page drawn from the files in templates/: a shell (the frame around the page) and the page's own content.
 type page struct {
-	t     *template.Template
+	load  func() *template.Template
 	shell string
 }
 
-// pages holds the pages already moved to the new design. Any other page is still drawn by the old inline template.
-var pages = map[string]page{}
-
-func init() {
+// Register page loaders without parsing HTML. The same binary also runs the root helper
+// and short-lived CLI commands, which must not allocate the web templates at startup.
+var pages = func() map[string]page {
+	m := map[string]page{}
 	for name, shell := range map[string]string{"login": "auth", "setup": "auth", "notfound": "auth", "sites": "base", "result": "base", "confirm": "base", "action2fa": "base", "sitenew": "base", "site": "base", "fileedit": "base", "filerename": "base", "pmaopen": "base", "firewall": "base", "security": "base", "email": "base", "cloudlist": "base", "monitor": "base", "dashboard": "base", "services": "base", "cloudflare-dns": "base", "local-dns": "base", "pagespeed": "base", "settings": "base", "users": "base", "update": "base", "emailcf": "base", "activity": "base", "notify": "base", "dbremote": "base", "dbsettings": "base"} {
-		t := template.Must(template.New(name).Funcs(template.FuncMap{"T": T, "stamp": stampText, "asset": assetURL, "serviceBrand": serviceBrand, "join": strings.Join, "ports": svcport.Join, "dnsRecordTypes": func() []string { return []string{"A", "AAAA", "CNAME", "MX", "TXT", "NS", "SRV"} }, "portServices": func() []string { return svcport.Services }, "siteMenu": siteMenu, "dict": dict, "lang": func() string { return defaultLanguage }, "langInfo": func() language { return languageOf(defaultLanguage) }, "languages": func() []language { return languages }, "runtime": func(row siteRow) string { return row.Runtime() }}).
+		m[name] = page{shell: shell, load: sync.OnceValue(func() *template.Template {
+			return template.Must(template.New(name).Funcs(template.FuncMap{"T": T, "stamp": stampText, "asset": assetURL, "serviceBrand": serviceBrand, "join": strings.Join, "ports": svcport.Join, "dnsRecordTypes": func() []string { return []string{"A", "AAAA", "CNAME", "MX", "TXT", "NS", "SRV"} }, "portServices": func() []string { return svcport.Services }, "siteMenu": siteMenu, "dict": dict, "lang": func() string { return defaultLanguage }, "langInfo": func() language { return languageOf(defaultLanguage) }, "languages": func() []language { return languages }, "runtime": func(row siteRow) string { return row.Runtime() }}).
 			ParseFS(templateFS, append([]string{"templates/" + shell + ".html", "templates/" + name + ".html", "templates/language.html", "templates/footer.html", "templates/meter.html"}, extraTemplates[name]...)...))
-		pages[name] = page{t, shell}
+		})}
 	}
-}
+	return m
+}()
 
 func (s *Server) execute(w io.Writer, v view) {
 	v.Resource = s.Resource
@@ -45,7 +48,7 @@ func (s *Server) execute(w io.Writer, v view) {
 		v.Foot = s.footer()
 		// The status and the first part of the page are already sent when a template fails, so the person sees a page cut
 		// short. The reason goes to the log instead of being thrown away.
-		localized, err := p.t.Clone()
+		localized, err := p.load().Clone()
 		if err != nil {
 			log.Printf("clone page %s: %v", v.Page, err)
 			return
@@ -103,41 +106,60 @@ var assetFiles = map[string]struct{ path, ctype string }{
 
 // assetVersion is a short hash of each static file's content. It goes into the file's URL, so a browser that holds an
 // older copy asks for the new one as soon as the file changes, instead of running a stale script for an hour.
-var assetVersion = func() map[string]string {
-	m := map[string]string{}
+var assetVersions = func() map[string]func() string {
+	m := map[string]func() string{}
 	for name, f := range assetFiles {
-		b, err := assetFS.ReadFile(f.path)
-		if err != nil {
-			panic(err) // the files are embedded, so this cannot happen once the program builds
-		}
-		sum := sha256.Sum256(b)
-		m[name] = hex.EncodeToString(sum[:4])
+		m[name] = sync.OnceValue(func() string {
+			r, err := assetFS.Open(f.path)
+			if err != nil {
+				panic(err) // the files are embedded
+			}
+			defer r.Close()
+			h := sha256.New()
+			if _, err := io.Copy(h, r); err != nil {
+				panic(err)
+			}
+			return hex.EncodeToString(h.Sum(nil)[:4])
+		})
 	}
 	return m
 }()
 
-func assetURL(name string) string { return "/static/" + name + "?v=" + assetVersion[name] }
+func assetVersion(name string) string {
+	if load := assetVersions[name]; load != nil {
+		return load()
+	}
+	return ""
+}
+
+func assetURL(name string) string { return "/static/" + name + "?v=" + assetVersion(name) }
 
 func (s *Server) assetRoutes(mux routeMux) {
 	for name, f := range assetFiles {
-		body, _ := assetFS.ReadFile(f.path)
-		version := assetVersion[name]
-		etag := `"` + version + `"`
-		ctype := f.ctype
 		mux.HandleFunc("GET /static/"+name, func(w http.ResponseWriter, r *http.Request) {
+			version := assetVersion(name)
+			etag := `"` + version + `"`
 			h := w.Header()
-			h.Set("Content-Type", ctype)
+			h.Set("Content-Type", f.ctype)
 			h.Set("ETag", etag)
 			if r.URL.Query().Get("v") == version {
-				h.Set("Cache-Control", "public, max-age=31536000, immutable") // this URL names exactly this content
+				h.Set("Cache-Control", "public, max-age=31536000, immutable") // same content
 			} else {
-				h.Set("Cache-Control", "no-cache") // an address without the version is always checked first
+				h.Set("Cache-Control", "no-cache")
 			}
 			if r.Header.Get("If-None-Match") == etag {
 				w.WriteHeader(http.StatusNotModified)
 				return
 			}
-			_, _ = w.Write(body)
+			body, err := assetFS.Open(f.path)
+			if err != nil {
+				http.Error(w, "asset unavailable", http.StatusInternalServerError)
+				return
+			}
+			defer body.Close()
+			// Stream from the embedded filesystem; do not copy every asset into
+			// a long-lived []byte when registering the web routes.
+			_, _ = io.Copy(w, body)
 		})
 	}
 }

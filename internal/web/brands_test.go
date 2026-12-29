@@ -10,7 +10,7 @@ import (
 func TestSupportedOSBrandsHaveEmbeddedAssets(t *testing.T) {
 	for _, target := range osinfo.Supported() {
 		logo := osBrand(target.ID)
-		if assetVersion[logo] == "" {
+		if assetVersion(logo) == "" {
 			t.Errorf("no embedded logo for %s", target.ID)
 		}
 	}
@@ -33,7 +33,7 @@ func TestServiceBrandMatchesService(t *testing.T) {
 		{services.Item{Key: "php-8.5", Group: services.GroupPHP}, "brand/php.svg"},
 		{services.Item{Key: "node-24", Group: services.GroupNode}, "brand/nodejs.svg"},
 	} {
-		if got := serviceBrand(test.item); got != test.want || got != "" && assetVersion[got] == "" {
+		if got := serviceBrand(test.item); got != test.want || got != "" && assetVersion(got) == "" {
 			t.Errorf("%+v selected %q, want %q and an embedded asset", test.item, got, test.want)
 		}
 	}
