@@ -1,0 +1,28 @@
+name: SQLite private database recovery
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - 'internal/sqlitefiles/**'
+      - '.github/workflows/sqlite-files.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  file-recovery:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Non-root SQLite WAL recovery
+        run: |
+          test "$(id -u)" != 0
+          test -z "$(gofmt -l internal/sqlitefiles)"
+          go test -count=1 -v ./internal/sqlitefiles

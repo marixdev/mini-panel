@@ -3,10 +3,13 @@
 package sqlitefiles
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -107,5 +110,72 @@ func TestRejectLinksAndUnexpectedPaths(t *testing.T) {
 	if st, err := openHome(other); err == nil {
 		st.Close()
 		t.Fatal("symlink database directory opened")
+	}
+}
+
+type brokenWriter struct{}
+
+func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("consumer failed") }
+
+func TestStreamAndRestoreNew(t *testing.T) {
+	s, home := testStore(t)
+	ctx := context.Background()
+	if err := s.Create(ctx, "source"); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", dsn(s.path("source.sqlite3"), "rw"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("PRAGMA journal_mode=WAL; CREATE TABLE items(n INTEGER); INSERT INTO items VALUES(42)"); err != nil {
+		t.Fatal(err)
+	}
+	var image bytes.Buffer
+	if err := s.SnapshotTo(ctx, "source", &image); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SnapshotTo(ctx, "source", brokenWriter{}); err == nil {
+		t.Fatal("ignored consumer error")
+	}
+	if err := s.RestoreNew(ctx, "copy", bytes.NewReader(image.Bytes()), 1<<20); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RestoreNew(ctx, "copy", bytes.NewReader(image.Bytes()), 1<<20); err == nil {
+		t.Fatal("overwrote existing database")
+	}
+	if err := s.RestoreNew(ctx, "bad", bytes.NewReader(image.Bytes()), 100); err == nil {
+		t.Fatal("accepted oversized image")
+	}
+	if err := s.RestoreNew(ctx, "bad", bytes.NewReader(make([]byte, 4096)), 1<<20); err == nil {
+		t.Fatal("accepted invalid image")
+	}
+	copyDB, err := sql.Open("sqlite", dsn(s.path("copy.sqlite3"), "ro"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer copyDB.Close()
+	var n int
+	if err := copyDB.QueryRow("SELECT n FROM items").Scan(&n); err != nil || n != 42 {
+		t.Fatalf("restored data = %d, err = %v", n, err)
+	}
+	ids, err := s.List()
+	if err != nil || !reflect.DeepEqual(ids, []string{"copy", "source"}) {
+		t.Fatalf("IDs = %v, err = %v", ids, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(home, directory))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if filepath.Ext(e.Name()) == ".sqlite3" && e.Name() != "source.sqlite3" && e.Name() != "copy.sqlite3" {
+			t.Fatalf("left temporary image %s", e.Name())
+		}
+	}
+	if err := os.Symlink("source.sqlite3", filepath.Join(home, directory, "unsafe.sqlite3")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.List(); err == nil {
+		t.Fatal("silently ignored an unsafe database")
 	}
 }

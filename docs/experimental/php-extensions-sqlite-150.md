@@ -44,8 +44,10 @@ directory only under that website's Unix account, refusing root, paths from
 the user, symbolic links, hard-linked files and non-private permissions.
 The generated database ID determines the file. Its SQLite-managed read-only
 snapshot exports committed WAL data into a fresh private filename; the
-unit tests exercise an active WAL and link/path rejection. A production
-browser and the panel backup manifest/restore workflow are still pending.
+unit tests exercise an active WAL and link/path rejection. The file layer also provides canonical ID enumeration, streaming of a consistent
+snapshot with temporary-file cleanup, and bounded integrity-checked restore to
+a new database via an atomic no-replace rename. The production browser and
+panel backup manifest/restore integration are still pending.
 The Unix account is the security boundary: filesystem identity checks
 around operations are additional safeguards, not a claim of race-proof
 SQLite VFS sandboxing against the same UID.

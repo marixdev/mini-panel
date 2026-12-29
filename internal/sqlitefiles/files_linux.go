@@ -11,12 +11,15 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
+	"strings"
 
 	"golang.org/x/sys/unix"
 	_ "modernc.org/sqlite"
@@ -243,4 +246,164 @@ func WebsitePath(s site.Site, id string) (string, error) {
 		return "", fmt.Errorf("invalid SQLite database ID")
 	}
 	return filepath.Join("/home", s.User, directory, id+".sqlite3"), nil
+}
+
+// List returns canonical database IDs, not paths or temporary snapshots.
+// Refuse unsafe managed files instead of silently omitting them from backups.
+func (s *Store) List() ([]string, error) {
+	dir, err := os.Open(s.path("."))
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	ids := []string{}
+	for {
+		entries, err := dir.ReadDir(128)
+		for _, entry := range entries {
+			id, ok := strings.CutSuffix(entry.Name(), ".sqlite3")
+			if !ok || !ValidID(id) {
+				continue
+			}
+			if _, err := s.check(entry.Name(), false); err != nil {
+				return nil, fmt.Errorf("database %q: %w", id, err)
+			}
+			ids = append(ids, id)
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
+// SnapshotTo streams a consistent SQLite image to an already-open writer
+// while remaining under the website UID. The temporary image is removed
+// even when the consumer fails. The caller must authenticate the archive.
+func (s *Store) SnapshotTo(ctx context.Context, id string, w io.Writer) error {
+	name, err := s.Snapshot(ctx, id)
+	if err != nil {
+		return err
+	}
+	st, err := s.check(name, false)
+	if err != nil {
+		return err
+	}
+	defer s.removeOurFile(name, st)
+	fd, err := unix.Openat(int(s.dir.Fd()), name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	f := os.NewFile(uintptr(fd), name)
+	defer f.Close()
+	var actual unix.Stat_t
+	if err := unix.Fstat(fd, &actual); err != nil || !same(st, actual) || actual.Nlink != 1 || actual.Uid != s.uid || actual.Mode&0077 != 0 || actual.Mode&unix.S_IFMT != unix.S_IFREG {
+		return fmt.Errorf("SQLite snapshot changed before streaming")
+	}
+	_, err = io.Copy(w, contextReader{ctx: ctx, r: f})
+	return err
+}
+
+type contextReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r contextReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(p)
+}
+
+// RestoreNew imports an already authenticated, standalone SQLite image into
+// a NEW private database. Existing databases and live WAL files are never
+// overwritten. maxBytes bounds input; integrity is checked before success.
+func (s *Store) RestoreNew(ctx context.Context, id string, r io.Reader, maxBytes int64) error {
+	if !ValidID(id) || maxBytes <= 0 || maxBytes == 1<<63-1 {
+		return fmt.Errorf("invalid SQLite restore ID or size limit")
+	}
+	target := id + ".sqlite3"
+	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
+		var st unix.Stat_t
+		if err := unix.Fstatat(int(s.dir.Fd()), target+suffix, &st, unix.AT_SYMLINK_NOFOLLOW); err != unix.ENOENT {
+			return fmt.Errorf("SQLite restore destination has existing sidecar or cannot be checked")
+		}
+	}
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return err
+	}
+	name := "restore-" + hex.EncodeToString(nonce[:]) + ".sqlite3"
+	fd, err := unix.Openat(int(s.dir.Fd()), name, unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDWR, 0600)
+	if err != nil {
+		return err
+	}
+	f := os.NewFile(uintptr(fd), name)
+	var created unix.Stat_t
+	if err := unix.Fstat(fd, &created); err != nil {
+		f.Close()
+		return err
+	}
+	ok := false
+	defer func() {
+		f.Close()
+		if !ok {
+			s.removeOurFile(name, created)
+		}
+	}()
+	if err := unix.Fchmod(fd, 0600); err != nil {
+		return err
+	}
+	n, err := io.Copy(f, io.LimitReader(contextReader{ctx: ctx, r: r}, maxBytes+1))
+	if err != nil {
+		return err
+	}
+	if n < 100 || n > maxBytes {
+		return fmt.Errorf("SQLite restore image has invalid size")
+	}
+	var header [16]byte
+	if _, err := f.ReadAt(header[:], 0); err != nil || string(header[:]) != "SQLite format 3\x00" {
+		return fmt.Errorf("SQLite restore image has invalid header")
+	}
+	if err := f.Sync(); err != nil {
+		return err
+	}
+	// immutable avoids creation or interpretation of external journal files.
+	uri := dsn(s.path(name), "ro") + "&immutable=1"
+	db, err := sql.Open("sqlite", uri)
+	if err != nil {
+		return err
+	}
+	var result string
+	err = db.QueryRowContext(ctx, "PRAGMA quick_check").Scan(&result)
+	closeErr := db.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if result != "ok" {
+		return fmt.Errorf("SQLite restore integrity check failed")
+	}
+	final, err := s.check(name, false)
+	if err != nil || !same(final, created) {
+		return fmt.Errorf("SQLite restore destination changed during import")
+	}
+	// Publish atomically without replacing an existing database.
+	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
+		var st unix.Stat_t
+		if err := unix.Fstatat(int(s.dir.Fd()), target+suffix, &st, unix.AT_SYMLINK_NOFOLLOW); err != unix.ENOENT {
+			return fmt.Errorf("SQLite restore destination has existing sidecar or cannot be checked")
+		}
+	}
+	if err := unix.Renameat2(int(s.dir.Fd()), name, int(s.dir.Fd()), target, unix.RENAME_NOREPLACE); err != nil {
+		return err
+	}
+	ok = true
+	return s.dir.Sync()
 }
