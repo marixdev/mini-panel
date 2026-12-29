@@ -24,7 +24,7 @@ func TestSQLiteBrowserEnforcesDelegatedSiteAndFlag(t *testing.T) {
 			if req.Site != "shop" || req.Name != "data" || req.SQLiteTable != "items" {
 				t.Fatalf("unexpected request: %#v", req)
 			}
-			return okAnswer(`{"Tables":["items"],"Table":"items","Columns":["value"],"Rows":[["<script>"]]} `), nil
+			return okAnswer(`{"Tables":["items"],"Table":"items","Columns":["value"],"Rows":[["<script>"]]} `)(req)
 		}
 		return f.call(req)
 	}
