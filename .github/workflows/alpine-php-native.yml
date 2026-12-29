@@ -128,7 +128,19 @@ jobs:
           chown labphp83:nginx /home/labphp83/htdocs/probe.txt
           chmod 0644 /home/labphp83/htdocs/probe.txt
           probe php83.example.test probe.txt static-ok
-          test "$(curl --noproxy "*" -sS -o /dev/null -w '%{http_code}' -H 'Host: php83.example.test' http://127.0.0.1/probe.php)" = 404
+          # Nginx reload is asynchronous; wait for new workers, not for a
+          # request still served by the previous PHP vhost configuration.
+          code=""
+          for i in $(seq 1 15); do
+            code="$(curl --noproxy "*" -sS -o /dev/null -w '%{http_code}' -H 'Host: php83.example.test' http://127.0.0.1/probe.php || true)"
+            test "$code" = 404 && break
+            sleep 1
+          done
+          if ! test "$code" = 404; then
+            echo "static PHP source check failed: HTTP $code" >&2
+            cat /etc/nginx/http.d/mpn-site-php-83.conf
+            exit 1
+          fi
           probe php84.example.test probe.php '8.4 42'
           mpn site set -name php-83 -kind php -from-kind static -php 8.5 -apply -ram 512
           probe php83.example.test probe.php '8.5 42'
