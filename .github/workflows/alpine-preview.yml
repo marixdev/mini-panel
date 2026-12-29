@@ -79,6 +79,15 @@ jobs:
           chown preview:preview /home/preview/htdocs/probe.txt
           chmod 0644 /home/preview/htdocs/probe.txt
           curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+          if test "$PHP" = 8.2; then
+            test -x /etc/periodic/daily/mpn-backup
+            rc-service crond status
+            test -L /etc/runlevels/default/crond
+            /etc/periodic/daily/mpn-backup
+            mpn backup list -site preview | grep -F 'ok'
+          else
+            test ! -e /etc/periodic/daily/mpn-backup
+          fi
           if /opt/test/mpn alpine-preview -apply; then echo "non-fresh installation was not rejected"; exit 1; fi
           curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
           if test "$PHP" = 8.2; then

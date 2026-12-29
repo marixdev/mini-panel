@@ -19,6 +19,7 @@ import (
 	"mpn/internal/dbadmin"
 	"mpn/internal/distro"
 	"mpn/internal/provision"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/executor"
 	"mpn/internal/installer"
 	"mpn/internal/site"
@@ -179,8 +180,13 @@ func backupCreate(args []string) {
 	name := fs.String("site", "", "site to back up")
 	all := fs.Bool("all", false, "back up every site")
 	keep := fs.Int("keep", 0, "afterwards delete all but this many newest backups of each site (0 keeps everything)")
+	scheduled := fs.Bool("scheduled", false, "skip automatically scheduled backups on low-memory profiles")
 	apply := fs.Bool("apply", false, "make the backup (Linux, root); otherwise only the plan is printed")
 	_ = fs.Parse(args)
+	if *scheduled && resourceprofile.Detect().Limited() {
+		fmt.Println("scheduled backup skipped on low-memory profile")
+		return
+	}
 	st := openStore(*db)
 	defer st.Close()
 	sites := sitesFor(st, *name, *all)
