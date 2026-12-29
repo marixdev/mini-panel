@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 7ed9c4e1da968a9710385c4d0a9d3755bac0c673
+          ref: 8a6fc88b826bc23d6f5a2899303a5aeaa07ea46a
       - name: Generate run-specific SSH key
         run: |
           set -eu
@@ -94,7 +94,9 @@ jobs:
           mpn site apply -name preview -apply
           printf 'preview-ok\n' >/home/preview/htdocs/probe.txt
           chown preview:preview /home/preview/htdocs/probe.txt
+          chmod 0644 /home/preview/htdocs/probe.txt
           curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/ | grep -F 'mpn-default-page' >/dev/null
           test -s /home/preview/htdocs/index.html
           test "$(stat -c %U /home/preview/htdocs/index.html)" = preview
           mpn site add -name phppreview -kind php -php 8.4 -host phppreview.example.test -user phppreview
