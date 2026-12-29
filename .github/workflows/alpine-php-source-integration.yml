@@ -94,16 +94,29 @@ jobs:
             printf '%s\n' '<?php echo function_exists("ioncube_loader_version") ? "enabled" : "disabled";' > "/home/labphp$short/htdocs/loader.php"
             chmod 0644 "/home/labphp$short/htdocs/loader.php"
             chown "labphp$short:nginx" "/home/labphp$short/htdocs/loader.php"
-            loader_state() { curl --noproxy "*" -fsS --max-time 15 -H "Host: php$short.example.test" http://127.0.0.1/loader.php; }
-            test "$(loader_state)" = disabled
+            loader_state() {
+              # nginx reload is asynchronous: old workers may briefly route
+              # to the old socket. Require the expected response within the
+              # same bounded readiness window used for native PHP profiles.
+              expected=$1
+              for i in $(seq 1 15); do
+                got_loader="$(curl --noproxy "*" -fsS --max-time 5 -H "Host: php$short.example.test" http://127.0.0.1/loader.php 2>/dev/null || true)"
+                if test "$got_loader" = "$expected"; then return 0; fi
+                sleep 1
+              done
+              echo "loader state mismatch: expected=$expected actual=$got_loader" >&2
+              tail -n 30 "/var/log/mpn/sites/php-$short/error.log" "/var/log/mpn/sites/php-$short/php-profile-error.log" 2>/dev/null || true
+              return 1
+            }
+            loader_state disabled
             if test -s "/opt/mpn/ioncube/$version/ioncube_loader.so"; then
               mpn site info -name "php-$short" | jq -e '.php_extensions[] | select(.id=="ioncube") | .can_set and (.loaded|not)'
               mpn site extensions -name "php-$short" -php "$version" -extension ioncube=true -apply
-              test "$(loader_state)" = enabled
+              loader_state enabled
               "$php" -r 'exit(function_exists("ioncube_loader_version") ? 1 : 0);'
               mpn site info -name "php-$short" | jq -e '.running and .php_overrides.ioncube'
               mpn site extensions -name "php-$short" -php "$version" -apply
-              test "$(loader_state)" = disabled
+              loader_state disabled
               test -z "$(find /etc/mpn/php-profiles -mindepth 1 -name "mpn-php-site-php-$short-*" 2>/dev/null)"
               loader_tests=$((loader_tests+1))
             else
