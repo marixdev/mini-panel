@@ -84,8 +84,8 @@ func alpineWAFHost() error {
 	if err != nil || installer.NginxVersionOf(string(v)) != installer.NginxVersion {
 		return fmt.Errorf("native WAF requires nginx %s", installer.NginxVersion)
 	}
-	pkg, err := exec.Command("apk", "info", "-v", "nginx").Output()
-	if err != nil || !strings.Contains("\n"+string(pkg)+"\n", "\nnginx-"+installer.NginxVersion+"-r0\n") {
+	// apk info --exists accepts a versioned dependency and reports whether it is installed.
+	if err := exec.Command("apk", "info", "-e", "nginx="+installer.NginxVersion+"-r0").Run(); err != nil {
 		return errors.New("native WAF requires the pinned Alpine nginx APK revision")
 	}
 	return nil
@@ -180,6 +180,12 @@ func stageAlpineWAF(module, digest, crs string) error {
 		installer.Run("chmod", "-R", "go-w", tmp+"/crs"),
 	}}}
 	if err := runPlanQuiet(p); err != nil {
+		return err
+	}
+	if err := alpineWAFHost(); err != nil {
+		return err
+	}
+	if err := os.Mkdir(tmp+"/logs", 0755); err != nil {
 		return err
 	}
 	if err := os.Remove(tmp + "/crs.tgz"); err != nil {

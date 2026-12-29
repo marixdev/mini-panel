@@ -46,6 +46,10 @@ if mpn security waf-stage -module /tmp/native.so -module-sha256 "$(printf '%064d
   echo 'accepted wrong module checksum' >&2; exit 1
 fi
 test ! -e /etc/mpn/modsec/native
+ln -s /tmp/native.so /tmp/module-link.so
+if mpn security waf-stage -module /tmp/module-link.so -module-sha256 "$sha" -crs /tmp/crs.tgz -apply; then
+  echo 'accepted symlink module' >&2; exit 1
+fi
 mpn security waf-stage -module /tmp/native.so -module-sha256 "$sha" -crs /tmp/crs.tgz -apply
 state | jq -e '.waf_mode=="off" and .waf_installed==true'
 if nginx -T 2>&1 | grep -Fq 'load_module /etc/mpn/modsec/native/'; then
