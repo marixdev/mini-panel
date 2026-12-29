@@ -24,3 +24,18 @@ func TestAlpinePanelPlan(t *testing.T) {
 		t.Fatal("accepted Debian")
 	}
 }
+
+// Dependency discovery must not execute the runtime memory probe. Both
+// services must be ordered before nginx; root only requires local storage.
+func TestAlpinePanelServiceBootHooks(t *testing.T) {
+	for _, service := range []string{alpineRootService, alpineWebService} {
+		hook := strings.Index(service, "start_pre()")
+		probe := strings.Index(service, "mpn_mem_kb=")
+		if hook < 0 || probe < hook || !strings.Contains(service[:hook], "before nginx") {
+			t.Fatalf("memory probe outside start_pre or missing frontend ordering: %s", service)
+		}
+	}
+	if !strings.Contains(alpineRootService, "need localmount") || !strings.Contains(alpineWebService, "need mpn-root") {
+		t.Fatal("missing startup dependencies")
+	}
+}

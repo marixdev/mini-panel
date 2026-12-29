@@ -74,13 +74,15 @@ description="Experimental Mini Panel root helper"
 supervisor=supervise-daemon
 command=/usr/local/bin/mpn
 command_args="root"
-` + alpineGoMemory + `respawn_delay=2
+respawn_delay=2
 respawn_max=5
 respawn_period=60
 output_log=/var/log/mpn-root.log
 error_log=/var/log/mpn-root.log
-depend() { need net; }
-start_pre() { checkpath -d -m 0755 -o root:root /run/mpn; }
+depend() { need localmount; after networking; before nginx; }
+start_pre() {
+` + alpineGoMemory + `    checkpath -d -m 0755 -o root:root /run/mpn
+}
 `
 
 const alpineWebService = `#!/sbin/openrc-run
@@ -88,12 +90,15 @@ description="Experimental unprivileged Mini Panel web"
 supervisor=supervise-daemon
 command=/usr/local/bin/mpn
 command_args="web openrc"
-` + alpineGoMemory + `respawn_delay=2
+respawn_delay=2
 respawn_max=5
 respawn_period=60
 output_log=/var/log/mpn-web.log
 error_log=/var/log/mpn-web.log
-depend() { need mpn-root; }
+depend() { need mpn-root; before nginx; }
+start_pre() {
+` + alpineGoMemory + `    test -x "$command"
+}
 `
 
 // This isolated service does not read or replace the host's sshd configuration.

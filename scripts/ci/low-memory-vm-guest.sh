@@ -58,7 +58,7 @@ diagnose() (
     fi
   done
   echo '--- bounded service logs ---'
-  for f in /var/log/mpn-root.log /var/log/mpn-web.log /var/log/mpn-ssh.log /var/log/nginx/error.log /var/log/php84/error.log /var/log/php8.4-fpm.log /var/log/messages; do
+  for f in /var/log/mpn-root.log /var/log/mpn-web.log /var/log/mpn-ssh.log /var/log/nginx/error.log /var/log/php84/error.log /var/log/php8.4-fpm.log /var/log/rc.log /var/log/messages; do
     if [ -f "$f" ]; then echo "--- $f ---"; tail -n 70 "$f"; fi
   done
   dmesg | tail -n 50
@@ -82,6 +82,8 @@ if [ "$phase" = install ]; then
   swapon /root/mpn-vm-lab/install.swap
   before="$(oom)"
   if [ "$ID" = alpine ]; then
+    # OpenRC boot logging is enabled in this disposable guest for reboot evidence.
+    printf '\nrc_logger="YES"\nrc_log_path="/var/log/rc.log"\n' >> /etc/rc.conf
     /root/mpn-vm-lab/apply /root/mpn-vm-lab/mpn
     rm -f /etc/nginx/http.d/default.conf
     php=php84
@@ -144,6 +146,11 @@ fi
 # With a fresh kernel and no swap, verify both panel/services and actual workload.
 test "$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)" = 0
 before="$(oom)"
+if [ "$ID" = alpine ]; then
+  # The panel must start by itself, without recovery/restarting the services.
+  rc-service mpn-root status
+  rc-service mpn-web status
+fi
 wait_panel
 if [ "$ram" = 256 ]; then
   for path in /email /notify /dns/local /pagespeed /security/scan/run /services/mariadb/install; do
