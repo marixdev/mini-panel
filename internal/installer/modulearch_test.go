@@ -3,6 +3,8 @@ package installer
 import (
 	"strings"
 	"testing"
+
+	"mpn/internal/osinfo"
 )
 
 func TestModuleFileNamesTheCPU(t *testing.T) {
@@ -24,6 +26,28 @@ func TestModuleSumsCoverBothCPUs(t *testing.T) {
 					t.Errorf("%s %s: %q is not a SHA-256", kind, k, s)
 				}
 			}
+		}
+	}
+}
+
+// The one candidate release must be used for both glibc modules, even on EL.
+// Old nginx.org binaries must not load modules built for a newer ABI.
+func TestNginxCandidateWAFModuleSelection(t *testing.T) {
+	if AlpineNginxCandidate != NginxVersion {
+		t.Fatal("Alpine and glibc candidate versions differ")
+	}
+	for _, target := range osinfo.Supported() {
+		for _, module := range []string{ModPageSpeed, ModModSecurity} {
+			url, sum, err := moduleSource(target, module)
+			if err != nil || !strings.Contains(url, "/"+modulesRelease+"/") || !strings.Contains(url, "-nginx"+NginxVersion) || len(sum) != 64 {
+				t.Fatalf("%s %s: candidate module source %q %q %v", target.Codename, module, url, sum, err)
+			}
+		}
+		if _, err := WAFPackagesPlan(target, "nginx version: nginx/1.30.7"); err == nil {
+			t.Fatalf("%s accepted an incompatible nginx.org version", target.Codename)
+		}
+		if _, err := WAFPackagesPlan(target, "nginx version: nginx/"+NginxVersion); err != nil {
+			t.Fatalf("%s rejected the pinned ABI: %v", target.Codename, err)
 		}
 	}
 }

@@ -1,0 +1,48 @@
+name: Nginx candidate package and module install
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/nginx-candidate-install.yml'
+      - 'internal/installer/nginx*.go'
+      - 'internal/installer/el.go'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        target:
+          - { image: 'debian:12', codename: bookworm }
+          - { image: 'debian:13', codename: trixie }
+          - { image: 'ubuntu:22.04', codename: jammy }
+          - { image: 'ubuntu:24.04', codename: noble }
+          - { image: 'ubuntu:26.04', codename: resolute }
+          - { image: 'almalinux:9', codename: el9 }
+          - { image: 'almalinux:10', codename: el10 }
+    name: Package / ${{ matrix.target.codename }} / ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build disposable integration test
+        run: |
+          mkdir -p "$RUNNER_TEMP/nginx-lab"
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/nginx-lab/installer.test" ./internal/installer
+      - name: Install pinned packages, verify both module loads and HTTP
+        run: |
+          docker run --rm --init \
+            -e MPN_NGINX_PACKAGE_LAB=1 \
+            -e MPN_NGINX_CODENAME='${{ matrix.target.codename }}' \
+            -v "$RUNNER_TEMP/nginx-lab:/opt/test:ro" \
+            '${{ matrix.target.image }}' \
+            /opt/test/installer.test -test.run '^TestNginxCandidatePackagesLab$' -test.v -test.timeout=20m

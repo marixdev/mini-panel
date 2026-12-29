@@ -1,0 +1,76 @@
+# 1.5.0 candidate release gate
+
+This is a development-branch checklist, not a stable release announcement.
+Never promote the candidate, update the public installer or announce Alpine
+production support solely because a package or unit-test job passed.
+
+## Resource targets
+
+- 256 MiB minimum target: panel + nginx with a restricted service set.
+- 512 MiB: economy defaults, lazy services, no assumption that swap exists.
+- 128 MiB: best effort, not a required release test.
+- The earlier booted Alpine/Debian 256/512 MiB no-runtime-swap matrix [passed](https://github.com/marixdev/mini-panel/actions/runs/52455725773).
+- The fresh nginx candidate [booted VM matrix](https://github.com/marixdev/mini-panel/actions/runs/52462129985)
+  passed all four jobs without runtime swap or OOM kills. These are real
+  booted QEMU guests with capped physical RAM, not rented VPSs.
+
+| Guest | Configured RAM | Used after recovery | Available after recovery |
+|---|---:|---:|---:|
+| Alpine | 256 MiB | 98.79 MiB | 116.54 MiB |
+| Debian | 256 MiB | 117.15 MiB | 95.91 MiB |
+| Alpine | 512 MiB | 163.81 MiB | 302.16 MiB |
+| Debian | 512 MiB | 213.84 MiB | 250.85 MiB |
+
+The configured RAM and guest-reported MemTotal differ because the kernel
+reserves memory. The measurements are from the lab workload, not a
+guarantee of production capacity.
+
+## Current package candidate
+
+The branch pins nginx 1.30.9 for fresh installations, including Alpine.
+The glibc [package candidate](https://github.com/marixdev/mpn-packages/releases/tag/nginx-1.30.9-glibc-rc1)
+contains both PageSpeed and ModSecurity for Debian, Ubuntu and EL 9/10
+on amd64/arm64. The published manifest was verified against all 29 payload
+digests (28 modules plus CRS). The full Alpine optional module build/stage
+is separate. Do not enable Alpine modules merely because glibc builds pass.
+The new package-install workflow tests both loaded modules in all seven
+glibc targets on both architectures, including an HTTP smoke test.
+
+## PHP and SQLite
+
+- [All Alpine source PHP versions](https://github.com/marixdev/mini-panel/actions/runs/52457545342)
+  passed installation, website request, SQLite, reload and removal on both
+  CPU architectures in the source-runtime lab.
+- [Native PHP 8.3–8.5](https://github.com/marixdev/mini-panel/actions/runs/52462129981)
+  passed on both CPU architectures, including in-place website changes.
+  The site-local config compiler and CLI/FPM module probes passed; ionCube
+  was tested on x86_64, not enabled on Alpine ARM64 where a compatible
+  vendor loader is not available. When enabled in a profile, JIT is turned
+  off locally to avoid the loader's opcode handler conflict.
+- SQLite is an optional installable CLI, not a service daemon. The private
+  SQLite file/snapshot code and PHP profile compiler do not yet provide
+  complete panel controls. Follow [the remaining design](php-extensions-sqlite-150.md).
+- Keep incomplete features unavailable in the panel. Before advertising
+  them, complete the integrated service lifecycle, UI, authorization,
+  backup/restore and cross-site isolation tests.
+
+## Security and release verification
+
+- The candidate [regression](https://github.com/marixdev/mini-panel/actions/runs/52462130059)
+  and [packaging/vet](https://github.com/marixdev/mini-panel/actions/runs/52462129993)
+  workflows passed. Re-run all regression, vet, action-protection and packaging checks on
+  the exact commit being promoted. Verify delegated custom vhost editing
+  is limited to global administrators, roles do not carry over to a
+  recreated site, database browser tickets bind to the requested database,
+  and TOTP step-up is enforced only for the selected account actions.
+- Run fresh installation and an upgrade from 1.4.0/1.4.1, preserving sites,
+  DNS, accounts, TLS and backups. Recheck the nginx ABI upgrade with existing
+  loaded modules and failure rollback; unit/script syntax tests alone are
+  not sufficient.
+- Keep the Alpine Linode manual-review host separate from production.
+  Deploy the exact candidate after automated gates pass, then manually
+  check login/2FA, site lifecycle, PHP, permissions, services, persistence
+  after reboot, and resource usage. Review changes with the maintainer.
+- Only after the maintainer accepts the completed feature scope and
+  candidate should the release owner finalize the translated notes,
+  signing, assets and stable publication. No stable tag has been created.
