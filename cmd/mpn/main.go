@@ -8,7 +8,6 @@ import (
 	"runtime/debug"
 
 	"mpn/internal/resourceprofile"
-
 	"mpn/internal/tune"
 )
 
