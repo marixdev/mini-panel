@@ -22,7 +22,11 @@ func TestAlpineLabApply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := installer.BuildAlpineBase(string(raw), "8.4", "mariadb", tune.New(tune.Input{RAMMB: 512, CPUs: 1}))
+	version, engine := "8.4", "mariadb"
+	if selected := os.Getenv("MPN_ALPINE_BASE_PHP"); selected != "" {
+		version, engine = selected, "none"
+	}
+	p, err := installer.BuildAlpineBase(string(raw), version, engine, tune.New(tune.Input{RAMMB: 512, CPUs: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}

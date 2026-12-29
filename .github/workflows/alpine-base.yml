@@ -137,6 +137,44 @@ jobs:
             rc-service "$service" stop
           done
           ALPINE
+      - name: Apply base installer with pinned legacy PHP, no idle FPM
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i --memory=512m --memory-swap=512m --cpus=1 --platform "linux/$ARCH" \
+            -v "$RUNNER_TEMP/alpine-base:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
+          set -eu
+          apk add --no-cache openrc
+          printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+          mkdir -p /run/openrc
+          printf 'default\n' > /run/openrc/softlevel
+          cat >/etc/init.d/container-net <<'SERVICE'
+          #!/sbin/openrc-run
+          depend() { provide net; }
+          start() { ip route >/dev/null; }
+          SERVICE
+          chmod +x /etc/init.d/container-net
+          rc-update add container-net default
+          rc-service container-net start
+          /opt/test/mpn alpine-plan -ram 512 -php 8.2 -engine none >/tmp/legacy-plan
+          MPN_ALPINE_LAB=1 MPN_ALPINE_BASE_PHP=8.2 /opt/test/installer.test -test.run '^TestAlpineLabApply
+        if: always()
+        with:
+          name: alpine-base-wordpress-${{ matrix.arch }}
+          path: ${{ runner.temp }}/alpine-base/report.log
+          if-no-files-found: warn
+ -test.v -test.timeout=12m
+          rc-service nginx status
+          test "$(/opt/mpn/php/8.2/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')" = 8.2
+          if rc-service mpn-php82-fpm status; then echo "unused FPM unexpectedly running"; exit 1; fi
+          test ! -L /etc/runlevels/default/mpn-php82-fpm
+          /opt/test/mpn services status | grep -E '^php-8.2 +installed=true state=inactive
+        if: always()
+        with:
+          name: alpine-base-wordpress-${{ matrix.arch }}
+          path: ${{ runner.temp }}/alpine-base/report.log
+          if-no-files-found: warn
+
+          ALPINE
       - uses: actions/upload-artifact@v4
         if: always()
         with:

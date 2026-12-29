@@ -44,7 +44,7 @@ func TestAlpineBaseRejectsUnsupported(t *testing.T) {
 	for _, c := range []struct{ release, php, engine string }{
 		{"ID=debian\nVERSION_ID=13", "8.4", "mariadb"},
 		{"ID=alpine\nVERSION_ID=3.24", "8.4", "mariadb"},
-		{alpineRelease, "7.4", "mariadb"},
+		{alpineRelease, "7.5", "mariadb"},
 		{alpineRelease, "8.4", "mysql"},
 	} {
 		if _, err := BuildAlpineBase(c.release, c.php, c.engine, profile); err == nil {
@@ -54,5 +54,29 @@ func TestAlpineBaseRejectsUnsupported(t *testing.T) {
 	p, err := BuildAlpineBase(alpineRelease, "none", "none", profile)
 	if err != nil || len(p) != 2 {
 		t.Fatalf("minimal web stack: %v %v", p, err)
+	}
+}
+
+func TestAlpineBaseLegacyPHP(t *testing.T) {
+	profile := tune.New(tune.Input{RAMMB: 512, CPUs: 1})
+	for _, version := range []string{"5.6", "7.0", "7.1", "7.2", "7.3", "7.4", "8.0", "8.1", "8.2"} {
+		t.Run(version, func(t *testing.T) {
+			p, err := BuildAlpineBase(alpineRelease, version, "none", profile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := p.String()
+			service := "mpn-php" + strings.ReplaceAll(version, ".", "") + "-fpm"
+			for _, want := range []string{alpinePHPSourceRelease, "/etc/init.d/" + service, "/opt/mpn/php/" + version + "/etc/conf.d/99-mpn-opcache.ini"} {
+				if !strings.Contains(s, want) {
+					t.Errorf("missing %q", want)
+				}
+			}
+			for _, bad := range []string{"rc-service " + service + " start", "rc-update add " + service, "php" + strings.ReplaceAll(version, ".", "") + "-fpm="} {
+				if strings.Contains(s, bad) {
+					t.Errorf("unexpected eager or native installation: %q", bad)
+				}
+			}
+		})
 	}
 }

@@ -18,8 +18,9 @@ func alpineNginxVersionCheck() Action {
 	return Run("sh", "-ec", `v=$(nginx -v 2>&1); case "$v" in "nginx version: nginx/`+AlpineNginxCandidate+`"|"nginx version: nginx/`+AlpineNginxCandidate+` "*) ;; *) echo "unexpected Alpine nginx: $v" >&2; exit 1;; esac`)
 }
 
-// BuildAlpineBase is an isolated experimental plan. Do not route the production
-// installer through it: the panel, root helper, sites and upgrades are not ported.
+// BuildAlpineBase is the experimental OpenRC base plan. This covers the pinned
+// PHP runtimes but is not the public production installer: not every panel
+// feature and upgrade route has been ported.
 func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error) {
 	if !distro.ExperimentalAlpine(osRelease) {
 		return nil, fmt.Errorf("experimental base plan requires Alpine 3.25")
@@ -33,7 +34,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 	}
 	small := p.Tier == "small"
 	p = p.AlpineLowMemory()
-	if !distro.AlpineNativePHP(php) && php != "none" {
+	if !distro.AlpinePHP(php) && php != "none" {
 		return nil, fmt.Errorf("unsupported experimental Alpine PHP version %q", php)
 	}
 	if engine != "mariadb" && engine != "none" {
@@ -41,7 +42,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 	}
 
 	pkgs := []string{"openrc", "ca-certificates", "curl", "nginx=" + alpineNginxAPKVersion, "nginx-openrc=" + alpineNginxAPKVersion, "nftables"}
-	if php != "none" {
+	if distro.AlpineNativePHP(php) {
 		pkgs = append(pkgs, platform.PHPPackages(php, []string{"cli", "fpm", "mysql", "opcache", "sqlite3"})...)
 	}
 	if engine == "mariadb" {
@@ -60,7 +61,16 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		{"Alpine base packages (firewall not enabled)", []Action{Run(platform.InstallCommand(pkgs...)...), alpineNginxVersionCheck()}},
 		{"Nginx on OpenRC", nginx},
 	}
-	if php != "none" {
+	if distro.AlpineSourcePHP(php) {
+		// Reuse the pinned service installer rather than looking up packages
+		// that do not exist in the current APK repository. Source FPM is
+		// deliberately left stopped until the first real website is applied.
+		runtimePlan, err := AlpinePHPPlan(php, p)
+		if err != nil {
+			return nil, err
+		}
+		plan = append(plan, runtimePlan...)
+	} else if distro.AlpineNativePHP(php) {
 		actions, err := platformServiceActions(platform, platform.PHPService(php), "enable", "start")
 		if err != nil {
 			return nil, err
