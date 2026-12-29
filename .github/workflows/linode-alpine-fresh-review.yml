@@ -52,7 +52,10 @@ jobs:
           ready=0
           for i in $(seq 1 120); do
             if ssh-keyscan -T 5 -t ed25519 "$ip" > "$d/known_hosts" 2>/dev/null && test "$(ssh-keygen -lf "$d/known_hosts" | awk '{print $2}')" = "$expected"; then
-              if ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=5 "root@$ip" 'test -e /etc/os-release && grep -q "^ID=alpine$" /etc/os-release && test -f /var/lib/cloud/instance/boot-finished'; then ready=1; break; fi
+              if ssh -M -S "$d/control" -o ControlPersist=30m -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -fN -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=10 "root@$ip"; then
+                if ssh -S "$d/control" -n "root@$ip" 'test -e /etc/os-release && grep -q "^ID=alpine$" /etc/os-release && test -f /var/lib/cloud/instance/boot-finished'; then ready=1; break; fi
+                ssh -S "$d/control" -O exit "root@$ip" || true
+              fi
             fi
             sleep 5
           done
@@ -64,8 +67,9 @@ jobs:
           ip=$(jq -r .ip "$d/target")
           id=$(jq -r .id "$d/target")
           sha=$(cat "$d/sha")
-          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=5)
-          scp "${opts[@]}" "$d/mpn" "root@$ip:/root/mpn-rc"
+          opts=(-S "$d/control" -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=10)
+          ssh -O check "${opts[@]}" "root@$ip"
+          ssh "${opts[@]}" "root@$ip" 'umask 077; cat >/root/mpn-rc' < "$d/mpn"
           ssh "${opts[@]}" "root@$ip" "sh -s -- '$id' '$sha'" <<'REMOTE'
           set -eu
           umask 077
@@ -103,6 +107,7 @@ jobs:
           if [ -s "$d/known_hosts" ] && [ -s "$d/target" ]; then
             ip=$(jq -r .ip "$d/target")
             marker="mpn-review-$GITHUB_RUN_ID"
-            ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=5 "root@$ip" "set -eu; umask 077; ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key.new; mv /etc/ssh/ssh_host_ed25519_key.new /etc/ssh/ssh_host_ed25519_key; mv /etc/ssh/ssh_host_ed25519_key.new.pub /etc/ssh/ssh_host_ed25519_key.pub; ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub; sed -i '/ $marker\\$/d' /root/.ssh/authorized_keys; rc-service sshd restart; if rc-service mpn-ssh status >/dev/null 2>&1; then rc-service mpn-ssh restart; fi"
+            ssh -S "$d/control" -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=10 "root@$ip" "set -eu; umask 077; ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key.new; mv /etc/ssh/ssh_host_ed25519_key.new /etc/ssh/ssh_host_ed25519_key; mv /etc/ssh/ssh_host_ed25519_key.new.pub /etc/ssh/ssh_host_ed25519_key.pub; ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub; sed -i '/ $marker\\$/d' /root/.ssh/authorized_keys; rc-service sshd restart; if rc-service mpn-ssh status >/dev/null 2>&1; then rc-service mpn-ssh restart; fi"
+            ssh -S "$d/control" -O exit "root@$ip" || true
           fi
           rm -f "$d/key" "$d/key.pub"
