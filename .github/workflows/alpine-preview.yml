@@ -69,8 +69,12 @@ jobs:
           curl --noproxy '*' -kfsS --max-time 15 -o /dev/null https://127.0.0.1:2610/
           # Confirm the panel listener never binds outside loopback.
           nginx -T 2>&1 | grep -F 'listen 127.0.0.1:2610 ssl'
+          # The real Linode root session used a restrictive umask.
+          umask 077
           mpn site add -name preview -kind static -host preview.example.test -user preview
           mpn site apply -name preview -apply
+          test -s /home/preview/htdocs/index.html
+          test "$(stat -c %U /home/preview/htdocs/index.html)" = preview
           printf 'preview-ok\n' >/home/preview/htdocs/probe.txt
           chown preview:preview /home/preview/htdocs/probe.txt
           curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
