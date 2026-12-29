@@ -91,7 +91,7 @@
     <input name="name" aria-label="{{T "db.name"}}" class="field min-w-0 flex-1 font-mono" required pattern="[a-z0-9][a-z0-9_]{0,31}" maxlength="32" placeholder="my_db">
     <button class="btn-primary">{{T "db.add"}}</button>
   </form>{{end}}
-  <p class="hint">SQLite databases are stored outside the public document root and included in signed backups. Browser-based editing is not yet available.</p>
+  <p class="hint">{{T "sqlite.note"}}</p>
 </section>{{else if .SQLiteError}}<p class="alert-warn mt-4">SQLite: {{.SQLiteError}}</p>{{end}}
 
 {{else if eq .Tab "terminal-history"}}
@@ -174,8 +174,8 @@
       <td class="whitespace-nowrap">{{if eq .State "ok"}}{{printf "%.1f" .SizeMB}} MB{{end}}</td>
       <td class="text-right">{{if eq .State "ok"}}{{if call $.Can "full"}}<a class="btn-sm" href="/backups/restore?site={{.Site}}&amp;backup={{.Backup}}&amp;back=/sites/{{$.Site.Name}}/backups">{{T "bk.restore"}}</a>{{range .SQLiteIDs}}<form class="mt-3 flex flex-wrap gap-2 justify-end" method="post" action="/backups/restore">
         <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="site" value="{{$.Site.Name}}"><input type="hidden" name="backup" value="{{ $row.Backup }}"><input type="hidden" name="sqlite" value="{{.}}">
-        <label class="text-sm">SQLite: {{.}} <input class="field font-mono" required aria-label="New SQLite database ID" name="sqlite_as" pattern="[a-z0-9][a-z0-9_]{0,31}" maxlength="32" placeholder="new_db"></label>
-        <label class="text-sm">Confirm website <input class="field" required name="confirm" placeholder="{{$.Site.Name}}"></label>
+        <label class="text-sm">SQLite: {{.}} — {{T "sqlite.restore.new"}} <input class="field font-mono" required aria-label="{{T "sqlite.restore.new"}}" name="sqlite_as" pattern="[a-z0-9][a-z0-9_]{0,31}" maxlength="32" placeholder="new_db"></label>
+        <label class="text-sm">{{T "sqlite.confirm.site"}} <input class="field" required name="confirm" placeholder="{{$.Site.Name}}"></label>
         <input type="hidden" name="back" value="/sites/{{$.Site.Name}}/backups"><button class="btn-sm">{{T "bk.restore"}}</button>
       </form>{{end}}{{end}}{{end}}</td>
     </tr>{{end}}
