@@ -1,0 +1,73 @@
+name: Release candidate packaging (no publication)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/release-candidate.yml'
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'internal/web/templates/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc-package-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Vet and test
+        run: |
+          set -euo pipefail
+          go vet ./...
+          go vet -tags cloud ./cmd/mpn
+          go test ./...
+      - name: Check the pinned webmail assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver=$(sed -n 's/^\s*WebmailVersion *= *"\(.*\)"/\1/p' internal/mail/webmail.go)
+          test -n "$ver"
+          for arch in amd64 arm64; do
+            A=$(echo "$arch" | tr a-z A-Z)
+            sum=$(sed -n "s/^\s*webmailSHA256${A} *= *\"\(.*\)\"/\1/p" internal/mail/webmail.go)
+            curl -fsSL --retry 3 --proto '=https' -o "$RUNNER_TEMP/webmail-$arch" "https://github.com/marixdev/mpn-mail/releases/download/v${ver}/mpn-mail_linux_${arch}"
+            printf '%s  %s\n' "$sum" "$RUNNER_TEMP/webmail-$arch" | sha256sum -c -
+          done
+      - name: Build all Linux candidate binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=1.5.0-rc1
+          mkdir -p candidate
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "candidate/mpn_linux_$arch" ./cmd/mpn
+            GOOS=linux GOARCH=$arch go build -tags cloud -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "candidate/mpn-cloud_linux_$arch" ./cmd/mpn
+            GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "candidate/mpn-dns-agent_linux_$arch" ./cmd/mpn-dns-agent
+          done
+          test "$(./candidate/mpn_linux_amd64 version)" = "$VERSION"
+          test "$(./candidate/mpn-cloud_linux_amd64 version)" = "$VERSION"
+          test "$(./candidate/mpn-dns-agent_linux_amd64 version)" = "$VERSION"
+          if go version -m candidate/mpn_linux_amd64 | grep -q rclone; then echo "mpn must not contain rclone" >&2; exit 1; fi
+          printf 'UNSIGNED TEST ARTIFACTS — NOT FOR PRODUCTION\nCommit: %s\nVersion: %s\n' "$GITHUB_SHA" "$VERSION" >candidate/PROVENANCE
+          cd candidate
+          sha256sum mpn_linux_* mpn-cloud_linux_* mpn-dns-agent_linux_* > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-mpn-1.5.0-rc1-${{ github.sha }}
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
