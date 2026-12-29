@@ -247,10 +247,12 @@ func DefaultPage(s site.Site) (name, content string, ok bool) {
 
 // defaultPageScript copies the page into the web root, as the site's user, only when the web root is empty. Anything a person put there
 // first stays, and a site that is applied again gets no second page.
+// Root opens the root-owned staging file before switching users. This also works
+// when a restrictive root umask makes a newly created staging ancestor private.
 func defaultPageScript(user, root, stage, dest string) string {
 	return fmt.Sprintf(`root=%[2]s
 [ -d "$root" ] && [ -z "$(ls -A "$root")" ] || exit 0
-runuser -u %[1]s -- sh -c 'umask 022 && cp "$0" "$1"' %[3]s %[4]s`, user, root, stage, dest)
+runuser -u %[1]s -- sh -c 'umask 022; set -C; cat > "$1"' sh %[4]s < %[3]s`, user, root, stage, dest)
 }
 
 // defaultPageStep is the step that gives a new site its welcome page, or false when the site gets none. It runs before the service of a
