@@ -26,6 +26,7 @@ var actionGroups = []actionGroupDef{
 	{"site_create", []string{"POST /sites/add"}},
 	{"site_delete", []string{"POST /sites/remove"}},
 	{"site_kind", []string{"POST /sites/{name}/kind"}},
+	{"site_extensions", []string{"POST /sites/{name}/extensions"}},
 	{"db_delete", []string{"POST /databases/remove"}},
 	{"db_password", []string{"POST /databases/passwd"}},
 	{"backup_restore", []string{"POST /backups/restore"}},

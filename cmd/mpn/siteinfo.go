@@ -16,7 +16,9 @@ import (
 	"mpn/internal/apache"
 	"mpn/internal/backup"
 	"mpn/internal/distro"
+	"mpn/internal/phpmodules"
 	"mpn/internal/provision"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/site"
 	"mpn/internal/tune"
 	"mpn/internal/unit"
@@ -43,7 +45,9 @@ type siteInfo struct {
 	PHPBackend    string            `json:"php_backend"`
 	PHPVersion    string            `json:"php_version,omitempty"`
 	PHPValues     map[string]string `json:"php_values,omitempty"` // every setting with the value that runs
-	PHPSet        map[string]string `json:"php_set,omitempty"`    // the settings the site changed
+	PHPExtensions []phpmodules.Item `json:"php_extensions,omitempty"`
+	PHPOverrides  map[string]bool   `json:"php_overrides,omitempty"`
+	PHPSet        map[string]string `json:"php_set,omitempty"` // the settings the site changed
 	PHPMemory     int               `json:"php_memory_default,omitempty"`
 	NodeVer       string            `json:"node_version,omitempty"`
 	PyVer         string            `json:"python_version,omitempty"`
@@ -109,12 +113,16 @@ func running(s site.Site) (bool, string) {
 			return false, "nginx"
 		}
 		if s.Kind == site.PHP {
+			svc := distro.Alpine.PHPService(s.PHPVersion)
+			if s.PHPProfileName() != "" {
+				svc = s.PHPProfileName()
+			}
 			fi, err := os.Stat(provision.AlpinePHPSocket(s))
 			if err != nil || fi.Mode()&os.ModeSocket == 0 {
-				return false, distro.Alpine.PHPService(s.PHPVersion)
+				return false, svc
 			}
-			_, err = sh(3*time.Second, "rc-service", distro.Alpine.PHPService(s.PHPVersion), "status")
-			return err == nil, distro.Alpine.PHPService(s.PHPVersion)
+			_, err = sh(3*time.Second, "rc-service", svc, "status")
+			return err == nil, svc
 		}
 		return s.Kind == site.Static, "nginx"
 	}
@@ -172,6 +180,10 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 	switch s.Kind {
 	case site.PHP:
 		in.PHPBackend = s.PHPBackend
+		if os.Geteuid() == 0 && !resourceprofile.Detect().Limited() && s.App == "" && !s.Apache() && s.CustomVhost == "" && phpmodules.Supported(distro.HostFamily(), s.PHPVersion) {
+			in.PHPExtensions, _ = phpmodules.Discover(context.Background(), distro.HostFamily(), s.PHPVersion)
+			in.PHPOverrides = s.PHPExtensions
+		}
 		in.PHPVersion, in.PHPSet, in.PHPMemory = s.PHPVersion, s.PHPIni, p.PHPMemoryLimitMB
 		in.PHPValues = map[string]string{}
 		for _, k := range site.PHPSettings("") {

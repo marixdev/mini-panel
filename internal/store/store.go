@@ -218,6 +218,7 @@ ALTER TABLE sites_new RENAME TO sites;`,
 	`ALTER TABLE sites ADD COLUMN generation TEXT NOT NULL DEFAULT '';
 UPDATE sites SET generation = lower(hex(randomblob(16)));
 CREATE UNIQUE INDEX sites_generation ON sites(generation);`,
+	`ALTER TABLE sites ADD COLUMN php_extensions TEXT NOT NULL DEFAULT '';`,
 }
 
 // noForeignKeys, at the start of a migration, runs it with foreign key enforcement off and checks them again afterwards.
@@ -375,12 +376,14 @@ func (s *Store) AddSite(st site.Site) error {
 		return existsError{"site name"}
 	}
 	var php, upstream, phpIni any
+	phpExtensions := ""
 	var port, nodeVer, entry, pyVer any
 	mem := 0
 	switch st.Kind {
 	case site.PHP:
 		php = nullStr(st.PHPVersion)
 		phpIni = iniJSON(st.PHPIni)
+		phpExtensions = extensionJSON(st.PHPExtensions)
 	case site.Node:
 		port, nodeVer, entry, mem = appPort(st), nullStr(st.NodeVersion), nullStr(st.Entry), st.MemMB
 	case site.Python:
@@ -396,8 +399,8 @@ func (s *Store) AddSite(st site.Site) error {
 	}
 	defer tx.Rollback()
 	mode := sslModeOf(st)
-	res, err := tx.Exec(`INSERT INTO sites (name, kind, system_user, root_dir, php_version, app_port, node_version, py_version, entry, upstream, tls, ssl_mode, php_ini, mem_mb, www, allow_http, app, php_backend, created_at, generation)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,lower(hex(randomblob(16))))`, st.Name, string(st.Kind), st.User, st.Root, php, port, nodeVer, pyVer, entry, upstream, mode != "", mode, phpIni, mem, st.WWW, st.AllowHTTP, st.App, st.PHPBackend, time.Now().Unix())
+	res, err := tx.Exec(`INSERT INTO sites (name, kind, system_user, root_dir, php_version, app_port, node_version, py_version, entry, upstream, tls, ssl_mode, php_ini, mem_mb, www, allow_http, app, php_backend, created_at, php_extensions, generation)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,lower(hex(randomblob(16))))`, st.Name, string(st.Kind), st.User, st.Root, php, port, nodeVer, pyVer, entry, upstream, mode != "", mode, phpIni, mem, st.WWW, st.AllowHTTP, st.App, st.PHPBackend, time.Now().Unix(), phpExtensions)
 	if err != nil {
 		return wrap(err)
 	}
@@ -575,7 +578,7 @@ func (s *Store) AllocNodePort(lo, hi int) (int, error) {
 
 // load reads sites matching where (a fixed string from this package, never user input) and their hostnames.
 func (s *Store) load(where string, args ...any) ([]site.Site, error) {
-	rows, err := s.db.Query(`SELECT id, name, kind, system_user, root_dir, php_version, app_port, node_version, py_version, entry, upstream, tls, ssl_mode, php_ini, mem_mb, www, allow_http, vhost, speed, webmail, app, app_ready, php_backend, generation
+	rows, err := s.db.Query(`SELECT id, name, kind, system_user, root_dir, php_version, app_port, node_version, py_version, entry, upstream, tls, ssl_mode, php_ini, mem_mb, www, allow_http, vhost, speed, webmail, app, app_ready, php_backend, generation, php_extensions
 		FROM sites `+where+` ORDER BY name`, args...)
 	if err != nil {
 		return nil, err
@@ -585,14 +588,20 @@ func (s *Store) load(where string, args ...any) ([]site.Site, error) {
 	for rows.Next() {
 		var id int64
 		var st site.Site
-		var kind string
+		var kind, extensions string
 		var php, up, nodeVer, pyVer, entry, ini sql.NullString
 		var port sql.NullInt64
-		if err := rows.Scan(&id, &st.Name, &kind, &st.User, &st.Root, &php, &port, &nodeVer, &pyVer, &entry, &up, &st.TLS, &st.SSLMode, &ini, &st.MemMB, &st.WWW, &st.AllowHTTP, &st.CustomVhost, &st.Speed, &st.Webmail, &st.App, &st.AppReady, &st.PHPBackend, &st.Generation); err != nil {
+		if err := rows.Scan(&id, &st.Name, &kind, &st.User, &st.Root, &php, &port, &nodeVer, &pyVer, &entry, &up, &st.TLS, &st.SSLMode, &ini, &st.MemMB, &st.WWW, &st.AllowHTTP, &st.CustomVhost, &st.Speed, &st.Webmail, &st.App, &st.AppReady, &st.PHPBackend, &st.Generation, &extensions); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		st.SSLMode = sslModeOf(st)
+		if extensions != "" {
+			if err := json.Unmarshal([]byte(extensions), &st.PHPExtensions); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("site %q: invalid stored PHP extensions", st.Name)
+			}
+		}
 		if ini.String != "" {
 			if err := json.Unmarshal([]byte(ini.String), &st.PHPIni); err != nil {
 				rows.Close()
@@ -670,10 +679,12 @@ func (s *Store) ChangeSiteKind(st site.Site, from site.Kind) error {
 
 func (s *Store) updateSiteSettings(st site.Site, from site.Kind) error {
 	var php, upstream, phpIni, port, nodeVer, pyVer, entry any
+	phpExtensions := ""
 	mem := 0
 	switch st.Kind {
 	case site.PHP:
 		php, phpIni = nullStr(st.PHPVersion), iniJSON(st.PHPIni)
+		phpExtensions = extensionJSON(st.PHPExtensions)
 	case site.Node:
 		port, nodeVer, entry, mem = appPort(st), nullStr(st.NodeVersion), nullStr(st.Entry), st.MemMB
 	case site.Python:
@@ -683,8 +694,8 @@ func (s *Store) updateSiteSettings(st site.Site, from site.Kind) error {
 	case site.Proxy:
 		upstream = nullStr(st.Upstream)
 	}
-	res, err := s.db.Exec(`UPDATE sites SET kind = ?, root_dir = ?, php_version = ?, php_ini = ?, app_port = ?, node_version = ?, py_version = ?, entry = ?, upstream = ?, mem_mb = ?, php_backend = ?
-		WHERE name = ? AND kind = ? AND system_user = ?`, st.Kind, st.Root, php, phpIni, port, nodeVer, pyVer, entry, upstream, mem, st.PHPBackend, st.Name, from, st.User)
+	res, err := s.db.Exec(`UPDATE sites SET kind = ?, root_dir = ?, php_version = ?, php_ini = ?, app_port = ?, node_version = ?, py_version = ?, entry = ?, upstream = ?, mem_mb = ?, php_backend = ?, php_extensions = ?
+		WHERE name = ? AND kind = ? AND system_user = ?`, st.Kind, st.Root, php, phpIni, port, nodeVer, pyVer, entry, upstream, mem, st.PHPBackend, phpExtensions, st.Name, from, st.User)
 	if err != nil {
 		return wrap(err)
 	}
@@ -692,4 +703,13 @@ func (s *Store) updateSiteSettings(st site.Site, from site.Kind) error {
 		return fmt.Errorf("site %q: %w", st.Name, ErrNotFound)
 	}
 	return nil
+}
+
+// extensionJSON stores only validated overrides; empty inherits the runtime.
+func extensionJSON(v map[string]bool) string {
+	if len(v) == 0 {
+		return ""
+	}
+	b, _ := json.Marshal(v)
+	return string(b)
 }

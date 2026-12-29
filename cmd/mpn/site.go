@@ -51,7 +51,7 @@ func runSite(args []string) {
 	}
 	if distro.HostFamily() == distro.Alpine {
 		switch args[0] {
-		case "add", "apply", "list", "show", "info", "set", "remove", "mkroot", "ssl-custom", "ssl-csr", "ssl-info", "ssl-off", "ssl-redirect", "access":
+		case "add", "apply", "list", "show", "info", "set", "extensions", "php-profile-prepare", "remove", "mkroot", "ssl-custom", "ssl-csr", "ssl-info", "ssl-off", "ssl-redirect", "access":
 		default:
 			fail(fmt.Errorf("site operation %q not ported on Alpine", args[0]))
 		}
@@ -69,6 +69,10 @@ func runSite(args []string) {
 		siteApply(args[1:])
 	case "set":
 		siteSet(args[1:])
+	case "extensions":
+		siteExtensions(args[1:])
+	case "php-profile-prepare":
+		sitePHPProfilePrepare(args[1:])
 	case "info":
 		siteInfoCmd(args[1:])
 	case "log":

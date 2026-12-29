@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "PHP 拡張機能",
+		"ext.hint":            "個別設定にはオンデマンドワーカーを備えた専用 PHP-FPM マスターを使用します。PHP バージョンの変更やアプリのインストール前にリセットしてください。CLI はシステム設定を維持します。",
+		"ext.on":              "有効",
+		"ext.off":             "無効",
+		"ext.inherit":         "PHP の既定値を継承",
+		"ext.fixed":           "必須、組み込み、または利用不可",
+		"ext.reset":           "PHP の既定値を使用",
+		"ext.unavailable":     "このサイトでは PHP 拡張プロファイルを使用できません。",
+		"ext.invalid":         "PHP 拡張機能の選択が無効です。",
 		"ov.php.backend":      "PHPウェブサーバー",
 		"ov.php.backend.hint": "Debian/UbuntuおよびEL9/EL10での試験的機能です。制限付きの.htaccessセットに対応するため、このサイト専用にApacheが個別に動作します。サービスとメモリ使用量が増えます。PHP-FPMとデータベースのメモリは別です。デフォルトはNginxのままです。Nginxに戻すと.htaccessは無視されるため、先にリライトルールとアクセスルールを移行してください。",
 		"set.err.backend":     "nginxまたはapacheを選択してください。",

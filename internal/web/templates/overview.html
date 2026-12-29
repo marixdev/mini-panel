@@ -308,6 +308,32 @@
   <div class="mt-8 flex items-center gap-3"><button class="btn-primary">{{T "ov.save"}}</button><a class="btn-secondary" href="/sites/{{.Site.Name}}">{{T "ov.reset"}}</a></div>
 </form>{{end}}
 
+{{if and $o.Extensions (not .Resource.Limited) (call .Can "manage")}}
+<form method="post" action="/sites/{{.Site.Name}}/extensions" class="card mt-4 p-6" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <input type="hidden" name="php" value="{{$o.PHPVersion}}">
+  <h2 class="h-section">{{T "ext.title"}}</h2>
+  <p class="mt-1 text-sm text-muted-foreground">{{T "ext.hint"}}</p>
+  <div class="mt-4 divide-y divide-border">
+    {{range $o.Extensions}}
+    <div class="flex flex-wrap items-center justify-between gap-2 py-2">
+      <div><span class="font-mono text-sm">{{.ID}}</span> <span class="{{if .Effective}}badge-teal{{else}}badge-gray{{end}}">{{if .Effective}}{{T "ext.on"}}{{else}}{{T "ext.off"}}{{end}}</span></div>
+      {{if .CanSet}}
+      <select class="field max-w-xs" name="ext_{{.ID}}" aria-label="{{.ID}}">
+        <option value="inherit"{{if eq .Choice "inherit"}} selected{{end}}>{{T "ext.inherit"}}</option>
+        <option value="on"{{if eq .Choice "on"}} selected{{end}}>{{T "ext.on"}}</option>
+        <option value="off"{{if eq .Choice "off"}} selected{{end}}>{{T "ext.off"}}</option>
+      </select>
+      {{else}}<span class="text-sm text-muted-foreground">{{T "ext.fixed"}}</span>{{end}}
+    </div>
+    {{end}}
+  </div>
+  <div class="mt-5 flex flex-wrap gap-2">
+    <button class="btn-primary">{{T "ov.save"}}</button>
+    <button class="btn-secondary" name="reset" value="1">{{T "ext.reset"}}</button>
+  </div>
+</form>{{end}}
+
 {{end}}
 
 {{define "speedcard"}}

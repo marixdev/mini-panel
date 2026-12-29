@@ -3,6 +3,15 @@ package web
 // Vietnamese text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "Extension PHP của website",
+		"ext.hint":            "Cấu hình riêng dùng PHP-FPM độc lập với worker theo nhu cầu. Mặc định dùng PHP-FPM chung. Hãy đặt lại trước khi đổi phiên bản PHP hoặc cài ứng dụng. PHP dòng lệnh vẫn dùng cấu hình hệ thống.",
+		"ext.on":              "Bật",
+		"ext.off":             "Tắt",
+		"ext.inherit":         "Theo mặc định PHP",
+		"ext.fixed":           "Bắt buộc, tích hợp sẵn hoặc không khả dụng",
+		"ext.reset":           "Dùng mặc định PHP",
+		"ext.unavailable":     "Website này không hỗ trợ cấu hình extension riêng.",
+		"ext.invalid":         "Lựa chọn extension PHP không hợp lệ.",
 		"ov.php.backend":      "Máy chủ web PHP",
 		"ov.php.backend.hint": "Thử nghiệm trên Debian/Ubuntu, EL9/EL10: Apache chạy riêng cho website, hỗ trợ một số chỉ thị .htaccess. Tốn thêm dịch vụ và RAM; chưa bao gồm RAM PHP-FPM và database. Nginx vẫn là mặc định. Khi chuyển về Nginx, .htaccess sẽ không được đọc; cần chuyển các luật rewrite và chặn truy cập trước.",
 		"set.err.backend":     "Chọn nginx hoặc apache.",

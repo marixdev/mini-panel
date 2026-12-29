@@ -7,7 +7,10 @@ on:
       - 'internal/installer/alpine_php*.go'
       - 'internal/installer/ioncube*.go'
       - 'internal/phpmodules/**'
-      - 'internal/provision/alpine.go'
+      - 'internal/provision/alpine*.go'
+      - 'cmd/mpn/siteextensions.go'
+      - 'internal/site/phpextensions.go'
+      - 'internal/store/store.go'
       - 'internal/distro/platform.go'
       - 'internal/apps/install.go'
   workflow_dispatch:
@@ -124,6 +127,43 @@ jobs:
           chown labphp83:nginx /home/labphp83/htdocs/memory.php
           chmod 0644 /home/labphp83/htdocs/memory.php
           probe php83.example.test memory.php '64M'
+          # Two websites with the same PHP version, one isolated. The
+          # shared runtime and other website must retain SQLite.
+          for short in 83 84; do
+            printf '%s\n' '<?php echo (class_exists("SQLite3") ? "sqlite-on" : "sqlite-off")." ".(function_exists("ioncube_loader_version") ? "ioncube-on" : "ioncube-off");' > "/home/labphp$short/htdocs/extensions.php"
+            chown "labphp$short:nginx" "/home/labphp$short/htdocs/extensions.php"
+            chmod 0644 "/home/labphp$short/htdocs/extensions.php"
+          done
+          probe php83.example.test extensions.php 'sqlite-on ioncube-off'
+          probe php84.example.test extensions.php 'sqlite-on ioncube-off'
+          loader=""
+          expected='sqlite-off ioncube-off'
+          if [ "$(uname -m)" = x86_64 ]; then
+            loader="-extension ioncube=true"
+            expected='sqlite-off ioncube-on'
+          fi
+          mpn site extensions -name php-83 -php 8.4 -extension sqlite3=false -extension pdo_sqlite=false $loader -apply
+          probe php83.example.test extensions.php "$expected"
+          probe php84.example.test extensions.php 'sqlite-on ioncube-off'
+          mpn site info -name php-83 | jq -e '.php_overrides.sqlite3 == false and .running'
+          php84 -r 'exit(class_exists("SQLite3") && !function_exists("ioncube_loader_version") ? 0 : 1);'
+          # Re-applying and setting normal PHP values must preserve the
+          # isolated profile. Changing PHP versions requires reset.
+          mpn site apply -name php-83 -apply -ram 512
+          probe php83.example.test extensions.php "$expected"
+          mpn site set -name php-83 -ini memory_limit=96M -apply -ram 512
+          probe php83.example.test memory.php '96M'
+          probe php84.example.test extensions.php 'sqlite-on ioncube-off'
+          if mpn site set -name php-83 -php 8.5 -apply; then exit 1; fi
+          if mpn site extensions -name php-83 -php 8.4 -extension ../../etc/passwd=true -apply; then exit 1; fi
+          probe php83.example.test extensions.php "$expected"
+          # Reset must restore shared routing and remove the private master.
+          mpn site extensions -name php-83 -php 8.4 -apply
+          probe php83.example.test extensions.php 'sqlite-on ioncube-off'
+          probe php84.example.test extensions.php 'sqlite-on ioncube-off'
+          test -z "$(find /etc/runlevels/default -name 'mpn-php-site-php-83-*')"
+          test -z "$(find /run/mpn-php-sites -name 'mpn-php-site-php-83-*')"
+          echo ALPINE_SITE_EXTENSION_ISOLATION_PASS
           if mpn site set -name php-83 -php 7.5 -apply; then exit 1; fi
           probe php83.example.test probe.php '8.4 42'
           mpn site set -name php-83 -kind static -from-kind php -apply -ram 512

@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "ส่วนขยาย PHP",
+		"ext.hint":            "การตั้งค่าเฉพาะเว็บไซต์ใช้ PHP-FPM แยกพร้อมเวิร์กเกอร์ตามความต้องการ รีเซ็ตก่อนเปลี่ยนเวอร์ชัน PHP หรือติดตั้งแอป PHP แบบบรรทัดคำสั่งยังใช้การตั้งค่าระบบ",
+		"ext.on":              "เปิดใช้งาน",
+		"ext.off":             "ปิดใช้งาน",
+		"ext.inherit":         "ใช้ค่าเริ่มต้น PHP",
+		"ext.fixed":           "จำเป็น มีในตัว หรือไม่พร้อมใช้งาน",
+		"ext.reset":           "ใช้ค่าเริ่มต้น PHP",
+		"ext.unavailable":     "เว็บไซต์นี้ไม่รองรับโปรไฟล์ส่วนขยาย PHP",
+		"ext.invalid":         "การเลือกส่วนขยาย PHP ไม่ถูกต้อง",
 		"ov.php.backend":      "เว็บเซิร์ฟเวอร์ PHP",
 		"ov.php.backend.hint": "ฟีเจอร์ทดลองบน Debian/Ubuntu, EL9/EL10: Apache ทำงานแยกต่างหากสำหรับไซต์นี้เพื่อรองรับชุดคำสั่ง .htaccess ที่จำกัด เพิ่มบริการและการใช้หน่วยความจำ ส่วนหน่วยความจำของ PHP-FPM และฐานข้อมูลแยกต่างหาก Nginx ยังคงเป็นค่าเริ่มต้น การสลับกลับไปใช้ Nginx จะไม่สนใจ .htaccess โปรดย้ายกฎ rewrite และกฎการเข้าถึงก่อน",
 		"set.err.backend":     "เลือก nginx หรือ apache",

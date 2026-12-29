@@ -10,6 +10,7 @@ import (
 
 	"mpn/internal/ctl"
 	"mpn/internal/distro"
+	"mpn/internal/phpmodules"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )
@@ -33,6 +34,8 @@ type siteInfo struct {
 	PHPBackend    string            `json:"php_backend"`
 	PHPVersion    string            `json:"php_version"`
 	PHPValues     map[string]string `json:"php_values"`
+	PHPExtensions []phpmodules.Item `json:"php_extensions"`
+	PHPOverrides  map[string]bool   `json:"php_overrides"`
 	PHPSet        map[string]string `json:"php_set"`
 	PHPMemory     int               `json:"php_memory_default"`
 	NodeVer       string            `json:"node_version"`
@@ -63,7 +66,8 @@ type overview struct {
 	PyVersions                     []string
 	Fields                         []phpField
 	More                           []phpField // settings that are not one of the six common ones
-	Home                           string     // the folder every web root lies in
+	Extensions                     []extensionField
+	Home                           string // the folder every web root lies in
 }
 
 func humanBytes(n int64) string { return humanSize(n) }
@@ -96,6 +100,18 @@ func (s *Server) loadOverviewText(T translator, row siteRow) (*overview, string)
 	o.NodeVersions = withCurrent(in.InstalledNode, in.NodeVer)
 	o.PyVersions = withCurrent(in.InstalledPy, in.PyVer)
 	if row.Kind == string(site.PHP) {
+		for _, m := range in.PHPExtensions {
+			f := extensionField{Item: m, Choice: "inherit", Effective: m.Loaded}
+			if val, ok := in.PHPOverrides[m.ID]; ok {
+				f.Effective = val
+				if val {
+					f.Choice = "on"
+				} else {
+					f.Choice = "off"
+				}
+			}
+			o.Extensions = append(o.Extensions, f)
+		}
 		for _, d := range site.PHPSettings(strconv.Itoa(in.PHPMemory) + "M") {
 			f := phpField{Name: d.Name, Default: d.Default, Hint: hintFor(T, d.Name, d.Hint), Common: d.Common, Choices: d.Choices, Value: in.PHPValues[d.Name]}
 			_, f.Changed = in.PHPSet[d.Name]
@@ -310,4 +326,56 @@ func (s *Server) changeSiteKind(w http.ResponseWriter, r *http.Request, ss webau
 		result.Back += "?change_kind=" + target + "#change-kind"
 	}
 	s.finish(w, r, result)
+}
+
+type extensionField struct {
+	phpmodules.Item
+	Choice    string
+	Effective bool
+}
+
+func (s *Server) saveExtensions(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	T := translatorForWriter(w)
+	row, status, msg := s.findSiteText(T, r.PathValue("name"))
+	if status != 0 {
+		http.Error(w, msg, status)
+		return
+	}
+	back := siteTab(row.Name, "")
+	if row.Kind != "php" || row.App != "" || s.Resource.Limited() {
+		http.Error(w, T("ext.unavailable"), http.StatusForbidden)
+		return
+	}
+	php := r.PostFormValue("php")
+	if !site.ValidPHPVersion(php) {
+		http.Error(w, T("ext.invalid"), http.StatusBadRequest)
+		return
+	}
+	overrides := map[string]bool{}
+	for key, vals := range r.PostForm {
+		if !strings.HasPrefix(key, "ext_") {
+			continue
+		}
+		id := strings.TrimPrefix(key, "ext_")
+		if !site.ValidPHPExtension(id) || len(vals) != 1 {
+			http.Error(w, T("ext.invalid"), http.StatusBadRequest)
+			return
+		}
+		switch vals[0] {
+		case "inherit":
+		case "on":
+			overrides[id] = true
+		case "off":
+			overrides[id] = false
+		default:
+			http.Error(w, T("ext.invalid"), http.StatusBadRequest)
+			return
+		}
+	}
+	if r.PostFormValue("reset") == "1" {
+		overrides = map[string]bool{}
+	}
+	res := s.runText(r, T, T("ext.title"), ctl.Request{Op: "site.extensions", Site: row.Name, PHP: php, PHPExtensions: overrides})
+	res.Back = back
+	s.finish(w, r, res)
 }

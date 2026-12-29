@@ -21,6 +21,9 @@ func AlpineValidate(s site.Site) error {
 	if s.Kind != site.Static && (s.Kind != site.PHP || !distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
 		return fmt.Errorf("experimental Alpine supports static sites and listed PHP versions on nginx only")
 	}
+	if len(s.PHPExtensions) != 0 && !distro.AlpineNativePHP(s.PHPVersion) {
+		return fmt.Errorf("PHP extension profiles require native Alpine PHP")
+	}
 	if (s.TLS && s.SSLMode != site.SSLCustom) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
 		return fmt.Errorf("automatic TLS, custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
 	}
@@ -28,6 +31,9 @@ func AlpineValidate(s site.Site) error {
 }
 
 func AlpinePHPSocket(s site.Site) string {
+	if s.PHPProfileName() != "" {
+		return s.PHPProfileSocket()
+	}
 	return "/run/" + distro.Alpine.PHPService(s.PHPVersion) + "/mpn-site-" + s.Name + ".sock"
 }
 
@@ -187,6 +193,9 @@ func AlpineTLSPlan(s site.Site, chain, key []byte) (installer.Plan, error) {
 // alpinePoolStep creates only the target pool, checks it before starting FPM,
 // and waits for its version-specific socket before nginx is switched.
 func alpinePoolStep(s site.Site, o Options) installer.Step {
+	if s.PHPProfileName() != "" {
+		return alpineProfileStep(s, o)
+	}
 	service := distro.Alpine.PHPService(s.PHPVersion)
 	return installer.Step{Name: "PHP " + s.PHPVersion + " pool", Actions: []installer.Action{
 		installer.WriteFile(AlpinePoolPath(s), AlpinePool(s, o), 0644),
@@ -205,6 +214,9 @@ exit 1`, "mpn-pool-ready", AlpinePHPSocket(s)),
 }
 
 func alpineDropPoolStep(s site.Site) installer.Step {
+	if s.PHPProfileName() != "" {
+		return alpineDropProfileStep(s)
+	}
 	return installer.Step{Name: "Remove PHP pool", Actions: []installer.Action{
 		installer.Run("rm", "-f", AlpinePoolPath(s)),
 		installer.Run("sh", "-ec", fmt.Sprintf(`if ls %[1]s*.conf >/dev/null 2>&1; then
@@ -246,7 +258,7 @@ func AlpineChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 		return nil, err
 	}
 	plan = append(plan, vhost...)
-	if old.Kind == site.PHP && (cur.Kind != site.PHP || old.PHPVersion != cur.PHPVersion) {
+	if old.Kind == site.PHP && (cur.Kind != site.PHP || alpinePHPIdentity(old) != alpinePHPIdentity(cur)) {
 		plan = append(plan, alpineDropPoolStep(old))
 	}
 	return plan, nil

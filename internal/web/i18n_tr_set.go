@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "PHP uzantıları",
+		"ext.hint":            "Özel ayarlar isteğe bağlı çalışanları olan ayrı bir PHP-FPM ana süreci kullanır. PHP sürümünü değiştirmeden veya uygulama kurmadan önce sıfırlayın. Komut satırı PHP sistem ayarlarını korur.",
+		"ext.on":              "Etkin",
+		"ext.off":             "Devre dışı",
+		"ext.inherit":         "PHP varsayılanını devral",
+		"ext.fixed":           "Zorunlu, yerleşik veya kullanılamıyor",
+		"ext.reset":           "PHP varsayılanlarını kullan",
+		"ext.unavailable":     "Bu site için PHP uzantı profilleri kullanılamıyor.",
+		"ext.invalid":         "Geçersiz PHP uzantısı seçimi.",
 		"ov.php.backend":      "PHP web sunucusu",
 		"ov.php.backend.hint": "Debian/Ubuntu, EL9/EL10 üzerinde deneysel: Apache, kısıtlı bir .htaccess kümesini desteklemek için bu site için ayrı çalışır. Hizmet ve bellek kullanımını artırır; PHP-FPM ve veritabanı belleği ayrıdır. Varsayılan Nginx olarak kalır. Nginx'e geri dönmek .htaccess dosyasını yok sayar; önce yeniden yazma ve erişim kurallarını taşıyın.",
 		"set.err.backend":     "nginx veya apache seçin.",

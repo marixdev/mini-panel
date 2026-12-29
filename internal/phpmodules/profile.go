@@ -29,7 +29,7 @@ var optional = map[string]bool{
 	"pdo_sqlite": true, "zip": true, "ioncube": true,
 }
 
-func ValidID(id string) bool { return optional[id] }
+func ValidID(id string) bool { return site.ValidPHPExtension(id) }
 
 var (
 	fileName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}\.ini$`)

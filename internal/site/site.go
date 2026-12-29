@@ -50,7 +50,7 @@ var NodeVersions = []string{"18", "20", "22", "24"}
 var entryRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/-]*$`)
 
 type Site struct {
-	Generation string `json:"-"` // immutable database identity for delegated access, never imported from a backup
+	Generation  string `json:"-"` // immutable database identity for delegated access, never imported from a backup
 	Name        string
 	Kind        Kind
 	User        string   // system account that owns the files and runs the app
@@ -65,8 +65,9 @@ type Site struct {
 	Upstream    string   // proxy only, an http or https URL
 	TLS         bool     // HTTPS is on; set once a certificate is installed
 	// Settings a person may change later (see settings.go).
-	PHPIni map[string]string // php only: the settings that differ from the defaults; validated against a fixed list
-	MemMB  int               // memory the app may use in MB; 0 is the default
+	PHPExtensions map[string]bool   // optional startup module overrides; empty inherits the distribution
+	PHPIni        map[string]string // php only: the settings that differ from the defaults; validated against a fixed list
+	MemMB         int               // memory the app may use in MB; 0 is the default
 	// The domain choices (see domain.go).
 	WWW       string // WWWOff, WWWBare or WWWWith
 	AllowHTTP bool   // with SSL on, still serve over plain HTTP instead of sending visitors to SSL
@@ -156,6 +157,14 @@ func (s Site) Validate() error {
 	}
 	if s.Apache() && s.CustomVhost != "" {
 		add("Apache hybrid requires the generated nginx vhost; reset the custom vhost first")
+	}
+	if len(s.PHPExtensions) != 0 {
+		if s.Kind != PHP || s.Apache() || s.CustomVhost != "" || s.App != "" {
+			add("PHP extension profiles require an ordinary nginx PHP website")
+		}
+		if err := ValidatePHPExtensions(s.PHPExtensions); err != nil {
+			add("PHP extensions: %v", err)
+		}
 	}
 	switch s.Kind {
 	case Static:

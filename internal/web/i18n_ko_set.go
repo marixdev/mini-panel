@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "PHP 확장 기능",
+		"ext.hint":            "개별 설정은 요청 시 워커를 시작하는 독립 PHP-FPM 마스터를 사용합니다. PHP 버전 변경 또는 앱 설치 전에 초기화하세요. 명령줄 PHP는 시스템 설정을 유지합니다.",
+		"ext.on":              "활성화",
+		"ext.off":             "비활성화",
+		"ext.inherit":         "PHP 기본값 상속",
+		"ext.fixed":           "필수, 내장 또는 사용 불가",
+		"ext.reset":           "PHP 기본값 사용",
+		"ext.unavailable":     "이 웹사이트에서는 PHP 확장 프로필을 사용할 수 없습니다.",
+		"ext.invalid":         "잘못된 PHP 확장 선택입니다.",
 		"ov.php.backend":      "PHP 웹 서버",
 		"ov.php.backend.hint": "Debian/Ubuntu, EL9/EL10에서 실험적 기능입니다. 제한된 .htaccess 집합을 지원하기 위해 이 사이트에서 Apache가 별도로 실행됩니다. 서비스와 메모리 사용량이 늘어나며, PHP-FPM과 데이터베이스 메모리는 별도입니다. 기본값은 계속 Nginx입니다. Nginx로 되돌리면 .htaccess가 무시되므로 먼저 리라이트 및 접근 규칙을 옮기세요.",
 		"set.err.backend":     "nginx 또는 apache를 선택하세요.",

@@ -66,10 +66,11 @@ type Request struct {
 	Enable       bool             `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
 	Password     string           `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
 	// site.set: the settings of a site. All of those that belong to its kind are sent every time, so what a form shows is what is stored.
-	RootSub string            `json:"root_sub,omitempty"` // web root below htdocs; empty is htdocs itself
-	Port    int               `json:"port,omitempty"`     // port of a node app
-	Mem     int               `json:"mem,omitempty"`      // memory of a node app in MB, 0 for the default
-	PHPIni  map[string]string `json:"php_ini,omitempty"`  // PHP settings that differ from the defaults
+	RootSub       string            `json:"root_sub,omitempty"` // web root below htdocs; empty is htdocs itself
+	Port          int               `json:"port,omitempty"`     // port of a node app
+	Mem           int               `json:"mem,omitempty"`      // memory of a node app in MB, 0 for the default
+	PHPExtensions map[string]bool   `json:"php_extensions,omitempty"`
+	PHPIni        map[string]string `json:"php_ini,omitempty"` // PHP settings that differ from the defaults
 	// site.domain: the domain of a site and its www choice. Both are sent every time.
 	Domain string `json:"domain,omitempty"`
 	WWW    string `json:"www,omitempty"` // "", "bare" or "www"
@@ -251,7 +252,7 @@ const maxCertText = 16 << 10
 
 // writes lists the operations that change the machine. Everything else only reads.
 var writes = map[string]bool{
-	"site.add": true, "site.apply": true, "site.remove": true, "site.access": true, "site.panelkey": true, "site.set": true, "site.kind": true, "site.domain": true,
+	"site.add": true, "site.apply": true, "site.remove": true, "site.access": true, "site.panelkey": true, "site.set": true, "site.extensions": true, "site.kind": true, "site.domain": true,
 	"site.ssl": true, "site.sslcustom": true, "site.csr": true, "site.ssloff": true, "site.sslredirect": true, // where the certificate comes from
 	"site.vhostset": true, "site.vhostreset": true, "site.speed": true, // the nginx configuration of a site
 	"site.cronadd": true, "site.cronset": true, "site.crondel": true, // the scheduled jobs of a site
@@ -417,6 +418,26 @@ func (r Request) Argv() ([]string, error) {
 		return []string{"site", "info", "-name", r.Site}, nil
 	case "site.set", "site.kind":
 		return r.setSite()
+	case "site.extensions":
+		if err := requireSite(r.Site); err != nil {
+			return nil, err
+		}
+		if !site.ValidPHPVersion(r.PHP) {
+			return nil, fmt.Errorf("invalid PHP version")
+		}
+		if err := site.ValidatePHPExtensions(r.PHPExtensions); err != nil {
+			return nil, err
+		}
+		a := []string{"site", "extensions", "-name", r.Site, "-php", r.PHP}
+		keys := make([]string, 0, len(r.PHPExtensions))
+		for k := range r.PHPExtensions {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			a = append(a, "-extension", fmt.Sprintf("%s=%t", k, r.PHPExtensions[k]))
+		}
+		return append(a, "-apply"), nil
 	case "site.log":
 		if err := requireSite(r.Site); err != nil {
 			return nil, err

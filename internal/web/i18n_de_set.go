@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "PHP-Erweiterungen",
+		"ext.hint":            "Abweichungen verwenden einen eigenen PHP-FPM-Master mit bedarfsgesteuerten Workern. Vor einem PHP-Versionswechsel oder einer App-Installation zurücksetzen. PHP-CLI behält die Systemkonfiguration.",
+		"ext.on":              "Aktiviert",
+		"ext.off":             "Deaktiviert",
+		"ext.inherit":         "Standard übernehmen",
+		"ext.fixed":           "Erforderlich, eingebaut oder nicht verfügbar",
+		"ext.reset":           "PHP-Standard verwenden",
+		"ext.unavailable":     "PHP-Erweiterungsprofile sind für diese Website nicht verfügbar.",
+		"ext.invalid":         "Ungültige PHP-Erweiterungsauswahl.",
 		"ov.php.backend":      "PHP-Webserver",
 		"ov.php.backend.hint": "Experimentell unter Debian/Ubuntu, EL9/EL10: Apache läuft separat für diese Website, um eine eingeschränkte Auswahl an .htaccess-Funktionen zu unterstützen. Das erhöht die Zahl der Dienste und den Speicherverbrauch. PHP-FPM und Datenbankspeicher kommen separat hinzu. Nginx bleibt die Standardeinstellung. Beim Zurückwechseln zu Nginx wird .htaccess ignoriert. Migrieren Sie zuvor Rewrite- und Zugriffsregeln.",
 		"set.err.backend":     "Wählen Sie nginx oder apache.",

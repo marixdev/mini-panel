@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "Ekstensi PHP",
+		"ext.hint":            "Pengaturan khusus menggunakan master PHP-FPM terpisah dengan worker sesuai permintaan. Setel ulang sebelum mengubah versi PHP atau memasang aplikasi. PHP CLI tetap memakai konfigurasi sistem.",
+		"ext.on":              "Aktif",
+		"ext.off":             "Nonaktif",
+		"ext.inherit":         "Warisi pengaturan PHP",
+		"ext.fixed":           "Wajib, bawaan, atau tidak tersedia",
+		"ext.reset":           "Gunakan pengaturan bawaan PHP",
+		"ext.unavailable":     "Profil ekstensi PHP tidak tersedia untuk situs ini.",
+		"ext.invalid":         "Pilihan ekstensi PHP tidak valid.",
 		"ov.php.backend":      "Web server PHP",
 		"ov.php.backend.hint": "Eksperimental di Debian/Ubuntu, EL9/EL10: Apache berjalan terpisah untuk situs ini guna mendukung set .htaccess terbatas. Menambah layanan dan pemakaian memori; memori PHP-FPM dan database terpisah. Nginx tetap menjadi default. Beralih kembali ke Nginx mengabaikan .htaccess; migrasikan aturan rewrite dan akses terlebih dahulu.",
 		"set.err.backend":     "Pilih nginx atau apache.",

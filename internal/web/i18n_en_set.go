@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "PHP extensions (website)",
+		"ext.hint":            "Overrides use a separate on-demand PHP-FPM master. Inherited settings share PHP-FPM. Reset overrides before changing PHP versions or installing a managed app. CLI PHP keeps its system configuration.",
+		"ext.on":              "Enabled",
+		"ext.off":             "Disabled",
+		"ext.inherit":         "Inherit runtime",
+		"ext.fixed":           "Required, built-in or unavailable",
+		"ext.reset":           "Use runtime defaults",
+		"ext.unavailable":     "PHP extension profiles are unavailable for this website.",
+		"ext.invalid":         "Invalid PHP extension selection.",
 		"ov.php.backend":      "PHP web server",
 		"ov.php.backend.hint": "Experimental on Debian/Ubuntu, EL9/EL10: Apache runs separately for this site to support a restricted .htaccess set. Adds services and memory usage; PHP-FPM and database memory are separate. Nginx remains the default. Switching back to Nginx ignores .htaccess; migrate rewrite and access rules first.",
 		"set.err.backend":     "Choose nginx or apache.",

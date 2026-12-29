@@ -3,6 +3,15 @@ package web
 // Simplified Chinese text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "PHP 扩展",
+		"ext.hint":            "自定义设置使用独立的 PHP-FPM 主进程和按需启动的工作进程。更换 PHP 版本或安装应用前请重置。命令行 PHP 保留系统配置。",
+		"ext.on":              "启用",
+		"ext.off":             "禁用",
+		"ext.inherit":         "继承 PHP 默认值",
+		"ext.fixed":           "必需、内置或不可用",
+		"ext.reset":           "使用 PHP 默认值",
+		"ext.unavailable":     "此网站不支持 PHP 扩展配置。",
+		"ext.invalid":         "PHP 扩展选择无效。",
 		"ov.php.backend":      "PHP Web 服务器",
 		"ov.php.backend.hint": "Debian/Ubuntu、EL9/EL10 实验功能：每个网站独立运行 Apache，支持受限的 .htaccess 指令。会增加服务和内存占用；不包含 PHP-FPM 和数据库内存。默认仍为 Nginx。 切换回 Nginx 将忽略 .htaccess；请先迁移重写和访问控制规则。",
 		"set.err.backend":     "请选择 nginx 或 apache。",

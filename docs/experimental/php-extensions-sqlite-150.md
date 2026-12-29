@@ -115,3 +115,29 @@ the [source PHP lifecycle test](https://github.com/marixdev/mini-panel/actions/r
 This does not establish production readiness, complete per-site extension
 controls, every application compatibility combination or vendor loader
 availability. Legacy/EOL PHP versions remain explicitly risky.
+
+### Alpine native extension-control candidate
+
+The development branch now persists optional module overrides per website
+and exposes a separate extension form in Overview for ordinary Nginx PHP
+websites using native Alpine PHP 8.3–8.5 on the 512 MiB-and-up resource tier.
+A site with no overrides uses the shared pool; a divergent profile uses its
+own root-owned scan directory, OpenRC FPM master, on-demand workers and
+private Unix socket. Profile identifiers are derived from the validated site
+name, PHP version and override values. The helper validates the compiled
+module set before starting the target master, switches nginx only after the
+socket is ready, and retires the old runtime. The settings store changes last.
+Reset overrides before changing PHP version or installing a managed app.
+The per-site PHP CLI/terminal continues to use the system configuration:
+the standalone startup probe checks CLI compatibility, but no wrapper is
+installed for the site account. Thus this is a web-runtime feature, not
+yet a complete per-site CLI profile.
+
+The native CI workflow now exercises two websites on the same PHP version,
+including changing SQLite on only one, ionCube on compatible x86_64,
+re-apply, ordinary PHP settings, rejection of invalid module IDs and reset.
+Do not declare production readiness until those jobs pass, and verify
+512 MiB boot/reboot, PHP package updates, failure recovery and service
+cleanup. Debian/Ubuntu/EL and custom-built legacy PHP profiles remain
+unavailable until their lifecycle tests are completed. 256 MiB remains the
+minimum panel target; independent PHP masters are not offered on that tier.

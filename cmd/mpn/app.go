@@ -89,7 +89,12 @@ func appInstall(args []string) {
 	alpine := distro.HostFamily() == distro.Alpine
 	if alpine {
 		fail(provision.AlpineValidate(s))
-		if recipe.ID != apps.WordPressID { fail(errors.New("only WordPress is ported on Alpine")) }
+		if recipe.ID != apps.WordPressID {
+			fail(errors.New("only WordPress is ported on Alpine"))
+		}
+	}
+	if len(s.PHPExtensions) != 0 {
+		fail(errors.New("reset the PHP extension profile before installing an application"))
 	}
 	if s.Kind != site.PHP {
 		fail(errors.New("app-kind: applications are installed in PHP sites only"))
@@ -110,7 +115,9 @@ func appInstall(args []string) {
 				p.DBSocket = strings.TrimSpace(socket)
 			}
 		}
-		if alpine && !*apply { p.DBSocket = "/run/mysqld/mysqld.sock" }
+		if alpine && !*apply {
+			p.DBSocket = "/run/mysqld/mysqld.sock"
+		}
 		p.DBName, err = appDBName(st, s.Name, adm)
 		fail(err)
 		p.DBUser = p.DBName
@@ -169,8 +176,13 @@ func appInstall(args []string) {
 	var plan installer.Plan
 	if alpine {
 		plan, err = provision.AlpinePlan(cur, opts)
-		if err == nil { err = runPlanQuiet(plan) }
-		if err != nil { cleanup(); fail(err) }
+		if err == nil {
+			err = runPlanQuiet(plan)
+		}
+		if err != nil {
+			cleanup()
+			fail(err)
+		}
 	} else {
 		plan, err = provision.ChangePlan(s, cur, opts)
 		fail(err)

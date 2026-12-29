@@ -90,6 +90,7 @@ func siteSet(args []string) {
 		cur.Kind = site.Kind(*target)
 		cur.PHPVersion, cur.PHPBackend, cur.NodeVersion, cur.PyVersion, cur.Entry, cur.Upstream = "", "", "", "", "", ""
 		cur.PHPIni, cur.NodePort, cur.MemMB = nil, 0, 0
+		cur.PHPExtensions = nil
 	}
 
 	onlyFor := func(flagName string, kinds ...site.Kind) {
@@ -125,6 +126,9 @@ func siteSet(args []string) {
 		refuseCustomVhost(old, "changing the PHP backend")
 	}
 	if given["php"] {
+		if len(cur.PHPExtensions) != 0 && *php != old.PHPVersion {
+			fail(errors.New("reset PHP extension overrides before changing PHP version"))
+		}
 		cur.PHPVersion = *php
 	}
 	if *iniReset {

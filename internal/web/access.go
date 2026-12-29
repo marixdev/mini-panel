@@ -115,6 +115,7 @@ var accessRules = map[string]rule{
 	"POST /sites/{name}/app/install":             onPath(webauth.RoleManage),
 	"POST /sites/{name}/kind":                    adminOnly,
 	"POST /sites/{name}/settings":                onPath(webauth.RoleManage),
+	"POST /sites/{name}/extensions":              onPath(webauth.RoleManage),
 	"POST /sites/{name}/speed":                   onPath(webauth.RoleManage),
 	"POST /sites/{name}/webmail":                 onPath(webauth.RoleManage),
 	"POST /sites/{name}/cache":                   onPath(webauth.RoleManage),

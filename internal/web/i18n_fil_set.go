@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "Mga extension ng PHP",
+		"ext.hint":            "Ang sariling setting ay gumagamit ng hiwalay na PHP-FPM master na may on-demand na worker. I-reset bago palitan ang bersyon ng PHP o mag-install ng app. Pinapanatili ng PHP CLI ang system configuration.",
+		"ext.on":              "Naka-enable",
+		"ext.off":             "Naka-disable",
+		"ext.inherit":         "Gamitin ang default ng PHP",
+		"ext.fixed":           "Kinakailangan, built-in o hindi available",
+		"ext.reset":           "Ibalik ang default ng PHP",
+		"ext.unavailable":     "Hindi available ang PHP extension profile para sa site na ito.",
+		"ext.invalid":         "Hindi wastong pagpili ng PHP extension.",
 		"ov.php.backend":      "PHP web server",
 		"ov.php.backend.hint": "Pang-eksperimento sa Debian/Ubuntu, EL9/EL10: hiwalay na tumatakbo ang Apache para sa site na ito upang suportahan ang limitadong hanay ng .htaccess. Nagdaragdag ng mga serbisyo at paggamit ng memory; hiwalay ang memory ng PHP-FPM at database. Nginx pa rin ang default. Kapag bumalik sa Nginx, hindi papansinin ang .htaccess; ilipat muna ang mga panuntunan sa rewrite at access.",
 		"set.err.backend":     "Piliin ang nginx o apache.",

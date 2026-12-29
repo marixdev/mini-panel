@@ -3,6 +3,15 @@ package web
 // English text of the overview of a site: its state and its settings.
 func init() {
 	for k, v := range map[string]string{
+		"ext.title":           "Extensiones PHP",
+		"ext.hint":            "Los cambios usan un proceso maestro PHP-FPM independiente con workers bajo demanda. Restablece antes de cambiar la versión de PHP o instalar una aplicación. PHP de línea de comandos conserva la configuración del sistema.",
+		"ext.on":              "Activada",
+		"ext.off":             "Desactivada",
+		"ext.inherit":         "Heredar configuración de PHP",
+		"ext.fixed":           "Obligatoria, integrada o no disponible",
+		"ext.reset":           "Usar valores predeterminados de PHP",
+		"ext.unavailable":     "Los perfiles de extensiones PHP no están disponibles para este sitio.",
+		"ext.invalid":         "Selección de extensiones PHP no válida.",
 		"ov.php.backend":      "Servidor web de PHP",
 		"ov.php.backend.hint": "Experimental en Debian/Ubuntu, EL9/EL10: Apache se ejecuta por separado para este sitio para admitir un conjunto restringido de .htaccess. Añade servicios y uso de memoria; la memoria de PHP-FPM y de la base de datos es aparte. Nginx sigue siendo la opción predeterminada. Al volver a Nginx se ignora .htaccess; migre antes las reglas de reescritura y de acceso.",
 		"set.err.backend":     "Elija nginx o apache.",
