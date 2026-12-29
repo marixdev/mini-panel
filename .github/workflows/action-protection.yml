@@ -1,0 +1,31 @@
+name: Action protection security tests
+on:
+  push:
+    branches: [test/alpine-compatibility, main]
+    paths:
+      - 'internal/web/**'
+      - 'internal/webauth/**'
+      - 'internal/audit/**'
+      - 'cmd/mpn/web.go'
+      - '.github/workflows/action-protection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  action-protection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Format changed Go sources for review
+        run: |
+          for f in internal/webauth/password.go internal/webauth/users.go internal/web/server.go internal/web/access.go internal/web/settings.go internal/web/render.go internal/web/users.go cmd/mpn/web.go internal/web/terminal.go internal/web/pages.go internal/web/actionprotection.go internal/audit/audit.go internal/audit/names.go internal/web/i18n_en_action.go internal/web/i18n_vi_action.go internal/web/i18n_zh_action.go internal/web/i18n_ja_action.go internal/web/i18n_ko_action.go internal/web/i18n_de_action.go internal/web/i18n_fr_action.go internal/web/i18n_es_action.go internal/web/i18n_pt_action.go internal/web/i18n_id_action.go internal/web/i18n_ru_action.go internal/web/i18n_tr_action.go internal/web/i18n_th_action.go internal/web/i18n_fil_action.go internal/web/access_test.go internal/web/actionprotection_test.go; do
+            printf 'FORMATTED %s ' "$f"
+            gofmt "$f" | base64 -w0
+            printf '\n'
+          done
+      - name: Run targeted security tests with race detector
+        run: go test -race -count=1 ./internal/web -run 'Test(ActionProtection|DelegatedActionProtection)'

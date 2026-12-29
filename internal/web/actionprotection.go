@@ -56,6 +56,9 @@ type actionChoice struct {
 
 func (s *Server) actionChoices(sa settingsAccount) []actionChoice {
 	var out []actionChoice
+	if sa.delegated {
+		if u, ok := s.delegatedUser(sa.user.Name); ok { sa.user.Sites = u.Sites } else { sa.user.Sites = nil }
+	}
 	for _, g := range actionGroups {
 		available := false
 		for _, pattern := range g.Routes {
@@ -273,6 +276,19 @@ func (s *Server) showAction(w http.ResponseWriter, r *http.Request, ss webauth.S
 	}})
 }
 
+func actionBack(group, target string) string {
+	if target != "" { return "/sites/"+url.PathEscape(target) }
+	switch group {
+	case "password": return "/settings"
+	case "users": return "/users"
+	case "site_create": return "/sites/new"
+	case "services": return "/services"
+	case "security": return "/security"
+	case "update", "uninstall": return "/update"
+	}
+	return "/"
+}
+
 func restoreActionForm(r *http.Request, p *pendingAction) {
 	encoded := p.form.Encode()
 	r.Body = io.NopCloser(strings.NewReader(encoded))
@@ -323,8 +339,7 @@ func (s *Server) authorizeAction(w http.ResponseWriter, r *http.Request, ss weba
 		return false
 	}
 	target := s.actionTarget(r)
-	back := "/"
-	if target != "" { back = "/sites/"+url.PathEscape(target) }
+	back := actionBack(group, target)
 	if p == nil {
 		generation, ok := actionGeneration(s, target)
 		if !ok { http.Error(w, "site unavailable", http.StatusConflict); return false }

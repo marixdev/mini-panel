@@ -156,3 +156,37 @@ func TestActionProtectionGroupsReferToRegisteredRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestActionProtectionChangingWebsiteTypeRequiresFreshCode(t *testing.T) {
+	_,h,f,st,c,csrf,secret := actionTestPanel(t)
+	a,_ := st.get()
+	a.ProtectedActions = []string{"site_kind"}
+	_ = st.set(a)
+	// The gate runs before even the website-kind handler's validation/helper work.
+	w := do(h,"POST","/sites/blog/kind",url.Values{"csrf":{csrf},"from_kind":{"static"},"kind":{"php"}},cookie(c))
+	m := actionPendingRE.FindStringSubmatch(w.Body.String())
+	if w.Code != 200 || len(m) != 2 || !strings.Contains(w.Body.String(),"kind: php") { t.Fatalf("kind challenge: %d",w.Code) }
+	if slices.Contains(f.ops(),"site.kind") { t.Fatal("website type changed before verification") }
+	// The same OTP that was already accepted at sign-in cannot authorize a change.
+	code,_ := webauth.CodeAt(secret,time.Now())
+	step,ok := webauth.VerifyTOTP(secret,code,time.Now(),0)
+	if !ok { t.Fatal("could not make code") }
+	a.TOTPStep = step
+	_ = st.set(a)
+	if r := post(h,"/sites/blog/kind",csrf,c,"_action_pending",m[1],"_action_code",code); r.StatusCode != 401 { t.Fatalf("login-code replay: %d",r.StatusCode) }
+	if slices.Contains(f.ops(),"site.kind") { t.Fatal("replayed login code changed website kind") }
+}
+
+func TestActionProtectionSaveFailureNeverExecutes(t *testing.T) {
+	s,h,f,st,c,csrf,secret := actionTestPanel(t)
+	a,_ := st.get()
+	a.ProtectedActions = []string{"site_delete"}
+	_ = st.set(a)
+	w := do(h,"POST","/sites/remove",url.Values{"csrf":{csrf},"site":{"blog"},"confirm":{"blog"}},cookie(c))
+	m := actionPendingRE.FindStringSubmatch(w.Body.String())
+	if len(m) != 2 { t.Fatalf("missing challenge: %d",w.Code) }
+	s.SaveAccount = func(webauth.Account) error { return errSaveFailed }
+	code,_ := webauth.CodeAt(secret,time.Now())
+	if r := post(h,"/sites/remove",csrf,c,"_action_pending",m[1],"_action_code",code); r.StatusCode != 503 { t.Fatalf("disk failure: %d",r.StatusCode) }
+	if slices.Contains(f.ops(),"site.remove") { t.Fatal("action executed without durable replay protection") }
+}
