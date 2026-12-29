@@ -137,7 +137,7 @@ func TestThePageIsCopiedAsTheSiteUserAndOnlyIntoAnEmptyRoot(t *testing.T) {
 		}
 	}
 	script := defaultPageScript("demo", "/home/demo/htdocs", PagesDir+"/static-index.html", "/home/demo/htdocs/index.html")
-	for _, want := range []string{`[ -z "$(ls -A "$root")" ] || exit 0`, "runuser -u demo --", "umask 022"} {
+	for _, want := range []string{`[ -z "$(ls -A "$root")" ] || exit 0`, "runuser -u demo --", "umask 022", "set -C", `cat > "$1"`, "< "+PagesDir+"/static-index.html"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("the copy script lacks %q:\n%s", want, script)
 		}
