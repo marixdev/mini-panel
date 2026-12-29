@@ -21,8 +21,12 @@ func AlpineValidate(s site.Site) error {
 	if s.Kind != site.Static && (s.Kind != site.PHP || !distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
 		return fmt.Errorf("experimental Alpine supports static sites and listed PHP versions on nginx only")
 	}
-	if len(s.PHPExtensions) != 0 && !distro.AlpineNativePHP(s.PHPVersion) {
-		return fmt.Errorf("PHP extension profiles require native Alpine PHP")
+	if distro.AlpineSourcePHP(s.PHPVersion) {
+		for id := range s.PHPExtensions {
+			if id != "ioncube" {
+				return fmt.Errorf("source PHP module %q cannot be overridden", id)
+			}
+		}
 	}
 	if (s.TLS && s.SSLMode != site.SSLCustom) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
 		return fmt.Errorf("automatic TLS, custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")

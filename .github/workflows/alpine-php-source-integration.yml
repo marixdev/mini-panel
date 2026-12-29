@@ -6,7 +6,10 @@ on:
       - '.github/workflows/alpine-php-source-integration.yml'
       - 'internal/installer/alpine_php*.go'
       - 'internal/installer/ioncube*.go'
-      - 'internal/provision/alpine.go'
+      - 'internal/provision/alpine*.go'
+      - 'internal/phpmodules/**'
+      - 'cmd/mpn/siteextensions.go'
+      - 'cmd/mpn/siteinfo.go'
       - 'internal/distro/platform.go'
       - 'internal/apps/install.go'
   workflow_dispatch:
@@ -56,6 +59,7 @@ jobs:
           rc-service container-net start
           rm -f /etc/nginx/http.d/default.conf
           MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabPanelApply$' -test.v -test.timeout=10m
+          loader_tests=0
           for version in 5.6 7.0 7.1 7.2 7.3 7.4 8.0 8.1 8.2; do
             short="$(echo "$version" | tr -d .)"
             service="mpn-php$short-fpm"
@@ -81,10 +85,41 @@ jobs:
               sleep 1
             done
             test "$got" = "$version 42"
+            # Built-in SQLite must be identified but never offered as a
+            # switchable extension. The shared runtime must stay unchanged.
+            mpn site info -name "php-$short" | jq -e '.php_extensions[] | select(.id=="sqlite3") | .loaded and (.can_set|not)'
+            if mpn site extensions -name "php-$short" -php "$version" -extension sqlite3=false -apply; then
+              echo "compiled-in SQLite override unexpectedly succeeded"; exit 1
+            fi
+            printf '%s\n' '<?php echo function_exists("ioncube_loader_version") ? "enabled" : "disabled";' > "/home/labphp$short/htdocs/loader.php"
+            chmod 0644 "/home/labphp$short/htdocs/loader.php"
+            chown "labphp$short:nginx" "/home/labphp$short/htdocs/loader.php"
+            loader_state() { curl --noproxy "*" -fsS --max-time 15 -H "Host: php$short.example.test" http://127.0.0.1/loader.php; }
+            test "$(loader_state)" = disabled
+            if test -s "/opt/mpn/ioncube/$version/ioncube_loader.so"; then
+              mpn site info -name "php-$short" | jq -e '.php_extensions[] | select(.id=="ioncube") | .can_set and (.loaded|not)'
+              mpn site extensions -name "php-$short" -php "$version" -extension ioncube=true -apply
+              test "$(loader_state)" = enabled
+              "$php" -r 'exit(function_exists("ioncube_loader_version") ? 1 : 0);'
+              mpn site info -name "php-$short" | jq -e '.running and .php_overrides.ioncube'
+              mpn site extensions -name "php-$short" -php "$version" -apply
+              test "$(loader_state)" = disabled
+              test -z "$(find /etc/mpn/php-profiles -mindepth 1 -name "mpn-php-site-php-$short-*" 2>/dev/null)"
+              loader_tests=$((loader_tests+1))
+            else
+              mpn site info -name "php-$short" | jq -e '.php_extensions[] | select(.id=="ioncube") | (.can_set|not) and (.loaded|not)'
+              if mpn site extensions -name "php-$short" -php "$version" -extension ioncube=true -apply; then
+                echo "unavailable loader unexpectedly enabled"; exit 1
+              fi
+            fi
+            test "$(curl --noproxy "*" -fsS --max-time 15 -H "Host: php$short.example.test" http://127.0.0.1/probe.php)" = "$version 42"
             mpn site remove -name "php-$short" -purge -apply
             if rc-service "$service" status; then echo "unused PHP still running"; exit 1; fi
             echo "PHP_SOURCE_PANEL_PASS arch=$(uname -m) version=$version result=$got"
           done
+          # Refuse a silent success on the architecture with vendor loaders.
+          if test "$(uname -m)" = x86_64; then test "$loader_tests" -gt 0; else test "$loader_tests" -eq 0; fi
+          echo "PHP_SOURCE_LOADER_PASS arch=$(uname -m) tested=$loader_tests"
           # Runtimes coexist in independent slots even though all FPM masters are stopped.
           test "$(/opt/mpn/php/5.6/bin/php -r 'echo PHP_VERSION;')" = 5.6.40
           test "$(/opt/mpn/php/8.2/bin/php -r 'echo PHP_VERSION;')" = 8.2.36

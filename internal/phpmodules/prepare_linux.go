@@ -13,11 +13,12 @@ import (
 	"mpn/internal/site"
 )
 
-// Supported starts with PHP 8.3–8.5 on Alpine native and Debian/Ubuntu.
-// Do not claim EL or legacy runtimes work before their service/SELinux and
-// package-upgrade lifecycle is tested.
+// Supported includes the pinned Alpine source runtimes for discovery and
+// their staged ionCube loader. Their compiled-in modules remain immutable.
+// EL and Debian legacy profiles require separate lifecycle tests.
 func Supported(f distro.Family, v string) bool {
-	return (f == distro.Alpine || f == distro.Debian) && distro.AlpineNativePHP(v)
+	return (f == distro.Alpine && distro.AlpinePHP(v)) ||
+		(f == distro.Debian && distro.AlpineNativePHP(v))
 }
 
 // Discover returns the inherited catalog, not a list inferred from package
@@ -34,7 +35,16 @@ func Discover(ctx context.Context, f distro.Family, version string) ([]Item, err
 	if err != nil {
 		return nil, err
 	}
-	return Catalog(files, loaded, IonCubeStaged(version)), nil
+	rows := Catalog(files, loaded, IonCubeStaged(version))
+	if f == distro.Alpine && distro.AlpineSourcePHP(version) {
+		for i := range rows {
+			if rows[i].ID != "ioncube" && rows[i].CanSet {
+				rows[i].CanSet = false
+				rows[i].Reason = "not_a_unique_dynamic_module"
+			}
+		}
+	}
+	return rows, nil
 }
 
 // Prepare writes an independently verified scan directory into the
@@ -46,6 +56,13 @@ func Prepare(ctx context.Context, f distro.Family, s site.Site) error {
 	}
 	if err := site.ValidatePHPExtensions(s.PHPExtensions); err != nil {
 		return err
+	}
+	if f == distro.Alpine && distro.AlpineSourcePHP(s.PHPVersion) {
+		for id := range s.PHPExtensions {
+			if id != "ioncube" {
+				return fmt.Errorf("source PHP module %q cannot be overridden", id)
+			}
+		}
 	}
 	files, err := ReadBaseline(f, s.PHPVersion)
 	if err != nil {

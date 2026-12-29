@@ -49,6 +49,24 @@ func TestAlpineExtensionProfileSwitchOrder(t *testing.T) {
 	bad := cur
 	bad.PHPVersion = "5.6"
 	if _, err := AlpinePlan(bad, o); err == nil {
-		t.Fatal("unverified source runtime profile accepted")
+		t.Fatal("compiled-in source runtime module override accepted")
+	}
+	legacy := old
+	legacy.PHPVersion = "8.2"
+	loader := legacy
+	loader.PHPExtensions = map[string]bool{"ioncube": true}
+	sourcePlan, err := AlpineChangePlan(legacy, loader, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceText := planText(sourcePlan)
+	for _, want := range []string{"/opt/mpn/php/8.2/sbin/php-fpm", "-extension ioncube=true", loader.PHPProfileSocket()} {
+		if !strings.Contains(sourceText, want) {
+			t.Errorf("missing legacy profile setting %s", want)
+		}
+	}
+	reset, err := AlpineChangePlan(loader, legacy, o)
+	if err != nil || !strings.Contains(planText(reset), loader.PHPProfileName()) {
+		t.Fatalf("legacy profile reset: %v %v", reset, err)
 	}
 }
