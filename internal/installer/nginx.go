@@ -10,15 +10,15 @@ import (
 )
 
 // One nginx version on every system. A dynamic module only loads into the exact nginx it was built for, and each distribution ships a
-// different nginx (1.18 to 1.28), so the panel uses nginx 1.30.7 from nginx.org and loads two modules built for that version by
+// different nginx (1.18 to 1.28), so the panel uses nginx 1.30.9 from nginx.org and loads two modules built for that version by
 // github.com/marixdev/mpn-packages. Ubuntu 26.04 kept the nginx and the packaged modules of the distribution until 1.2.2, when
 // nginx.org had no package for it (see osinfo.Target.NginxOrg and NginxUpgradeActions).
 const (
-	NginxVersion = "1.30.7"
+	NginxVersion = "1.30.9"
 	// nginxSigningFPR is a fingerprint in the signing key nginx.org publishes; the key is refused when it is not there.
 	nginxSigningFPR = "573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62"
 
-	modulesRelease = "nginx-1.30.7-r2"
+	modulesRelease = "nginx-1.30.9-glibc-rc1"
 	// The repository was called mpn-nginx-modules until 2026-11-13; GitHub sends the old address to this one.
 	modulesBase = "https://github.com/marixdev/mpn-packages/releases/download/" + modulesRelease
 
@@ -26,8 +26,8 @@ const (
 	nginxKeyring        = "/usr/share/keyrings/nginx-archive-keyring.gpg"
 )
 
-// moduleRelease is the release that holds the PageSpeed module of a system: nginx-1.30.7-r2, for Debian, Ubuntu and the RHEL family
-// (r1 has the same files without Ubuntu 26.04). The ModSecurity module of EL is in el-r3 (see elWAFActions).
+// moduleRelease holds both matching modules for Debian, Ubuntu and the RHEL family.
+// Alpine uses the same Nginx version but its experimental modules are built separately.
 func moduleRelease(t osinfo.Target) string {
 	return modulesBase
 }
@@ -42,34 +42,36 @@ const (
 // installed.
 var moduleSums = map[string]map[string]string{
 	ModPageSpeed: {
-		"jammy":          "040d7613fdfd15ab8a28d8e5c34ac45b0794bdbbcf704f9bc2f8b7061f6812a0",
-		"noble":          "1da61c9b24d9b924fdfddbb869396ed7481412ec4021ef097039ff45cc47962a",
-		"bookworm":       "59a02c472f593c7d1d65c7c051a925367a8a37c84033fff7935be7eba26c6d79",
-		"trixie":         "5190a76ae093e99a95417d6ce4fbb3639264721274bfd173e36f54b95d099ba1",
-		"jammy-arm64":    "98080bd2585fe1766ab8fa3ce9fdf44c925084399fe38f9071f9b004515dde9e",
-		"noble-arm64":    "0047ca17f4121967102b80d94a179f784a63a2e4a3353e9032083dbad3099348",
-		"bookworm-arm64": "9b3fe9d9bfd4c8240cd86c888724d16f71ffa94c530e858c1169127cee8757e5",
-		"trixie-arm64":   "aca6de15b67c60d1faf988ecfb98fc7e471f197568243e3b03835fdc6ffd20cc",
-		"resolute":       "c0ecc16300523db52c2a38525a064c6b06e2c54af4a47a38b233097db6f2b897",
-		"resolute-arm64": "16629ba1d982c989f9ee501381b33c06b1996e390bde32f260dd1d6b981954d9",
-		// EL 9 and 10 (AlmaLinux, Rocky Linux, CentOS Stream).
-		"el9":        "57d7a1fef06296639e172f1467b6bf83d70fcaaec63506b923728458bef72279",
-		"el9-arm64":  "33e8912b276f8884177270cb8d39aa431842fb545b8f2e58f33509932890ef60",
-		"el10":       "4766892fa51246f2b49858b19fd3980d4ca70541dfe728c1a7460789330b3ddc",
-		"el10-arm64": "d1cc67b6eb4b427eedf42c6fe4c7e61aecb988e6327571b450fbd7423450baac",
+		"jammy":          "0f7a8b0ba2bc48377eadaed41d1c859f2f26c5f0022fb841723aed8472fff1e3",
+		"jammy-arm64":    "18f9fe79d1bdb68cd57280112a71d7117e02a5b9dfc2c6a1ab88fa54a5cd0243",
+		"noble":          "6974b8e99f2fce25cab37656ae5af7bf11c6839a24d58a9bc76ebeea9fc1afb9",
+		"noble-arm64":    "5e9842db5f0b3625d9622a3420250fdce65a9f1f1791c5d2830a4434203f0f5d",
+		"resolute":       "edbe45bd4ccf2a6a09f09fa2a94c973455c723d662e3f9db7636251d72f41d3d",
+		"resolute-arm64": "54036b3a54622dfb86e6b5d803dea2324e3a97be6001896dec9662b9a9dbd245",
+		"bookworm":       "4bdfffcd7bff09ac52a14178becbeec160cfa594d6a89340d19f1f7e8669741c",
+		"bookworm-arm64": "0c402ce346638a8f703763096ade253fc6ae9af25394b54651cf700a061a483a",
+		"trixie":         "7cbf30d63ea81914fff9ba0660994c737da38044f47224c3f1ea9f457d87f32e",
+		"trixie-arm64":   "effdd423b9634373696f03a7be35fb427e3a926ffd47f5caf91f6a36f8775a49",
+		"el9":            "117af5cedce51d620208f17abe96b6b33fec1bd532717c689bd4b33bb1a9a964",
+		"el9-arm64":      "70918742ac6e07859948409abc72698932de1d489c40eab758c849c3044509c6",
+		"el10":           "aca5545c6ac84644844156d9cd1b05f0c292131432c28db9085833873edcd415",
+		"el10-arm64":     "46ae407277366a3dbe633c7d0ec0a8bb27e045c394268b457a3bb015c20e483d",
 	},
 	ModModSecurity: {
-		"jammy":          "0fdcfc8ce3bedb5ed57d8d755df0c6c454f3f508c25f5167ca34a7d8f403134e",
-		"noble":          "bbd20dfbebc0fb3293e48fa3aa2e7f889dbb418f26f1c2d5ca124b12489ea4b4",
-		"bookworm":       "8bdc64c4cbb51d8d6a7cfad3abadefa0af1b9fa645d04f8fc8e9f90838140d70",
-		"trixie":         "3e64fb1a0f4ea0521201f6cabeca87893ad04e8947060c44421c954ebaec6f92",
-		"jammy-arm64":    "1a7c9a62e91a2259aec26dd3bd226db13ea4702cc56890b78ed35340fc2ee9c5",
-		"noble-arm64":    "3c6ccd7cabf5346430341eb1c66c002abbb5e335cc7253410a6664800481184d",
-		"bookworm-arm64": "fd25027fca704581455437d682ecd446fe58024e11e593e9cb30d355eec87940",
-		"trixie-arm64":   "8136051db3558796bfd69cb87fd2d250a8be64ab5e5651a8fcbba8d387dfa15d",
-		"resolute":       "b21ed356c1c4faabcad3d866731c795fd1ffe043fb6e867e29d7a73954f56858",
-		"resolute-arm64": "fa9ae5a80498bed519110919c49b813205046b10edb7e5879f36245d97ec8f4a",
-		// The ModSecurity module of EL comes from el-r3 with the rules (see elWAFActions and elSums).
+		"jammy":          "89b775e79caf38888fe3d8f80df890e4ea43747f6fcf6016b91c975a78eed349",
+		"jammy-arm64":    "c84333d5dd573587515cdb7619aa122deb24cb835f52322e1341a1f2b9855f59",
+		"noble":          "fc91387dacd0f7a55171da2d1d74e6a14058a924dddef04a67362943e644c199",
+		"noble-arm64":    "ca686015bc454fc3bddf2cc9a15d7679b989bfb7130b99afc2c066cd6642d813",
+		"resolute":       "39a62490507a63651ebefde884a9affd1013ff6b8c54a69259d4810f58c505a5",
+		"resolute-arm64": "f265ff5106ce1aad71068def2d4e236abcd705d86c0d50f9166c97c5fa1a4204",
+		"bookworm":       "6e0b479f4164475ceaef6d0d0f242f7f43f11bfd98ff5534816d9feccfaf767d",
+		"bookworm-arm64": "0af386e482f160cc5d65049466b70520408699373a460bc531358c4deeb46a20",
+		"trixie":         "3bc4718219ba783f0d949ad88d02c0348174919bb5c961e88cd41c74423019dd",
+		"trixie-arm64":   "2143707b451582d44e610375e13058227a82cb528847feb08f3626873bd902f3",
+		"el9":            "62435c122d1b4eca52fea52d116eba490866fadd5eb37fe340270d53b30f91b4",
+		"el9-arm64":      "5851976bdbf5b1234f7f7114777e75f2efc28d7cc0078ad0c47ebe2312410f33",
+		"el10":           "f319fe6e08ad7088e69c72f514852fd80a1c84721c862f9f18b348ec398b94b8",
+		"el10-arm64":     "261cf744c199749ea71dc61a2082b0b406f921d341fb4507bd395ba260e8e13b",
 	},
 }
 
@@ -87,7 +89,7 @@ func moduleKey(codename, arch string) string {
 }
 
 // ModuleFile is the name of the release file of a module for a system and a CPU ("amd64" or "arm64", as runtime.GOARCH says):
-// ngx_pagespeed_module-trixie-nginx1.30.7.so on x86-64, ngx_pagespeed_module-trixie-nginx1.30.7-arm64.so on arm64.
+// ngx_pagespeed_module-trixie-nginx1.30.9.so on x86-64, ngx_pagespeed_module-trixie-nginx1.30.9-arm64.so on arm64.
 func ModuleFile(kind, codename, arch string) string {
 	suffix := ""
 	if arch == "arm64" {
@@ -134,7 +136,7 @@ gpg --batch --with-colons --show-keys "$t" | awk -F: '$1=="fpr"{print $10}' | gr
 gpg --batch --dearmor < "$t" > ` + nginxKeyring + `.tmp
 mv ` + nginxKeyring + `.tmp ` + nginxKeyring
 
-// nginxOrgSources are the apt files that make apt take nginx 1.30.7 from nginx.org and no other version. The pin has a priority above
+// nginxOrgSources are the apt files that make apt take nginx 1.30.9 from nginx.org and no other version. The pin has a priority above
 // 1000, so apt installs that version even over a newer one, and the hold keeps it from moving at all.
 func nginxOrgSources(t osinfo.Target) (list, prefs string) {
 	c := nginxOrgCodename(t)
@@ -160,7 +162,7 @@ func nginxInstallActions(t osinfo.Target) []Action {
 		Run("apt-mark", "hold", "nginx"),
 		// The modules of the panel load only into this exact build, so any other nginx stops the install here, not later when a module
 		// fails to load.
-		Run("sh", "-c", `v=$(nginx -v 2>&1); case "$v" in *nginx/`+NginxVersion+`*) ;; *) echo "nginx `+NginxVersion+` was expected, this machine has: $v" >&2; exit 1;; esac`),
+		Run("sh", "-c", `v=$(nginx -v 2>&1); case "$v" in "nginx version: nginx/`+NginxVersion+`"|"nginx version: nginx/`+NginxVersion+` "*) ;; *) echo "nginx `+NginxVersion+` was expected, this machine has: $v" >&2; exit 1;; esac`),
 		// The panel's nginx.conf includes both folders, which this package does not make.
 		Run("install", "-d", "-m", "0755", nginxModulesEnabled, "/etc/nginx/sites-enabled"),
 		Run("rm", "-f", "/etc/nginx/conf.d/default.conf"),
@@ -224,6 +226,9 @@ func WAFPackagesPlan(t osinfo.Target, nginxV string) (Plan, error) {
 	// had one) still needs the distribution's module.
 	nginxVersion, distroNginx := NginxVersionOf(nginxV), DistroNginx(nginxV)
 	if t.EL() {
+		if nginxVersion != NginxVersion || distroNginx {
+			return nil, fmt.Errorf("upgrade nginx to %s before enabling ModSecurity", NginxVersion)
+		}
 		acts, err := elWAFActions(t)
 		if err != nil {
 			return nil, err
@@ -231,7 +236,10 @@ func WAFPackagesPlan(t osinfo.Target, nginxV string) (Plan, error) {
 		return Plan{{Name: "ModSecurity packages", Actions: acts}}, nil
 	}
 	update := Run("sh", "-c", "apt-get -o DPkg::Lock::Timeout=300 update || true")
-	if !t.NginxOrg() || nginxVersion != NginxVersion || distroNginx {
+	if t.NginxOrg() && !distroNginx && nginxVersion != NginxVersion {
+		return nil, fmt.Errorf("upgrade nginx to %s before enabling ModSecurity", NginxVersion)
+	}
+	if !t.NginxOrg() || distroNginx {
 		return Plan{{Name: "ModSecurity packages", Actions: []Action{update, AptInstall("libnginx-mod-http-modsecurity", "modsecurity-crs")}}}, nil
 	}
 	mod, err := moduleActions(t, ModModSecurity)
@@ -246,7 +254,7 @@ func WAFPackagesPlan(t osinfo.Target, nginxV string) (Plan, error) {
 	return Plan{{Name: "ModSecurity packages", Actions: acts}}, nil
 }
 
-// NginxVersionOf reads the version out of the output of "nginx -v" ("nginx version: nginx/1.30.7"), or "".
+// NginxVersionOf reads the version out of the output of "nginx -v" ("nginx version: nginx/1.30.9"), or "".
 func NginxVersionOf(out string) string {
 	_, v, ok := strings.Cut(out, "nginx/")
 	if !ok {

@@ -9,8 +9,8 @@ import (
 func TestCompilerOnlyChangesDedicatedOptionalModules(t *testing.T) {
 	base := []File{
 		{"10-pdo.ini", "extension=pdo.so\n"},
-		{"20-sqlite3.ini", "; module\nextension = sqlite3.so ; package\n"},
 		{"20-pdo_sqlite.ini", "extension=pdo_sqlite.so\n"},
+		{"20-sqlite3.ini", "; module\nextension = sqlite3.so ; package\n"},
 		{"30-gd.ini", "extension=gd.so\n"},
 		{"40-zip.ini", "extension=zip.so\nzip.setting=1\n"},
 		{"99-mpn.ini", "memory_limit=128M\n"},
@@ -21,8 +21,14 @@ func TestCompilerOnlyChangesDedicatedOptionalModules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p) != len(base) || p[0].Name != "00-mpn-ioncube.ini" || !strings.Contains(p[0].Text, "/opt/mpn/ioncube/8.4/ioncube_loader.so") {
+	if len(p) != len(base)+1 || p[0].Name != "00-mpn-ioncube.ini" || !strings.Contains(p[0].Text, "/opt/mpn/ioncube/8.4/ioncube_loader.so") {
 		t.Fatalf("unexpected profile: %+v", p)
+	}
+	if !slices.Contains(p, File{"zzzz-mpn-ioncube-jit.ini", "opcache.jit=off\nopcache.jit_buffer_size=0\n"}) {
+		t.Fatal("ionCube profile must explicitly disable incompatible JIT only")
+	}
+	if plain, err := Build("8.4", base, loaded, true, nil); err != nil || !slices.Equal(plain, base) {
+		t.Fatalf("inherited config changed: %v %v", plain, err)
 	}
 	for _, f := range p {
 		if f.Name == "20-sqlite3.ini" {

@@ -115,14 +115,6 @@ func ModuleLoaded(kind string) bool {
 
 // moduleSource is the address and checksum of the module of one kind built for NginxVersion on this system and CPU.
 func moduleSource(t osinfo.Target, kind string) (url, sum string, err error) {
-	if t.EL() && kind == ModModSecurity {
-		name := "ngx_http_modsecurity_module-" + t.Codename + "-nginx" + NginxVersion + archSuffix() + ".so"
-		sum = elSums[name]
-		if sum == "" {
-			return "", "", fmt.Errorf("there is no checksum for %s in this program", name)
-		}
-		return elPackagesBase + "/" + name, sum, nil
-	}
 	sum, ok := moduleSums[kind][moduleKey(t.Codename, runtime.GOARCH)]
 	if !ok {
 		return "", "", fmt.Errorf("there is no %s module for nginx %s on %s %s (%s)", kind, NginxVersion, t.ID, t.Version, runtime.GOARCH)

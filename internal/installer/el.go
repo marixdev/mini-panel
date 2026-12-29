@@ -14,7 +14,7 @@ import (
 )
 
 // The RHEL family (AlmaLinux, Rocky Linux, CentOS Stream 9 and 10). The same programs come from other places there:
-//   - nginx 1.30.7 from nginx.org, as on Debian, in /etc/yum.repos.d/nginx.repo and locked with versionlock;
+//   - nginx 1.30.9 from nginx.org, as on Debian, in /etc/yum.repos.d/nginx.repo and locked with versionlock;
 //   - PHP 7.4 and newer from Remi, which needs EPEL; PHP 7.0 to 7.3 and the ModSecurity module from mpn-packages;
 //   - MariaDB from rpm.mariadb.org and MySQL from repo.mysql.com, whose keys are checked by fingerprint like nginx.org's;
 //   - SELinux stays on: the panel gives the web roots, the site logs and its own ports the labels nginx and PHP-FPM need.
@@ -31,31 +31,28 @@ const (
 
 // elSums are the SHA-256 of the files of the el-r3 release of mpn-packages, by file name.
 var elSums = map[string]string{
-	"ngx_http_modsecurity_module-el9-nginx1.30.7.so":        "4eae1556c15ca81787056d50ebd8c06638b7f3e4ba4fcd6c7bf776ed29429c44",
-	"ngx_http_modsecurity_module-el9-nginx1.30.7-arm64.so":  "ad52dcea7098a6585d1439fe383bbb49bcbafeaf13681c9c24717f4911c2f67d",
-	"ngx_http_modsecurity_module-el10-nginx1.30.7.so":       "97e39b6c024d4a2ba57ed2b2db95522083b6320aa08adf61259aab1ea6e26c16",
-	"ngx_http_modsecurity_module-el10-nginx1.30.7-arm64.so": "209cb5434f37dfc3569d478af65c82136304868fa2f2b97584fe4bd527ddae53",
-	"coreruleset-4.25.2.tar.gz":                             "a3ecf5d5b0f8001e2eaf2006448fc8e22d6b645d7fc1c71268be5b99a7395a2d",
-	"php-5.6.40-el9.tar.xz":                                 "fad05691e092fde35b837052582ce02e7cd8dbeac5dd933b2518d19e1fc56809",
-	"php-5.6.40-el9-arm64.tar.xz":                           "40c8dad86b8bc2f6c807e9f4def8d2eb6ecc77e34c653e13ab4d0ec501ebcc53",
-	"php-5.6.40-el10.tar.xz":                                "e93d8e801af83074618a742afc81c1a56df491b219babb1586b213daf4740f3f",
-	"php-5.6.40-el10-arm64.tar.xz":                          "c97e0f2dc16be948e70be9e219cf7a08794e3e6f321bfae452168b6568205ce6",
-	"php-7.0.33-el9.tar.xz":                                 "67758c036f55726a25f85a5e83f4a2cc22b85e32639ad5020274f4dafa093bb0",
-	"php-7.0.33-el9-arm64.tar.xz":                           "b822a183e4658d2d078f88b8fe5eb283187679c3c0101f0ec4ff774fb3beb86f",
-	"php-7.0.33-el10.tar.xz":                                "eda5ed755f466ea41f01dd4ef918d5f00171d4c27b51a033c56091a907d8c1bb",
-	"php-7.0.33-el10-arm64.tar.xz":                          "40c758575b33cd4c506593dbbc9674d7a9f334f9709eb2f740c601a8ce792af9",
-	"php-7.1.33-el9.tar.xz":                                 "f111336f21c1ceb45b8fbcd9e65141cb275289ca3191ac7c38d1b8f079ec76b7",
-	"php-7.1.33-el9-arm64.tar.xz":                           "5bef02b87d7b574eb06e6270278733dfcfcac6c7cbace7de699d221141db4b15",
-	"php-7.1.33-el10.tar.xz":                                "dd26a7973876bdc492ddffbc979f00f5bc1a534e7f1bd66b5067bff01a641a11",
-	"php-7.1.33-el10-arm64.tar.xz":                          "af3192a725825ea93b88d345d9bb58c08fca2cc5a30063b6893a8d0c9e7b6c03",
-	"php-7.2.34-el9.tar.xz":                                 "6d7be53a3241fbdfbd8494f932f14305a8ea89a79c3f33f6d5561ad16136948a",
-	"php-7.2.34-el9-arm64.tar.xz":                           "65db9a5e1ae4dbb27977a47c9603f8b440b38f4257425622acd4092b573b07c7",
-	"php-7.2.34-el10.tar.xz":                                "2cd703267652095ca80358a4727114cb12ade0e86399a0848b401c0b702d5341",
-	"php-7.2.34-el10-arm64.tar.xz":                          "856ac55e4975e66bf169c590d76b1b7eb52c36815d5abc090faad1bb5c634039",
-	"php-7.3.33-el9.tar.xz":                                 "a2d3658671695a1221d8bd6e761ce6ffd386598126ff06afdd387b6a138a1b5a",
-	"php-7.3.33-el9-arm64.tar.xz":                           "84d5706c8723bc4049996857095c6ca9bd85cce0dfc90d1104da04a0600e45c4",
-	"php-7.3.33-el10.tar.xz":                                "8f0b6ff87a1c715a5c4c7701c87d07890e838986f9216010c5b62f79436c6472",
-	"php-7.3.33-el10-arm64.tar.xz":                          "d7417a2cf44eebac281a6bd76d4029fde72b1f49fff654964699812dfa6ad870",
+
+	"coreruleset-4.25.2.tar.gz":    "a3ecf5d5b0f8001e2eaf2006448fc8e22d6b645d7fc1c71268be5b99a7395a2d",
+	"php-5.6.40-el9.tar.xz":        "fad05691e092fde35b837052582ce02e7cd8dbeac5dd933b2518d19e1fc56809",
+	"php-5.6.40-el9-arm64.tar.xz":  "40c8dad86b8bc2f6c807e9f4def8d2eb6ecc77e34c653e13ab4d0ec501ebcc53",
+	"php-5.6.40-el10.tar.xz":       "e93d8e801af83074618a742afc81c1a56df491b219babb1586b213daf4740f3f",
+	"php-5.6.40-el10-arm64.tar.xz": "c97e0f2dc16be948e70be9e219cf7a08794e3e6f321bfae452168b6568205ce6",
+	"php-7.0.33-el9.tar.xz":        "67758c036f55726a25f85a5e83f4a2cc22b85e32639ad5020274f4dafa093bb0",
+	"php-7.0.33-el9-arm64.tar.xz":  "b822a183e4658d2d078f88b8fe5eb283187679c3c0101f0ec4ff774fb3beb86f",
+	"php-7.0.33-el10.tar.xz":       "eda5ed755f466ea41f01dd4ef918d5f00171d4c27b51a033c56091a907d8c1bb",
+	"php-7.0.33-el10-arm64.tar.xz": "40c758575b33cd4c506593dbbc9674d7a9f334f9709eb2f740c601a8ce792af9",
+	"php-7.1.33-el9.tar.xz":        "f111336f21c1ceb45b8fbcd9e65141cb275289ca3191ac7c38d1b8f079ec76b7",
+	"php-7.1.33-el9-arm64.tar.xz":  "5bef02b87d7b574eb06e6270278733dfcfcac6c7cbace7de699d221141db4b15",
+	"php-7.1.33-el10.tar.xz":       "dd26a7973876bdc492ddffbc979f00f5bc1a534e7f1bd66b5067bff01a641a11",
+	"php-7.1.33-el10-arm64.tar.xz": "af3192a725825ea93b88d345d9bb58c08fca2cc5a30063b6893a8d0c9e7b6c03",
+	"php-7.2.34-el9.tar.xz":        "6d7be53a3241fbdfbd8494f932f14305a8ea89a79c3f33f6d5561ad16136948a",
+	"php-7.2.34-el9-arm64.tar.xz":  "65db9a5e1ae4dbb27977a47c9603f8b440b38f4257425622acd4092b573b07c7",
+	"php-7.2.34-el10.tar.xz":       "2cd703267652095ca80358a4727114cb12ade0e86399a0848b401c0b702d5341",
+	"php-7.2.34-el10-arm64.tar.xz": "856ac55e4975e66bf169c590d76b1b7eb52c36815d5abc090faad1bb5c634039",
+	"php-7.3.33-el9.tar.xz":        "a2d3658671695a1221d8bd6e761ce6ffd386598126ff06afdd387b6a138a1b5a",
+	"php-7.3.33-el9-arm64.tar.xz":  "84d5706c8723bc4049996857095c6ca9bd85cce0dfc90d1104da04a0600e45c4",
+	"php-7.3.33-el10.tar.xz":       "8f0b6ff87a1c715a5c4c7701c87d07890e838986f9216010c5b62f79436c6472",
+	"php-7.3.33-el10-arm64.tar.xz": "d7417a2cf44eebac281a6bd76d4029fde72b1f49fff654964699812dfa6ad870",
 }
 
 // ownPHPRelease is the release of each PHP version that mpn-packages builds for EL.
@@ -104,7 +101,7 @@ gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-nginx
 module_hotfixes=true
 `
 
-// elNginxInstallActions installs nginx 1.30.7 from nginx.org and locks it at that version.
+// elNginxInstallActions installs nginx 1.30.9 from nginx.org and locks it at that version.
 func elNginxInstallActions() []Action {
 	return []Action{
 		Run(distro.InstallCommand("gnupg2", "dnf-plugins-core", "python3-dnf-plugin-versionlock")...),
@@ -113,7 +110,7 @@ func elNginxInstallActions() []Action {
 		Run(distro.InstallCommand("nginx-" + NginxVersion)...),
 		// versionlock keeps "dnf upgrade" from moving nginx, so the modules built for this version keep loading.
 		Run("sh", "-c", "dnf versionlock list 2>/dev/null | grep -q '^nginx-' || dnf -q versionlock add nginx"),
-		Run("sh", "-c", `v=$(nginx -v 2>&1); case "$v" in *nginx/`+NginxVersion+`*) ;; *) echo "nginx `+NginxVersion+` was expected, this machine has: $v" >&2; exit 1;; esac`),
+		Run("sh", "-c", `v=$(nginx -v 2>&1); case "$v" in "nginx version: nginx/`+NginxVersion+`"|"nginx version: nginx/`+NginxVersion+` "*) ;; *) echo "nginx `+NginxVersion+` was expected, this machine has: $v" >&2; exit 1;; esac`),
 		Run("install", "-d", "-m", "0755", nginxModulesEnabled, "/etc/nginx/sites-enabled"),
 		Run("rm", "-f", "/etc/nginx/conf.d/default.conf"),
 	}
@@ -401,11 +398,11 @@ func elFirewallAction() Action {
 // elWAFActions install the ModSecurity module for nginx.org's nginx on EL (libmodsecurity is inside the module) and the OWASP Core
 // Rule Set, in the places the Debian package uses so the rest of the panel finds them.
 func elWAFActions(t osinfo.Target) ([]Action, error) {
-	mod := "ngx_http_modsecurity_module-" + t.Codename + "-nginx" + NginxVersion + archSuffix() + ".so"
-	fetchMod, err := elFetch(mod, distro.NginxModuleDir()+"/ngx_http_modsecurity_module.so")
+	url, sum, err := moduleSource(t, ModModSecurity)
 	if err != nil {
 		return nil, err
 	}
+	fetchMod := Run("sh", "-c", fetchScript(url, sum, distro.NginxModuleDir()+"/ngx_http_modsecurity_module.so"))
 	crs := "coreruleset-" + CRSVersion + ".tar.gz"
 	fetchCRS, err := elFetch(crs, "/var/cache/mpn/"+crs)
 	if err != nil {

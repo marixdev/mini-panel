@@ -6,6 +6,10 @@ on:
       - '.github/workflows/low-memory-vm.yml'
       - 'scripts/ci/low-memory-vm*.sh'
       - 'tools/qemu-vps-lab/**'
+      - 'internal/installer/nginx.go'
+      - 'internal/installer/nginxupgrade.go'
+      - 'internal/installer/el.go'
+      - 'internal/installer/alpine.go'
   workflow_dispatch:
 permissions:
   contents: read

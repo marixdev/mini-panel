@@ -187,6 +187,13 @@ func Build(version string, files []File, loaded []string, ionCubeStaged bool, ov
 			return nil, fmt.Errorf("ionCube scan filename already exists")
 		}
 		profile = append(profile, File{Name: name, Text: "zend_extension=/opt/mpn/ioncube/" + version + "/ioncube_loader.so\n"})
+		// ionCube installs opcode handlers incompatible with JIT. Keep
+		// OPcache itself enabled, and turn JIT off only in this profile.
+		const jitName = "zzzz-mpn-ioncube-jit.ini"
+		if seen[jitName] {
+			return nil, fmt.Errorf("ionCube JIT scan filename already exists")
+		}
+		profile = append(profile, File{Name: jitName, Text: "opcache.jit=off\nopcache.jit_buffer_size=0\n"})
 	}
 	slices.SortFunc(profile, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
 	return profile, nil

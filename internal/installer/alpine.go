@@ -7,11 +7,10 @@ import (
 	"mpn/internal/tune"
 )
 
-// AlpineNginxCandidate is the 1.30.9 stable upgrade candidate. Keep the
-// production NginxVersion and its module checksums unchanged until every
-// distribution and architecture has matching, verified module artifacts.
+// Alpine uses the same version as the other candidate installers. The APK
+// revision is pinned separately; optional Alpine modules are not enabled.
 const (
-	AlpineNginxCandidate = "1.30.9"
+	AlpineNginxCandidate  = NginxVersion
 	alpineNginxAPKVersion = AlpineNginxCandidate + "-r0"
 )
 
@@ -26,7 +25,12 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		return nil, fmt.Errorf("experimental base plan requires Alpine 3.25")
 	}
 	platform := distro.DetectFamily(osRelease)
-	if p.Resource.Limited() { engine = "none"; if !p.Resource.Kind("php") { php = "none" } }
+	if p.Resource.Limited() {
+		engine = "none"
+		if !p.Resource.Kind("php") {
+			php = "none"
+		}
+	}
 	small := p.Tier == "small"
 	p = p.AlpineLowMemory()
 	if !distro.AlpineNativePHP(php) && php != "none" {
@@ -48,12 +52,12 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 		return nil, err
 	}
 	if p.Economy || p.Resource.Limited() {
-        // Preserve the package's layout; only change the two existing directives.
-        script := fmt.Sprintf("sed -i -E 's/^[[:space:]]*worker_processes[[:space:]]+[^;]+;/worker_processes %d;/;s/^[[:space:]]*worker_connections[[:space:]]+[^;]+;/    worker_connections %d;/' /etc/nginx/nginx.conf", p.NginxWorkers, p.WorkerConnections)
-        nginx = append([]Action{Run("sh","-ec",script)},nginx...)
-    }
-    plan := Plan{
-        {"Alpine base packages (firewall not enabled)", []Action{Run(platform.InstallCommand(pkgs...)...), alpineNginxVersionCheck()}},
+		// Preserve the package's layout; only change the two existing directives.
+		script := fmt.Sprintf("sed -i -E 's/^[[:space:]]*worker_processes[[:space:]]+[^;]+;/worker_processes %d;/;s/^[[:space:]]*worker_connections[[:space:]]+[^;]+;/    worker_connections %d;/' /etc/nginx/nginx.conf", p.NginxWorkers, p.WorkerConnections)
+		nginx = append([]Action{Run("sh", "-ec", script)}, nginx...)
+	}
+	plan := Plan{
+		{"Alpine base packages (firewall not enabled)", []Action{Run(platform.InstallCommand(pkgs...)...), alpineNginxVersionCheck()}},
 		{"Nginx on OpenRC", nginx},
 	}
 	if php != "none" {
