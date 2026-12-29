@@ -7,11 +7,13 @@ func TestSQLiteArgvBoundaries(t *testing.T) {
 	if _, err := ok.Argv(); err != nil {
 		t.Fatal(err)
 	}
-	if _,err := (Request{Op:"db.sqlite.browse", Site:"blog", Name:"db", SQLiteTable:`a"b`}).Argv(); err!=nil {t.Fatal(err)}
+	if _, err := (Request{Op: "db.sqlite.browse", Site: "blog", Name: "db", SQLiteTable: `a"b`}).Argv(); err != nil {
+		t.Fatal(err)
+	}
 	for _, r := range []Request{
-		{Op:"db.sqlite.browse", Site:"../other", Name:"db"},
-		{Op:"db.sqlite.browse", Site:"blog", Name:"../db"},
-		{Op:"db.sqlite.browse", Site:"blog", Name:"db", SQLiteTable:"a\x00b"},
+		{Op: "db.sqlite.browse", Site: "../other", Name: "db"},
+		{Op: "db.sqlite.browse", Site: "blog", Name: "../db"},
+		{Op: "db.sqlite.browse", Site: "blog", Name: "db", SQLiteTable: "a\x00b"},
 		{Op: "db.sqlite.create", Site: "blog", Name: "../other"},
 		{Op: "db.sqlite.list", Site: "../other"},
 		{Op: "db.sqlite.restore", Site: "blog", Backup: "20261104-031500", Name: "db", SQLiteAs: "db"},

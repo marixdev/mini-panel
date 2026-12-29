@@ -58,8 +58,8 @@ type Request struct {
 	Entry        string           `json:"entry,omitempty"`
 	Upstream     string           `json:"upstream,omitempty"`
 	Purge        bool             `json:"purge,omitempty"`
-	SQLiteTable string `json:"sqlite_table,omitempty"`
-	SQLiteAs     string `json:"sqlite_as,omitempty"`
+	SQLiteTable  string           `json:"sqlite_table,omitempty"`
+	SQLiteAs     string           `json:"sqlite_as,omitempty"`
 	Backup       string           `json:"backup,omitempty"` // a backup name, or "latest"
 	Files        bool             `json:"files,omitempty"`
 	All          bool             `json:"all,omitempty"`
@@ -273,10 +273,10 @@ var writes = map[string]bool{
 	"mail.cfadd":  true,                                                                     // adds the DNS records of a mail domain to Cloudflare; it changes nothing on this machine but acts on an account, so one at a time
 	"mail.boxadd": true, "mail.boxdel": true, "mail.boxpasswd": true, "mail.boxquota": true, // mailboxes
 	"mail.aliasset": true, "mail.aliasdel": true, // aliases
-	"app.install": true, // download and set up WordPress or a framework in a PHP site
-	"wp.run":      true, // an action of the WordPress manager
+	"app.install":      true, // download and set up WordPress or a framework in a PHP site
+	"wp.run":           true, // an action of the WordPress manager
 	"db.sqlite.create": true, "db.sqlite.restore": true,
-	"db.add":      true, "db.passwd": true, "db.remove": true, "db.remote": true, "db.settings": true,
+	"db.add": true, "db.passwd": true, "db.remove": true, "db.remote": true, "db.settings": true,
 	"db.pma": true, "db.pmadrop": true, "db.pmaclean": true, // the temporary users of the database browser
 	"db.adminer": true, "db.adminerdrop": true, // the temporary roles of Adminer
 	"site.cache":    true, // a website's own Redis or Memcached
@@ -835,7 +835,9 @@ func (r Request) Argv() ([]string, error) {
 			return nil, fmt.Errorf("invalid SQLite database ID")
 		}
 		if r.Op == "db.sqlite.browse" {
-			if len(r.SQLiteTable)>128 || strings.ContainsRune(r.SQLiteTable, 0) { return nil, fmt.Errorf("invalid SQLite table") }
+			if len(r.SQLiteTable) > 128 || strings.ContainsRune(r.SQLiteTable, 0) {
+				return nil, fmt.Errorf("invalid SQLite table")
+			}
 			return []string{"sqlite", "browse", "-site", r.Site, "-id", r.Name, "-table", r.SQLiteTable}, nil
 		}
 		if r.Op == "db.sqlite.create" {

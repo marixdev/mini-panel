@@ -214,23 +214,27 @@ func (s *Server) dbAct(action string) func(http.ResponseWriter, *http.Request, w
 }
 
 type sqliteBrowser struct {
-    Site, ID, Error, Table string
-    Tables, Columns []string
-    Rows [][]string
+	Site, ID, Error, Table string
+	Tables, Columns        []string
+	Rows                   [][]string
 }
 
 func (s *Server) sqliteBrowse(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
-    T := translatorForWriter(w)
-    q := r.URL.Query()
-    v := &sqliteBrowser{Site:q.Get("site"), ID:q.Get("name")}
-    w.Header().Set("Cache-Control", "no-store")
-    // Do not print raw database parser errors or contents in logs or error pages.
-    var preview struct { Table string; Tables, Columns []string; Rows [][]string }
-    if e := s.listText(T, ctl.Request{Op:"db.sqlite.browse", Site:v.Site, Name:v.ID, SQLiteTable:q.Get("table")}, &preview); e != "" {
-        v.Error = T("sqlite.browser.error")
-        s.show(w, http.StatusBadRequest, ss, view{Page:"sqlitebrowse", SQLiteBrowser:v})
-        return
-    }
-    v.Table, v.Tables, v.Columns, v.Rows = preview.Table, preview.Tables, preview.Columns, preview.Rows
-    s.show(w, http.StatusOK, ss, view{Page:"sqlitebrowse", SQLiteBrowser:v})
+	T := translatorForWriter(w)
+	q := r.URL.Query()
+	v := &sqliteBrowser{Site: q.Get("site"), ID: q.Get("name")}
+	w.Header().Set("Cache-Control", "no-store")
+	// Do not print raw database parser errors or contents in logs or error pages.
+	var preview struct {
+		Table           string
+		Tables, Columns []string
+		Rows            [][]string
+	}
+	if e := s.listText(T, ctl.Request{Op: "db.sqlite.browse", Site: v.Site, Name: v.ID, SQLiteTable: q.Get("table")}, &preview); e != "" {
+		v.Error = T("sqlite.browser.error")
+		s.show(w, http.StatusBadRequest, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
+		return
+	}
+	v.Table, v.Tables, v.Columns, v.Rows = preview.Table, preview.Tables, preview.Columns, preview.Rows
+	s.show(w, http.StatusOK, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
 }

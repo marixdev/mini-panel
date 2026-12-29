@@ -204,7 +204,9 @@ func runSQLite(args []string) {
 	fail(err)
 	switch args[0] {
 	case "browse":
-		if !sqlitefiles.ValidID(*id) || len(*table)>128 { fail(errors.New("invalid SQLite database ID or table")) }
+		if !sqlitefiles.ValidID(*id) || len(*table) > 128 {
+			fail(errors.New("invalid SQLite database ID or table"))
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		cmd, err := sqliteCommand(ctx, s, "browse", *id)
