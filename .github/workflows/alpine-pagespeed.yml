@@ -6,16 +6,18 @@ on:
     paths:
       - '.github/workflows/alpine-pagespeed.yml'
       - 'scripts/ci/alpine-pagespeed-build.sh'
+      - 'scripts/ci/alpine-bazel-bootstrap.sh'
   workflow_dispatch:
 
 permissions:
   contents: read
 concurrency:
-  group: alpine-pagespeed-${{ github.ref }}
+  group: alpine-pagespeed-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   native:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
     name: PageSpeed musl / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
@@ -46,7 +48,7 @@ jobs:
           test "$(uname -m)" = "${{ matrix.machine }}"
           test "$(git -C pagespeed-source rev-parse HEAD)" = 36b84789366e33976a24bb6e3fbee8a42f804ce4
           test "$(cat pagespeed-source/.bazelversion)" = 8.8.1
-          mkdir -p "$RUNNER_TEMP/pagespeed-input" "$RUNNER_TEMP/pagespeed-report"
+          mkdir -p "$RUNNER_TEMP/pagespeed-input" "$RUNNER_TEMP/pagespeed-report" "$RUNNER_TEMP/pagespeed-bazel-cache"
           cd "$RUNNER_TEMP/pagespeed-input"
           curl -fsSL --retry 3 --proto '=https' https://api.github.com/repos/bazelbuild/bazel/releases/tags/8.8.1 > release.json
           digest="$(jq -er '.assets[] | select(.name == "bazel-8.8.1-dist.zip") | .digest | select(test("^sha256:[a-f0-9]{64}$"))' release.json)"
@@ -54,6 +56,21 @@ jobs:
           printf '%s  bazel-dist.zip\n' "${digest#sha256:}" | tee SHA256SUMS
           sha256sum -c SHA256SUMS
           cp SHA256SUMS "$RUNNER_TEMP/pagespeed-report/bazel-source-SHA256SUMS"
+      - name: Identify exact native container image
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull alpine:3.25
+          image="$(docker image inspect --format '{{.Id}}' alpine:3.25)"
+          [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'id=%s\n' "${image#sha256:}" >> "$GITHUB_OUTPUT"
+          printf 'source=%s\n' "$(cut -d' ' -f1 "$RUNNER_TEMP/pagespeed-input/SHA256SUMS")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: bazel-cache
+        with:
+          path: ${{ runner.temp }}/pagespeed-bazel-cache
+          key: alpine-bazel-8.8.1-${{ matrix.arch }}-${{ steps.image.outputs.id }}-${{ steps.image.outputs.source }}-${{ hashFiles('scripts/ci/alpine-bazel-bootstrap.sh') }}
       - name: Bootstrap Bazel and attempt the actual upstream nginx target on Alpine
         shell: bash
         run: |
@@ -63,8 +80,24 @@ jobs:
             -v "$RUNNER_TEMP/pagespeed-input:/input:ro" \
             -v "$PWD/pagespeed-source:/source:ro" \
             -v "$PWD/scripts/ci/alpine-pagespeed-build.sh:/build.sh:ro" \
-            alpine:3.25 sh /build.sh 2>&1 | tee "$RUNNER_TEMP/pagespeed-report/build.log"
+            -v "$PWD/scripts/ci/alpine-bazel-bootstrap.sh:/bootstrap.sh:ro" \
+            -v "$RUNNER_TEMP/pagespeed-bazel-cache:/cache" \
+            "sha256:${{ steps.image.outputs.id }}" sh /build.sh 2>&1 | tee "$RUNNER_TEMP/pagespeed-report/build.log"
           grep -Fx ALPINE_PAGESPEED_NATIVE_BUILD_PASS "$RUNNER_TEMP/pagespeed-report/build.log"
+      - name: Check completed bootstrap cache
+        id: cache-ready
+        if: always() && steps.bazel-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          if [[ -s "$RUNNER_TEMP/pagespeed-bazel-cache/bazel" && -s "$RUNNER_TEMP/pagespeed-bazel-cache/SHA256SUMS" ]]; then
+            (cd "$RUNNER_TEMP/pagespeed-bazel-cache" && sha256sum -c SHA256SUMS)
+            echo ready=true >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/cache/save@v4
+        if: always() && steps.cache-ready.outputs.ready == 'true'
+        with:
+          path: ${{ runner.temp }}/pagespeed-bazel-cache
+          key: ${{ steps.bazel-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

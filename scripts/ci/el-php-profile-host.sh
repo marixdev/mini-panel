@@ -4,6 +4,8 @@ set -euo pipefail
 d="${LAB_DIR:?}"
 ram=2048
 os="${LAB_OS:?}"
+version="${LAB_PHP:?}"
+case "$version" in 8.3|8.4|8.5) ;; *) exit 2;; esac
 case "$os" in
   el9) major=9; fingerprint=BF18AC2876178908D6E71267D36CB86CB86B3716;;
   el10) major=10; fingerprint=EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572;;
@@ -122,11 +124,11 @@ done
 echo GUEST_FILES_COPIED
 shutdown_guest
 boot "$ram" install
-guest "bash /root/mpn-vm-lab/el-php-profile-guest.sh install $major" 2>&1 | tee install.log
+guest "bash /root/mpn-vm-lab/el-php-profile-guest.sh install $major $version" 2>&1 | tee install.log
 bootid="$(guest cat /proc/sys/kernel/random/boot_id)"
 shutdown_guest
 boot "$ram" verify
 test "$(guest cat /proc/sys/kernel/random/boot_id)" != "$bootid"
-guest "bash /root/mpn-vm-lab/el-php-profile-guest.sh verify $major" 2>&1 | tee verify.log
-grep -Fxq "EL_PHP_PROFILE_PASS major=$major selinux=Enforcing" verify.log
+guest "bash /root/mpn-vm-lab/el-php-profile-guest.sh verify $major $version" 2>&1 | tee verify.log
+grep -Fxq "EL_PHP_PROFILE_PASS major=$major php=$version selinux=Enforcing" verify.log
 shutdown_guest

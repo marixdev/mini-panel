@@ -14,13 +14,14 @@ permissions:
 jobs:
   boot:
     if: github.ref == 'refs/heads/test/alpine-compatibility'
-    name: Booted SELinux guest / ${{ matrix.os }}
+    name: Booted SELinux guest / ${{ matrix.os }} / PHP ${{ matrix.php }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         os: [el9, el10]
+        php: ['8.3', '8.4', '8.5']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,12 +42,13 @@ jobs:
       - name: Install, isolate, reboot and reset PHP profile
         env:
           LAB_OS: ${{ matrix.os }}
+          LAB_PHP: ${{ matrix.php }}
           LAB_DIR: ${{ runner.temp }}/el-profile
         run: bash scripts/ci/el-php-profile-host.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: el-php-profile-${{ matrix.os }}-report
+          name: el-php-profile-${{ matrix.os }}-php${{ matrix.php }}-report
           path: ${{ runner.temp }}/el-profile/*.log
           if-no-files-found: warn
           retention-days: 7

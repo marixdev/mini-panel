@@ -185,3 +185,21 @@ The full upstream PSOL archive/nginx ABI relink, actual HTTP rewrites,
 must still pass before PageSpeed can be offered on Alpine. The initial
 experiment may encounter Java/protobuf/Python toolchain blockers; keep
 the feature hidden until it is validated.
+
+The [first PageSpeed experiment](https://github.com/marixdev/mini-panel/actions/runs/52582210409)
+successfully bootstrapped Bazel 8.8.1 natively on AMD64 and reached the
+actual PageSpeed source compilation. It stopped at the CSS parser's
+missing `gperf` executable; this is not a completed PageSpeed build.
+The follow-up installs the missing Alpine tool and caches only the native
+CI Bazel binary, keyed by architecture, exact container image ID, verified
+source archive digest and bootstrap script hash. It still verifies the
+cached bytes, native linkage, and version before use. No PageSpeed module
+is cached or published.
+
+The new EL PHP profile matrix expands the existing 8.4 SELinux lifecycle
+test to all combinations of AlmaLinux 9/10 and PHP 8.3/8.4/8.5. It probes
+the exact CLI and HTTP runtime version, rejects unknown modules, checks
+SQLite/ionCube independently on two websites, verifies SELinux labels,
+reboots, resets the profile and removes both sites. The six jobs are
+pending validation and remain x86_64 2 GiB disposable QEMU guests, not
+low-memory benchmarks or Rocky/CentOS/ARM64 coverage.
