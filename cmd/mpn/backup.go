@@ -524,8 +524,9 @@ func pruneSite(siteName string, keep int) error {
 	if len(old) == 0 {
 		return nil
 	}
-	// Do not sacrifice older recovery points for a damaged newer one.
-	key, err := backup.LoadKey(backup.KeyFile)
+	// Do not sacrifice older recovery points for a damaged newer one, or
+	// silently create a replacement signing key when the existing key is lost.
+	key, err := backup.ReadKey(backup.KeyFile)
 	if err != nil { return err }
 	for _, stamp := range complete[len(complete)-keep:] {
 		m, err := readManifest(siteName, stamp)

@@ -26,6 +26,8 @@ for i in $(seq 1 30); do
 done
 mpn site add -name preview -kind static -host preview.example.test -user preview
 mpn site apply -name preview -apply
+printf 'original file contents\n' > /home/preview/htdocs/backup-probe.txt
+chown preview: /home/preview/htdocs/backup-probe.txt
 mpn sqlite create -site preview -id sample -apply
 runuser -u preview -- sqlite3 /home/preview/.mpn-sqlite/sample.sqlite3 'CREATE TABLE items(n); INSERT INTO items VALUES(42);'
 mpn backup create -site preview -apply
@@ -93,6 +95,9 @@ for i in $(seq 1 90); do
 done
 status | jq -e '.fetch.ok == true and .fetch.running == false'
 mpn backup verify -site preview -backup "$stamp"
+printf 'changed after backup\n' > /home/preview/htdocs/backup-probe.txt
+mpn backup restore -site preview -backup "$stamp" -files -apply
+grep -Fx 'original file contents' /home/preview/htdocs/backup-probe.txt
 mpn sqlite restore -site preview -backup "$stamp" -id sample -as recovered -apply
 test "$(runuser -u preview -- sqlite3 /home/preview/.mpn-sqlite/recovered.sqlite3 'SELECT n FROM items')" = 42
 # Newer corrupted remote object must not replace a good older recovery point.
@@ -108,6 +113,16 @@ newremote="/tmp/cloud-remote/mpn-backups/preview/$newstamp"
 test -f "$newremote/MANIFEST"
 cp "$newremote/files.tar.gz" /tmp/new-original
 printf X | dd of="$newremote/files.tar.gz" bs=1 count=1 conv=notrunc 2>/dev/null
+# Retention without the signing key must fail without deleting copies or inventing a new key.
+mv /etc/mpn/backup.key /etc/mpn/backup.key.test
+if mpn backup prune -site preview -keep 1 -apply; then
+  echo 'retention unexpectedly succeeded with missing signing key' >&2
+  exit 1
+fi
+test ! -e /etc/mpn/backup.key
+test -f "/var/backups/mpn/preview/$stamp/MANIFEST"
+test -f "/var/backups/mpn/preview/$newstamp/MANIFEST"
+mv /etc/mpn/backup.key.test /etc/mpn/backup.key
 mpn backup keep -site preview -n 1 -apply
 old="$(status | jq -r '.state.at')"
 sleep 1
