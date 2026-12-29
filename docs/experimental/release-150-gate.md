@@ -33,8 +33,9 @@ contains both PageSpeed and ModSecurity for Debian, Ubuntu and EL 9/10
 on amd64/arm64. The published manifest was verified against all 29 payload
 digests (28 modules plus CRS). The full Alpine optional module build/stage
 is separate. Do not enable Alpine modules merely because glibc builds pass.
-The new package-install workflow tests both loaded modules in all seven
-glibc targets on both architectures, including an HTTP smoke test.
+The [package-install workflow](https://github.com/marixdev/mini-panel/actions/runs/52462967581) passed all 14 jobs, loading both modules in all seven
+glibc targets on both architectures, including an HTTP smoke test. The
+production upgrade/rollback with existing loaded modules remains a separate gate.
 
 ## PHP and SQLite
 
@@ -47,6 +48,12 @@ glibc targets on both architectures, including an HTTP smoke test.
   was tested on x86_64, not enabled on Alpine ARM64 where a compatible
   vendor loader is not available. When enabled in a profile, JIT is turned
   off locally to avoid the loader's opcode handler conflict.
+- [Legacy source profile integration](https://github.com/marixdev/mini-panel/actions/runs/52473922104)
+  passed on both architectures. Alpine x86_64 verified per-website ionCube
+  enable and reset on PHP 7.1–7.4 and 8.1–8.2; unsupported loaders and
+  compiled-in modules are explicitly unavailable. A transient HTTP 502 was
+  seen during an nginx reload in an earlier attempt. The bounded HTTP
+  readiness retry passed; zero-downtime cutover has not been established.
 - SQLite is an optional installable CLI, not a service daemon. The private
   SQLite file/snapshot code and PHP profile compiler do not yet provide
   complete panel controls. Follow [the remaining design](php-extensions-sqlite-150.md).
@@ -63,11 +70,14 @@ glibc targets on both architectures, including an HTTP smoke test.
   is limited to global administrators, roles do not carry over to a
   recreated site, database browser tickets bind to the requested database,
   and TOTP step-up is enforced only for the selected account actions.
-- Run fresh installation and an upgrade from 1.4.0/1.4.1, preserving sites,
-  DNS, accounts, TLS and backups. Recheck the nginx ABI upgrade with existing
+- The [upgrade and backup compatibility matrix](https://github.com/marixdev/mini-panel/actions/runs/52465776211)
+  passed upgrades from 1.4.0 and 1.4.1 on the previous candidate. Recheck
+  on the final release commit, preserving sites, DNS, accounts, TLS and backups. Recheck the nginx ABI upgrade with existing
   loaded modules and failure rollback; unit/script syntax tests alone are
   not sufficient.
 - Keep the Alpine Linode manual-review host separate from production.
+  The [earlier loopback-only review deployment](https://github.com/marixdev/mini-panel/actions/runs/52457545281)
+  passed on commit `6e7aaaff`. It is not the current release candidate.
   Deploy the exact candidate after automated gates pass, then manually
   check login/2FA, site lifecycle, PHP, permissions, services, persistence
   after reboot, and resource usage. Review changes with the maintainer.

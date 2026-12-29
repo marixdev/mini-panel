@@ -141,3 +141,19 @@ Do not declare production readiness until those jobs pass, and verify
 cleanup. Debian/Ubuntu/EL and custom-built legacy PHP profiles remain
 unavailable until their lifecycle tests are completed. 256 MiB remains the
 minimum panel target; independent PHP masters are not offered on that tier.
+
+### Legacy Alpine PHP and Debian/Ubuntu extension controls
+
+The [source-runtime profile integration](https://github.com/marixdev/mini-panel/actions/runs/52473922104)
+passes on AMD64 and ARM64 for all nine source runtime versions. On AMD64,
+PHP 7.1–7.4 and 8.1–8.2 also pass enable/reset of an isolated website's
+staged ionCube loader while global CLI remains disabled. All compiled-in
+modules are read-only in these profiles, and missing vendor loaders are
+reported as unavailable. On Alpine ARM64 the vendor loader remains
+unavailable. HTTP tests use bounded readiness retries after nginx reload,
+not a guarantee of uninterrupted in-flight requests.
+
+Debian/Ubuntu native PHP 8.3–8.5 have an isolated systemd master for
+divergent PHP extension profiles, with the [512 MiB boot/reboot matrix](https://github.com/marixdev/mini-panel/actions/runs/52465776340)
+passing. RHEL-family SELinux lifecycle and Debian/Ubuntu legacy extension
+profiles remain separate release work; do not advertise them as enabled.
