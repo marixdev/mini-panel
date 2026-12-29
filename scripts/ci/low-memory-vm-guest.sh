@@ -22,8 +22,51 @@ snapshot() {
   awk '/^oom_kill / {print "OOM_KILL_COUNT",$2}' /proc/vmstat
 }
 oom() { awk '/^oom_kill /{print $2}' /proc/vmstat; }
+# Preserve evidence from the original failing boot; never restart a service
+# until the first failure has been recorded. This runs only in the disposable guest.
+diagnose() (
+  set +e
+  echo "=== MPN_VM_FAILURE phase=$phase ram=$ram os=$ID ==="
+  snapshot failure
+  date -u
+  uptime
+  if [ "$ID" = alpine ]; then
+    rc-status -a
+    for svc in mpn-root mpn-web mpn-ssh nginx php-fpm84 mariadb; do
+      echo "--- $svc ---"
+      rc-service "$svc" status
+    done
+    rc-update show -v
+  else
+    systemctl --no-pager --full status mpn-root mpn-web.socket mpn-web nginx php8.4-fpm mariadb
+    journalctl --no-pager -b -n 80 -u mpn-root -u mpn-web -u nginx -u php8.4-fpm
+  fi
+  echo '--- processes, socket paths and groups ---'
+  ps aux
+  ls -ld /run /run/mpn /run/mpn-web /run/php /run/php-fpm84
+  ls -l /run/mpn/root.sock /run/mpn-web/web.sock /run/php-fpm84/mpn-site-labphp.sock
+  id nginx
+  id www-data
+  id mpn-web
+  grep -E 'mpn|php|nginx' /proc/net/unix
+  echo '--- frontend HTTP and direct upstream HTTP ---'
+  curl --noproxy '*' -ksS -o /dev/null -w 'FRONTEND_STATUS=%{http_code}\n' --max-time 5 https://127.0.0.1:2610/login
+  curl --noproxy '*' -sS --unix-socket /run/mpn-web/web.sock -o /dev/null -w 'ROOT_UPSTREAM_STATUS=%{http_code}\n' --max-time 5 http://localhost/login
+  for account in nginx www-data; do
+    if id "$account" >/dev/null 2>&1; then
+      runuser -u "$account" -- curl --noproxy '*' -sS --unix-socket /run/mpn-web/web.sock -o /dev/null -w 'WORKER_UPSTREAM_STATUS=%{http_code}\n' --max-time 5 http://localhost/login
+    fi
+  done
+  echo '--- bounded service logs ---'
+  for f in /var/log/mpn-root.log /var/log/mpn-web.log /var/log/mpn-ssh.log /var/log/nginx/error.log /var/log/php84/error.log /var/log/php8.4-fpm.log /var/log/messages; do
+    if [ -f "$f" ]; then echo "--- $f ---"; tail -n 70 "$f"; fi
+  done
+  dmesg | tail -n 50
+  echo '=== MPN_VM_FAILURE_END ==='
+)
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then diagnose >&2; fi; exit "$rc"' EXIT
 wait_panel() {
-  for i in $(seq 1 30); do
+  for i in $(seq 1 60); do
     if curl --noproxy '*' -kfsS --max-time 5 https://127.0.0.1:2610/login >/dev/null; then return 0; fi
     sleep 1
   done
