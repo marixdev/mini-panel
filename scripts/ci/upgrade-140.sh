@@ -2,6 +2,9 @@
 # Metadata migration only: never uses the host's production database or applies services.
 set -euo pipefail
 d="${1:?temporary fixture directory}"
+release="${2:-v1.4.0}"
+case "$release" in v1.4.0|v1.4.1) ;; *) exit 2;; esac
+printf 'UPGRADE_FROM=%s\n' "$release"
 old="$d/mpn-old"
 new="$d/mpn-new"
 db="$d/site-fixture.db"
@@ -58,5 +61,26 @@ with sqlite3.connect(sys.argv[1]) as db:
     assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
     assert not db.execute("PRAGMA foreign_key_check").fetchall()
     assert db.execute("SELECT count(*) FROM sites").fetchone()[0]==4
-print("UPGRADE_140_METADATA_PASS")
+print("UPGRADE_METADATA_PASS")
 PY
+# Verify the pre-upgrade snapshot can be restored into a separate database
+# and opened by the exact released binary, not by the newer binary.
+python3 - "$d/old-copy.db" "$d/restored.db" <<'PY'
+import sqlite3,sys
+with sqlite3.connect(sys.argv[1]) as source,sqlite3.connect(sys.argv[2]) as dest:
+    source.backup(dest)
+PY
+"$old" site list -db "$d/restored.db" -json >/dev/null
+python3 - "$d/old-copy.db" "$d/restored.db" <<'PY'
+import sqlite3,sys
+with sqlite3.connect(sys.argv[1]) as old, sqlite3.connect(sys.argv[2]) as restored:
+    assert old.execute("PRAGMA user_version").fetchone()==restored.execute("PRAGMA user_version").fetchone()
+    assert restored.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+    assert not restored.execute("PRAGMA foreign_key_check").fetchall()
+    def ident(s): return '"' + s.replace('"','""') + '"'
+    for (name,) in old.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
+        query="SELECT * FROM "+ident(name)
+        assert sorted(map(repr,old.execute(query).fetchall()))==sorted(map(repr,restored.execute(query).fetchall())),name
+print("BACKUP_RESTORE_OLD_BINARY_PASS")
+PY
+printf 'UPGRADE_AND_RESTORE_PASS %s\n' "$release"

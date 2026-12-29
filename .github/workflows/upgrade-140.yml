@@ -1,4 +1,4 @@
-name: Upgrade v1.4.0 database compatibility
+name: Upgrade v1.4.x and backup restore compatibility
 on:
   push:
     branches: [test/alpine-compatibility]
@@ -13,12 +13,17 @@ permissions:
 jobs:
   upgrade:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [v1.4.0, v1.4.1]
+    name: Upgrade from ${{ matrix.release }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: v1.4.0
+          ref: ${{ matrix.release }}
           path: old-release
       - uses: actions/setup-go@v5
         with:
@@ -30,14 +35,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/upgrade"
           (cd old-release && go build -trimpath -o "$RUNNER_TEMP/upgrade/mpn-old" ./cmd/mpn)
           go build -trimpath -o "$RUNNER_TEMP/upgrade/mpn-new" ./cmd/mpn
-      - name: Preserve populated v1.4.0 data during upgrade
+      - name: Preserve populated release data during upgrade and restore
         shell: bash
         run: |
           set -euo pipefail
-          bash scripts/ci/upgrade-140.sh "$RUNNER_TEMP/upgrade" 2>&1 | tee "$RUNNER_TEMP/upgrade/report.log"
+          bash scripts/ci/upgrade-140.sh "$RUNNER_TEMP/upgrade" "${{ matrix.release }}" 2>&1 | tee "$RUNNER_TEMP/upgrade/report.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: upgrade-140-report
+          name: upgrade-${{ matrix.release }}-report
           path: ${{ runner.temp }}/upgrade/report.log
           retention-days: 7
