@@ -180,3 +180,33 @@ SQLite images are limited to 64 GiB, and each site's managed directory to 256
 IDs. Existing non-managed SQLite files are not discovered automatically.
 The [Alpine end-to-end matrix](https://github.com/marixdev/mini-panel/actions/runs/52524608583) passed on AMD64 and ARM64. The [separate platform matrix](https://github.com/marixdev/mini-panel/actions/runs/52525109832) passed all 14 jobs on Debian 12/13, Ubuntu 22.04/24.04/26.04 and AlmaLinux 9/10 on both architectures. The [Alpine WebDAV off-site lifecycle](https://github.com/marixdev/mini-panel/actions/runs/52529786332) also passed on both architectures: upload, verification, retention, fetch and SQLite restore. Browser SQL editing, safe deletion of active files, final lifecycle verification and translations remain separate gates. SQLite snapshots do not make
 a multi-database website restore atomic.
+
+### Site-local read-only SQLite browser (candidate)
+
+Mini Panel now has a native SQLite preview under the existing website
+Databases tab. Unlike the PostgreSQL Adminer integration it does not start
+a PHP service, issue SQL credentials, or accept arbitrary SQLite paths.
+A delegated account must have at least Manage on the exact current site
+generation and the administrator-enabled database-browser permission.
+The root helper starts a short-lived worker as that site's marked Unix
+account, with a ten-second timeout and soft Go memory target. The database
+is opened read-only, with trusted schema disabled, and the worker accepts
+only a canonical ID and an ordinary table name. Catalog verification and
+preview run in one read transaction, excluding views, virtual and shadow
+tables; output is capped at 50 tables, 20 columns and 20 rows, with short
+cell previews, and HTML content is escaped. No arbitrary SQL is accepted.
+The endpoint is unavailable on the 256 MiB minimum profile.
+
+This is not Adminer or a general SQL editor. Live-file deletion remains
+unavailable: a SQLite file may still be open in an application's process,
+including WAL/SHM writers; an exclusive transaction or an apparently idle
+file is not sufficient to guarantee safe unlink. Use the existing verified
+backup and new-ID recovery workflow. Do not advertise write/delete support
+until an offline maintenance and recoverable retirement workflow is tested.
+
+The [14-job platform matrix](https://github.com/marixdev/mini-panel/actions/runs/52533913015)
+passed the CLI read-only preview and cross-site worker refusal on AMD64 and
+ARM64. The [private database tests](https://github.com/marixdev/mini-panel/actions/runs/52534292105)
+passed on both architectures (WAL, identifier quoting, bounded BLOB,
+view/path/symlink rejection). A real authenticated UI test is included in
+the Alpine panel workflow; final RC integration and deploy are separate.
