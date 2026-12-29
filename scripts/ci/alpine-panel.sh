@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-docker run --rm --init -i --memory=512m --memory-swap=512m --cpus=1 \
+docker run --rm --init -i -e MPN_TEST_MACHINE --memory=512m --memory-swap=512m --cpus=1 \
   -v "$RUNNER_TEMP/panel-lab:/opt/test:ro" \
   alpine:3.25 sh -es <<'ALPINE' 2>&1 | tee "$RUNNER_TEMP/panel-lab/report.log"
 set -eu
