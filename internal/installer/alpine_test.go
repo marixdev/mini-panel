@@ -65,7 +65,15 @@ func TestAlpineBaseLegacyPHP(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			s := p.String()
+			// Plan.String intentionally abbreviates long shell arguments.
+			// Verify the actual executor inputs, including the pinned URL.
+			var body strings.Builder
+			for _, step := range p {
+				for _, action := range step.Actions {
+					body.WriteString(action.Path + "\n" + strings.Join(action.Args, " ") + "\n")
+				}
+			}
+			s := body.String()
 			service := "mpn-php" + strings.ReplaceAll(version, ".", "") + "-fpm"
 			for _, want := range []string{alpinePHPSourceRelease, "/etc/init.d/" + service, "/opt/mpn/php/" + version + "/etc/conf.d/99-mpn-opcache.ini"} {
 				if !strings.Contains(s, want) {
