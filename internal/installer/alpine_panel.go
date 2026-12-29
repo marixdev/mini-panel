@@ -33,6 +33,9 @@ func BuildAlpinePanel(osRelease, self string) (Plan, error) {
 			WriteFile("/etc/init.d/mpn-web", alpineWebService, 0755),
 			Run("rc-update", "add", "mpn-root", "default"),
 			Run("rc-update", "add", "mpn-web", "default"),
+			// Scripts are written in the same second as the previously cached SSH
+			// dependency tree. Force discovery of both new services before boot.
+			Run("rc-update", "-u"),
 			Run("rc-service", "mpn-root", "start"),
 			Run("rc-service", "mpn-web", "start"),
 		}},

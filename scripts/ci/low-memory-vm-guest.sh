@@ -37,6 +37,11 @@ diagnose() (
       rc-service "$svc" status
     done
     rc-update show -v
+    ls -l /etc/runlevels/default /etc/init.d/mpn-root /etc/init.d/mpn-web /run/openrc /lib/rc/cache
+    if command -v rc-depend >/dev/null; then rc-depend mpn-root mpn-web || true; fi
+    for cache in /run/openrc/deptree /lib/rc/cache/deptree; do
+      if [ -f "$cache" ]; then echo "--- $cache ---"; grep -E 'mpn-(root|web|ssh)' "$cache"; fi
+    done
   else
     systemctl --no-pager --full status mpn-root mpn-web.socket mpn-web nginx php8.4-fpm mariadb
     journalctl --no-pager -b -n 80 -u mpn-root -u mpn-web -u nginx -u php8.4-fpm
@@ -156,6 +161,7 @@ PHP
     rc-update add sshd default
     /usr/sbin/sshd -t
     rc-update show -v
+    if command -v rc-depend >/dev/null; then rc-depend mpn-root mpn-web || true; fi
     rc-service sshd status || true
     rc-service mpn-ssh status
   fi
