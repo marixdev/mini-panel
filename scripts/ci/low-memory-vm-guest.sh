@@ -151,10 +151,19 @@ PHP
   wait_panel
   test "$(oom)" = "$before"
   snapshot installed
-  # Disable all swap and reboot; installation-only swap is not in fstab.
-  swapoff -a
-  rm -f /root/mpn-vm-lab/install.swap
-  snapshot no_swap_after_install
+  # At 128 MiB, swapoff itself can OOM while faulting every swapped page
+  # back into the still-running installer. Power off with transient swap
+  # active instead; the next fresh kernel must boot with zero swap.
+  if [ "$ram" = 128 ]; then
+    if grep -Eq '^[[:space:]]*/root/mpn-vm-lab/install\.swap[[:space:]]' /etc/fstab; then
+      echo 'installation swap must not be persistent' >&2; exit 1
+    fi
+    snapshot before_reboot_transient_swap
+  else
+    swapoff -a
+    rm -f /root/mpn-vm-lab/install.swap
+    snapshot no_swap_after_install
+  fi
   # The disposable Alpine image's external SSH daemon is independent of
   # Mini Panel's loopback SSH service. Keep the lab transport boot-enabled.
   if [ "$ID" = alpine ]; then
@@ -170,7 +179,14 @@ PHP
 fi
 # With a fresh kernel and no swap, verify both panel/services and actual workload.
 test "$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)" = 0
+rm -f /root/mpn-vm-lab/install.swap
 before="$(oom)"
+if [ "$ID" = debian ] && [ "$ram" = 128 ]; then
+  systemctl is-active --quiet mpn-runtime-space.service
+  df -Pk /run/systemd
+  systemctl daemon-reload
+  echo TINY_SYSTEMD_RELOAD_PASS
+fi
 if [ "$ID" = alpine ]; then
   # The panel must start by itself, without recovery/restarting the services.
   rc-service mpn-root status
