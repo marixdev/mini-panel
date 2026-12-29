@@ -274,6 +274,7 @@ func webPasswd(args []string) {
 	fail(os.Chmod(dir, 0o750))
 	acct := webauth.Account{User: *name, Hash: hash}
 	if old, err := webauth.LoadAccount(*account); err == nil && old.User == *name {
+		acct.ProtectedActions = old.ProtectedActions
 		acct.TOTP, acct.TOTPStep = old.TOTP, old.TOTPStep // a new password does not switch the second step off: "mpn web 2fa-off" does
 	}
 	fail(webauth.SaveAccount(*account, acct, uid, gid))
@@ -332,6 +333,7 @@ func webTwoFAOff(args []string) {
 		fail(errors.New("the web account must not be root"))
 	}
 	acct.TOTP, acct.TOTPStep = "", 0
+	acct.ProtectedActions = nil
 	fail(webauth.SaveAccount(*account, acct, uid, gid))
 	fmt.Printf("the two-step sign-in of %q is off; sign in with the password, then turn it on again in Settings if you want it\n", acct.User)
 }

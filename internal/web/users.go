@@ -151,6 +151,8 @@ func (s *Server) usersDone(w http.ResponseWriter, r *http.Request, title, msg st
 
 // userCreate adds a delegated account: name, password (MinPasswordLen or more, confirmed) and no websites yet.
 func (s *Server) userCreate(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
 	T := translatorForWriter(w)
 	name := strings.ToLower(strings.TrimSpace(r.PostFormValue("name")))
 	pw, again := r.PostFormValue("password"), r.PostFormValue("again")
@@ -206,6 +208,8 @@ func (s *Server) userCreate(w http.ResponseWriter, r *http.Request, ss webauth.S
 // userSites sets the role on each website for one account. Each form field "site.<name>" holds the role: "", view, manage or full.
 // A website that is no longer listed is skipped; its entry is dropped when the file is next saved.
 func (s *Server) userSites(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
 	T := translatorForWriter(w)
 	title := T("users.sites.title")
 	name := r.PostFormValue("name")
@@ -257,6 +261,8 @@ func (s *Server) userSites(w http.ResponseWriter, r *http.Request, ss webauth.Se
 
 // userPassword sets a new password for an account and ends all of its sessions, so the old password stops working at once.
 func (s *Server) userPassword(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
 	T := translatorForWriter(w)
 	title := T("users.password.title")
 	name := r.PostFormValue("name")
@@ -297,6 +303,8 @@ func (s *Server) userPassword(w http.ResponseWriter, r *http.Request, ss webauth
 
 // userSetDisabled turns an account on or off. Turning it off ends its sessions.
 func (s *Server) userSetDisabled(w http.ResponseWriter, r *http.Request, disabled bool) {
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
 	T := translatorForWriter(w)
 	title := T("users.disable.title")
 	event := "users.disable"
@@ -342,6 +350,8 @@ func (s *Server) userEnable(w http.ResponseWriter, r *http.Request, ss webauth.S
 
 // userRemove deletes an account, after the name is typed again, and ends its sessions.
 func (s *Server) userRemove(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
 	T := translatorForWriter(w)
 	title := T("users.remove.title")
 	name := r.PostFormValue("name")
@@ -372,6 +382,8 @@ func (s *Server) userRemove(w http.ResponseWriter, r *http.Request, ss webauth.S
 
 // userTwoFAOff turns off an account's two-step sign-in, for a user who lost the app. The account's sessions end with it.
 func (s *Server) userTwoFAOff(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
 	T := translatorForWriter(w)
 	title := T("users.2fa.title")
 	name := r.PostFormValue("name")
@@ -386,6 +398,7 @@ func (s *Server) userTwoFAOff(w http.ResponseWriter, r *http.Request, ss webauth
 		return
 	}
 	users[i].TOTP, users[i].TOTPStep = "", 0
+	users[i].ProtectedActions = nil
 	if err := s.saveUsersFile(users); err != nil {
 		log.Printf("users: could not save %s: %v", s.UsersFile, err)
 		s.usersDone(w, r, title, T("users.err.save"), true)
@@ -399,6 +412,8 @@ func (s *Server) userTwoFAOff(w http.ResponseWriter, r *http.Request, ss webauth
 // userPMA gives or takes away the database browser for an account. Taking it away ends the account's panel sessions. The browser
 // session that is already open keeps working until its temporary database user expires (30 minutes after it was opened).
 func (s *Server) userPMA(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	s.accountMu.Lock()
+	defer s.accountMu.Unlock()
 	T := translatorForWriter(w)
 	title := T("users.pma.title")
 	name := r.PostFormValue("name")

@@ -636,3 +636,13 @@ document.querySelectorAll('[data-dns-agent-install]').forEach(function (form) {
     }
   });
 });
+
+// Account action-protection choices remain usable without JavaScript.
+(function () {
+  var choices = document.querySelector('[data-action-choices]');
+  if (!choices) return;
+  var form = choices.closest('form');
+  function update() { choices.disabled = form.elements.mode.value !== 'actions'; choices.hidden = choices.disabled; }
+  form.querySelectorAll('input[name="mode"]').forEach(function (radio) { radio.addEventListener('change', update); });
+  update();
+})();

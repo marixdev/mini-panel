@@ -64,6 +64,7 @@ var accessRules = map[string]rule{
 	"POST /settings/password":     anyUser,
 	"POST /settings/2fa/enable":   anyUser,
 	"POST /settings/2fa/disable":  anyUser,
+	"POST /settings/2fa/protection": anyUser,
 	"POST /settings/sessions/end": anyUser,
 
 	// Website pages (view).
@@ -158,6 +159,7 @@ var accessRules = map[string]rule{
 
 	// Full: terminal, SSH/SFTP, SSL, domain, vhost.
 	"GET /sites/{name}/terminal":           onPath(webauth.RoleFull),
+	"POST /sites/{name}/terminal/authorize": onPath(webauth.RoleFull),
 	"GET /sites/{name}/terminal/ws":        onPath(webauth.RoleFull),
 	"GET /sites/{name}/terminal/snippets":  onPath(webauth.RoleFull),
 	"POST /sites/{name}/terminal/snippets": onPath(webauth.RoleFull),

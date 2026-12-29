@@ -86,6 +86,7 @@ type Server struct {
 	// accountMu makes reading the account, checking a code against it and saving the used step one step, so a code works once.
 	accountMu sync.Mutex
 	twofa     twoFactor
+	actions   actionProtection
 	// PanelDomainFile is the nginx file of the panel's name on port 443. When it exists and a request came to that plain address, the
 	// database browser is opened under /pma/ of the name and not on its own port.
 	PanelDomainFile string
@@ -281,12 +282,14 @@ func (s *Server) auth(h func(http.ResponseWriter, *http.Request, webauth.Session
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
+		if r.Method == http.MethodPost && actionGroup(r) != "" && strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+			if err := r.ParseForm(); err != nil { http.Error(w, "invalid form", http.StatusBadRequest); return }
+		}
 		if r.Method == http.MethodPost && !s.Sessions.CheckCSRF(c.Value, r.PostFormValue("csrf")) {
 			http.Error(w, "invalid form token; go back, reload the page and try again", http.StatusForbidden)
 			return
 		}
-		if !s.allowed(r, ss) {
-			s.deny(w, r, ss)
+		if !s.authorizeAction(w, r, ss) {
 			return
 		}
 		h(w, r, ss)
@@ -440,6 +443,7 @@ type view struct {
 	CF                                         *cfView
 	SM                                         *siteMailView
 	Settings                                   *settingsView
+	Action2FA *actionChallengeView
 	Users                                      *usersView
 	Need2FA                                    bool   // the sign-in page asks for the code of the app
 	Pending                                    string // the sign-in that waits for it

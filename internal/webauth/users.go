@@ -52,6 +52,7 @@ type User struct {
 	SiteGenerations map[string]string `json:"site_generations,omitempty"` // matching immutable identity required for each role
 	TOTP     string          `json:"totp,omitempty"`
 	TOTPStep int64           `json:"totp_step,omitempty"`
+	ProtectedActions []string `json:"protected_actions,omitempty"`
 	Created  int64           `json:"created,omitempty"`
 	// PMA lets the user open the database browser for a database of a website they manage. Only the administrator sets it.
 	PMA bool `json:"pma,omitempty"`
@@ -59,7 +60,7 @@ type User struct {
 
 // Account returns the password side of u in the form Account.Check takes, so the two-step and password checks are shared.
 func (u User) Account() Account {
-	return Account{User: u.Name, Hash: u.Hash, TOTP: u.TOTP, TOTPStep: u.TOTPStep}
+	return Account{User: u.Name, Hash: u.Hash, TOTP: u.TOTP, TOTPStep: u.TOTPStep, ProtectedActions: u.ProtectedActions}
 }
 
 // Check reports whether name and pw are right for this user, with the same timing as the administrator's check.

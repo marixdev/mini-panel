@@ -106,6 +106,7 @@ type Account struct {
 	// accepted once. "mpn web 2fa-off" on the machine clears both, for somebody who has lost the app.
 	TOTP     string `json:"totp,omitempty"`
 	TOTPStep int64  `json:"totp_step,omitempty"`
+	ProtectedActions []string `json:"protected_actions,omitempty"`
 }
 
 var (

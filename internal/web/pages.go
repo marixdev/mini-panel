@@ -20,6 +20,7 @@ import (
 // siteRow is one line of `mpn site list -json`.
 type siteRow struct {
 	Name, Kind, User string
+	Generation string `json:"generation"`
 	Hostnames        []string
 	Detail           string
 	TLS              bool

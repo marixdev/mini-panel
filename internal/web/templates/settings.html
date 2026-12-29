@@ -72,6 +72,27 @@
   </ol>
 
   {{else if $v.TOTPOn}}
+  <form method="post" action="/settings/2fa/protection" class="mb-6 space-y-4 rounded-lg border border-border p-4" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <h3 class="h-section">{{T "action.title"}}</h3>
+    {{if and $v.Error (eq $v.Which "protection")}}<div role="alert" class="alert-error"><span>{{$v.Error}}</span></div>{{end}}
+    <fieldset class="space-y-3">
+      <legend class="label">{{T "action.scope"}}</legend>
+      <label class="flex items-start gap-2 text-sm"><input type="radio" name="mode" value="login" {{if not $v.ProtectActions}}checked{{end}} required><span>{{T "action.login"}}</span></label>
+      <label class="flex items-start gap-2 text-sm"><input type="radio" name="mode" value="actions" {{if $v.ProtectActions}}checked{{end}} required><span>{{T "action.advanced"}}</span></label>
+    </fieldset>
+    <fieldset class="grid gap-3 sm:grid-cols-2" data-action-choices>
+      <legend class="label">{{T "action.choose"}}</legend>
+      {{range $v.Protection}}<label class="flex items-start gap-2 text-sm"><input type="checkbox" name="protect" value="{{.ID}}" {{if .On}}checked{{end}}><span>{{T (printf "action.group.%s" .ID)}}</span></label>{{end}}
+    </fieldset>
+    <p class="hint">{{T "action.scopehint"}}</p>
+    <div class="max-w-xs">
+      <label for="action-policy-code" class="label">{{T "set.2fa.code"}}</label>
+      <input id="action-policy-code" name="code" class="field font-mono text-center tracking-[0.3em]" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required>
+      <p class="hint">{{T "action.fresh"}}</p>
+    </div>
+    <button class="btn-primary">{{T "action.save"}}</button>
+  </form>
   {{/* Turning it off is closed by default: it is rare, and it weakens the account. */}}
   <details class="group rounded-lg border border-border" {{if and $v.Error (eq $v.Which "2fa")}}open{{end}}>
     <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">

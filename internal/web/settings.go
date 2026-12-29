@@ -137,6 +137,8 @@ func (t *twoFactor) dropSetup(session string) {
 // settingsView is what the Settings page draws.
 type settingsView struct {
 	TOTPOn    bool
+	Protection []actionChoice
+	ProtectActions bool
 	Setup     bool          // the page shows the code to add to an app
 	QR        template.HTML // the code, as an SVG
 	Secret    string        // in groups of four, for typing
@@ -266,6 +268,7 @@ func (s *Server) settingsPages(mux routeMux) {
 	mux.HandleFunc("POST /settings/password", s.auth(s.changePassword))
 	mux.HandleFunc("POST /settings/2fa/enable", s.auth(s.twoFAEnable))
 	mux.HandleFunc("POST /settings/2fa/disable", s.auth(s.twoFADisable))
+	mux.HandleFunc("POST /settings/2fa/protection", s.auth(s.saveActionProtection))
 	mux.HandleFunc("POST /settings/sessions/end", s.auth(s.endOtherSessions))
 	mux.HandleFunc("GET /update", s.auth(s.updatePage))
 	mux.HandleFunc("POST /update/check", s.auth(s.updateCheck))
@@ -291,6 +294,8 @@ func (s *Server) showSettings(w http.ResponseWriter, r *http.Request, ss webauth
 	if sa, err := s.loadSettingsAccount(ss); err == nil {
 		v.TOTPOn = sa.acct.TOTP != ""
 		v.Delegated = sa.delegated
+		v.Protection = s.actionChoices(sa)
+		v.ProtectActions = len(sa.acct.ProtectedActions) > 0
 		if sa.delegated {
 			v.Sessions = s.Sessions.CountUser(ss.User)
 		}
@@ -317,7 +322,7 @@ func (s *Server) loadSettingsAccount(ss webauth.Session) (settingsAccount, error
 		return settingsAccount{acct: acct}, err
 	}
 	rec, ok := s.userRecord(ss.User)
-	if !ok {
+	if !ok || rec.Disabled {
 		return settingsAccount{}, errors.New("no such delegated user")
 	}
 	return settingsAccount{acct: rec.Account(), user: rec, delegated: true}, nil
@@ -330,6 +335,7 @@ func (s *Server) saveSettingsAccount(sa settingsAccount) error {
 	}
 	u := sa.user
 	u.Hash, u.TOTP, u.TOTPStep = sa.acct.Hash, sa.acct.TOTP, sa.acct.TOTPStep
+	u.ProtectedActions = sa.acct.ProtectedActions
 	return s.saveDelegated(u)
 }
 
@@ -470,7 +476,7 @@ func (s *Server) twoFAEnable(w http.ResponseWriter, r *http.Request, ss webauth.
 	sa, err := s.loadSettingsAccount(ss)
 	acct := sa.acct
 	secret, ok := s.twofa.getSetup(s.sessionToken(r))
-	if err != nil || !s.canSave(sa) || !ok {
+	if err != nil || !s.canSave(sa) || !ok || acct.TOTP != "" {
 		http.Redirect(w, r, "/settings/2fa", http.StatusSeeOther) // the secret is gone (a restart, or ten minutes): start again
 		return
 	}
@@ -482,6 +488,7 @@ func (s *Server) twoFAEnable(w http.ResponseWriter, r *http.Request, ss webauth.
 		return
 	}
 	acct.TOTP, acct.TOTPStep = secret, step
+	acct.ProtectedActions = nil
 	sa.acct = acct
 	if err := s.saveSettingsAccount(sa); err != nil {
 		log.Printf("two-step sign-in could not be saved: %v", err)
@@ -518,6 +525,7 @@ func (s *Server) twoFADisable(w http.ResponseWriter, r *http.Request, ss webauth
 		return
 	}
 	acct.TOTP, acct.TOTPStep = "", 0
+	acct.ProtectedActions = nil
 	sa.acct = acct
 	if err := s.saveSettingsAccount(sa); err != nil {
 		log.Printf("two-step sign-in could not be saved: %v", err)

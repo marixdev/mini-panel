@@ -3,6 +3,9 @@ package audit
 // OpNames are the names of the operations and events in each language, for the page of the log and for the alerts.
 var OpNames = map[string]map[string]string{
 	"en": {
+		"account.action_2fa": "Action 2FA verified",
+		"account.action_2fa_fail": "Action 2FA failed",
+		"account.action_policy": "Action protection changed",
 		"notify.hub":            "Telegram hub set up",
 		"notify.chat":           "Telegram chat chosen",
 		"notify.test":           "Telegram test message",
@@ -126,6 +129,9 @@ var OpNames = map[string]map[string]string{
 		"mail.aliasdel":         "Alias deleted",
 	},
 	"vi": {
+		"account.action_2fa": "Xác thực thao tác thành công",
+		"account.action_2fa_fail": "Xác thực thao tác thất bại",
+		"account.action_policy": "Thay đổi bảo vệ thao tác",
 		"notify.hub":            "Đặt máy trung tâm Telegram",
 		"notify.chat":           "Chọn chat Telegram",
 		"notify.test":           "Gửi tin thử Telegram",
@@ -249,6 +255,9 @@ var OpNames = map[string]map[string]string{
 		"mail.aliasdel":         "Xóa bí danh",
 	},
 	"zh": {
+		"account.action_2fa": "操作二次验证成功",
+		"account.action_2fa_fail": "操作二次验证失败",
+		"account.action_policy": "操作保护已更改",
 		"notify.hub":            "设置 Telegram 中心机",
 		"notify.chat":           "选择 Telegram 聊天",
 		"notify.test":           "Telegram 测试消息",

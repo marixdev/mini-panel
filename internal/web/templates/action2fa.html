@@ -1,0 +1,20 @@
+{{define "content"}}
+{{$a := .Action2FA}}
+<div class="mx-auto max-w-xl">
+  <h1 class="h-page">{{T "page.action2fa"}}</h1>
+  <form method="post" action="{{$a.URI}}" class="card mt-6 space-y-4 p-5 sm:p-6" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{if $a.Token}}<input type="hidden" name="_action_pending" value="{{$a.Token}}">{{end}}
+    <h2 class="h-section">{{T (printf "action.group.%s" $a.Group)}}</h2>
+    <ul class="space-y-1 rounded-lg bg-muted/60 p-3 text-sm font-mono">{{range $a.Details}}<li class="break-all">{{.}}</li>{{end}}</ul>
+    <p class="text-sm text-muted-foreground">{{T "action.confirmhint"}}</p>
+    {{if $a.Error}}<div role="alert" class="alert-error"><span>{{$a.Error}}</span></div>{{end}}
+    <div>
+      <label for="action-code" class="label">{{T "set.2fa.code"}}</label>
+      <input id="action-code" name="_action_code" class="field max-w-xs text-center font-mono text-lg tracking-[0.3em]" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus>
+      <p class="hint">{{T "action.fresh"}}</p>
+    </div>
+    <div class="flex flex-wrap gap-3"><button type="submit" class="btn-primary">{{T "action.confirm"}}</button><a class="btn-secondary" href="{{$a.Back}}">{{T "c.cancel"}}</a></div>
+  </form>
+</div>
+{{end}}
