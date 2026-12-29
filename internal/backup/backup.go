@@ -347,12 +347,22 @@ func Seal(dir string, m Manifest, key []byte) error {
 }
 
 // LoadKey reads KeyFile, making it the first time (32 random bytes, root only).
+// ReadKey reads an existing authentication key. Verification never generates a
+// replacement key if the original was lost.
+func ReadKey(path string) ([]byte, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	k, err := hex.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil || len(k) != 32 {
+		return nil, fmt.Errorf("%s is damaged", path)
+	}
+	return k, nil
+}
+
 func LoadKey(path string) ([]byte, error) {
-	if b, err := os.ReadFile(path); err == nil {
-		k, err := hex.DecodeString(strings.TrimSpace(string(b)))
-		if err != nil || len(k) != 32 {
-			return nil, fmt.Errorf("%s is damaged", path)
-		}
+	if k, err := ReadKey(path); err == nil {
 		return k, nil
 	} else if !os.IsNotExist(err) {
 		return nil, err

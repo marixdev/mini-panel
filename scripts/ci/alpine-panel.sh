@@ -339,10 +339,12 @@ test -f "$backupdir/MANIFEST"
 test "$(stat -c '%U:%a' "$backupdir")" = root:700
 test "$(stat -c '%U:%a' /etc/mpn/backup.key)" = root:600
 grep -q '^mac=' "$backupdir/MANIFEST"
+/usr/local/bin/mpn backup verify -site wp-example-test -backup "$stamp"
 runuser -u labwp -- sh -c 'echo ChangedFile > /home/labwp/htdocs/backup-probe.txt'
 wp post update "$post" --post_content=ChangedDatabase >/dev/null
 cp "$backupdir/files.tar.gz" /tmp/original.tar.gz
 printf 'tampered' >> "$backupdir/files.tar.gz"
+if /usr/local/bin/mpn backup verify -site wp-example-test -backup "$stamp"; then exit 1; fi
 rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","all":true}' | jq -e '.ok == false' >/dev/null
 grep -Fxq ChangedFile /home/labwp/htdocs/backup-probe.txt
 test "$(wp post get "$post" --field=post_content)" = ChangedDatabase

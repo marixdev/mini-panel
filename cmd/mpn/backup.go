@@ -32,7 +32,7 @@ func runBackup(args []string) {
 	}
 	if distro.HostFamily() == distro.Alpine {
 		switch args[0] {
-		case "create", "list", "restore", "prune", "keep", "seal":
+		case "create", "list", "restore", "prune", "keep", "seal", "verify":
 		default:
 			fail(errors.New("only local backups are ported on Alpine"))
 		}
@@ -44,6 +44,8 @@ func runBackup(args []string) {
 		backupList(args[1:])
 	case "restore":
 		backupRestore(args[1:])
+	case "verify":
+		backupVerify(args[1:])
 	case "prune":
 		backupPrune(args[1:])
 	case "keep":
@@ -58,7 +60,7 @@ func runBackup(args []string) {
 }
 
 func backupUsage() {
-	fmt.Fprintln(os.Stderr, "usage: mpn backup <create|list|restore|prune|keep|local> [flags]   (create -h for the flags)")
+	fmt.Fprintln(os.Stderr, "usage: mpn backup <create|list|verify|restore|prune|keep|local> [flags]   (create -h for the flags)")
 	os.Exit(2)
 }
 
@@ -322,6 +324,39 @@ func backupList(args []string) {
 	fail(w.Flush())
 }
 
+// backupVerify checks the complete recovery point without extracting files or
+// contacting the database servers. Only an authenticated backup is accepted.
+func backupVerify(args []string) {
+	fs := flag.NewFlagSet("backup verify", flag.ExitOnError)
+	name := fs.String("site", "", "site name")
+	stamp := fs.String("backup", "latest", "backup stamp or latest")
+	_ = fs.Parse(args)
+	requireLinuxRoot()
+	if !site.ValidName(*name) {
+		fail(errors.New("invalid site name"))
+	}
+	lock, err := lockBackupSite(*name)
+	fail(err)
+	defer lock.Close()
+	if *stamp == "latest" {
+		complete, _ := listStamps(*name)
+		if len(complete) == 0 {
+			fail(errors.New("no finished backup"))
+		}
+		*stamp = complete[len(complete)-1]
+	}
+	if !backup.ValidStamp(*stamp) {
+		fail(errors.New("invalid backup stamp"))
+	}
+	m, err := readManifest(*name, *stamp)
+	fail(err)
+	key, err := backup.ReadKey(backup.KeyFile)
+	fail(err)
+	_, err = backup.VerifyLocal(backup.Dir(*name, *stamp), *name, *stamp, m.Files, m.DBs, key, false)
+	fail(err)
+	fmt.Printf("verified backup %s of site %q: authenticated manifest, payload checksums and gzip integrity\n", *stamp, *name)
+}
+
 func backupRestore(args []string) {
 	fs := flag.NewFlagSet("backup restore", flag.ExitOnError)
 	db := fs.String("db", defaultDB, "mpn database path")
@@ -394,7 +429,10 @@ func backupRestore(args []string) {
 		fail(err)
 	}
 	if *apply {
-		key, err := backup.LoadKey(backup.KeyFile)
+		key, err := backup.ReadKey(backup.KeyFile)
+		if *allowLegacy && os.IsNotExist(err) {
+			err = nil // explicitly trusted pre-signature archive; never invent a key
+		}
 		fail(err)
 		m, err = backup.VerifyLocal(backup.Dir(s.Name, *stamp), s.Name, *stamp, *files, dbs, key, *allowLegacy)
 		fail(err)
