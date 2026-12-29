@@ -107,3 +107,7 @@ production upgrade/rollback with existing loaded modules remains a separate gate
 ## Backup hardening follow-up
 
 The current candidate verifies the local MANIFEST identity, HMAC, selected payload checksums and gzip integrity before any restore mutation (all OSes). Pre-1.2 unsigned local backups require an explicit root CLI `-allow-legacy-unsigned` opt-in; bad signatures are never accepted. Per-site locks serialize backup, restore, retention and cloud fetch/sync. Retention refuses to delete older backups when a newer retained backup fails verification. Incomplete backups are retained for diagnosis. This is not an atomic point-in-time restore: existing overlay restore semantics remain. Alpine scheduled/off-site backups and full SQLite integration still require separate lifecycle tests. Do not declare backup feature parity or publish before the updated integration checks pass.
+
+## Alpine application runtime follow-up
+
+The isolated runtime branch passed [the OpenRC AMD64 and ARM64 integration jobs](https://github.com/marixdev/mini-panel/actions/runs/52522144617) for Node.js, Python and Go in the 512 MiB profile. The smoke tests exercise HTTP, restart, site removal, and non-root/no-new-privileges process boundaries. This does not validate every supported runtime version or public internet exposure. Re-run the combined backup/runtime checks on the integrated candidate before promotion.

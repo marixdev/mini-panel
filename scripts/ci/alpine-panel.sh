@@ -116,6 +116,47 @@ rm /etc/nginx/http.d/zz-ci-proxy-origin.conf
 nginx -t
 rc-service nginx reload
 echo 'PASS: authenticated reverse proxy creation, HTTP response and removal'
+# Native application types in the 512 MiB profile; never run as root.
+apk add --no-cache nodejs python3 py3-pip setpriv
+node_major="$(node --version | cut -d. -f1 | tr -d v)"
+for kind in node python go; do
+  csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/new?kind=$kind" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
+  test -n "$csrf"
+  site="$kind.example.test"
+  name="$kind-example-test"
+  user="lab$kind"
+  curl -ksS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode "kind=$kind" --data-urlencode "hosts=$site" --data-urlencode "user=$user" --data-urlencode "node=$node_major" "$base/sites/add" -o "/tmp/$kind-result"
+  test -f "/etc/nginx/http.d/mpn-site-$name.conf" || {
+    /usr/local/bin/mpn site apply -name "$name" -apply || true
+    cat "/var/log/mpn-app-$name.log" 2>/dev/null || true
+    rc-service "mpn-app-$name" status || true
+    ls -ld "/run/mpn-app/$name" "/usr/local/libexec/mpn-app-launchers" "/home/$user/htdocs" || true
+    exit 1
+  }
+  case "$kind" in
+    node) pattern='Node.js' ;;
+    python) pattern='Python' ;;
+    go)
+      runuser -u "$user" -- sh -ec 'cat > "$HOME/htdocs/app"; chmod 0700 "$HOME/htdocs/app"' </opt/test/go-fixture
+      rpc '{"op":"site.apply","site":"go-example-test"}' | grep -q '"ok":true'
+      pattern='alpine-go'
+      ;;
+  esac
+  probe "$site" / "$pattern"
+  rc-service "mpn-app-$name" restart
+  probe "$site" / "$pattern"
+  uid="$(id -u "$user")"
+  found=0
+  for status in /proc/[0-9]*/status; do
+    if awk -v u="$uid" '$1=="Uid:" && $2==u && $3==u && $4==u && $5==u {found=1} END {exit !found}' "$status" 2>/dev/null && grep -Eq '^NoNewPrivs:[[:space:]]+1$' "$status"; then found=1; fi
+  done
+  test "$found" = 1
+  rpc "$(jq -nc --arg name "$name" '{op:"site.remove",site:$name,purge:true}')" | grep -q '"ok":true'
+  test ! -e "/etc/init.d/mpn-app-$name"
+  test ! -e "/run/mpn-app/$name"
+  test ! -e "/home/$user"
+done
+echo 'PASS: native Node.js, Python and Go HTTP lifecycle and non-root process boundaries'
 test "$(stat -c '%U:%G:%a' /home/labstatic/htdocs)" = labstatic:nginx:2750
 csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/new?kind=php" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
 test -n "$csrf"
@@ -130,7 +171,7 @@ su -s /bin/sh -c 'ln -s /home/labphp/htdocs/probe.php /home/labstatic/htdocs/cro
 code="$(curl -sS -o /tmp/cross -w '%{http_code}' -H 'Host: static.example.test' http://127.0.0.1/cross.txt)"
 test "$code" = 403 || test "$code" = 404
 if su -s /bin/sh -c 'cat /home/labphp/htdocs/probe.php' labstatic; then exit 1; fi
-rpc '{"op":"site.add","site":"unsupported","kind":"node","hosts":["unsupported.example.test"],"user":"labnode"}' | grep -q '"ok":false'
+rpc '{"op":"site.add","site":"unsupported","kind":"node","node":"99","hosts":["unsupported.example.test"],"user":"labnode"}' | grep -q '"ok":false'
 rpc '{"op":"site.apply","site":"php-example-test"}' | grep -q '"ok":true'
 probe php.example.test /probe.php '^8\.4\.'
 # Test real SSH, SFTP and authenticated browser File Manager and Terminal.

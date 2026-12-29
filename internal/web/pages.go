@@ -263,7 +263,7 @@ func (s *Server) newSitePage(w http.ResponseWriter, r *http.Request, ss webauth.
 	v := view{Page: "sitenew", Kinds: siteKinds, Reserved: reservedList(), PHPVersions: s.installedPHP(), NodeVersions: s.installedNode(), Apps: appOptions(), Locales: apps.Locales}
 	if distro.HostFamily() == distro.Alpine {
 		v.AlpineLab = true
-		v.Kinds = []string{"static", "php", "proxy"}
+		v.Kinds = siteKinds
 	}
 	v.Kinds = s.Resource.Kinds(v.Kinds)
 	if s.Resource.Limited() {
@@ -338,7 +338,7 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	}
 	if distro.HostFamily() == distro.Alpine {
 		kind := r.PostFormValue("kind")
-		if (kind != "static" && kind != "proxy" && (kind != "php" || !distro.AlpinePHP(r.PostFormValue("php")))) || (r.PostFormValue("app") != "" && (kind != "php" || r.PostFormValue("app") != apps.WordPressID || !distro.AlpineNativePHP(r.PostFormValue("php")))) {
+		if (!slices.Contains(siteKinds, kind) || (kind == "php" && !distro.AlpinePHP(r.PostFormValue("php")))) || (r.PostFormValue("app") != "" && (kind != "php" || r.PostFormValue("app") != apps.WordPressID || !distro.AlpineNativePHP(r.PostFormValue("php")))) {
 			nothing("Experimental Alpine supports static sites, reverse proxy, PHP runtimes, and WordPress on native PHP 8.3–8.5 only.")
 			return
 		}
@@ -385,7 +385,7 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	}
 	if distro.HostFamily() == distro.Alpine {
 		res := s.runText(r, T, T("act.site.create", name),
-			ctl.Request{Op: "site.add", Site: name, User: user, Kind: r.PostFormValue("kind"), Hosts: hosts, PHP: r.PostFormValue("php"), Upstream: strings.TrimSpace(r.PostFormValue("upstream"))},
+			ctl.Request{Op: "site.add", Site: name, User: user, Kind: r.PostFormValue("kind"), Hosts: hosts, PHP: r.PostFormValue("php"), Node: r.PostFormValue("node"), Python: r.PostFormValue("python"), Entry: strings.TrimSpace(r.PostFormValue("entry")), Upstream: strings.TrimSpace(r.PostFormValue("upstream"))},
 			ctl.Request{Op: "site.apply", Site: name})
 		res.Back = "/sites/new"
 		if res.OK {

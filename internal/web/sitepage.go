@@ -175,7 +175,7 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	case "overview":
 		kinds := siteKinds
 		if v.AlpineLab {
-			kinds = []string{"static", "php", "proxy"}
+			kinds = siteKinds
 		}
 		v.Kinds = s.Resource.Kinds(kinds)
 		if want := r.URL.Query().Get("change_kind"); want != row.Kind && slices.Contains(v.Kinds, want) {
