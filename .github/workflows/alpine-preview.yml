@@ -9,6 +9,7 @@ on:
       - 'internal/installer/alpine.go'
       - 'internal/installer/alpine_panel.go'
       - 'scripts/ci/alpine-review-refresh.sh'
+      - 'internal/store/**'
   workflow_dispatch:
 permissions:
   contents: read

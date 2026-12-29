@@ -2,6 +2,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite" // pure-Go driver, so the binary stays static
+	"modernc.org/sqlite" // pure-Go driver, so the binary stays static
 
 	"mpn/internal/site"
 )
@@ -280,53 +281,105 @@ func restrict(path string) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
+// A fresh panel's helper and CLI may open the same database concurrently.
+// Re-read user_version after acquiring SQLite's write reservation; a version
+// observed before the lock must never authorize a migration a second time.
 func (s *Store) migrate() error {
-	var v int
-	if err := s.db.QueryRow("PRAGMA user_version").Scan(&v); err != nil {
-		return err
-	}
-	switch {
-	case v == schemaVersion:
-		return nil
-	case v > schemaVersion:
-		return fmt.Errorf("database schema %d is newer than this build supports (%d)", v, schemaVersion)
-	}
-	for i := v; i < len(migrations); i++ {
-		if err := s.runMigration(i); err != nil {
-			return fmt.Errorf("migrating database to version %d: %w", i+1, err)
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var v int
+		err := s.db.QueryRow("PRAGMA user_version").Scan(&v)
+		if err == nil {
+			switch {
+			case v == schemaVersion:
+				return nil
+			case v < 0:
+				return fmt.Errorf("invalid negative database schema %d", v)
+			case v > schemaVersion:
+				return fmt.Errorf("database schema %d is newer than this build supports (%d)", v, schemaVersion)
+			}
+			err = s.runMigration(v)
+			if err == nil {
+				continue
+			}
+			err = fmt.Errorf("migrating database to version %d: %w", v+1, err)
 		}
-	}
-	return nil
-}
-
-func (s *Store) runMigration(i int) error {
-	if strings.HasPrefix(migrations[i], noForeignKeys) {
-		// The pragma has no effect inside a transaction. There is one connection, so it holds for the whole migration.
-		if _, err := s.db.Exec("PRAGMA foreign_keys = OFF"); err != nil {
+		// SQLite can report BUSY during the first WAL connection as well
+		// as while another process has a writer reservation. Retry only
+		// those lock errors, never DDL errors or a corrupted schema.
+		var sqliteErr *sqlite.Error
+		if !errors.As(err, &sqliteErr) || (sqliteErr.Code()&0xff != 5 && sqliteErr.Code()&0xff != 6) || time.Now().After(deadline) {
 			return err
 		}
-		defer s.db.Exec("PRAGMA foreign_keys = ON")
+		time.Sleep(50 * time.Millisecond)
 	}
-	tx, err := s.db.Begin()
+}
+
+func (s *Store) runMigration(i int) (retErr error) {
+	ctx := context.Background()
+	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(migrations[i]); err != nil {
+	defer conn.Close()
+
+	// Foreign key state is connection-local and cannot change inside a
+	// transaction. Keep the same reserved connection for the entire step.
+	noFK := strings.HasPrefix(migrations[i], noForeignKeys)
+	if noFK {
+		if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+			return err
+		}
+		defer func() {
+			if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = ON"); err != nil {
+				retErr = errors.Join(retErr, fmt.Errorf("restore foreign keys: %w", err))
+			}
+		}()
+	}
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
-	if strings.HasPrefix(migrations[i], noForeignKeys) {
-		var table string
-		if err := tx.QueryRow("PRAGMA foreign_key_check").Scan(&table); err == nil {
+	committed := false
+	defer func() {
+		if !committed {
+			if _, err := conn.ExecContext(ctx, "ROLLBACK"); err != nil {
+				retErr = errors.Join(retErr, fmt.Errorf("rollback migration: %w", err))
+			}
+		}
+	}()
+	var current int
+	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&current); err != nil {
+		return err
+	}
+	if current > schemaVersion || current < i {
+		return fmt.Errorf("unexpected database schema %d (expected %d through %d)", current, i, schemaVersion)
+	}
+	if current > i {
+		// Another opener committed this step while we waited. Release
+		// the reservation and let the outer loop read the new version.
+		return nil
+	}
+	if _, err := conn.ExecContext(ctx, migrations[i]); err != nil {
+		return err
+	}
+	if noFK {
+		var table, parent string
+		var rowid sql.NullInt64
+		var fk int
+		if err := conn.QueryRowContext(ctx, "PRAGMA foreign_key_check").Scan(&table, &rowid, &parent, &fk); err == nil {
 			return fmt.Errorf("the rebuilt tables break a foreign key in %q", table)
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 	}
-	if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
+	if _, err := conn.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
+	return nil
 }
 
 func nullStr(v string) any {
