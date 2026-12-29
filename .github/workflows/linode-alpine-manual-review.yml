@@ -1,0 +1,190 @@
+name: Alpine RC private manual web review
+on:
+  push:
+    branches: [test/linode-alpine-rc-review]
+    paths: ['.github/workflows/linode-alpine-manual-review.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.ref == 'refs/heads/test/linode-alpine-rc-review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 8a6fc88b826bc23d6f5a2899303a5aeaa07ea46a
+      - name: Generate run-specific SSH key
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/manual"
+          mkdir -m 700 "$d"
+          ssh-keygen -q -t ed25519 -N "" -f "$d/key" -C "mpn-manual-$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manual-review-public-key
+          path: ${{ runner.temp }}/manual/key.pub
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build exact tested RC
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/manual"
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=1.5.0-rc1" -o "$d/mpn" ./cmd/mpn
+          sha256sum "$d/mpn" | cut -d ' ' -f1 > "$d/sha"
+      - name: Open verified SSH control connection to designated rebuilt lab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/manual"
+          ready=0
+          for i in $(seq 1 180); do
+            if gh api "repos/$GITHUB_REPOSITORY/contents/docs/experimental/manual-review-target.json?ref=test/linode-alpine-rc-review" --jq '.content' 2>/dev/null | base64 -d > "$d/target" && jq -e --arg run "$GITHUB_RUN_ID" '.run == $run and .ip == "139.162.33.181" and .id == "115155158" and (.fingerprint|test("^SHA256:[A-Za-z0-9+/]{43}$"))' "$d/target" >/dev/null; then ready=1; break; fi
+            sleep 5
+          done
+          test "$ready" = 1
+          ip=$(jq -r .ip "$d/target")
+          expected=$(jq -r .fingerprint "$d/target")
+          ready=0
+          for i in $(seq 1 120); do
+            if ssh-keyscan -T 5 -t ed25519 "$ip" > "$d/known_hosts" 2>/dev/null && test "$(ssh-keygen -lf "$d/known_hosts" | awk '{print $2}')" = "$expected"; then
+              if ssh -M -S "$d/control" -o ControlPersist=30m -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -fN -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=10 "root@$ip"; then
+                if ssh -S "$d/control" -n "root@$ip" 'grep -q "^ID=alpine$" /etc/os-release && test -f /var/lib/cloud/instance/boot-finished'; then ready=1; break; fi
+                ssh -S "$d/control" -O exit "root@$ip" || true
+              fi
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+      - name: Install fresh panel with trusted TLS and additional review gate
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/manual"
+          ip=$(jq -r .ip "$d/target")
+          sha=$(cat "$d/sha")
+          opts=(-S "$d/control" -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=10)
+          ssh -O check "${opts[@]}" "root@$ip"
+          ssh "${opts[@]}" "root@$ip" 'umask 077; cat >/root/mpn-rc' < "$d/mpn"
+          ssh "${opts[@]}" "root@$ip" "sh -s -- '$ip' '$sha'" <<'REMOTE'
+          set -eu
+          umask 077
+          ip="$1"; sha="$2"
+          test "$ip" = 139.162.33.181
+          test "$(id -u)" = 0
+          . /etc/os-release
+          test "$ID" = alpine
+          case "$VERSION_ID" in 3.25|3.25.*) ;; *) exit 2;; esac
+          printf '%s  /root/mpn-rc\n' "$sha" | sha256sum -c -
+          chmod 700 /root/mpn-rc
+          /root/mpn-rc alpine-preview -php 8.4 -apply
+          mpn version
+          echo 115155158 >/etc/mpn-vps-lab
+          mkdir -p /root/mpn-lab
+          printf '%s\n' "$sha" >/root/mpn-lab/installed-sha256
+          # Only the ACME challenge is available via plain HTTP. The panel remains loopback-only until issuance succeeds.
+          apk add --no-cache certbot
+          certbot --version
+          install -d -m 0755 /var/lib/mpn-review-acme /var/lib/mpn-review-acme/.well-known /var/lib/mpn-review-acme/.well-known/acme-challenge
+          cat >/etc/nginx/http.d/02-mpn-review-acme.conf <<'NGINX'
+          server {
+              listen 139.162.33.181:80;
+              server_name 139.162.33.181;
+              location ^~ /.well-known/acme-challenge/ { root /var/lib/mpn-review-acme; }
+              location / { return 404; }
+          }
+          NGINX
+          nginx -t
+          rc-service nginx reload
+          certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --preferred-profile shortlived --webroot --webroot-path /var/lib/mpn-review-acme --ip-address "$ip" --cert-name mpn-review
+          test -s /etc/letsencrypt/live/mpn-review/fullchain.pem
+          openssl x509 -in /etc/letsencrypt/live/mpn-review/fullchain.pem -noout -checkip "$ip" -enddate
+          # Setup URL and extra gate password are generated on the host, never printed into CI.
+          setup="$(mpn web setup-link -quiet)"
+          token="${setup##*t=}"
+          printf '%s\n' "$token" | grep -Eq '^[A-Za-z0-9_-]{43}$'
+          gate="$(openssl rand -hex 24)"
+          hash="$(printf '%s\n' "$gate" | openssl passwd -6 -stdin)"
+          printf 'review:%s\n' "$hash" >/etc/nginx/mpn-review.htpasswd
+          chown root:nginx /etc/nginx/mpn-review.htpasswd
+          chmod 0640 /etc/nginx/mpn-review.htpasswd
+          cat >/etc/nginx/http.d/03-mpn-review-public.conf <<'NGINX'
+          server {
+              listen 139.162.33.181:443 ssl;
+              server_name 139.162.33.181;
+              ssl_certificate /etc/letsencrypt/live/mpn-review/fullchain.pem;
+              ssl_certificate_key /etc/letsencrypt/live/mpn-review/privkey.pem;
+              ssl_protocols TLSv1.2 TLSv1.3;
+              auth_basic "Mini Panel private RC review";
+              auth_basic_user_file /etc/nginx/mpn-review.htpasswd;
+              access_log off;
+              add_header Referrer-Policy no-referrer always;
+              add_header X-Robots-Tag "noindex, nofollow" always;
+              location ^~ /_pma/ { return 404; }
+              location ^~ /_adminer/ { return 404; }
+              location / {
+                  proxy_pass http://unix:/run/mpn-web/web.sock:;
+                  proxy_http_version 1.1;
+                  proxy_set_header Authorization "";
+                  proxy_set_header Upgrade $http_upgrade;
+                  proxy_set_header Connection $mpn_lab_connection;
+                  proxy_read_timeout 3600s;
+                  proxy_set_header Host $http_host;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header CF-Connecting-IP "";
+                  proxy_set_header X-Forwarded-Proto https;
+              }
+          }
+          NGINX
+          nginx -t
+          rc-service nginx reload
+          code="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' "https://$ip/")"
+          test "$code" = 401
+          # Validate the authorized setup page without logging the credentials or URL.
+          trap 'rm -f /root/mpn-review-curl.cfg /root/mpn-review-delivery.pub' EXIT
+          printf 'user = "review:%s"\nurl = "https://%s/setup?t=%s"\n' "$gate" "$ip" "$token" >/root/mpn-review-curl.cfg
+          curl --noproxy '*' -fsS --max-time 15 --config /root/mpn-review-curl.cfg -o /dev/null
+          cat >/root/mpn-review-delivery.pub <<'PUB'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAsoTsvw5UgXbAaNuOZqsX
+          W+VTYzsbbIlIsNoN5sMQEijRZuNWgRWBIB4IfCwNL67SuR7I/NfB8iWpWMrV+lIR
+          76qd3Y5UP6toahy80LBMwdgpPNU6qsSxIBkDfgL76XyyE5wzD4yN6B10Zjuo+vfB
+          eWrzHhN8OsRMYFBErh1vHmjOPJemdl2DfjidV3q4NWCfQbHnwxsdnqPsf1Rr7V8L
+          qkeQClTXj62CpS8Ke1TT3yMuJhO0IbjdGC4TKd0C0oMd0yvu1xlSk7/vfgas8qgB
+          utbECBQlwJvolVc97/E+ikLscw1WDPotUZYpyNnQEkdQ5w9NPhggNr46PiqnR8lf
+          K+q8+8mE00lZOjY8FkgscD9b0irknU+PmJMwYl2dkapCzQrAbK1Mu83LHhUX+EVY
+          GCcdC3e5cLchXHrhr3hU4Kg++E+2azuBTPUxbV3FmkvMTegQbHq06xWS3bE8D28A
+          9cSHDiruPT3/TcvUsFk17aG30iHPoqy/br7XJQb0uLb1AgMBAAE=
+          -----END PUBLIC KEY-----
+          PUB
+          printf '{"url":"https://%s/setup?t=%s","gate_user":"review","gate_password":"%s"}\n' "$ip" "$token" "$gate" | openssl pkeyutl -encrypt -pubin -inkey /root/mpn-review-delivery.pub -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -out /root/mpn-review-delivery.bin
+          unset setup token gate hash
+          echo MANUAL_REVIEW_READY
+          REMOTE
+          # Download ciphertext only; no SSH private key or plaintext credentials are ever uploaded.
+          ssh "${opts[@]}" "root@$ip" 'cat /root/mpn-review-delivery.bin; rm -f /root/mpn-review-delivery.bin' > "$d/delivery.bin"
+          test "$(wc -c < "$d/delivery.bin")" = 384
+          code=$(curl --noproxy '*' --retry 3 --retry-all-errors --connect-timeout 10 --max-time 20 -sS -o /dev/null -w '%{http_code}' "https://$ip/")
+          test "$code" = 401
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manual-review-encrypted-access
+          path: ${{ runner.temp }}/manual/delivery.bin
+          retention-days: 1
+          if-no-files-found: error
+      - name: Retire provisioned host key and temporary runner credential
+        if: always()
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/manual"
+          if [ -s "$d/known_hosts" ] && [ -s "$d/target" ]; then
+            ip=$(jq -r .ip "$d/target")
+            marker="mpn-manual-$GITHUB_RUN_ID"
+            ssh -S "$d/control" -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=10 "root@$ip" "set -eu; umask 077; ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key.new; mv /etc/ssh/ssh_host_ed25519_key.new /etc/ssh/ssh_host_ed25519_key; mv /etc/ssh/ssh_host_ed25519_key.new.pub /etc/ssh/ssh_host_ed25519_key.pub; ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub; sed -i '/ $marker\\$/d' /root/.ssh/authorized_keys; rc-service sshd restart; if rc-service mpn-ssh status >/dev/null 2>&1; then rc-service mpn-ssh restart; fi"
+            ssh -S "$d/control" -O exit "root@$ip" || true
+          fi
+          rm -f "$d/key" "$d/key.pub"
