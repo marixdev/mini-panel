@@ -15,10 +15,11 @@ import (
 
 // Supported includes the pinned Alpine source runtimes for discovery and
 // their staged ionCube loader. Their compiled-in modules remain immutable.
-// EL and Debian legacy profiles require separate lifecycle tests.
+// Debian and EL modern runtimes use independently supervised systemd
+// masters. Legacy glibc runtimes require separate lifecycle tests.
 func Supported(f distro.Family, v string) bool {
 	return (f == distro.Alpine && distro.AlpinePHP(v)) ||
-		(f == distro.Debian && distro.AlpineNativePHP(v))
+		((f == distro.Debian || f == distro.EL) && distro.AlpineNativePHP(v))
 }
 
 // Discover returns the inherited catalog, not a list inferred from package

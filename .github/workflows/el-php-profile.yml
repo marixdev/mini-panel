@@ -1,0 +1,52 @@
+name: EL PHP extension profiles under enforcing SELinux
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/el-php-profile.yml'
+      - 'scripts/ci/el-php-profile-*.sh'
+      - 'internal/provision/systemd_extensions*.go'
+      - 'internal/phpmodules/**'
+      - 'internal/installer/el.go'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    name: Booted SELinux guest / ${{ matrix.os }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [el9, el10]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and unit test candidate
+        run: |
+          go test ./internal/provision ./internal/phpmodules ./internal/installer
+          mkdir -p "$RUNNER_TEMP/el-profile"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/el-profile/mpn" ./cmd/mpn
+      - name: Install virtualization tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils openssh-client openssl gnupg
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+      - name: Install, isolate, reboot and reset PHP profile
+        env:
+          LAB_OS: ${{ matrix.os }}
+          LAB_DIR: ${{ runner.temp }}/el-profile
+        run: bash scripts/ci/el-php-profile-host.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: el-php-profile-${{ matrix.os }}-report
+          path: ${{ runner.temp }}/el-profile/*.log
+          if-no-files-found: warn
+          retention-days: 7

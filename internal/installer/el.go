@@ -313,6 +313,27 @@ func SELinuxStep(ports []int) Step {
 	return Step{"selinux", []Action{Run("sh", "-c", selinuxScript(ports))}}
 }
 
+// PHPProfileSELinux applies persistent labels before an isolated FPM master
+// starts, including on existing EL installations. The caller supplies only
+// a validated, generated root-owned profile path. Do not weaken enforcing
+// mode or replace the installed SELinux policy.
+func PHPProfileSELinux(dir string) Action {
+	return Run("sh", "-ec", `command -v getenforce >/dev/null || exit 0
+[ "$(getenforce)" != Disabled ] || exit 0
+command -v semanage >/dev/null || dnf -y -q install policycoreutils-python-utils
+label() { semanage fcontext -a -t "$1" "$2" 2>/dev/null || semanage fcontext -m -t "$1" "$2"; }
+label httpd_config_t '/etc/mpn/php-profiles(/.*)?'
+restorecon /etc/mpn/php-profiles
+restorecon -R "$1"
+# The loader is a shared library, never writable by the site account.
+if [ -d /opt/mpn/ioncube ]; then
+  label lib_t '/opt/mpn/ioncube(/.*)?'
+  restorecon -R /opt/mpn/ioncube
+fi
+restorecon /run/php
+`, "mpn-php-profile-selinux", dir)
+}
+
 // RestoreconHome labels a web root that was just made, so nginx and PHP-FPM may use it. It does nothing where SELinux is off.
 func RestoreconHome(path string) Action {
 	return Run("sh", "-c", "command -v restorecon >/dev/null && [ \"$(getenforce 2>/dev/null)\" != Disabled ] && restorecon -R '"+path+"' || true")

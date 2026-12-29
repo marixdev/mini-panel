@@ -10,7 +10,7 @@ import (
 	"mpn/internal/site"
 )
 
-// Debian/Ubuntu use a private systemd PHP-FPM unit only for divergent
+// Debian/Ubuntu and EL use a private systemd PHP-FPM unit only for divergent
 // startup configuration. The nginx socket is under the existing /run/php.
 func systemdProfileStep(s site.Site, o Options) installer.Step {
 	name, dir, socket := s.PHPProfileName(), s.PHPProfileDir(), s.NginxPHPSocket()
@@ -22,7 +22,7 @@ func systemdProfileStep(s site.Site, o Options) installer.Step {
 	conf := "[global]\nerror_log = /var/log/mpn/sites/" + s.Name + "/php-profile-error.log\ndaemonize = no\n\n" + PHPPool(s, o)
 	unit := fmt.Sprintf(`[Unit]
 Description=Mini Panel isolated website PHP-FPM
-After=local-fs.target
+After=local-fs.target systemd-tmpfiles-setup.service
 Before=nginx.service
 [Service]
 Type=simple
@@ -36,11 +36,16 @@ Restart=on-failure
 [Install]
 WantedBy=multi-user.target
 `, dir, bin, dir, bin, dir)
-	return installer.Step{Name: "Isolated PHP " + s.PHPVersion + " extension profile", Actions: []installer.Action{
+	actions := []installer.Action{
 		installer.Run(prepare...),
 		installer.WriteFile(dir+"/fpm.conf", conf, 0600),
 		installer.WriteFile("/etc/systemd/system/"+name+".service", unit, 0644),
 		installer.Run("install", "-d", "-o", "root", "-g", "root", "-m", "0755", "/run/php"),
+	}
+	if distro.IsEL() {
+		actions = append(actions, installer.PHPProfileSELinux(dir))
+	}
+	actions = append(actions,
 		installer.Run("sh", "-ec", `PHP_INI_SCAN_DIR="$1/conf.d" "$2" -t -y "$1/fpm.conf" >/dev/null 2>&1`, "mpn-profile-test", dir, bin),
 		installer.Run("systemctl", "daemon-reload"),
 		installer.Run("systemctl", "restart", name+".service"),
@@ -51,7 +56,8 @@ done
 echo "isolated PHP-FPM socket did not become ready" >&2
 exit 1`, "mpn-profile-ready", socket, name+".service"),
 		installer.Run("systemctl", "enable", name+".service"),
-	}}
+	)
+	return installer.Step{Name: "Isolated PHP " + s.PHPVersion + " extension profile", Actions: actions}
 }
 func systemdDropProfileActions(s site.Site) []installer.Action {
 	return []installer.Action{

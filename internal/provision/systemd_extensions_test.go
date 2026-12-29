@@ -44,7 +44,22 @@ func TestSystemdExtensionProfileSwitch(t *testing.T) {
 		t.Fatalf("reset %v %v", back, err)
 	}
 	distro.SetForTest(distro.EL)
-	if _, err := Plan(cur, opts); err == nil {
-		t.Fatal("EL profile offered without enforcing SELinux test")
+	el, err := ChangePlan(old, cur, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elText := flatten(el)
+	for _, want := range []string{"/opt/remi/php84/root/usr/sbin/php-fpm", "label httpd_config_t '/etc/mpn/php-profiles(/.*)?'", "label lib_t '/opt/mpn/ioncube(/.*)?'", "restorecon /run/php", "mpn-php-profile-selinux " + cur.PHPProfileDir()} {
+		if !strings.Contains(elText, want) {
+			t.Errorf("EL profile missing %q", want)
+		}
+	}
+	if strings.Index(elText, "mpn-php-profile-selinux") > strings.Index(elText, "systemctl restart "+cur.PHPProfileName()+".service") {
+		t.Fatal("EL profile starts before SELinux labels are applied")
+	}
+	legacy := cur
+	legacy.PHPVersion = "7.4"
+	if _, err := Plan(legacy, opts); err == nil {
+		t.Fatal("unverified EL legacy profile offered")
 	}
 }
