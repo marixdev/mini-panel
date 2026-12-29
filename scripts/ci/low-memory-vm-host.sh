@@ -92,10 +92,25 @@ shutdown_guest() {
 # Only cloud image initialization uses extra RAM. Candidate installation and workload
 # are always booted at the requested physical guest RAM.
 boot 1024 cloudprep
-guest 'cloud-init status --wait' >cloud-init.log 2>&1 || { cat cloud-init.log; exit 1; }
+# Some cloud images return nonzero even after completing runcmd. Record the
+# detailed status and independently verify the provisioned disposable guest.
+cloud_rc=0
+guest 'cloud-init status --wait' >cloud-init.log 2>&1 || cloud_rc=$?
+guest 'cloud-init status --long' >>cloud-init.log 2>&1 || true
+cat cloud-init.log
+echo "CLOUD_INIT_EXIT=$cloud_rc"
+grep -Eq '^status: (done|degraded done)$' cloud-init.log
+guest 'set -eu; test "$(cat /root/mpn-vm-lab/marker)" = mpn-qemu-disposable; test -f /root/mpn-vm-lab/cloud-ready; test "$(hostname)" = mpn-qemu-lab; test -s /root/.ssh/authorized_keys'
+echo CLOUD_PREP_VERIFIED
 guest 'set -eu; if [ -d /etc/cloud ]; then touch /etc/cloud/cloud-init.disabled; fi; if command -v rc-update >/dev/null; then for svc in cloud-init-local cloud-init cloud-config cloud-final cloud-init-main; do rc-update del "$svc" boot 2>/dev/null || true; rc-update del "$svc" default 2>/dev/null || true; done; fi; sync'
-scp -i "$d/key" -P 2222 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" \
-  mpn apply "$GITHUB_WORKSPACE/scripts/ci/low-memory-vm-guest.sh" root@127.0.0.1:/root/mpn-vm-lab/
+# Stream the binaries via SSH, avoiding dependencies on the guest SFTP/scp server.
+for f in mpn apply "$GITHUB_WORKSPACE/scripts/ci/low-memory-vm-guest.sh"; do
+  name="$(basename "$f")"
+  sha="$(sha256sum "$f" | cut -d' ' -f1)"
+  ssh "${opts[@]}" root@127.0.0.1 "umask 077; cat > /root/mpn-vm-lab/$name" < "$f"
+  guest "cd /root/mpn-vm-lab && printf '%s  %s\\n' '$sha' '$name' | sha256sum -c - && chmod 700 '$name'"
+done
+echo GUEST_FILES_COPIED
 shutdown_guest
 boot "$ram" install
 guest "sh /root/mpn-vm-lab/low-memory-vm-guest.sh install $ram" 2>&1 | tee install.log
