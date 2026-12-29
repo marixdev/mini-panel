@@ -13,11 +13,11 @@ import (
 	"mpn/internal/site"
 )
 
-// Supported starts with the experimentally verified Alpine-native runtimes.
-// Do not claim other distributions work before their service/SELinux and
+// Supported starts with PHP 8.3–8.5 on Alpine native and Debian/Ubuntu.
+// Do not claim EL or legacy runtimes work before their service/SELinux and
 // package-upgrade lifecycle is tested.
 func Supported(f distro.Family, v string) bool {
-	return f == distro.Alpine && distro.AlpineNativePHP(v)
+	return (f == distro.Alpine || f == distro.Debian) && distro.AlpineNativePHP(v)
 }
 
 // Discover returns the inherited catalog, not a list inferred from package

@@ -10,7 +10,7 @@ import (
 
 // PHPPool renders the pool with backend-specific socket permissions.
 func PHPPool(s site.Site, o Options) string {
-	socket := PHPSocket(s.Name)
+	socket := s.NginxPHPSocket()
 	if s.Apache() {
 		socket = site.ApachePHPSocket(s.Name)
 	}

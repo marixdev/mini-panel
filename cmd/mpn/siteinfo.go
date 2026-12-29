@@ -129,7 +129,10 @@ func running(s site.Site) (bool, string) {
 	switch s.Kind {
 	case site.PHP:
 		svc := distro.PHPService(s.PHPVersion)
-		socket := provision.PHPSocket(s.Name)
+		socket := s.NginxPHPSocket()
+		if s.PHPProfileName() != "" {
+			svc = s.PHPProfileName() + ".service"
+		}
 		units := []string{svc}
 		if s.Apache() {
 			socket = site.ApachePHPSocket(s.Name)

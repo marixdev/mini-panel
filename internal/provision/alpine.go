@@ -87,7 +87,7 @@ func AlpinePool(s site.Site, o Options) string {
 	o.Profile = o.Profile.AlpineLowMemory()
 	// Preserve website-specific PHP settings and explicit Alpine socket owner.
 	text := PHPPool(s, o)
-	text = strings.Replace(text, "listen = "+PHPSocket(s.Name), "listen = "+AlpinePHPSocket(s), 1)
+	text = strings.Replace(text, "listen = "+s.NginxPHPSocket(), "listen = "+AlpinePHPSocket(s), 1)
 	text = strings.Replace(text, "["+s.Name+"]", "[mpn-site-"+s.Name+"]", 1)
 	text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = nginx", 1)
 	text = strings.Replace(text, "listen.group = "+distro.WebUser(), "listen.group = nginx\nlisten.mode = 0660", 1)

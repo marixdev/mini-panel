@@ -110,7 +110,7 @@ var tpl = template.Must(template.New("vhost").Funcs(template.FuncMap{"apacheSock
         try_files $uri =404;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
-        fastcgi_pass unix:/run/php/{{.Site.Name}}.sock;
+        fastcgi_pass unix:{{.Site.NginxPHPSocket}};
         fastcgi_read_timeout {{.Timeout}}s;
     }
 {{- else}}
@@ -133,7 +133,7 @@ var tpl = template.Must(template.New("vhost").Funcs(template.FuncMap{"apacheSock
             fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
             fastcgi_param DOCUMENT_ROOT $realpath_root;
             try_files $fastcgi_script_name =404;
-            fastcgi_pass unix:/run/php/{{.Site.Name}}.sock;
+            fastcgi_pass unix:{{.Site.NginxPHPSocket}};
             fastcgi_read_timeout {{.Timeout}}s;
 {{- end}}
 {{define "ssl"}}

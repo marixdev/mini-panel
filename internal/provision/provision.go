@@ -151,8 +151,8 @@ func TLSPlan(s site.Site, chainPEM, keyPEM []byte, enable bool) (installer.Plan,
 // RemovePlan returns the steps that take a site off the server. The account and its files are kept unless
 // purge is set, because deleting them cannot be undone. A web root outside the user's home is never deleted.
 func RemovePlan(s site.Site, purge bool) (installer.Plan, error) {
-	if len(s.PHPExtensions) != 0 {
-		return nil, fmt.Errorf("PHP extension profiles are not yet ported on this platform")
+	if len(s.PHPExtensions) != 0 && (distro.IsEL() || !distro.AlpineNativePHP(s.PHPVersion)) {
+		return nil, fmt.Errorf("PHP extension profiles are not yet ported on this platform or version")
 	}
 	if err := s.Validate(); err != nil {
 		return nil, err
@@ -213,8 +213,8 @@ fi`
 // Plan validates the site and returns the steps to provision it. Every value placed on a command line or
 // in a file has already passed site.Validate.
 func Plan(s site.Site, o Options) (installer.Plan, error) {
-	if len(s.PHPExtensions) != 0 {
-		return nil, fmt.Errorf("PHP extension profiles are not yet ported on this platform")
+	if len(s.PHPExtensions) != 0 && (distro.IsEL() || !distro.AlpineNativePHP(s.PHPVersion)) {
+		return nil, fmt.Errorf("PHP extension profiles are not yet ported on this platform or version")
 	}
 	if err := s.Validate(); err != nil {
 		return nil, err
@@ -242,6 +242,10 @@ func Plan(s site.Site, o Options) (installer.Plan, error) {
 
 	switch s.Kind {
 	case site.PHP:
+		if s.PHPProfileName() != "" {
+			plan = append(plan, systemdProfileStep(s, o))
+			break
+		}
 		v := s.PHPVersion
 		pool := distro.PHPPoolDir(v)
 		plan = append(plan, installer.Step{Name: "php-fpm pool", Actions: []installer.Action{
@@ -361,6 +365,9 @@ func pyVenvPackage(v string) string {
 
 // dropPHPPoolActions take a site's pool out of one PHP version. The master stays only while another pool still uses it.
 func dropPHPPoolActions(s site.Site, version string) []installer.Action {
+	if s.PHPProfileName() != "" {
+		return systemdDropProfileActions(s)
+	}
 	dir, svc := distro.PHPPoolDir(version), distro.PHPService(version)
 	return []installer.Action{
 		installer.Run("rm", "-f", dir+s.Name+".conf"),
@@ -389,6 +396,12 @@ func ChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 
 	if old.Kind != cur.Kind {
 		return changeKindPlan(old, cur, next, o.RecoverKind), nil
+	}
+	if old.Kind == site.PHP && cur.Kind == site.PHP && (old.PHPProfileName() != "" || cur.PHPProfileName() != "") {
+		if old.PHPProfileName() != cur.PHPProfileName() {
+			next = append(next, installer.Step{Name: "Retire previous PHP runtime", Actions: dropPHPPoolActions(old, old.PHPVersion)})
+		}
+		return next, nil
 	}
 	if old.Kind != site.PHP || old.PHPVersion == cur.PHPVersion {
 		return next, nil

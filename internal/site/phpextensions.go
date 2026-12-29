@@ -43,3 +43,12 @@ func (s Site) PHPProfileName() string {
 
 func (s Site) PHPProfileDir() string    { return "/etc/mpn/php-profiles/" + s.PHPProfileName() }
 func (s Site) PHPProfileSocket() string { return "/run/mpn-php-sites/" + s.PHPProfileName() + ".sock" }
+
+// NginxPHPSocket is the Debian/Ubuntu/EL socket chosen by the generated
+// vhost. The experimental Alpine layout uses its own socket helper.
+func (s Site) NginxPHPSocket() string {
+	if name := s.PHPProfileName(); name != "" {
+		return "/run/php/" + name + ".sock"
+	}
+	return "/run/php/" + s.Name + ".sock"
+}

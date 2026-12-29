@@ -302,8 +302,12 @@ func siteSet(args []string) {
 		fmt.Printf("website %q changed from %s to %s\n", cur.Name, old.Kind, cur.Kind)
 		return
 	}
-	if err := runPlanQuiet(plan); err != nil {
-		if old.Apache() || cur.Apache() {
+	err = runPlanQuiet(plan)
+	if err == nil {
+		err = st.UpdateSite(cur)
+	}
+	if err != nil {
+		if old.Apache() || cur.Apache() || old.PHPProfileName() != "" || cur.PHPProfileName() != "" {
 			// File rollback alone cannot undo already restarted services. Re-apply the
 			// stored state, which remains authoritative until the change succeeds.
 			recovery, recoveryErr := provision.ChangePlan(cur, old, provision.Options{Profile: tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1}), TLS: old.TLS, CertDir: *r.certDir, NodeMemMB: *r.nodeMem})
@@ -316,7 +320,6 @@ func siteSet(args []string) {
 		}
 		fail(err)
 	}
-	fail(st.UpdateSite(cur))
 	fmt.Printf("settings of site %q stored\n", cur.Name)
 }
 

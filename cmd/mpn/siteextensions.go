@@ -99,9 +99,14 @@ func siteExtensions(args []string) {
 	}
 	cur := old
 	cur.PHPExtensions = overrides
-	fail(provision.AlpineValidate(cur))
+	fail(cur.Validate())
+	build := provision.ChangePlan
+	if distro.HostFamily() == distro.Alpine {
+		fail(provision.AlpineValidate(cur))
+		build = provision.AlpineChangePlan
+	}
 	opts := provision.Options{Profile: tune.New(tune.Input{RAMMB: resourceprofile.RAMMiB(), CPUs: 1})}
-	plan, err := provision.AlpineChangePlan(old, cur, opts)
+	plan, err := build(old, cur, opts)
 	fail(err)
 	if !*apply {
 		fmt.Print(plan)
@@ -116,7 +121,7 @@ func siteExtensions(args []string) {
 		err = st.UpdateSite(cur)
 	}
 	if err != nil {
-		recovery, rerr := provision.AlpineChangePlan(cur, old, opts)
+		recovery, rerr := build(cur, old, opts)
 		if rerr == nil {
 			rerr = runPlanQuiet(recovery)
 		}
