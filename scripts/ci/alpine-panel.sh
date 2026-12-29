@@ -306,6 +306,13 @@ rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","all":tru
 grep -Fxq ChangedFile /home/labwp/htdocs/backup-probe.txt
 test "$(wp post get "$post" --field=post_content)" = ChangedDatabase
 cat /tmp/original.tar.gz > "$backupdir/files.tar.gz"
+# A bad database must be detected before touching even a valid file archive.
+cp "$backupdir/wp_example_test.sql.gz" /tmp/original.sql.gz
+printf 'tampered' >> "$backupdir/wp_example_test.sql.gz"
+rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","all":true}' | jq -e '.ok == false' >/dev/null
+grep -Fxq ChangedFile /home/labwp/htdocs/backup-probe.txt
+test "$(wp post get "$post" --field=post_content)" = ChangedDatabase
+cat /tmp/original.sql.gz > "$backupdir/wp_example_test.sql.gz"
 curl -ksS --max-time 120 -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" \
   --data-urlencode site=wp-example-test --data-urlencode "backup=$stamp" \
   --data-urlencode confirm=wp-example-test --data-urlencode files=on \

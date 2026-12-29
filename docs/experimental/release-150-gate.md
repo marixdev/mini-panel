@@ -103,3 +103,7 @@ production upgrade/rollback with existing loaded modules remains a separate gate
 - Only after the maintainer accepts the completed feature scope and
   candidate should the release owner finalize the translated notes,
   signing, assets and stable publication. No stable tag has been created.
+
+## Backup hardening follow-up
+
+The current candidate verifies the local MANIFEST identity, HMAC, selected payload checksums and gzip integrity before any restore mutation (all OSes). Pre-1.2 unsigned local backups require an explicit root CLI `-allow-legacy-unsigned` opt-in; bad signatures are never accepted. Per-site locks serialize backup, restore, retention and cloud fetch/sync. Retention refuses to delete older backups when a newer retained backup fails verification. Incomplete backups are retained for diagnosis. This is not an atomic point-in-time restore: existing overlay restore semantics remain. Alpine scheduled/off-site backups and full SQLite integration still require separate lifecycle tests. Do not declare backup feature parity or publish before the updated integration checks pass.
