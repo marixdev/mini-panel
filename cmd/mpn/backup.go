@@ -13,6 +13,8 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"mpn/internal/backup"
 	"mpn/internal/dbadmin"
 	"mpn/internal/distro"
@@ -157,6 +159,20 @@ func dirSizeMB(dir string) float64 {
 	return float64(n) / (1 << 20)
 }
 
+// lockBackupSite serializes local and cloud mutations for one website.
+func lockBackupSite(name string) (*os.File, error) {
+	if !site.ValidName(name) { return nil, errors.New("invalid backup site") }
+	dir := "/run/mpn-backup-locks"
+	if err := os.MkdirAll(dir, 0700); err != nil { return nil, err }
+	f, err := os.OpenFile(filepath.Join(dir, name+".lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil { return nil, err }
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("backup operation already running for %q: %w", name, err)
+	}
+	return f, nil
+}
+
 func backupCreate(args []string) {
 	fs := flag.NewFlagSet("backup create", flag.ExitOnError)
 	db := fs.String("db", defaultDB, "mpn database path")
@@ -175,61 +191,69 @@ func backupCreate(args []string) {
 		failed++
 	}
 	for _, s := range sites {
-		dbs, err := st.ListDatabases(s.Name)
-		if err != nil {
-			report(s, err)
-			continue
-		}
-		names, pgNames := splitByEngine(dbs)
-		if distro.HostFamily() == distro.Alpine {
-			if err := provision.AlpineValidate(s); err != nil { report(s, err); continue }
-			if len(pgNames) > 0 { report(s, errors.New("PostgreSQL backup is not ported on Alpine")); continue }
-		}
-		dump := "/usr/bin/mysqldump" // only shown in a dry run
-		pg := backup.PG{Dump: "/usr/lib/postgresql/18/bin/pg_dump", DBs: pgNames}
-		if *apply && len(names) > 0 {
-			requireLinuxRoot()
-			if dump, err = dbadmin.DetectDump(); err != nil {
+		func() {
+			if *apply {
+				requireLinuxRoot()
+				lock, err := lockBackupSite(s.Name)
+				if err != nil { report(s, err); return }
+				defer lock.Close()
+			}
+			dbs, err := st.ListDatabases(s.Name)
+			if err != nil {
 				report(s, err)
-				continue
+				return
 			}
-		}
-		if *apply && len(pgNames) > 0 {
-			requireLinuxRoot()
-			if pg.Dump, err = pgDump(); err != nil {
+			names, pgNames := splitByEngine(dbs)
+			if distro.HostFamily() == distro.Alpine {
+				if err := provision.AlpineValidate(s); err != nil { report(s, err); return }
+				if len(pgNames) > 0 { report(s, errors.New("PostgreSQL backup is not ported on Alpine")); return }
+			}
+			dump := "/usr/bin/mysqldump" // only shown in a dry run
+			pg := backup.PG{Dump: "/usr/lib/postgresql/18/bin/pg_dump", DBs: pgNames}
+			if *apply && len(names) > 0 {
+				requireLinuxRoot()
+				if dump, err = dbadmin.DetectDump(); err != nil {
+					report(s, err)
+					return
+				}
+			}
+			if *apply && len(pgNames) > 0 {
+				requireLinuxRoot()
+				if pg.Dump, err = pgDump(); err != nil {
+					report(s, err)
+					return
+				}
+			}
+			plan, err := backup.CreatePlan(s, stamp, append(names, pgNames...), dump, pg)
+			if err != nil {
 				report(s, err)
-				continue
+				return
 			}
-		}
-		plan, err := backup.CreatePlan(s, stamp, append(names, pgNames...), dump, pg)
-		if err != nil {
-			report(s, err)
-			continue
-		}
-		if !*apply {
-			fmt.Printf("# site %s\n%s", s.Name, plan)
-			continue
-		}
-		dir := backup.Dir(s.Name, stamp)
-		_, statErr := os.Stat(dir)
-		if statErr == nil {
-			report(s, fmt.Errorf("a backup named %s already exists (another backup ran in the same second); wait a moment and run it again", stamp))
-			continue
-		}
-		fmt.Printf("backing up %s\n", s.Name)
-		if err := applyPlan(plan); err != nil {
-			if statErr != nil { // this run made the directory, so the half-finished backup goes away with it
-				_ = os.RemoveAll(dir)
+			if !*apply {
+				fmt.Printf("# site %s\n%s", s.Name, plan)
+				return
 			}
-			report(s, err)
-			continue
-		}
-		fmt.Printf("saved %s (%.1f MB)\n", dir, dirSizeMB(dir))
-		if n := keepFor(st, s.Name, *keep); n > 0 {
-			if err := pruneSite(s.Name, n); err != nil {
+			dir := backup.Dir(s.Name, stamp)
+			_, statErr := os.Stat(dir)
+			if statErr == nil {
+				report(s, fmt.Errorf("a backup named %s already exists (another backup ran in the same second); wait a moment and run it again", stamp))
+				return
+			}
+			if !os.IsNotExist(statErr) { report(s, statErr); return }
+			fmt.Printf("backing up %s\n", s.Name)
+			if err := applyPlan(plan); err != nil {
+				// Retain an incomplete directory for diagnosis rather than deleting
+				// a directory that could have been created by an external process.
 				report(s, err)
+				return
 			}
-		}
+			fmt.Printf("saved %s (%.1f MB)\n", dir, dirSizeMB(dir))
+			if n := keepFor(st, s.Name, *keep); n > 0 {
+				if err := pruneSite(s.Name, n); err != nil {
+					report(s, err)
+				}
+			}
+		}()
 	}
 	if !*apply {
 		fmt.Println("# dry run: nothing was changed. Add -apply to make the backup.")
@@ -299,6 +323,7 @@ func backupRestore(args []string) {
 	stamp := fs.String("backup", "latest", "which backup (see 'mpn backup list'), or latest")
 	files := fs.Bool("files", false, "restore the site files")
 	all := fs.Bool("all", false, "restore everything in the backup (files and all databases)")
+	allowLegacy := fs.Bool("allow-legacy-unsigned", false, "root CLI only: explicitly trust a pre-1.2 local unsigned backup")
 	var dbs hostList
 	fs.Var(&dbs, "database", "restore this database, repeat for several")
 	apply := fs.Bool("apply", false, "restore (Linux, root); otherwise only the plan is printed")
@@ -307,6 +332,12 @@ func backupRestore(args []string) {
 	defer st.Close()
 	s, err := st.GetSite(*name)
 	fail(err)
+	if *apply {
+		requireLinuxRoot()
+		lock, err := lockBackupSite(s.Name)
+		fail(err)
+		defer lock.Close()
+	}
 	if *stamp == "latest" {
 		complete, _ := listStamps(s.Name)
 		if len(complete) == 0 {
@@ -319,18 +350,19 @@ func backupRestore(args []string) {
 	}
 	m, err := readManifest(s.Name, *stamp)
 	fail(err)
+	if m.Site != s.Name || m.Stamp != *stamp { fail(errors.New("backup identity mismatch")) }
 	if *all {
 		*files, dbs = m.Files, m.DBs
 	}
 	if distro.HostFamily() == distro.Alpine {
 		fail(provision.AlpineValidate(s))
 		if len(m.PGDBs) > 0 { fail(errors.New("PostgreSQL restore is not ported on Alpine")) }
-		if *apply { fail(verifyAlpineBackup(s.Name, *stamp, *files, dbs)) }
 	}
 	for _, d := range dbs {
 		rec, err := st.GetDatabase(d)
 		fail(err)
 		if distro.HostFamily() == distro.Alpine && rec.Engine != dbadmin.EngineMySQL { fail(errors.New("only MariaDB restore is supported on Alpine")) }
+		if (rec.Engine == dbadmin.EnginePostgres) != slices.Contains(m.PGDBs, d) { fail(fmt.Errorf("database %q engine differs from the backup", d)) }
 		if rec.Site != s.Name {
 			fail(fmt.Errorf("database %q belongs to site %q, not %q", d, rec.Site, s.Name))
 		}
@@ -353,6 +385,12 @@ func backupRestore(args []string) {
 	if *apply && needPG {
 		requireLinuxRoot()
 		pg.Psql, err = pgPsql()
+		fail(err)
+	}
+	if *apply {
+		key, err := backup.LoadKey(backup.KeyFile)
+		fail(err)
+		m, err = backup.VerifyLocal(backup.Dir(s.Name, *stamp), s.Name, *stamp, *files, dbs, key, *allowLegacy)
 		fail(err)
 	}
 	plan, err := backup.RestorePlan(s, m, *files, dbs, client, pg)
@@ -417,6 +455,10 @@ func backupKeep(args []string) {
 		fmt.Println("# dry run: nothing was changed. Add -apply to save it.")
 		return
 	}
+	requireLinuxRoot()
+	lock, err := lockBackupSite(s.Name)
+	fail(err)
+	defer lock.Close()
 	fail(st.SetSetting(backupKeepKey(s.Name), strconv.Itoa(*n)))
 	fail(pruneSite(s.Name, *n))
 	fmt.Printf("site %s keeps the %d newest backup(s)\n", s.Name, *n)
@@ -428,6 +470,16 @@ func pruneSite(siteName string, keep int) error {
 	old := backup.Expired(complete, keep)
 	if len(old) == 0 {
 		return nil
+	}
+	// Do not sacrifice older recovery points for a damaged newer one.
+	key, err := backup.LoadKey(backup.KeyFile)
+	if err != nil { return err }
+	for _, stamp := range complete[len(complete)-keep:] {
+		m, err := readManifest(siteName, stamp)
+		if err != nil { return err }
+		if _, err := backup.VerifyLocal(backup.Dir(siteName, stamp), siteName, stamp, m.Files, m.DBs, key, false); err != nil {
+			return fmt.Errorf("retention skipped: backup %s is not verified: %w", stamp, err)
+		}
 	}
 	p, err := backup.PrunePlan(siteName, old)
 	if err != nil {
@@ -457,36 +509,15 @@ func backupPrune(args []string) {
 			fmt.Printf("site %s: would delete %d backup(s) %s\n", s.Name, len(old), strings.Join(old, ", "))
 			continue
 		}
-		fail(pruneSite(s.Name, *keep))
+		requireLinuxRoot()
+		lock, err := lockBackupSite(s.Name)
+		fail(err)
+		err = pruneSite(s.Name, *keep)
+		lock.Close()
+		fail(err)
 	}
 	if !*apply {
 		fmt.Println("# dry run: nothing was deleted. Add -apply to delete.")
 	}
 }
 
-// verifyAlpineBackup rejects altered or unsigned local archives before any restore action.
-func verifyAlpineBackup(name, stamp string, files bool, dbs []string) error {
-	requireLinuxRoot()
-	dir := backup.Dir(name, stamp)
-	key, err := backup.LoadKey(backup.KeyFile)
-	if err != nil { return err }
-	raw, err := os.ReadFile(filepath.Join(dir, "MANIFEST"))
-	if err != nil { return err }
-	m, err := backup.ParseManifest(string(raw), key)
-	if err != nil { return err }
-	if !m.Signed || m.Site != name || m.Stamp != stamp { return errors.New("backup authentication failed") }
-	var paths []string
-	if files { paths = append(paths, "files.tar.gz") }
-	for _, d := range dbs {
-		if !dbadmin.ValidName(d) || !dbadmin.OwnedBy(d, name) { return fmt.Errorf("invalid backup database %q", d) }
-		paths = append(paths, d+".sql.gz")
-	}
-	for _, p := range paths {
-		file := filepath.Join(dir, p)
-		info, err := os.Lstat(file)
-		if err != nil { return err }
-		if !info.Mode().IsRegular() { return fmt.Errorf("backup %s is not a regular file", p) }
-		if err := backup.CheckFileSum(m, file); err != nil { return fmt.Errorf("backup %s: %w", p, err) }
-	}
-	return nil
-}

@@ -118,6 +118,9 @@ func cloudFetchCmd(st *store.Store, name, stamp string, detach, apply bool) {
 	}
 	fail(err)
 	defer lock.Release()
+	siteLock, err := lockBackupSite(s.Name)
+	if err != nil { writeFetch(st, s.Name, cloudsync.FetchState{Stamp: stamp, At: time.Now().Unix(), Message: err.Error()}); fail(err) }
+	defer siteLock.Close()
 	writeFetch(st, s.Name, cloudsync.FetchState{Stamp: stamp, At: time.Now().Unix(), Running: true})
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
 	defer cancel()

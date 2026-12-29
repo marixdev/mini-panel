@@ -6,6 +6,7 @@
 package backup
 
 import (
+	"compress/gzip"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -237,8 +238,7 @@ type PG struct {
 //
 // The archive is made by the site's own user, not by root: root reading a directory the user controls could be tricked
 // with a symlink into copying a file the user cannot read, and the user could then get it back with a restore.
-// tar's exit status 1 means only that a file changed while it was read, which is normal on a live site. An empty or
-// cut-off archive (for instance when runuser itself fails, which also exits 1) is caught by gzip -t.
+// A changed or unreadable file is a failed backup, not a successful recovery point.
 func CreatePlan(s site.Site, stamp string, dbs []string, dump string, pgs ...PG) (installer.Plan, error) {
 	var pg PG
 	if len(pgs) > 0 {
@@ -276,7 +276,7 @@ func CreatePlan(s site.Site, stamp string, dbs []string, dump string, pgs ...PG)
 			installer.Run("mkdir", "-m", "0700", dir), // fails when it exists, so a backup is never overwritten
 		}},
 		{Name: "files", Actions: []installer.Action{installer.Run("sh", "-c", fmt.Sprintf(
-			`[ -d %[2]s ] || { echo 'site root %[2]s does not exist' >&2; exit 1; }; umask 077; runuser -u %[1]s -- tar -C %[2]s -czf - . > %[3]s; rc=$?; [ "$rc" -le 1 ] && gzip -t %[3]s || { echo 'archiving the site files failed' >&2; exit 1; }`,
+			`[ -d %[2]s ] || { echo 'site root %[2]s does not exist' >&2; exit 1; }; umask 077; runuser -u %[1]s -- tar -C %[2]s -czf - . > %[3]s; rc=$?; [ "$rc" -eq 0 ] && gzip -t %[3]s || { echo 'archiving the site files failed' >&2; exit 1; }`,
 			s.User, filesRoot(s), files))}},
 	}
 	for _, d := range mysqlDBs {
@@ -364,18 +364,19 @@ func LoadKey(path string) ([]byte, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		if os.IsExist(err) {
-			return LoadKey(path) // made at the same moment by another backup
-		}
+	f, err := os.CreateTemp(filepath.Dir(path), ".backup-key-*")
+	if err != nil { return nil, err }
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if _, err := f.WriteString(hex.EncodeToString(k) + "\n"); err != nil { f.Close(); return nil, err }
+	if err := f.Sync(); err != nil { f.Close(); return nil, err }
+	if err := f.Close(); err != nil { return nil, err }
+	// Publish only a fully written key, without replacing a concurrent winner.
+	if err := os.Link(tmp, path); err != nil {
+		if os.IsExist(err) { return LoadKey(path) }
 		return nil, err
 	}
-	_, err = f.WriteString(hex.EncodeToString(k) + "\n")
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	return k, err
+	return k, nil
 }
 
 // filesRoot is the folder a backup archives and a restore extracts into: htdocs when the web root lies below it, so a site
@@ -514,4 +515,52 @@ func contains(l []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// VerifyLocal authenticates the requested payloads before any restore writes.
+func VerifyLocal(dir, name, stamp string, files bool, dbs []string, key []byte, allowLegacy bool) (Manifest, error) {
+	bad := func(err error) (Manifest, error) { return Manifest{}, err }
+	if !site.ValidName(name) || !ValidStamp(stamp) { return bad(fmt.Errorf("invalid backup identity")) }
+	info, err := os.Lstat(dir)
+	if err != nil { return bad(err) }
+	if !info.IsDir() { return bad(fmt.Errorf("backup is not a directory")) }
+	path := filepath.Join(dir, "MANIFEST")
+	info, err = os.Lstat(path)
+	if err != nil { return bad(err) }
+	if !info.Mode().IsRegular() { return bad(fmt.Errorf("backup manifest is not a regular file")) }
+	raw, err := os.ReadFile(path)
+	if err != nil { return bad(err) }
+	m, err := ParseManifest(string(raw), key)
+	if err != nil { return bad(err) }
+	if m.Site != name || m.Stamp != stamp { return bad(fmt.Errorf("backup identity mismatch")) }
+	legacy := allowLegacy && len(m.Sums) == 0 && !strings.Contains("\n"+string(raw), "\nmac=")
+	if !m.Signed && !legacy { return bad(fmt.Errorf("backup authentication failed")) }
+	if files && !m.Files { return bad(fmt.Errorf("backup has no files")) }
+	if err := checkDBs(name, dbs); err != nil { return bad(err) }
+	var paths []string
+	if files { paths = append(paths, "files.tar.gz") }
+	for _, d := range dbs {
+		if !contains(m.DBs, d) { return bad(fmt.Errorf("database %q missing from backup", d)) }
+		paths = append(paths, d+".sql.gz")
+	}
+	if len(paths) == 0 { return bad(fmt.Errorf("nothing selected for restore")) }
+	for _, p := range paths {
+		path := filepath.Join(dir, p)
+		info, err := os.Lstat(path)
+		if err != nil { return bad(err) }
+		if !info.Mode().IsRegular() { return bad(fmt.Errorf("backup %s is not a regular file", p)) }
+		if !legacy {
+			if err := CheckFileSum(m, path); err != nil { return bad(fmt.Errorf("backup %s: %w", p, err)) }
+		}
+		f, err := os.Open(path)
+		if err != nil { return bad(err) }
+		z, err := gzip.NewReader(f)
+		if err == nil {
+			_, err = io.Copy(io.Discard, z)
+			z.Close()
+		}
+		f.Close()
+		if err != nil { return bad(fmt.Errorf("backup %s: invalid gzip: %w", p, err)) }
+	}
+	return m, nil
 }

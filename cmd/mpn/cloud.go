@@ -395,6 +395,12 @@ func cloudSyncCmd(st *store.Store, name string, all bool, keep int, detach, appl
 	r, ctx := openRemote(ctx)
 	failed := 0
 	for _, s := range sites {
+		siteLock, err := lockBackupSite(s.Name)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "site %s: %v\n", s.Name, err)
+			failed++
+			continue
+		}
 		complete, _ := listStamps(s.Name)
 		// The storage keeps as many backups as the server does: the site's own number, or -keep when it has none.
 		res, err := cloudsync.SyncSite(ctx, r, s.Name, complete, func(stamp string) string { return backup.Dir(s.Name, stamp) }, keepFor(st, s.Name, keep), os.Stdout)
@@ -417,6 +423,7 @@ func cloudSyncCmd(st *store.Store, name string, all bool, keep int, detach, appl
 		}
 		b, _ := json.Marshal(state)
 		_ = st.SetSetting(cloudsync.StateKey(s.Name), string(b))
+		siteLock.Close()
 	}
 	if failed > 0 {
 		os.Exit(1)
