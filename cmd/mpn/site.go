@@ -156,12 +156,6 @@ func siteAdd(args []string) {
 	if s.Root == "" {
 		s.Root = "/home/" + s.User + "/htdocs"
 	}
-	if distro.HostFamily() == distro.Alpine {
-		fail(provision.AlpineValidate(s))
-		if *r.tls {
-			fail(fmt.Errorf("Alpine TLS not ported"))
-		}
-	}
 	st := openStore(*db)
 	defer st.Close()
 	switch s.Kind {
@@ -191,6 +185,12 @@ func siteAdd(args []string) {
 	if s.NodePort != 0 {
 		if f := mpnPortHolder(s.NodePort); f != "" {
 			fail(fmt.Errorf("port %d is used by the panel (%s); an app needs another port", s.NodePort, f))
+		}
+	}
+	if distro.HostFamily() == distro.Alpine {
+		fail(provision.AlpineValidate(s))
+		if *r.tls {
+			fail(fmt.Errorf("Alpine TLS not ported"))
 		}
 	}
 	fail(st.AddSite(s))

@@ -152,8 +152,8 @@ func (s *Server) siteSettingsRequest(r *http.Request, req ctl.Request, info site
 	T := translatorForRequest(r)
 	get := func(k string) string { return strings.TrimSpace(r.PostFormValue(k)) }
 	kind := site.Kind(req.Kind)
-	if distro.HostFamily() == distro.Alpine && (kind != site.Static && kind != site.PHP && kind != site.Proxy || get("php_backend") == "apache" || strings.Trim(get("root_sub"), "/") != "") {
-		return req, "Alpine supports static, reverse proxy and Nginx PHP sites with the existing htdocs root only."
+	if distro.HostFamily() == distro.Alpine && (get("php_backend") == "apache" || strings.Trim(get("root_sub"), "/") != "") {
+		return req, "Alpine requires the existing htdocs root and Nginx."
 	}
 	if kind != site.Proxy {
 		if info.RootOutside {
@@ -309,7 +309,7 @@ func (s *Server) changeSiteKind(w http.ResponseWriter, r *http.Request, ss webau
 	}
 	target := r.PostFormValue("kind")
 	if r.PostFormValue("from_kind") != row.Kind || target == row.Kind || !slices.Contains(s.Resource.Kinds(siteKinds), target) ||
-		(distro.HostFamily() == distro.Alpine && (row.App != "" || (target != "static" && target != "php" && target != "proxy"))) {
+		(distro.HostFamily() == distro.Alpine && row.App != "") {
 		http.Error(w, T("err.kind"), http.StatusBadRequest)
 		return
 	}

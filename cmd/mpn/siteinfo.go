@@ -124,6 +124,11 @@ func running(s site.Site) (bool, string) {
 			_, err = sh(3*time.Second, "rc-service", svc, "status")
 			return err == nil, svc
 		}
+		if s.Kind == site.Node || s.Kind == site.Python || s.Kind == site.Go {
+			svc := provision.AlpineAppService(s)
+			_, err := sh(3*time.Second, "rc-service", svc, "status")
+			return err == nil, svc
+		}
 		return s.Kind == site.Static || s.Kind == site.Proxy, "nginx"
 	}
 	switch s.Kind {

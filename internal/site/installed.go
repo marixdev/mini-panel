@@ -2,6 +2,7 @@ package site
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -59,6 +60,13 @@ func SystemPython() string {
 
 // InstalledNode returns the Node.js major versions installed under root (/opt/node), oldest first.
 func InstalledNode(root string) []string {
+	if distro.HostFamily() == distro.Alpine {
+		out, err := exec.Command("/usr/bin/node", "--version").Output()
+		if err != nil { return nil }
+		major, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(string(out)), "v"), ".")
+		if ValidNodeVersion(major) { return []string{major} }
+		return nil
+	}
 	var out []string
 	for _, v := range NodeVersions {
 		if fi, err := os.Stat(filepath.Join(root, v, "bin", "node")); err == nil && !fi.IsDir() {

@@ -18,8 +18,14 @@ func AlpineValidate(s site.Site) error {
 	if !site.ValidName(s.User) || strings.HasPrefix(s.User, "mpn-") || s.Root != site.HtdocsOf(s.User) {
 		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
 	}
-	if s.Kind != site.Static && s.Kind != site.Proxy && (s.Kind != site.PHP || !distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
-		return fmt.Errorf("experimental Alpine supports static, reverse proxy and listed PHP versions on nginx only")
+	if s.Kind == site.PHP && (!distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
+		return fmt.Errorf("Alpine PHP requires a listed PHP version on nginx")
+	}
+	if appKind(s.Kind) && s.MemMB != 0 {
+		return fmt.Errorf("custom hard application memory limits are not yet supported on Alpine")
+	}
+	if (s.Kind == site.Node || s.Kind == site.Python) && !s.UsesSocket() {
+		return fmt.Errorf("Alpine Node.js and Python require an isolated Unix socket")
 	}
 	if distro.AlpineSourcePHP(s.PHPVersion) {
 		for id := range s.PHPExtensions {
@@ -65,7 +71,7 @@ func AlpineVhost(s site.Site) (string, error) {
 	if s.Kind == site.Static {
 		return head + "    index index.html;\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
 	}
-	if s.Kind == site.Proxy {
+	if s.Kind == site.Proxy || appKind(s.Kind) {
 		return head + fmt.Sprintf("    location / {\n        proxy_pass %s;\n        proxy_http_version 1.1;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $remote_addr;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n}\n", s.ProxyTarget()), nil
 	}
 	// Block credentials and uploads that contain executable PHP even before an app is marked installed.
@@ -123,6 +129,9 @@ func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 	if s.Kind == site.PHP {
 		plan = append(plan, alpinePoolStep(s, o))
 	}
+	if appKind(s.Kind) {
+		plan = append(plan, alpineAppStep(s, o, false))
+	}
 	return append(plan, installer.Step{Name: "Alpine nginx vhost", Actions: []installer.Action{
 		installer.WriteFile(AlpineVhostPath(s), conf, 0644),
 		installer.Run("nginx", "-t"),
@@ -154,6 +163,9 @@ func AlpineRemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 	}}}
 	if s.Kind == site.PHP {
 		plan = append(plan, alpineDropPoolStep(s))
+	}
+	if appKind(s.Kind) {
+		plan = append(plan, alpineDropAppStep(s))
 	}
 	if purge {
 		plan = append(plan, installer.Step{Name: "Remove marked account and files", Actions: []installer.Action{
@@ -260,6 +272,9 @@ func AlpineChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 	if cur.Kind == site.PHP {
 		plan = append(plan, alpinePoolStep(cur, o))
 	}
+	if appKind(cur.Kind) {
+		plan = append(plan, alpineAppStep(cur, o, true))
+	}
 	vhost, err := AlpineVhostPlan(cur)
 	if err != nil {
 		return nil, err
@@ -267,6 +282,9 @@ func AlpineChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 	plan = append(plan, vhost...)
 	if old.Kind == site.PHP && (cur.Kind != site.PHP || alpinePHPIdentity(old) != alpinePHPIdentity(cur)) {
 		plan = append(plan, alpineDropPoolStep(old))
+	}
+	if appKind(old.Kind) && !appKind(cur.Kind) {
+		plan = append(plan, alpineDropAppStep(old))
 	}
 	return plan, nil
 }
