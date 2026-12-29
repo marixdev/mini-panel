@@ -1,0 +1,108 @@
+name: Fresh Alpine Linode RC review
+on:
+  push:
+    branches: [test/linode-alpine-rc-review]
+    paths: ['.github/workflows/linode-alpine-fresh-review.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.ref == 'refs/heads/test/linode-alpine-rc-review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate run-specific SSH key
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/review"
+          mkdir -m 700 "$d"
+          ssh-keygen -q -t ed25519 -N "" -f "$d/key" -C "mpn-review-$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fresh-review-public-key
+          path: ${{ runner.temp }}/review/key.pub
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build exact RC binary
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/review"
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=1.5.0-rc1" -o "$d/mpn" ./cmd/mpn
+          sha256sum "$d/mpn" | cut -d ' ' -f1 > "$d/sha"
+      - name: Wait for API-created lab and verify pinned host key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/review"
+          ready=0
+          for i in $(seq 1 180); do
+            if gh api "repos/$GITHUB_REPOSITORY/contents/docs/experimental/fresh-review-target.json?ref=test/linode-alpine-rc-review" --jq '.content' 2>/dev/null | base64 -d > "$d/target" && jq -e --arg run "$GITHUB_RUN_ID" '.run == $run and (.ip|test("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$")) and (.id|test("^[0-9]+$")) and (.fingerprint|test("^SHA256:[A-Za-z0-9+/]{43}$"))' "$d/target" >/dev/null; then ready=1; break; fi
+            sleep 5
+          done
+          test "$ready" = 1
+          ip=$(jq -r .ip "$d/target")
+          expected=$(jq -r .fingerprint "$d/target")
+          ready=0
+          for i in $(seq 1 120); do
+            if ssh-keyscan -T 5 -t ed25519 "$ip" > "$d/known_hosts" 2>/dev/null && test "$(ssh-keygen -lf "$d/known_hosts" | awk '{print $2}')" = "$expected"; then
+              if ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=5 "root@$ip" 'test -e /etc/os-release && grep -q "^ID=alpine$" /etc/os-release && test -f /var/lib/cloud/instance/boot-finished'; then ready=1; break; fi
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+      - name: Install and smoke-test actual Alpine VPS
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/review"
+          ip=$(jq -r .ip "$d/target")
+          id=$(jq -r .id "$d/target")
+          sha=$(cat "$d/sha")
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=5)
+          scp "${opts[@]}" "$d/mpn" "root@$ip:/root/mpn-rc"
+          ssh "${opts[@]}" "root@$ip" "sh -s -- '$id' '$sha'" <<'REMOTE'
+          set -eu
+          umask 077
+          id="$1"; sha="$2"
+          test "$(id -u)" = 0
+          . /etc/os-release
+          test "$ID" = alpine
+          case "$VERSION_ID" in 3.25|3.25.*) ;; *) exit 2;; esac
+          printf '%s  /root/mpn-rc\n' "$sha" | sha256sum -c -
+          chmod 700 /root/mpn-rc
+          /root/mpn-rc alpine-preview -php 8.4 -apply
+          test "$(cat /etc/mpn-alpine-preview)" = installed
+          mpn version
+          nginx -v
+          test -S /run/mpn/root.sock
+          test -S /run/mpn-web/web.sock
+          curl --noproxy '*' -kfsS --max-time 15 -o /dev/null https://127.0.0.1:2610/
+          nginx -T 2>&1 | grep -F 'listen 127.0.0.1:2610 ssl'
+          mpn site add -name preview -kind static -host preview.example.test -user preview
+          mpn site apply -name preview -apply
+          printf 'preview-ok\n' >/home/preview/htdocs/probe.txt
+          chown preview:preview /home/preview/htdocs/probe.txt
+          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+          printf '%s\n' "$id" >/etc/mpn-vps-lab
+          mkdir -p /root/mpn-lab
+          printf '%s\n' "$sha" >/root/mpn-lab/installed-sha256
+          free -m
+          echo LINODE_ALPINE_RC_PASS
+          REMOTE
+      - name: Retire temporary provisioned host key and runner key
+        if: always()
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/review"
+          if [ -s "$d/known_hosts" ] && [ -s "$d/target" ]; then
+            ip=$(jq -r .ip "$d/target")
+            marker="mpn-review-$GITHUB_RUN_ID"
+            ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o ConnectTimeout=5 "root@$ip" "set -eu; umask 077; ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key.new; mv /etc/ssh/ssh_host_ed25519_key.new /etc/ssh/ssh_host_ed25519_key; mv /etc/ssh/ssh_host_ed25519_key.new.pub /etc/ssh/ssh_host_ed25519_key.pub; ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub; sed -i '/ $marker\\$/d' /root/.ssh/authorized_keys; rc-service sshd restart; if rc-service mpn-ssh status >/dev/null 2>&1; then rc-service mpn-ssh restart; fi"
+          fi
+          rm -f "$d/key" "$d/key.pub"
