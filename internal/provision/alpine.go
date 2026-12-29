@@ -19,9 +19,9 @@ func AlpineValidate(s site.Site) error {
 		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
 	}
 	if s.Kind != site.Static && (s.Kind != site.PHP || !distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
-		return fmt.Errorf("experimental Alpine supports static sites and PHP 8.3–8.5 on nginx only")
+		return fmt.Errorf("experimental Alpine supports static sites and listed PHP versions on nginx only")
 	}
-	if (s.TLS && s.SSLMode != site.SSLCustom) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP)) || s.WWW != "" {
+	if (s.TLS && s.SSLMode != site.SSLCustom) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
 		return fmt.Errorf("automatic TLS, custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
 	}
 	return nil

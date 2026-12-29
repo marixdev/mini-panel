@@ -338,8 +338,8 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	}
 	if distro.HostFamily() == distro.Alpine {
 		kind := r.PostFormValue("kind")
-		if (kind != "static" && (kind != "php" || !distro.AlpinePHP(r.PostFormValue("php")))) || (r.PostFormValue("app") != "" && (kind != "php" || r.PostFormValue("app") != apps.WordPressID)) {
-			nothing("Experimental Alpine supports static sites, PHP 8.3–8.5 and WordPress only.")
+		if (kind != "static" && (kind != "php" || !distro.AlpinePHP(r.PostFormValue("php")))) || (r.PostFormValue("app") != "" && (kind != "php" || r.PostFormValue("app") != apps.WordPressID || !distro.AlpineNativePHP(r.PostFormValue("php")))) {
+			nothing("Experimental Alpine supports static sites, PHP runtimes, and WordPress on native PHP 8.3–8.5 only.")
 			return
 		}
 	}

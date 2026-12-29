@@ -22,6 +22,9 @@ func TestAlpineSitePlan(t *testing.T) {
 	}
 	if strings.Contains(text, "systemctl") { t.Fatal("systemd leaked into Alpine plan") }
 	s.PHPVersion = "8.2"
+	if _, err := AlpinePlan(s,o); err != nil { t.Fatal(err) }
+	if !strings.HasPrefix(AlpinePoolPath(s), "/opt/mpn/php/8.2/") { t.Fatal("source PHP pool path") }
+	s.PHPVersion = "7.5"
 	if _, err := AlpinePlan(s,o); err == nil { t.Fatal("unsupported PHP version") }
 	s.PHPVersion = "8.4"
 	s.Root = "/etc"

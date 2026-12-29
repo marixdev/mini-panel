@@ -31,6 +31,12 @@ func TestExperimentalAlpinePlatform(t *testing.T) {
 	if got := f.PHPPackages("8.4", []string{"cli", "fpm", "mysql", "opcache"}); !slices.Equal(got, []string{"php84", "php84-fpm", "php84-mysqli", "php84-pdo_mysql", "php84-opcache"}) {
 		t.Errorf("packages: %v", got)
 	}
+	if !AlpineSourcePHP("7.4") || !AlpinePHP("7.4") || AlpineNativePHP("7.4") ||
+		f.PHPCLIBinary("7.4") != "/opt/mpn/php/7.4/bin/php" ||
+		f.PHPFPMBinary("7.4") != "/opt/mpn/php/7.4/sbin/php-fpm" ||
+		f.PHPService("7.4") != "mpn-php74-fpm" {
+		t.Error("incorrect source runtime paths")
+	}
 	if f.PHPPackages("7.4", []string{"fpm"}) != nil || f.PHPPackages("8.4", []string{"unported"}) != nil {
 		t.Error("unported PHP packages should not be offered")
 	}
@@ -41,9 +47,9 @@ func TestExperimentalAlpinePlatform(t *testing.T) {
 
 func TestServiceCommand(t *testing.T) {
 	for _, c := range []struct {
-		f Family
+		f            Family
 		name, action string
-		want []string
+		want         []string
 	}{
 		{Alpine, "nginx", "enable", []string{"rc-update", "add", "nginx", "default"}},
 		{Alpine, "php-fpm84", "restart", []string{"rc-service", "php-fpm84", "restart"}},

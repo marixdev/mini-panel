@@ -1,0 +1,92 @@
+name: Alpine source PHP runtime web integration (candidate)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/alpine-php-source-integration.yml'
+      - 'internal/installer/alpine_php*.go'
+      - 'internal/installer/ioncube*.go'
+      - 'internal/provision/alpine.go'
+      - 'internal/distro/platform.go'
+      - 'internal/apps/install.go'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Unit tests
+        run: go test ./internal/distro ./internal/installer ./internal/services ./internal/provision ./internal/apps ./internal/ctl ./internal/web
+      - name: Build CLI and lab installer
+        run: |
+          mkdir -p "$RUNNER_TEMP/php-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/php-lab/mpn" ./cmd/mpn
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/php-lab/installer.test" ./internal/installer
+      - name: Candidate source PHP installations through Mini Panel, OpenRC and SQLite
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i --memory=1024m --memory-swap=1024m --cpus=2 -v "$RUNNER_TEMP/php-lab:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
+          set -eu
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          apk add --no-cache openrc nginx nginx-openrc curl jq
+          printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+          mkdir -p /run/openrc
+          printf 'default\n' > /run/openrc/softlevel
+          cat >/etc/init.d/container-net <<'SERVICE'
+          #!/sbin/openrc-run
+          depend() { provide net; }
+          start() { ip route >/dev/null; }
+          SERVICE
+          chmod +x /etc/init.d/container-net
+          rc-update add container-net default
+          rc-service container-net start
+          rm -f /etc/nginx/http.d/default.conf
+          MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabPanelApply$' -test.v -test.timeout=10m
+          for version in 5.6 7.0 7.1 7.2 7.3 7.4 8.0 8.1 8.2; do
+            short="$(echo "$version" | tr -d .)"
+            service="mpn-php$short-fpm"
+            mpn services install -key "php-$version" -apply
+            php="/opt/mpn/php/$version/bin/php"
+            "$php" -r 'if(!class_exists("SQLite3") || !in_array("sqlite", PDO::getAvailableDrivers())) exit(1);'
+            "$php" -r 'exit(function_exists("ioncube_loader_version") ? 1 : 0);'
+            if rc-service "$service" status; then echo "unused PHP unexpectedly running"; exit 1; fi
+            mpn services status -json | jq -e --arg key "php-$version" '.[] | select(.key==$key) | .installed and (.active|not)'
+            mpn site add -name "php-$short" -kind php -php "$version" -host "php$short.example.test" -user "labphp$short"
+            mpn site apply -name "php-$short" -apply -ram 512
+            printf '%s\n' '<?php $db=new SQLite3(":memory:"); echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION." ".$db->querySingle("SELECT 42");' > "/home/labphp$short/htdocs/probe.php"
+            chmod 0644 "/home/labphp$short/htdocs/probe.php"
+            chown "labphp$short:nginx" "/home/labphp$short/htdocs/probe.php"
+            test -L "/etc/runlevels/default/$service"
+            test -S "/run/$service/mpn-site-php-$short.sock"
+            got="$(curl --noproxy "*" -fsS --max-time 15 -H "Host: php$short.example.test" http://127.0.0.1/probe.php)"
+            test "$got" = "$version 42"
+            mpn services control -key "php-$version" -action reload -apply
+            for i in $(seq 1 15); do
+              got="$(curl --noproxy "*" -fsS --max-time 10 -H "Host: php$short.example.test" http://127.0.0.1/probe.php 2>/dev/null || true)"
+              test "$got" = "$version 42" && break
+              sleep 1
+            done
+            test "$got" = "$version 42"
+            mpn site remove -name "php-$short" -purge -apply
+            if rc-service "$service" status; then echo "unused PHP still running"; exit 1; fi
+            echo "PHP_SOURCE_PANEL_PASS arch=$(uname -m) version=$version result=$got"
+          done
+          # Runtimes coexist in independent slots even though all FPM masters are stopped.
+          test "$(/opt/mpn/php/5.6/bin/php -r 'echo PHP_VERSION;')" = 5.6.40
+          test "$(/opt/mpn/php/8.2/bin/php -r 'echo PHP_VERSION;')" = 8.2.36
+          if mpn services install -key php-7.5; then exit 1; fi
+          ALPINE

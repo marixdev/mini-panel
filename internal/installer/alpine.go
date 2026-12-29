@@ -29,7 +29,7 @@ func BuildAlpineBase(osRelease, php, engine string, p tune.Profile) (Plan, error
 	if p.Resource.Limited() { engine = "none"; if !p.Resource.Kind("php") { php = "none" } }
 	small := p.Tier == "small"
 	p = p.AlpineLowMemory()
-	if !distro.AlpinePHP(php) && php != "none" {
+	if !distro.AlpineNativePHP(php) && php != "none" {
 		return nil, fmt.Errorf("unsupported experimental Alpine PHP version %q", php)
 	}
 	if engine != "mariadb" && engine != "none" {

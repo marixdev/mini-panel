@@ -7,10 +7,13 @@ import (
 	"mpn/internal/tune"
 )
 
-// AlpinePHPPlan adds one native PHP runtime without starting an unused
+// AlpinePHPPlan adds one pinned or native PHP runtime without starting an unused
 // FPM master. Site provisioning activates it only when a site needs it.
 func AlpinePHPPlan(v string, p tune.Profile) (Plan, error) {
-	if !distro.AlpinePHP(v) {
+	if distro.AlpineSourcePHP(v) {
+		return alpineSourcePHPPlan(v, p)
+	}
+	if !distro.AlpineNativePHP(v) {
 		return nil, fmt.Errorf("unsupported native Alpine PHP version %q", v)
 	}
 	f := distro.Alpine

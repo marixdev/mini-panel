@@ -114,6 +114,9 @@ func PHPPoolDir(v string) string { return Current().PHPPoolDir(v) }
 
 func (f Family) PHPPoolDir(v string) string {
 	if f == Alpine {
+		if AlpineSourcePHP(v) {
+			return "/opt/mpn/php/" + v + "/etc/php-fpm.d/"
+		}
 		return "/etc/php" + short(v) + "/php-fpm.d/"
 	}
 	switch {
@@ -130,6 +133,9 @@ func PHPConfDir(v string) string { return Current().PHPConfDir(v) }
 
 func (f Family) PHPConfDir(v string) string {
 	if f == Alpine {
+		if AlpineSourcePHP(v) {
+			return "/opt/mpn/php/" + v + "/etc/conf.d/"
+		}
 		return "/etc/php" + short(v) + "/conf.d/"
 	}
 	switch {
@@ -149,6 +155,9 @@ func PHPService(v string) string { return Current().PHPService(v) }
 
 func (f Family) PHPService(v string) string {
 	if f == Alpine {
+		if AlpineSourcePHP(v) {
+			return "mpn-php" + short(v) + "-fpm"
+		}
 		return "php-fpm" + short(v)
 	}
 	switch {
@@ -165,6 +174,9 @@ func PHPFPMBinary(v string) string { return Current().PHPFPMBinary(v) }
 
 func (f Family) PHPFPMBinary(v string) string {
 	if f == Alpine {
+		if AlpineSourcePHP(v) {
+			return "/opt/mpn/php/" + v + "/sbin/php-fpm"
+		}
 		return "/usr/sbin/php-fpm" + short(v)
 	}
 	switch {
@@ -181,6 +193,9 @@ func PHPCLIBinary(v string) string { return Current().PHPCLIBinary(v) }
 
 func (f Family) PHPCLIBinary(v string) string {
 	if f == Alpine {
+		if AlpineSourcePHP(v) {
+			return "/opt/mpn/php/" + v + "/bin/php"
+		}
 		return "/usr/bin/php" + short(v)
 	}
 	switch {
@@ -199,7 +214,7 @@ func PHPPackages(v string, exts []string) []string { return Current().PHPPackage
 func (f Family) PHPPackages(v string, exts []string) []string {
 	if f == Alpine {
 		// Do not guess legacy package names or mix Alpine repositories.
-		if !AlpinePHP(v) {
+		if !AlpineNativePHP(v) {
 			return nil
 		}
 		prefix := "php" + short(v)

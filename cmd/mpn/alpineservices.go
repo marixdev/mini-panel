@@ -46,7 +46,7 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 			}
 			p, err = installer.AlpinePHPPlan(v, hostProfile())
 		default:
-			fail(fmt.Errorf("only SQLite and native PHP 8.3–8.5 installation are ported to experimental Alpine"))
+			fail(fmt.Errorf("only SQLite and supported PHP runtime installation are ported to experimental Alpine"))
 		}
 		fail(err)
 		if !apply {
@@ -57,6 +57,6 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		fail(runPlanQuiet(p))
 		fmt.Printf("%s is installed\n", key)
 	default:
-		fail(fmt.Errorf("Alpine service management currently supports status, control and native PHP/SQLite installation only"))
+		fail(fmt.Errorf("Alpine service management currently supports status, control and PHP/SQLite installation only"))
 	}
 }

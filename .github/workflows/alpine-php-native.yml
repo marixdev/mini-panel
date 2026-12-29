@@ -100,5 +100,5 @@ jobs:
             fi
             echo "PHP_NATIVE_PASS arch=$(uname -m) version=$version result=$got"
           done
-          if mpn services install -key php-7.4; then exit 1; fi
+          if mpn services install -key php-7.5; then exit 1; fi
           ALPINE

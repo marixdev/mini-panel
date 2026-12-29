@@ -9,7 +9,7 @@ import (
 )
 
 func TestNativeAlpinePHPInstallPlans(t *testing.T) {
-	for _, v := range distro.AlpinePHPVersions() {
+	for _, v := range distro.AlpineNativePHPVersions() {
 		p, err := AlpinePHPPlan(v, tune.New(tune.Input{RAMMB: 512, CPUs: 1}))
 		if err != nil {
 			t.Fatal(err)
@@ -28,7 +28,40 @@ func TestNativeAlpinePHPInstallPlans(t *testing.T) {
 			t.Fatal("PHP 8.5 has built-in OPcache")
 		}
 	}
-	if _, err := AlpinePHPPlan("7.4", tune.New(tune.Input{})); err == nil {
-		t.Fatal("legacy PHP must not be offered through apk")
+	if _, err := AlpinePHPPlan("7.5", tune.New(tune.Input{})); err == nil {
+		t.Fatal("unknown PHP must not be offered")
+	}
+}
+
+func TestSourceAlpinePHPInstallPlans(t *testing.T) {
+	for _, v := range distro.AlpinePHPVersions() {
+		if !distro.AlpineSourcePHP(v) {
+			continue
+		}
+		f := distro.Alpine
+		p, err := AlpinePHPPlan(v, tune.New(tune.Input{RAMMB: 512, CPUs: 1}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := p.String()
+		for _, step := range p {
+			for _, a := range step.Actions {
+				s += "\n" + strings.Join(a.Args, " ")
+			}
+		}
+		for _, want := range []string{alpinePHPSourceRelease, "/opt/mpn/php/" + v + "/etc/conf.d/99-mpn-opcache.ini", "/etc/init.d/" + f.PHPService(v)} {
+			if !strings.Contains(s, want) {
+				t.Errorf("PHP %s missing %s", v, want)
+			}
+		}
+		if strings.Contains(s, "rc-service") || strings.Contains(s, "rc-update add") {
+			t.Errorf("install must not enable unused FPM: %s", s)
+		}
+		for _, arch := range []string{"amd64", "arm64"} {
+			pin, ok := alpinePHPSourcePins[v+"/"+arch]
+			if !ok || len(pin.archive) != 64 || len(pin.libraries) != 64 {
+				t.Errorf("missing pin for %s/%s", v, arch)
+			}
+		}
 	}
 }

@@ -268,7 +268,7 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 	if p.Alpine {
 		if err := provision.AlpineValidate(p.Site); err != nil { return nil, nil, err }
 	}
-	if p.Alpine && (p.Recipe.ID != WordPressID || !distro.AlpinePHP(p.Site.PHPVersion) || !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(p.DBSocket)) {
+	if p.Alpine && (p.Recipe.ID != WordPressID || !distro.AlpineNativePHP(p.Site.PHPVersion) || !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(p.DBSocket)) {
 		return nil, nil, fmt.Errorf("Alpine requires WordPress, native PHP 8.3–8.5 and a local MariaDB socket")
 	}
 	prep = installer.Plan{{Name: "stage", Actions: []installer.Action{installer.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", stageDir(p))}}}
