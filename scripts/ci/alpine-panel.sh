@@ -88,7 +88,22 @@ probe static.example.test / 'mpn-default-page'
 # Exercise reverse proxy via the real authenticated create handler.
 mkdir -p /tmp/proxy-origin
 printf 'alpine-proxy-ok\n' >/tmp/proxy-origin/index.html
-busybox httpd -p 127.0.0.1:18081 -h /tmp/proxy-origin
+chmod 0755 /tmp/proxy-origin
+chmod 0644 /tmp/proxy-origin/index.html
+cat >/etc/nginx/http.d/zz-ci-proxy-origin.conf <<'ORIGIN'
+server {
+    listen 127.0.0.1:18081;
+    server_name _;
+    root /tmp/proxy-origin;
+}
+ORIGIN
+nginx -t
+rc-service nginx reload
+for i in $(seq 1 15); do
+  if curl -fsS --max-time 2 http://127.0.0.1:18081/ | grep -Fxq alpine-proxy-ok; then break; fi
+  sleep 1
+done
+curl -fsS --max-time 2 http://127.0.0.1:18081/ | grep -Fxq alpine-proxy-ok
 csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/new?kind=proxy" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
 test -n "$csrf"
 curl -ksS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode kind=proxy --data-urlencode hosts=proxy.example.test --data-urlencode user=labproxy --data-urlencode upstream=http://127.0.0.1:18081 "$base/sites/add" -o /tmp/proxy-result
@@ -97,6 +112,10 @@ probe proxy.example.test / '^alpine-proxy-ok$'
 rpc '{"op":"site.info","site":"proxy-example-test"}' | grep -Eq '\\"running\\":[[:space:]]*true'
 rpc '{"op":"site.remove","site":"proxy-example-test","purge":true}' | grep -q '"ok":true'
 test ! -e /etc/nginx/http.d/mpn-site-proxy-example-test.conf
+rm /etc/nginx/http.d/zz-ci-proxy-origin.conf
+nginx -t
+rc-service nginx reload
+echo 'PASS: authenticated reverse proxy creation, HTTP response and removal'
 test "$(stat -c '%U:%G:%a' /home/labstatic/htdocs)" = labstatic:nginx:2750
 csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/new?kind=php" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
 test -n "$csrf"
