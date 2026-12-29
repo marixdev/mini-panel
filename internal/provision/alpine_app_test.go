@@ -21,7 +21,7 @@ func TestAlpineAppRuntimePlans(t *testing.T) {
 		if err != nil { t.Fatal(err) }
 		if len(plan) < 3 { t.Fatal("application service missing") }
 		if script := alpineAppScript(s, o); !strings.Contains(script, "/usr/bin/setpriv --no-new-privs") || !strings.Contains(script, "id -u") { t.Fatal(script) }
-		if init := alpineAppInit(s); !strings.Contains(init, "command_user=runtime:runtime") || !strings.Contains(init, "supervise-daemon") { t.Fatal(init) }
+		if init := alpineAppInit(s); !strings.Contains(init, "--reuid=runtime --regid=runtime --init-groups --no-new-privs") || !strings.Contains(init, "supervise-daemon") { t.Fatal(init) }
 		if _, err := AlpineRemovePlan(s, true); err != nil { t.Fatal(err) }
 		s.MemMB = 64
 		if _, err := AlpinePlan(s, o); err == nil { t.Fatal("unsupported hard memory limit accepted") }

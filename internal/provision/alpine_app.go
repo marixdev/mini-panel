@@ -41,13 +41,13 @@ func alpineAppInit(s site.Site) string {
 	if s.UsesSocket() {
 		start = fmt.Sprintf("    install -d -o root -g root -m 0755 /run/mpn-app || return 1\n    install -d -o %s -g nginx -m 2750 %s || return 1\n", s.User, site.AppSocketDir(s.Name))
 	}
-	return fmt.Sprintf("#!/sbin/openrc-run\nsupervisor=supervise-daemon\ncommand=%s\ncommand_user=%s:%s\noutput_log=/var/log/mpn-app-%s.log\nerror_log=/var/log/mpn-app-%s.log\nrespawn_delay=3\nrespawn_max=5\nrespawn_period=60\ndepend() { need net; }\nstart_pre() {\n%s    return 0\n}\n", alpineAppLauncher(s), s.User, s.User, s.Name, s.Name, start)
+	return fmt.Sprintf("#!/sbin/openrc-run\nsupervisor=supervise-daemon\ncommand=/usr/bin/setpriv\ncommand_args=\"--reuid=%s --regid=%s --init-groups --no-new-privs -- %s\"\noutput_log=/var/log/mpn-app-%s.log\nerror_log=/var/log/mpn-app-%s.log\nrespawn_delay=3\nrespawn_max=5\nrespawn_period=60\ndepend() { need net; }\nstart_pre() {\n%s    return 0\n}\n", s.User, s.User, alpineAppLauncher(s), s.Name, s.Name, start)
 }
 
 func alpineAppStep(s site.Site, o Options, requireReady bool) installer.Step {
 	service := AlpineAppService(s)
 	a := []installer.Action{
-		installer.Run("sh", "-ec", "command -v setpriv >/dev/null || apk add --no-cache setpriv"),
+		installer.Run("sh", "-ec", "test -x /usr/bin/setpriv || apk add --no-cache setpriv; test -x /usr/bin/setpriv"),
 		installer.Run("install", "-d", "-m", "0755", "-o", "root", "-g", "root", "/usr/local/libexec/mpn-app-launchers"),
 	}
 	switch s.Kind {
@@ -76,6 +76,8 @@ for i in $(seq 1 15); do
   fi
   sleep 1
 done
+rc-service "$service" stop >&2 || true
+rc-update del "$service" default >&2 || true
 echo "Application did not answer HTTP requests" >&2
 exit 1`, "mpn-app-ready", service}
 		a = append(a, installer.Run(append(check, args...)...))
