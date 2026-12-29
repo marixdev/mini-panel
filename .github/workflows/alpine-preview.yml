@@ -1,0 +1,81 @@
+name: Fresh Alpine preview installation
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/alpine-preview.yml'
+      - 'cmd/mpn/alpinepreview.go'
+      - 'internal/installer/alpine_preview*.go'
+      - 'internal/installer/alpine.go'
+      - 'internal/installer/alpine_panel.go'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    name: Fresh preview / ${{ matrix.arch }} / ${{ matrix.ram }} MiB
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64, ram: 256, php: none }
+          - { runner: ubuntu-24.04, arch: amd64, ram: 512, php: '8.2' }
+          - { runner: ubuntu-24.04-arm, arch: arm64, ram: 256, php: none }
+          - { runner: ubuntu-24.04-arm, arch: arm64, ram: 512, php: '8.2' }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build preview binary
+        run: |
+          go test ./internal/installer -run '^TestAlpinePreviewPlan$' -v
+          mkdir -p "$RUNNER_TEMP/preview"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/preview/mpn" ./cmd/mpn
+      - name: Install on clean Alpine and reject accidental reinstallation
+        env:
+          RAM: ${{ matrix.ram }}
+          PHP: ${{ matrix.php }}
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i --memory="${RAM}m" --memory-swap="${RAM}m" --cpus=1 -e PHP \
+            -v "$RUNNER_TEMP/preview:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
+          set -eu
+          apk add --no-cache openrc
+          printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+          mkdir -p /run/openrc
+          printf 'default\n' > /run/openrc/softlevel
+          cat >/etc/init.d/container-net <<'SERVICE'
+          #!/sbin/openrc-run
+          depend() { provide net; }
+          start() { ip route >/dev/null; }
+          SERVICE
+          chmod +x /etc/init.d/container-net
+          rc-update add container-net default
+          rc-service container-net start
+          /opt/test/mpn alpine-preview -php "$PHP" -apply
+          test "$(cat /etc/mpn-alpine-preview)" = installed
+          test ! -e /etc/nginx/http.d/default.conf
+          test -S /run/mpn/root.sock
+          test -S /run/mpn-web/web.sock
+          curl --noproxy '*' -kfsS --max-time 15 -o /dev/null https://127.0.0.1:2610/
+          # Confirm the panel listener never binds outside loopback.
+          nginx -T 2>&1 | grep -F 'listen 127.0.0.1:2610 ssl'
+          mpn site add -name preview -kind static -host preview.example.test -user preview
+          mpn site apply -name preview -apply
+          printf 'preview-ok\n' >/home/preview/htdocs/probe.txt
+          chown preview:preview /home/preview/htdocs/probe.txt
+          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+          if /opt/test/mpn alpine-preview -apply; then echo "non-fresh installation was not rejected"; exit 1; fi
+          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+          if test "$PHP" = 8.2; then
+            test "$(/opt/mpn/php/8.2/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')" = 8.2
+            if rc-service mpn-php82-fpm status; then echo "unused PHP started"; exit 1; fi
+          fi
+          echo ALPINE_PREVIEW_PASS
+          ALPINE
