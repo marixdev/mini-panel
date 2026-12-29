@@ -126,7 +126,13 @@ for kind in node python go; do
   name="$kind-example-test"
   user="lab$kind"
   curl -ksS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode "kind=$kind" --data-urlencode "hosts=$site" --data-urlencode "user=$user" --data-urlencode "node=$node_major" "$base/sites/add" -o "/tmp/$kind-result"
-  test -f "/etc/nginx/http.d/mpn-site-$name.conf" || { cat "/tmp/$kind-result"; exit 1; }
+  test -f "/etc/nginx/http.d/mpn-site-$name.conf" || {
+    /usr/local/bin/mpn site apply -name "$name" -apply || true
+    cat "/var/log/mpn-app-$name.log" 2>/dev/null || true
+    rc-service "mpn-app-$name" status || true
+    ls -ld "/run/mpn-app/$name" "/usr/local/libexec/mpn-app-launchers" "/home/$user/htdocs" || true
+    exit 1
+  }
   case "$kind" in
     node) pattern='Node.js' ;;
     python) pattern='Python' ;;

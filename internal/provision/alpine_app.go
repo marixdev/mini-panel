@@ -9,7 +9,7 @@ import (
 
 // AlpineAppService is a root-managed OpenRC service name, not an arbitrary init path.
 func AlpineAppService(s site.Site) string { return "mpn-app-" + s.Name }
-func alpineAppLauncher(s site.Site) string { return "/etc/mpn/app-launchers/" + s.Name }
+func alpineAppLauncher(s site.Site) string { return "/usr/local/libexec/mpn-app-launchers/" + s.Name }
 
 func alpineAppScript(s site.Site, o Options) string {
 	port := fmt.Sprint(s.NodePort)
@@ -41,14 +41,14 @@ func alpineAppInit(s site.Site) string {
 	if s.UsesSocket() {
 		start = fmt.Sprintf("    install -d -o root -g root -m 0755 /run/mpn-app || return 1\n    install -d -o %s -g nginx -m 2750 %s || return 1\n", s.User, site.AppSocketDir(s.Name))
 	}
-	return fmt.Sprintf("#!/sbin/openrc-run\nsupervisor=supervise-daemon\ncommand=%s\ncommand_user=%s:%s\nrespawn_delay=3\nrespawn_max=5\nrespawn_period=60\ndepend() { need net; }\nstart_pre() {\n%s    return 0\n}\n", alpineAppLauncher(s), s.User, s.User, start)
+	return fmt.Sprintf("#!/sbin/openrc-run\nsupervisor=supervise-daemon\ncommand=%s\ncommand_user=%s:%s\noutput_log=/var/log/mpn-app-%s.log\nerror_log=/var/log/mpn-app-%s.log\nrespawn_delay=3\nrespawn_max=5\nrespawn_period=60\ndepend() { need net; }\nstart_pre() {\n%s    return 0\n}\n", alpineAppLauncher(s), s.User, s.User, s.Name, s.Name, start)
 }
 
 func alpineAppStep(s site.Site, o Options, requireReady bool) installer.Step {
 	service := AlpineAppService(s)
 	a := []installer.Action{
 		installer.Run("sh", "-ec", "command -v setpriv >/dev/null || apk add --no-cache setpriv"),
-		installer.Run("install", "-d", "-m", "0755", "-o", "root", "-g", "root", "/etc/mpn/app-launchers"),
+		installer.Run("install", "-d", "-m", "0755", "-o", "root", "-g", "root", "/usr/local/libexec/mpn-app-launchers"),
 	}
 	switch s.Kind {
 	case site.Node:
@@ -91,7 +91,7 @@ if [ -f "/etc/init.d/$service" ]; then
   if [ -L "/etc/runlevels/default/$service" ]; then rc-update del "$service" default; fi
   rm -f -- "/etc/init.d/$service"
 fi`, "mpn-remove-app", AlpineAppService(s)),
-		installer.Run("rm", "-f", alpineAppLauncher(s)),
+		installer.Run("rm", "-f", alpineAppLauncher(s), "/var/log/mpn-app-"+s.Name+".log"),
 		installer.Run("rm", "-rf", site.AppSocketDir(s.Name)),
 	}}
 }
