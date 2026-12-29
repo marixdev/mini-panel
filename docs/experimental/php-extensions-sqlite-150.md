@@ -155,5 +155,11 @@ not a guarantee of uninterrupted in-flight requests.
 
 Debian/Ubuntu native PHP 8.3–8.5 have an isolated systemd master for
 divergent PHP extension profiles, with the [512 MiB boot/reboot matrix](https://github.com/marixdev/mini-panel/actions/runs/52465776340)
-passing. RHEL-family SELinux lifecycle and Debian/Ubuntu legacy extension
-profiles remain separate release work; do not advertise them as enabled.
+passing. The [RHEL-family SELinux lifecycle matrix](https://github.com/marixdev/mini-panel/actions/runs/52475257794)
+has now passed on booted AlmaLinux 9/10 x86_64 guests at 2 GiB with PHP
+8.4, confirming site-local SQLite disable and ionCube enable, global CLI
+unchanged, isolated master and socket labels, reboot, reset and removal
+under Enforcing. Modern EL profiles are available in the candidate, while
+other PHP versions, architectures and memory tiers still need separate
+coverage. Debian/Ubuntu and EL legacy extension profiles remain separate
+release work; do not advertise them as enabled.

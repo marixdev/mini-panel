@@ -21,6 +21,14 @@ production support solely because a package or unit-test job passed.
 | Alpine | 512 MiB | 163.81 MiB | 302.16 MiB |
 | Debian | 512 MiB | 213.84 MiB | 250.85 MiB |
 
+The [post-EL-change booted memory matrix](https://github.com/marixdev/mini-panel/actions/runs/52475257693)
+again passed all four Alpine/Debian 256/512 MiB jobs. The
+[fresh Alpine preview installer](https://github.com/marixdev/mini-panel/actions/runs/52475724657)
+also passed all four container jobs (256/512 MiB, amd64/arm64), including
+first website creation and refusal to reinstall on a non-fresh host.
+This provides the explicit `mpn alpine-preview -apply` entry point, which
+keeps access loopback-only and is not the published stable installer.
+
 The configured RAM and guest-reported MemTotal differ because the kernel
 reserves memory. The measurements are from the lab workload, not a
 guarantee of production capacity.
@@ -54,6 +62,13 @@ production upgrade/rollback with existing loaded modules remains a separate gate
   compiled-in modules are explicitly unavailable. A transient HTTP 502 was
   seen during an nginx reload in an earlier attempt. The bounded HTTP
   readiness retry passed; zero-downtime cutover has not been established.
+- Modern EL PHP isolated profiles are ported. Both [booted AlmaLinux 9 and 10 guests](https://github.com/marixdev/mini-panel/actions/runs/52475257794)
+  passed the PHP 8.4 SQLite/ionCube per-site isolation, shared CLI state,
+  reboot persistence and reset/remove checks with SELinux Enforcing and
+  verified HTTPD process, configuration and socket labels. These are
+  2 GiB x86_64 platform tests, not EL 512 MiB benchmarks. The other
+  modern EL versions and EL legacy runtimes still need their own lifecycle
+  coverage before wider support claims.
 - SQLite is an optional installable CLI, not a service daemon. The private
   SQLite file/snapshot code and PHP profile compiler do not yet provide
   complete panel controls. Follow [the remaining design](php-extensions-sqlite-150.md).
@@ -78,7 +93,11 @@ production upgrade/rollback with existing loaded modules remains a separate gate
 - Keep the Alpine Linode manual-review host separate from production.
   The [earlier loopback-only review deployment](https://github.com/marixdev/mini-panel/actions/runs/52457545281)
   passed on commit `6e7aaaff`. It is not the current release candidate.
-  Deploy the exact candidate after automated gates pass, then manually
+  The in-place refresh workflow now requires an independently verified
+  ED25519 host fingerprint, temporary key enrollment and the exact lab
+  marker. It snapshots stopped panel state and restores the prior binary
+  and data on a failed candidate; the rollback smoke tests must pass
+  before deployment. Deploy the exact candidate after automated gates pass, then manually
   check login/2FA, site lifecycle, PHP, permissions, services, persistence
   after reboot, and resource usage. Review changes with the maintainer.
 - Only after the maintainer accepts the completed feature scope and
