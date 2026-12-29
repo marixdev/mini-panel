@@ -134,6 +134,13 @@ if [ "$phase" = install ]; then
     if mpn services install -key mariadb -apply >/root/mpn-vm-lab/blocked.log 2>&1; then echo 'database install was allowed' >&2; exit 1; fi
     grep -Fq 'service unavailable on this memory profile' /root/mpn-vm-lab/blocked.log
     echo BLOCKED_DATABASE_PASS
+    if [ "$ID" = alpine ]; then
+      if mpn site extensions -name labphp -php 8.4 -extension sqlite3=false -apply >/root/mpn-vm-lab/blocked.log 2>&1; then
+        echo 'independent PHP master was allowed at 256 MiB' >&2; exit 1
+      fi
+      grep -Fq 'require at least the 512 MiB tier' /root/mpn-vm-lab/blocked.log
+      echo COMPACT_EXTENSION_POLICY_PASS
+    fi
     sqlite3 /home/labphp/data.sqlite 'CREATE TABLE sample(id INT); INSERT INTO sample VALUES (42);'
     chown labphp:labphp /home/labphp/data.sqlite
     chmod 600 /home/labphp/data.sqlite
@@ -155,6 +162,19 @@ PHP
   fi
   chown labphp:labphp /home/labphp/htdocs/probe.php
   chmod 644 /home/labphp/htdocs/probe.php
+  if [ "$ID" = alpine ] && [ "$ram" = 512 ]; then
+    # Measure the additional master in a real booted guest. The main
+    # website keeps the same MariaDB workload, the second shares PHP 8.4.
+    mpn site add -name labpeer -kind php -php 8.4 -host labpeer.test -user labpeer
+    mpn site apply -name labpeer -apply
+    for u in labphp labpeer; do
+      printf '%s\n' '<?php echo class_exists("SQLite3") ? "on" : "off";' >"/home/$u/htdocs/ext.php"
+      chown "$u:$u" "/home/$u/htdocs/ext.php"
+      chmod 644 "/home/$u/htdocs/ext.php"
+    done
+    mpn site extensions -name labphp -php 8.4 -extension sqlite3=false -extension pdo_sqlite=false -apply
+    test -n "$(find /etc/runlevels/default -name 'mpn-php-site-labphp-*')"
+  fi
   fi
   wait_panel
   test "$(oom)" = "$before"
@@ -243,6 +263,18 @@ probe() {
 }
 for i in $(seq 1 30); do if probe; then break; fi; sleep 1; done
 probe
+if [ "$ID" = alpine ] && [ "$ram" = 512 ]; then
+  # Reboot must restore both website configurations without a manual restart.
+  for i in $(seq 1 15); do
+    got="$(curl --noproxy '*' -fsS --max-time 5 -H 'Host: labphp.test' http://127.0.0.1/ext.php 2>/dev/null || true)"
+    test "$got" = off && break
+    sleep 1
+  done
+  test "$got" = off
+  test "$(curl --noproxy '*' -fsS --max-time 5 -H 'Host: labpeer.test' http://127.0.0.1/ext.php)" = on
+  snapshot isolated_profile_after_reboot
+  echo ALPINE_512_EXTENSION_REBOOT_PASS
+fi
 sleep 10
 snapshot idle
 for i in $(seq 1 100); do probe; done
