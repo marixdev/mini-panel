@@ -166,7 +166,7 @@ other PHP versions, architectures and memory tiers still need separate
 coverage. Debian/Ubuntu and EL legacy extension profiles remain separate
 release work; do not advertise them as enabled.
 
-### Managed SQLite archive integration (pending CI)
+### Managed SQLite archive integration (candidate)
 
 The database tab now uses the marked website Unix account for private SQLite
 creation and listing. Local backup archives contain a compressed WAL-consistent
@@ -178,6 +178,5 @@ explicit NEW database ID, never overwriting an active database. CLI equivalents:
 `mpn sqlite restore -site NAME -backup STAMP -id ID -as NEW_ID -apply`.
 SQLite images are limited to 64 GiB, and each site's managed directory to 256
 IDs. Existing non-managed SQLite files are not discovered automatically.
-Browser SQL editing, safe deletion of active files, cross-platform lifecycle
-checks and translations are still separate gates. SQLite snapshots do not make
+The [Alpine end-to-end matrix](https://github.com/marixdev/mini-panel/actions/runs/52524608583) passed on AMD64 and ARM64. A separate platform matrix exercises Debian 12/13, Ubuntu 22.04/24.04/26.04 and AlmaLinux 9/10 on both architectures. Browser SQL editing, safe deletion of active files, final lifecycle verification and translations remain separate gates. SQLite snapshots do not make
 a multi-database website restore atomic.

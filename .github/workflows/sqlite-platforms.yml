@@ -1,0 +1,38 @@
+name: SQLite managed recovery platform matrix
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/sqlite-platforms.yml'
+      - 'scripts/ci/sqlite-platforms.sh'
+      - 'cmd/mpn/sqlite.go'
+      - 'cmd/mpn/backup.go'
+      - 'internal/sqlitefiles/**'
+      - 'internal/backup/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        image: ['debian:12', 'debian:13', 'ubuntu:22.04', 'ubuntu:24.04', 'ubuntu:26.04', 'almalinux:9', 'almalinux:10']
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build native CLI
+        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/mpn" ./cmd/mpn
+      - name: Test marked accounts and signed SQLite archives
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm --memory=768m --cpus=2 \
+            -v "$RUNNER_TEMP/mpn:/usr/local/bin/mpn:ro" \
+            -v "$PWD/scripts/ci/sqlite-platforms.sh:/test.sh:ro" \
+            "$IMAGE" /bin/sh /test.sh
