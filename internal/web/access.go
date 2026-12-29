@@ -181,6 +181,7 @@ var accessRules = map[string]rule{
 	"POST /sites/{name}/ssl/redirect":       onPath(webauth.RoleFull),
 
 	// Databases: the database name must belong to the website that is checked (dbadmin.OwnedBy).
+	"GET /databases/sqlite": {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
 	"POST /databases/add":     onPost(webauth.RoleManage, "site"),
 	"GET /databases/passwd":   onDB(webauth.RoleManage, "query"),
 	"POST /databases/passwd":  onDB(webauth.RoleManage, "post"),

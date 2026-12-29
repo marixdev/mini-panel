@@ -335,6 +335,10 @@ sq="/home/labwp/.mpn-sqlite/lab_db.sqlite3"
 test "$(stat -c '%U:%a' "$sq")" = labwp:600
 test "$(stat -c '%U:%a' /home/labwp/.mpn-sqlite)" = labwp:700
 runuser -u labwp -- sqlite3 "$sq" 'CREATE TABLE items(n INTEGER); INSERT INTO items VALUES(42);'
+curl -kfsS --max-time 20 -b /tmp/cookies "$base/databases/sqlite?site=wp-example-test&name=lab_db&table=items" -o /tmp/sqlite-browser
+grep -Fq '>42</td>' /tmp/sqlite-browser
+grep -Fq 'items' /tmp/sqlite-browser
+
 rpc '{"op":"db.sqlite.list","site":"wp-example-test"}' | jq -e '.ok and (.output | fromjson | any(.ID=="lab_db"))' >/dev/null
 rpc '{"op":"db.sqlite.create","site":"wp-example-test","name":"../other"}' | jq -e '.ok == false' >/dev/null
 if /usr/local/bin/mpn sqlite-worker list wp-example-test labwp ''; then exit 1; fi

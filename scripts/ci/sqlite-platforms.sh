@@ -23,6 +23,14 @@ mpn sqlite create -site demo -id sample -apply
 db=/home/labdemo/.mpn-sqlite/sample.sqlite3
 test "$(stat -c '%U:%a' "$db")" = labdemo:600
 runuser -u labdemo -- sqlite3 "$db" 'CREATE TABLE items(n INTEGER); INSERT INTO items VALUES(42);'
+mpn sqlite browse -site demo -id sample -table items > /tmp/sqlite-preview.json
+grep -Fq '"42"' /tmp/sqlite-preview.json
+if mpn sqlite browse -site other -id sample -table items; then
+  echo 'cross-site database was accepted' >&2; exit 1
+fi
+if runuser -u labother -- mpn sqlite-worker browse demo labdemo sample </dev/null; then
+  echo 'cross-site browser was accepted' >&2; exit 1
+fi
 if runuser -u labother -- mpn sqlite-worker snapshot demo labdemo sample >/dev/null 2>&1; then
   echo 'cross-site worker was accepted' >&2
   exit 1

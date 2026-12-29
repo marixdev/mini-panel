@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"sort"
 	"testing"
+	"mpn/internal/webauth"
 )
 
 // patternRecorder stands in for *http.ServeMux and keeps the pattern of each route it is given.
@@ -79,4 +80,11 @@ func TestRulesAreWellFormed(t *testing.T) {
 			t.Errorf("%s: unknown source %q", k, rl.src)
 		}
 	}
+}
+
+func TestSQLiteBrowserRoutePolicy(t *testing.T) {
+    r := accessRules["GET /databases/sqlite"]
+    if r.src != "query" || r.field != "site" || r.min != webauth.RoleManage || !r.needPMA || r.anySite {
+        t.Fatalf("SQLite browser must require site manage access and database-browser permission: %#v",r)
+    }
 }

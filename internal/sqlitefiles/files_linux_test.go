@@ -179,3 +179,24 @@ func TestStreamAndRestoreNew(t *testing.T) {
 		t.Fatal("silently ignored an unsafe database")
 	}
 }
+
+func TestBrowseReadOnlyAndBounded(t *testing.T) {
+    s, home := testStore(t)
+    ctx := context.Background()
+    if err := s.Create(ctx, "blog"); err != nil { t.Fatal(err) }
+    db, err := sql.Open("sqlite", dsn(s.path("blog.sqlite3"), "rw"))
+    if err != nil { t.Fatal(err) }
+    defer db.Close()
+    if _, err := db.Exec(`PRAGMA journal_mode=WAL; CREATE TABLE "a""b"(n INTEGER, content BLOB, txt TEXT); INSERT INTO "a""b" VALUES(42, zeroblob(4096), '<script>'); CREATE VIEW hidden AS SELECT * FROM "a""b"`); err != nil { t.Fatal(err) }
+    got, err := s.Browse(ctx,"blog",`a"b`)
+    if err != nil { t.Fatal(err) }
+    if !reflect.DeepEqual(got.Tables, []string{`a"b`}) || len(got.Rows)!=1 || got.Rows[0][0]!="42" || len(got.Rows[0][1])!=66 || got.Rows[0][2]!="<script>" { t.Fatalf("unexpected result: %#v",got) }
+    for _, name := range []string{"hidden", "sqlite_schema", "a;ATTACH DATABASE", "not-there"} {
+        if _, err := s.Browse(ctx,"blog",name); err==nil { t.Fatalf("accepted %q",name) }
+    }
+    if err := os.Symlink("blog.sqlite3",filepath.Join(home,directory,"bad.sqlite3")); err!=nil { t.Fatal(err) }
+    if _,err:=s.Browse(ctx,"bad","");err==nil {t.Fatal("opened symlink")}
+    if _,err:=s.Browse(ctx,"../blog","");err==nil {t.Fatal("opened path")}
+    var n int
+    if err:=db.QueryRow(`SELECT count(*) FROM "a""b"`).Scan(&n);err!=nil || n!=1 {t.Fatalf("source changed: %v %d",err,n)}
+}

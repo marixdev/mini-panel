@@ -58,6 +58,7 @@ type Request struct {
 	Entry        string           `json:"entry,omitempty"`
 	Upstream     string           `json:"upstream,omitempty"`
 	Purge        bool             `json:"purge,omitempty"`
+	SQLiteTable string `json:"sqlite_table,omitempty"`
 	SQLiteAs     string `json:"sqlite_as,omitempty"`
 	Backup       string           `json:"backup,omitempty"` // a backup name, or "latest"
 	Files        bool             `json:"files,omitempty"`
@@ -287,7 +288,7 @@ var writes = map[string]bool{
 	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"db.sqlite.list": true, "localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"db.sqlite.list": true, "db.sqlite.browse": true, "localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
 
 // hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
 var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
@@ -823,7 +824,7 @@ func (r Request) Argv() ([]string, error) {
 			return nil, fmt.Errorf("invalid password: 12 to 64 printable characters without space, quotes, backslash or backtick")
 		}
 		return []string{"site", "access", "-name", r.Site, "-enable", "-stdin", "-apply"}, nil
-	case "db.sqlite.list", "db.sqlite.create", "db.sqlite.restore":
+	case "db.sqlite.list", "db.sqlite.create", "db.sqlite.restore", "db.sqlite.browse":
 		if err := requireSite(r.Site); err != nil {
 			return nil, err
 		}
@@ -832,6 +833,10 @@ func (r Request) Argv() ([]string, error) {
 		}
 		if !backup.ValidSQLiteID(r.Name) {
 			return nil, fmt.Errorf("invalid SQLite database ID")
+		}
+		if r.Op == "db.sqlite.browse" {
+			if len(r.SQLiteTable)>128 || strings.ContainsRune(r.SQLiteTable, 0) { return nil, fmt.Errorf("invalid SQLite table") }
+			return []string{"sqlite", "browse", "-site", r.Site, "-id", r.Name, "-table", r.SQLiteTable}, nil
 		}
 		if r.Op == "db.sqlite.create" {
 			return []string{"sqlite", "create", "-site", r.Site, "-id", r.Name, "-apply"}, nil

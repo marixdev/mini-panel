@@ -83,8 +83,8 @@
 
 {{if .SQLiteOn}}<section class="card mt-6 p-6">
   <h2 class="h-section">SQLite</h2>
-  {{if .SQLiteDBs}}<div class="table-wrap mt-3"><table class="tbl"><thead><tr><th>{{T "db.col.name"}}</th><th>SQLite</th></tr></thead><tbody>
-  {{range .SQLiteDBs}}<tr><td class="font-mono">{{.ID}}</td><td class="break-all font-mono text-sm">{{.Path}}</td></tr>{{end}}
+  {{if .SQLiteDBs}}<div class="table-wrap mt-3"><table class="tbl"><thead><tr><th>{{T "db.col.name"}}</th><th>SQLite</th>{{if and .SQLiteBrowse (call .Can "manage")}}<th></th>{{end}}</tr></thead><tbody>
+  {{range .SQLiteDBs}}<tr><td class="font-mono">{{.ID}}</td><td class="break-all font-mono text-sm">{{.Path}}</td>{{if and $.SQLiteBrowse (call $.Can "manage")}}<td><a class="btn-sm" href="/databases/sqlite?site={{$.Site.Name}}&amp;name={{.ID}}">{{T "sqlite.browser.open"}}</a></td>{{end}}</tr>{{end}}
   </tbody></table></div>{{else}}<p class="hint">{{T "db.empty"}}</p>{{end}}
   {{if call .Can "manage"}}<form method="post" action="/databases/add" class="mt-4 flex flex-wrap gap-2">
     <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="site" value="{{.Site.Name}}"><input type="hidden" name="engine" value="sqlite">

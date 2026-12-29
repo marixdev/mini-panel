@@ -216,6 +216,7 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		if !s.Resource.Limited() {
 			v.SQLiteError = s.listText(T, ctl.Request{Op: "db.sqlite.list", Site: row.Name}, &v.SQLiteDBs)
 			v.SQLiteOn = v.SQLiteError == ""
+			if s.isAdmin(ss) { v.SQLiteBrowse = true } else if u,ok := s.delegatedUser(ss.User); ok { v.SQLiteBrowse = u.PMA }
 		}
 	case "backups":
 		v.Error = s.listText(T, ctl.Request{Op: "backup.list", Site: row.Name}, &v.Backups)

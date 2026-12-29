@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -83,6 +84,12 @@ func runSQLiteWorker(args []string) {
 		printJSON(ids)
 	case "create":
 		fail(st.Create(ctx, id))
+	case "browse":
+		input, err := io.ReadAll(io.LimitReader(os.Stdin, 129))
+		fail(err)
+		result, err := st.Browse(ctx, id, string(input))
+		fail(err)
+		printJSON(result)
 	case "snapshot":
 		fail(st.SnapshotTo(ctx, id, os.Stdout))
 	case "restore":
@@ -176,13 +183,14 @@ func archiveSQLiteOne(s site.Site, dir, id string) error {
 
 func runSQLite(args []string) {
 	if len(args) == 0 {
-		fail(errors.New("usage: mpn sqlite <list|create|restore> -site NAME"))
+		fail(errors.New("usage: mpn sqlite <list|create|restore|browse> -site NAME"))
 	}
 	fs := flag.NewFlagSet("sqlite "+args[0], flag.ExitOnError)
 	db := fs.String("db", defaultDB, "panel database path")
 	name := fs.String("site", "", "website name")
 	id := fs.String("id", "", "database ID")
 	as := fs.String("as", "", "restore to a new database ID")
+	table := fs.String("table", "", "preview a named ordinary table")
 	stamp := fs.String("backup", "latest", "backup stamp")
 	apply := fs.Bool("apply", false, "make changes")
 	_ = fs.Parse(args[1:])
@@ -195,6 +203,16 @@ func runSQLite(args []string) {
 	s, err := st.GetSite(*name)
 	fail(err)
 	switch args[0] {
+	case "browse":
+		if !sqlitefiles.ValidID(*id) || len(*table)>128 { fail(errors.New("invalid SQLite database ID or table")) }
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		cmd, err := sqliteCommand(ctx, s, "browse", *id)
+		fail(err)
+		cmd.Env = append(cmd.Env, "GOMEMLIMIT=48MiB", "GOGC=50", "GOMAXPROCS=1")
+		cmd.Stdin = strings.NewReader(*table)
+		cmd.Stdout = os.Stdout
+		fail(cmd.Run())
 	case "list":
 		ids, err := siteSQLiteIDs(s)
 		fail(err)

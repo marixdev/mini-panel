@@ -467,6 +467,8 @@ type view struct {
 	DBs                                        []dbRow
 	SQLiteDBs                                  []sqliteRow
 	SQLiteOn                                   bool
+	SQLiteBrowse bool
+	SQLiteBrowser *sqliteBrowser
 	SQLiteError                                string
 	DBRemote                                   *dbRemote
 	DBSet                                      *dbSetView
