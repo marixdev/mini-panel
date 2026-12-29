@@ -329,16 +329,19 @@ func TestOnlyOneSyncRunsAtATime(t *testing.T) {
 		t.Errorf("a second sync must wait: %v", err)
 	}
 	l.Release()
-	if _, err := TakeLock(lock, func(int) bool { return true }); err != nil {
+	second, err := TakeLock(lock, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	l3, err := TakeLock(lock, func(int) bool { return false })
+	if _, err := TakeLock(lock, func(int) bool { return false }); !errors.Is(err, ErrBusy) {
+		t.Errorf("a held kernel lock cannot be treated as a stale PID: %v", err)
+	}
+	second.Release()
+	l3, err := TakeLock(lock, nil)
 	if err != nil {
-		t.Errorf("a stale lock must be taken over: %v", err)
+		t.Fatal(err)
 	}
-	if l3 != nil {
-		l3.Release()
-	}
+	l3.Release()
 }
 
 func TestLocalExpiredKeepsTheOnlyCopy(t *testing.T) {
@@ -386,6 +389,10 @@ func TestVerifiedChecksFilesAndSizes(t *testing.T) {
 	m.files["blog/"+stamp+"/MANIFEST"] = []byte("m")
 	if ok, err := Verified(ctx, m, "blog", stamp, dirOf); err != nil || !ok {
 		t.Fatalf("complete copy: ok=%v err=%v", ok, err)
+	}
+	m.files["blog/"+stamp+"/files.tar.gz"] = []byte("abce") // same length, different bytes
+	if ok, _ := Verified(ctx, m, "blog", stamp, dirOf); ok {
+		t.Fatal("same-size corruption must not verify")
 	}
 	m.files["blog/"+stamp+"/files.tar.gz"] = []byte("abc") // cut off
 	if ok, _ := Verified(ctx, m, "blog", stamp, dirOf); ok {

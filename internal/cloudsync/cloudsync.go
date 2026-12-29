@@ -103,7 +103,7 @@ func filesOf(dir string) ([]string, error) {
 // SyncSite makes the storage hold the newest `keep` finished backups of the site. local is the list of finished local stamps and dirOf
 // the folder of one of them. The newest are uploaded first, so the most useful copy is there before the others. A failure stops at the
 // first problem: what was uploaded stays, and the next sync goes on from there.
-func SyncSite(ctx context.Context, r Remote, siteName string, local []string, dirOf func(stamp string) string, keep int, log io.Writer) (Result, error) {
+func SyncSite(ctx context.Context, r Remote, siteName string, local []string, dirOf func(stamp string) string, keep int, log io.Writer, beforePrune ...func([]string) error) (Result, error) {
 	var res Result
 	if !site.ValidName(siteName) {
 		return res, fmt.Errorf("invalid site name %q", siteName)
@@ -157,7 +157,26 @@ func SyncSite(ctx context.Context, r Remote, siteName string, local []string, di
 	for s := range rem.complete {
 		done = append(done, s)
 	}
-	for _, stamp := range backup.Expired(done, keep) {
+	old := backup.Expired(done, keep)
+	if len(old) > 0 && len(beforePrune) > 0 {
+		// Never discard a known older recovery point in favor of an
+		// unverified newer remote object. Production supplies authentication.
+		expired := map[string]bool{}
+		for _, stamp := range old {
+			expired[stamp] = true
+		}
+		var retained []string
+		for _, stamp := range done {
+			if !expired[stamp] {
+				retained = append(retained, stamp)
+			}
+		}
+		sort.Strings(retained)
+		if err := beforePrune[0](retained); err != nil {
+			return res, fmt.Errorf("remote retention skipped: %w", err)
+		}
+	}
+	for _, stamp := range old {
 		fmt.Fprintf(log, "%s: removing the old copy %s from the storage\n", siteName, stamp)
 		if err := r.Purge(ctx, siteName+"/"+stamp); err != nil {
 			return res, err

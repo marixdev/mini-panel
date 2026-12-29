@@ -1,0 +1,50 @@
+name: Alpine off-site backup and authenticated retention
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/alpine-cloud.yml'
+      - 'cmd/mpn/cloud*.go'
+      - 'cmd/mpn/backuplocal.go'
+      - 'cmd/mpn/alpinepreview.go'
+      - 'internal/cloudsync/**'
+      - 'scripts/ci/alpine-cloud.sh'
+      - 'scripts/ci/cloud-webdav-fixture/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build both native helpers and WebDAV fixture
+        run: |
+          set -eu
+          go test ./internal/cloudsync
+          mkdir -p "$RUNNER_TEMP/cloud-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/cloud-lab/mpn" ./cmd/mpn
+          CGO_ENABLED=0 go build -tags cloud -trimpath -o "$RUNNER_TEMP/cloud-lab/mpn-cloud" ./cmd/mpn
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/cloud-lab/webdav-fixture" ./scripts/ci/cloud-webdav-fixture
+      - name: Run real off-site round trip in 512 MiB Alpine
+        run: |
+          set -o pipefail
+          docker run --rm --init --memory=512m --memory-swap=512m --cpus=1 \
+            -v "$RUNNER_TEMP/cloud-lab:/opt/test:ro" \
+            -v "$PWD/scripts/ci/alpine-cloud.sh:/test.sh:ro" \
+            alpine:3.25 sh /test.sh | tee "$RUNNER_TEMP/cloud-lab/report.log"
+          grep -Fx ALPINE_CLOUD_PASS "$RUNNER_TEMP/cloud-lab/report.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpine-cloud-${{ matrix.runner }}
+          path: ${{ runner.temp }}/cloud-lab/report.log
+          if-no-files-found: warn

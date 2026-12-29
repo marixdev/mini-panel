@@ -2,16 +2,19 @@ package cloudsync
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"sort"
 
 	"mpn/internal/backup"
 )
 
 // Verified says whether the copy of one backup in the storage is complete: the folder holds MANIFEST and every file that the
-// local backup has, each with the size of the local file. It only reads the listing, so it is cheap and can be asked again
-// before anything is deleted. A storage that cannot be listed gives an error, and the answer is then "not verified".
+// local backup has, with matching sizes AND byte digests. A listing alone
+// cannot establish recoverability; re-download one file at a time before local deletion.
 func Verified(ctx context.Context, r Remote, siteName, stamp string, dirOf func(stamp string) string) (bool, error) {
 	if !backup.ValidStamp(stamp) {
 		return false, fmt.Errorf("invalid backup name %q", stamp)
@@ -40,7 +43,49 @@ func Verified(ctx context.Context, r Remote, siteName, stamp string, dirOf func(
 			return false, nil
 		}
 	}
+	// A provider may return the right size for corrupted content. Compare
+	// every file, including the signed manifest, without buffering it in RAM.
+	tmp, err := os.MkdirTemp(dirOf(stamp), ".verify-")
+	if err != nil {
+		return false, err
+	}
+	defer os.RemoveAll(tmp)
+	for _, n := range names {
+		p := filepath.Join(tmp, n)
+		if err := r.Download(ctx, siteName+"/"+stamp+"/"+n, p); err != nil {
+			return false, err
+		}
+		want, err := digest(filepath.Join(dirOf(stamp), n))
+		if err != nil {
+			return false, err
+		}
+		got, err := digest(p)
+		if err != nil {
+			return false, err
+		}
+		if want != got {
+			return false, nil
+		}
+		if err := os.Remove(p); err != nil {
+			return false, err
+		}
+	}
 	return true, nil
+}
+
+func digest(path string) ([sha256.Size]byte, error) {
+	var sum [sha256.Size]byte
+	f, err := os.Open(path)
+	if err != nil {
+		return sum, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return sum, err
+	}
+	copy(sum[:], h.Sum(nil))
+	return sum, nil
 }
 
 // LocalExpired returns the local backups that may be deleted when only the newest `local` of them stay on the server. A backup

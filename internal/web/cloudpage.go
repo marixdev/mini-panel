@@ -34,6 +34,7 @@ type cloudStateView struct {
 
 // cloudView is what the card "Off-site backup" of the Backups tab draws; the first fields are the answer of "mpn cloud status".
 type cloudView struct {
+	Unavailable bool `json:"unavailable,omitempty"`
 	Connected    bool                   `json:"connected"`
 	Kind         string                 `json:"kind"` // "gdrive", or the type of the storage such as "s3"
 	Email        string                 `json:"email"`

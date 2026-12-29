@@ -12,6 +12,7 @@ import (
 
 	"mpn/internal/backup"
 	"mpn/internal/cloudsync"
+	"mpn/internal/distro"
 	"mpn/internal/site"
 	"mpn/internal/store"
 )
@@ -90,6 +91,19 @@ func cloudFetchCmd(st *store.Store, name, stamp string, detach, apply bool) {
 	if _, err := os.Stat(backup.Dir(s.Name, stamp)); err == nil {
 		fail(fmt.Errorf("cloud-exists: the backup %s is on this server already", stamp))
 	}
+	if detach && distro.HostFamily() == distro.Alpine {
+		lock, err := cloudTransferLock()
+		if errors.Is(err, cloudsync.ErrBusy) { fail(errors.New("cloud-busy: a copy is already running")) }
+		fail(err)
+		defer lock.Release()
+		writeFetch(st, s.Name, cloudsync.FetchState{Stamp: stamp, At: time.Now().Unix(), Running: true})
+		if err := startAlpineCloud(lock, "fetch", "-site", s.Name, "-backup", stamp, "-apply"); err != nil {
+			writeFetch(st, s.Name, cloudsync.FetchState{Stamp: stamp, At: time.Now().Unix(), Message: err.Error()})
+			fail(err)
+		}
+		fmt.Println("the download has started in the background")
+		return
+	}
 	if detach {
 		prev := readFetch(st, s.Name)
 		writeFetch(st, s.Name, cloudsync.FetchState{Stamp: stamp, At: time.Now().Unix(), Running: true})
@@ -111,7 +125,7 @@ func cloudFetchCmd(st *store.Store, name, stamp string, detach, apply bool) {
 		fmt.Println("the download has started in the background")
 		return
 	}
-	lock, err := cloudsync.TakeLock(cloudsync.LockFile, processAlive)
+	lock, err := cloudTransferLock()
 	if errors.Is(err, cloudsync.ErrBusy) {
 		writeFetch(st, s.Name, cloudsync.FetchState{Stamp: stamp, At: time.Now().Unix(), Message: "cloud-busy: a copy is already running"})
 		fail(errors.New("cloud-busy: a copy is already running; wait for it to finish"))
@@ -131,7 +145,7 @@ func cloudFetchCmd(st *store.Store, name, stamp string, detach, apply bool) {
 		rec, err := st.GetDatabase(db)
 		return err != nil || rec.Site == s.Name
 	}
-	key, err := backup.LoadKey(backup.KeyFile)
+	key, err := backup.ReadKey(backup.KeyFile)
 	fail(err)
 	err = cloudsync.FetchBackup(ctx, r, s.Name, stamp, backup.SiteDir(s.Name), freeBytes(backup.Base), os.Stdout, owner, key)
 	state := cloudsync.FetchState{Stamp: stamp, At: time.Now().Unix(), OK: err == nil}

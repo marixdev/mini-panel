@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -20,6 +21,8 @@ import (
 	"mpn/internal/cloudprov"
 	"mpn/internal/cloudsync"
 	"mpn/internal/gdrive"
+	"mpn/internal/distro"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/installer"
 	"mpn/internal/site"
 	"mpn/internal/store"
@@ -29,6 +32,8 @@ const (
 	// cloudDropIn makes the nightly backup copy to the storage when it is done. A drop-in is used so that servers installed before this
 	// existed get it without their own unit being rewritten. The "-" lets the backup count as done even when the copy fails.
 	cloudDropIn     = "/etc/systemd/system/mpn-backup.service.d/cloud.conf"
+	cloudPeriodic = "/etc/periodic/daily/mpn-cloud"
+	cloudPeriodicText = "#!/bin/sh\nexec nice -n 10 /usr/local/bin/mpn cloud sync -all -apply\n"
 	cloudDropInText = "[Service]\nExecStartPost=-" + mpnPath + " cloud sync -all -apply\n"
 	mpnPath         = "/usr/local/bin/mpn"
 	cloudUnit       = "mpn-cloud-sync"
@@ -46,6 +51,7 @@ func cloudUsage() {
 
 // cloudStatus is the answer of "mpn cloud status -json".
 type cloudStatus struct {
+	Unavailable bool `json:"unavailable,omitempty"`
 	Connected bool                  `json:"connected"`
 	Kind      string                `json:"kind"`  // "gdrive", or the type of the rclone storage such as "s3"
 	Email     string                `json:"email"` // Google Drive
@@ -122,6 +128,13 @@ func runCloud(args []string) {
 		cloudUsage()
 	}
 	sub := args[0]
+	if distro.HostFamily() == distro.Alpine && (resourceprofile.Detect().Limited() || !cloudHelperAvailable()) {
+		if sub == "status" {
+			printJSON(cloudStatus{Unavailable: true})
+			return
+		}
+		fail(errors.New("off-site backups require the cloud helper and the 512 MiB-and-up Alpine profile"))
+	}
 	fs := flag.NewFlagSet("cloud "+sub, flag.ExitOnError)
 	db := fs.String("db", defaultDB, "database path")
 	name := fs.String("site", "", "the website")
@@ -135,6 +148,18 @@ func runCloud(args []string) {
 	_ = fs.Parse(args[1:])
 	// The copy through rclone runs in mpn-cloud; this program does not carry rclone, which would make every other command slow to start.
 	delegateCloud(sub, args)
+	if *apply {
+		switch sub {
+		case "configure", "connect", "finish", "oauth-start", "oauth-finish", "disconnect":
+			requireLinuxRoot()
+			lock, err := cloudsync.TakeLock(cloudsync.LockFile, processAlive)
+			if errors.Is(err, cloudsync.ErrBusy) {
+				fail(errors.New("cloud-busy: a copy is already running"))
+			}
+			fail(err)
+			defer lock.Release()
+		}
+	}
 
 	switch sub {
 	case "providers": // needs no database: the form of the panel is drawn from this
@@ -278,6 +303,12 @@ func cloudConfigure(apply bool) {
 }
 
 func installCloudDropIn() error {
+	if distro.HostFamily() == distro.Alpine {
+		return runPlanQuiet(installer.Plan{{Name: "copy after the nightly Alpine backup", Actions: []installer.Action{
+			installer.Run("install", "-d", "-m", "0755", "/etc/periodic/daily"),
+			installer.WriteFile(cloudPeriodic, cloudPeriodicText, 0755),
+		}}})
+	}
 	return runPlanQuiet(installer.Plan{{Name: "copy after the nightly backup", Actions: []installer.Action{
 		installer.Run("install", "-d", "-m", "0755", "/etc/systemd/system/mpn-backup.service.d"),
 		installer.WriteFile(cloudDropIn, cloudDropInText, 0o644),
@@ -329,6 +360,13 @@ func cloudDisconnect() {
 			resp.Body.Close()
 		}
 	}
+	if distro.HostFamily() == distro.Alpine {
+		fail(runPlanQuiet(installer.Plan{{Name: "forget the Alpine connection", Actions: []installer.Action{
+			installer.Run("rm", "-f", cloudsync.ConfigFile, cloudsync.PendingFile, cloudprov.OAuthPendingFile, cloudprov.RcloneConfigFile, cloudprov.SettingsFile, cloudPeriodic),
+		}}}))
+		fmt.Println("disconnected; files already in the storage stay there")
+		return
+	}
 	fail(runPlanQuiet(installer.Plan{{Name: "forget the connection", Actions: []installer.Action{
 		installer.Run("rm", "-f", cloudsync.ConfigFile, cloudsync.PendingFile, cloudprov.OAuthPendingFile, cloudprov.RcloneConfigFile, cloudprov.SettingsFile, cloudDropIn),
 		installer.Run("systemctl", "daemon-reload"),
@@ -363,6 +401,17 @@ func cloudSyncCmd(st *store.Store, name string, all bool, keep int, detach, appl
 		return
 	}
 	requireLinuxRoot()
+	if detach && distro.HostFamily() == distro.Alpine {
+		lock, err := cloudTransferLock()
+		if errors.Is(err, cloudsync.ErrBusy) { fail(errors.New("cloud-busy: a copy is already running")) }
+		fail(err)
+		defer lock.Release()
+		args := []string{"sync", "-keep", strconv.Itoa(keep), "-apply"}
+		if all { args = append(args, "-all") } else { args = append(args, "-site", name) }
+		fail(startAlpineCloud(lock, args...))
+		fmt.Println("the copy has started in the background")
+		return
+	}
 	if detach {
 		args := append([]string{"--collect", "--quiet", "--unit=" + cloudUnit, "--description=mpn: copy backups off the server"}, cloudLimits...)
 		args = append(args, mpnPath, "cloud", "sync", "-keep", strconv.Itoa(keep), "-apply")
@@ -384,7 +433,7 @@ func cloudSyncCmd(st *store.Store, name string, all bool, keep int, detach, appl
 		fmt.Println("no website has the copy turned on")
 		return
 	}
-	lock, err := cloudsync.TakeLock(cloudsync.LockFile, processAlive)
+	lock, err := cloudTransferLock()
 	if errors.Is(err, cloudsync.ErrBusy) {
 		fail(errors.New("cloud-busy: a copy is already running; wait for it to finish"))
 	}
@@ -403,7 +452,9 @@ func cloudSyncCmd(st *store.Store, name string, all bool, keep int, detach, appl
 		}
 		complete, _ := listStamps(s.Name)
 		// The storage keeps as many backups as the server does: the site's own number, or -keep when it has none.
-		res, err := cloudsync.SyncSite(ctx, r, s.Name, complete, func(stamp string) string { return backup.Dir(s.Name, stamp) }, keepFor(st, s.Name, keep), os.Stdout)
+		keepN := keepFor(st, s.Name, keep)
+		dirOf := func(stamp string) string { return backup.Dir(s.Name, stamp) }
+		res, err := syncAuthenticated(ctx, r, s.Name, complete, dirOf, keepN)
 		state := cloudsync.State{At: time.Now().Unix(), OK: err == nil, Uploaded: len(res.Uploaded), Present: res.Present}
 		if err != nil {
 			state.Message = err.Error()
@@ -428,4 +479,36 @@ func cloudSyncCmd(st *store.Store, name string, all bool, keep int, detach, appl
 	if failed > 0 {
 		os.Exit(1)
 	}
+}
+
+// syncAuthenticated checks local recovery points before uploading, and verifies
+// the complete remote recovery points that would replace an older one before
+// retention can delete that older copy.
+func syncAuthenticated(ctx context.Context, r cloudsync.Remote, name string, complete []string, dirOf func(string) string, keep int) (cloudsync.Result, error) {
+	key, err := backup.ReadKey(backup.KeyFile)
+	if err != nil {
+		return cloudsync.Result{}, err
+	}
+	first := len(complete) - keep
+	if first < 0 { first = 0 }
+	for _, stamp := range complete[first:] {
+		m, err := readManifest(name, stamp)
+		if err != nil { return cloudsync.Result{}, err }
+		if _, err := backup.VerifyLocal(dirOf(stamp), name, stamp, m.Files, m.DBs, key, false); err != nil {
+			return cloudsync.Result{}, fmt.Errorf("local backup %s is not verified: %w", stamp, err)
+		}
+	}
+	return cloudsync.SyncSite(ctx, r, name, complete, dirOf, keep, os.Stdout, func(retained []string) error {
+		if err := os.MkdirAll(cloudScratch, 0700); err != nil { return err }
+		tmp, err := os.MkdirTemp(cloudScratch, "retention-")
+		if err != nil { return err }
+		defer os.RemoveAll(tmp)
+		for _, stamp := range retained {
+			if err := cloudsync.FetchBackup(ctx, r, name, stamp, tmp, freeBytes(cloudScratch), io.Discard, nil, key); err != nil {
+				return fmt.Errorf("remote backup %s could not be authenticated: %w", stamp, err)
+			}
+			if err := os.RemoveAll(filepath.Join(tmp, stamp)); err != nil { return err }
+		}
+		return nil
+	})
 }

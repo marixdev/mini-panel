@@ -32,7 +32,7 @@ func runBackup(args []string) {
 	}
 	if distro.HostFamily() == distro.Alpine {
 		switch args[0] {
-		case "create", "list", "restore", "prune", "keep", "seal", "verify":
+		case "create", "list", "restore", "prune", "keep", "seal", "verify", "local":
 		default:
 			fail(errors.New("only local backups are ported on Alpine"))
 		}

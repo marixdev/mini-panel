@@ -225,10 +225,11 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		} else {
 			v.BackupKeep = 7 // a helper from before the number could be chosen
 		}
-		if v.AlpineLab {
+		v.Cloud = s.loadCloudText(T, row.Name)
+		if v.AlpineLab && (v.Cloud.Unavailable || v.Cloud.Error != "") {
+			v.Cloud = nil
 			break
 		}
-		v.Cloud = s.loadCloudText(T, row.Name)
 		v.BackupLocal = v.BackupKeep
 		var l struct {
 			Cloud bool

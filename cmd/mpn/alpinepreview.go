@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 
 	"mpn/internal/distro"
@@ -23,6 +24,7 @@ func runAlpinePreview(args []string) {
 	fs := flag.NewFlagSet("alpine-preview", flag.ExitOnError)
 	php := fs.String("php", "none", "optional PHP version (5.6, 7.0–7.4, 8.0–8.5)")
 	engine := fs.String("engine", "none", "optional database (mariadb or none)")
+	cloudBinary := fs.String("cloud-binary", "", "optional native, trusted mpn-cloud build for the 512 MiB-and-up profile")
 	apply := fs.Bool("apply", false, "install the experimental loopback-only panel on this fresh Alpine machine")
 	_ = fs.Parse(args)
 	if fs.NArg() != 0 || (*php != "none" && !distro.AlpinePHP(*php)) || (*engine != "none" && *engine != "mariadb") {
@@ -40,6 +42,18 @@ func runAlpinePreview(args []string) {
 	profile := tune.New(tune.Input{RAMMB: ram, CPUs: runtime.NumCPU()})
 	plan, err := installer.BuildAlpinePreview(string(raw), selfPath(), *php, *engine, profile)
 	fail(err)
+	if *cloudBinary != "" {
+		if profile.Resource.Limited() || !filepath.IsAbs(*cloudBinary) {
+			fail(fmt.Errorf("cloud helper needs an absolute path and at least the 512 MiB profile"))
+		}
+		fi, err := os.Lstat(*cloudBinary)
+		if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0111 == 0 {
+			fail(fmt.Errorf("cloud helper must be a trusted executable file"))
+		}
+		plan = append(plan, installer.Step{Name: "Optional off-site backup helper", Actions: []installer.Action{
+			installer.Run("install", "-o", "root", "-g", "root", "-m", "0755", *cloudBinary, cloudHelperPath),
+		}})
+	}
 	if !*apply {
 		fmt.Println("# Experimental, loopback-only Alpine preview (dry run)")
 		fmt.Print(plan)
@@ -48,7 +62,7 @@ func runAlpinePreview(args []string) {
 	requireLinuxRoot()
 	for _, path := range []string{
 		alpinePreviewMarker, "/etc/mpn-vps-lab", "/etc/mpn", "/var/lib/mpn",
-		"/var/lib/mpn-web", "/usr/local/bin/mpn", "/etc/nginx",
+		"/var/lib/mpn-web", "/usr/local/bin/mpn", cloudHelperPath, "/etc/nginx",
 		"/etc/init.d/mpn-root", "/etc/init.d/mpn-web", "/etc/init.d/mpn-ssh",
 	} {
 		if _, err := os.Lstat(path); !os.IsNotExist(err) {

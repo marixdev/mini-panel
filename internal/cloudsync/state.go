@@ -2,8 +2,9 @@ package cloudsync
 
 import (
 	"os"
-	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // FetchState is how the last download of a backup from the drive went; the panel shows it.
@@ -21,22 +22,14 @@ func FetchKey(siteName string) string { return "gdrive_fetch_" + siteName }
 const startGrace = 30 * time.Second
 
 // LockHeld reports whether a sync or a download is running now.
-func LockHeld(path string, alive func(pid int) bool) bool {
-	b, err := os.ReadFile(path)
+func LockHeld(path string, _ func(pid int) bool) bool {
+	f, err := os.OpenFile(path, os.O_RDWR, 0600)
 	if err != nil {
 		return false
 	}
-	var pid int
-	for _, f := range strings.Fields(string(b)) {
-		for _, c := range f {
-			if c < '0' || c > '9' {
-				return false
-			}
-			pid = pid*10 + int(c-'0')
-		}
-		break
-	}
-	return pid > 0 && alive(pid)
+	defer f.Close()
+	err = unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+	return err != nil
 }
 
 // Effective is the state to show. A download marked as running whose process is gone (the server was restarted, the process was killed)

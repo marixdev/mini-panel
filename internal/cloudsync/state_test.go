@@ -28,23 +28,26 @@ func TestADownloadWhoseProcessIsGoneIsShownAsInterrupted(t *testing.T) {
 	}
 }
 
-func TestLockHeldReadsTheProcessInTheLockFile(t *testing.T) {
+func TestLockHeldTracksKernelLock(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "x.lock")
-	if LockHeld(p, func(int) bool { return true }) {
-		t.Error("no file, no lock")
+	if LockHeld(p, nil) {
+		t.Fatal("no file, no lock")
 	}
-	_ = os.WriteFile(p, []byte("4242\n"), 0o600)
-	var asked int
-	if !LockHeld(p, func(pid int) bool { asked = pid; return true }) || asked != 4242 {
-		t.Errorf("asked about %d", asked)
+	l, err := TakeLock(p, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if LockHeld(p, func(int) bool { return false }) {
-		t.Error("a process that is gone holds nothing")
+	if !LockHeld(p, nil) {
+		t.Fatal("held lock not visible")
 	}
-	for _, junk := range []string{"", "abc", "-5", "0"} {
-		_ = os.WriteFile(p, []byte(junk), 0o600)
-		if LockHeld(p, func(int) bool { return true }) {
-			t.Errorf("%q is not a process", junk)
-		}
+	l.Release()
+	if LockHeld(p, nil) {
+		t.Fatal("released lock still held")
+	}
+	if err := os.WriteFile(p, []byte("4242\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if LockHeld(p, nil) {
+		t.Fatal("stale PID file is not a kernel lock")
 	}
 }

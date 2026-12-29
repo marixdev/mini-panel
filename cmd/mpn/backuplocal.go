@@ -89,10 +89,24 @@ func pruneLocal(ctx context.Context, r cloudsync.Remote, st *store.Store, siteNa
 		return nil
 	}
 	complete, _ := listStamps(siteName)
+	key, err := backup.ReadKey(backup.KeyFile)
+	if err != nil {
+		return err
+	}
 	dirOf := func(stamp string) string { return backup.Dir(siteName, stamp) }
 	var firstErr error
 	old := cloudsync.LocalExpired(complete, local, keep, func(stamp string) bool {
-		ok, err := cloudsync.Verified(ctx, r, siteName, stamp, dirOf)
+		m, err := readManifest(siteName, stamp)
+	if err == nil {
+		_, err = backup.VerifyLocal(dirOf(stamp), siteName, stamp, m.Files, m.DBs, key, false)
+	}
+	var ok bool
+	if err == nil {
+		ok, err = cloudsync.Verified(ctx, r, siteName, stamp, dirOf)
+	}
+	if err == nil && !ok {
+		err = fmt.Errorf("cloud copy does not match the local backup")
+	}
 		if err != nil && firstErr == nil {
 			firstErr = fmt.Errorf("backup %s could not be checked in the storage, so it stays: %w", stamp, err)
 		}

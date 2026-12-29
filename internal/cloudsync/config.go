@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"mpn/internal/site"
 )
 
@@ -133,36 +135,51 @@ type State struct {
 
 func StateKey(siteName string) string { return "gdrive_state_" + siteName }
 
-// Lock is a file that says a sync is running. A lock whose process is gone is taken over.
-type Lock struct{ path string }
+// Lock holds a kernel flock. The inode is intentionally never unlinked:
+// unlinking a held lock can let a second process lock a different inode.
+type Lock struct{ file *os.File }
 
-// TakeLock returns ErrBusy when another sync runs.
-func TakeLock(path string, alive func(pid int) bool) (*Lock, error) {
+func TakeLock(path string, _ func(pid int) bool) (*Lock, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	for try := 0; try < 2; try++ {
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if err == nil {
-			fmt.Fprintf(f, "%d\n", os.Getpid())
-			f.Close()
-			return &Lock{path}, nil
-		}
-		if !errors.Is(err, os.ErrExist) {
-			return nil, err
-		}
-		b, _ := os.ReadFile(path)
-		var pid int
-		fmt.Sscanf(strings.TrimSpace(string(b)), "%d", &pid)
-		if pid > 0 && alive(pid) {
+	fd, err := unix.Open(path, unix.O_CREAT|unix.O_RDWR|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0600)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), path)
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		f.Close()
+		if errors.Is(err, unix.EWOULDBLOCK) {
 			return nil, ErrBusy
 		}
-		_ = os.Remove(path)
+		return nil, err
 	}
-	return nil, ErrBusy
+	return &Lock{file: f}, nil
 }
 
-// ErrBusy means another sync is running.
+// AdoptLock validates an inherited open-file description from the launcher.
+// Duplicating the descriptor keeps the flock held across exec: no gap between
+// reserving a transfer and starting its child.
+func AdoptLock(path string, f *os.File) (*Lock, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no transfer lock descriptor")
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	pi, err := os.Lstat(path)
+	if err != nil || !fi.Mode().IsRegular() || !os.SameFile(fi, pi) {
+		return nil, fmt.Errorf("invalid inherited transfer lock")
+	}
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		return nil, err
+	}
+	return &Lock{file: f}, nil
+}
+
 var ErrBusy = errors.New("another sync is running")
 
-func (l *Lock) Release() { _ = os.Remove(l.path) }
+func (l *Lock) File() *os.File { return l.file }
+func (l *Lock) Release() { _ = l.file.Close() }

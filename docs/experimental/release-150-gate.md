@@ -113,3 +113,21 @@ The current candidate verifies the local MANIFEST identity, HMAC, selected paylo
 The isolated runtime branch passed [the OpenRC AMD64 and ARM64 integration jobs](https://github.com/marixdev/mini-panel/actions/runs/52522144617) for Node.js, Python and Go in the 512 MiB profile. The smoke tests exercise HTTP, restart, site removal, and non-root/no-new-privileges process boundaries. This does not validate every supported runtime version or public internet exposure. Re-run the combined backup/runtime checks on the integrated candidate before promotion.
 
 The root-only `mpn backup verify -site NAME -backup STAMP` command verifies the complete recovery point without extracting it or accessing database servers. It refuses missing keys rather than creating a replacement. The integrated OpenRC test checks success and tamper refusal. SQLite private-file recovery unit tests passed on [both CPU architectures](https://github.com/marixdev/mini-panel/actions/runs/52522968198); this is not yet integrated into site-level backup archives.
+
+## Off-site backup follow-up (candidate)
+
+The Alpine 512 MiB-and-up preview installer accepts a trusted native
+`-cloud-binary /absolute/path/to/mpn-cloud` build. Without the helper, or on
+a lower-memory profile, off-site controls remain unavailable. The Alpine
+launcher reserves a kernel flock before starting a detached transfer,
+passes that descriptor through exec, and uses low-priority soft Go memory
+targets. The daily OpenRC/crond job is installed only when a storage
+connection succeeds. Each local payload is authenticated before upload;
+remote retained backups are downloaded and authenticated before pruning
+older remote copies, and local retention compares actual bytes rather than
+only sizes. Verification can require additional disk space/network time;
+failures leave older copies in place. Upgrades must not replace the helper
+while an old PID-file-based transfer is active. The native 512 MiB WebDAV
+fixture exercises real signed SQLite backup upload, same-size corruption,
+local retention, remote retention and fetch/restore; provider-specific live
+credentials and production upgrade tests remain separate.
