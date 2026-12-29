@@ -45,7 +45,7 @@ func VenvDir(user string) string { return "/home/" + user + "/venv" }
 var PHPVersions = []string{"5.6", "7.0", "7.1", "7.2", "7.3", "7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"}
 
 // NodeVersions are the Node.js major versions offered. Older ones are past end of life; the UI should warn.
-var NodeVersions = []string{"18", "20", "22", "24"}
+var NodeVersions = []string{"18", "20", "22", "24", "26"}
 
 var entryRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/-]*$`)
 
