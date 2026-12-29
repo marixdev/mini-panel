@@ -1,0 +1,84 @@
+name: Alpine Linode RC manual review lab
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['.github/workflows/linode-alpine-rc.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linode-alpine-rc-115042217
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      LAB_IP: "139.162.58.159"
+      LAB_ID: "115042217"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build exact review candidate
+        env:
+          CGO_ENABLED: 0
+        run: |
+          set -euo pipefail
+          mkdir -m 700 -p "$RUNNER_TEMP/rc"
+          go build -trimpath -o "$RUNNER_TEMP/rc/mpn" ./cmd/mpn
+          go build -trimpath -o "$RUNNER_TEMP/rc/lab" ./tools/alpine-vps-lab
+          go test ./internal/distro ./internal/installer ./internal/services ./internal/provision ./internal/ctl ./internal/web
+      - name: Generate ephemeral deployment key
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/rc"
+          ssh-keygen -q -t ed25519 -N '' -f "$d/key" -C "mpn-rc-$GITHUB_RUN_ID"
+          # Only the public half is written to logs/artifacts.
+          cat "$d/key.pub"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linode-rc-public-key
+          path: ${{ runner.temp }}/rc/key.pub
+          if-no-files-found: error
+          retention-days: 1
+      - name: Wait for enrollment on the explicitly designated fresh VPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/rc"
+          ready=0
+          for i in $(seq 1 180); do
+            rm -f "$d/known_hosts"
+            if ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4 -o UserKnownHostsFile="$d/known_hosts" "root@$LAB_IP" 'set -eu; grep -q "^ID=alpine$" /etc/os-release; test ! -e /etc/mpn-vps-lab; test ! -e /usr/local/bin/mpn'; then
+              ready=1; break
+            fi
+            sleep 5
+          done
+          test "$ready" = 1
+      - name: Install on freshly enrolled Alpine review host
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/rc"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts")
+          # Refuse any host that is not the exact newly provisioned lab.
+          ssh -n "${opts[@]}" "root@$LAB_IP" 'set -eu; test ! -e /etc/mpn-vps-lab; test ! -e /usr/local/bin/mpn; grep -q "^ID=alpine$" /etc/os-release; awk '\''/^MemTotal:/ {if($2 < 700000 || $2 > 1300000) exit 1; ok=1} END {if(!ok) exit 1}'\'' /proc/meminfo; install -d -m 0700 /root/mpn-lab; printf "115042217\n" >/etc/mpn-vps-lab'
+          scp "${opts[@]}" "$d/mpn" "$d/lab" "root@$LAB_IP:/root/mpn-lab/"
+          ssh -n "${opts[@]}" "root@$LAB_IP" 'set -eu; /root/mpn-lab/lab base /root/mpn-lab/mpn; /root/mpn-lab/lab panel /root/mpn-lab/mpn; rc-service mpn-root status; rc-service mpn-web status; nginx -t; nginx -v; curl --noproxy "*" -kfsS --max-time 20 -o /dev/null https://127.0.0.1:2610/; umask 077; mpn web setup-link >/root/mpn-lab/setup-link; echo "Alpine review candidate ready on loopback (SSH tunnel only)"'
+      - name: Remove runner-only key
+        if: always()
+        shell: bash
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/rc"
+          if [ -f "$d/known_hosts" ] && [ -f "$d/key" ] && [ -f "$d/key.pub" ]; then
+            # No other authorized keys or password settings are touched.
+            marker="mpn-rc-$GITHUB_RUN_ID"
+            ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o UserKnownHostsFile="$d/known_hosts" "root@$LAB_IP" "sed -i '/ $marker\$/d' /root/.ssh/authorized_keys" || true
+          fi
+          rm -f "$d/key" "$d/key.pub"
