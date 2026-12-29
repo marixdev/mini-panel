@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+trap 'cat /var/log/mpn-root.log /var/log/mpn-web.log /tmp/webdav.log 2>/dev/null || true' EXIT
 apk add --no-cache openrc jq socat sqlite
 printf '\nrc_sys="docker"\n' >> /etc/rc.conf
 mkdir -p /run/openrc
@@ -55,8 +56,22 @@ test -f "$remote/sqlite-sample.sqlite3.gz"
 base=https://127.0.0.1:2610
 pw=LabOnlyPassword123456
 printf '%s\n' "$pw" | mpn web passwd -stdin
-test "$(curl -ksS -c /tmp/cookies -o /dev/null -w '%{http_code}' -H "Origin: $base" --data-urlencode user=admin --data-urlencode "password=$pw" "$base/login")" = 303
-curl -kfsS -b /tmp/cookies "$base/sites/preview/backups" | grep -F '/sites/preview/cloud/sync'
+for i in $(seq 1 30); do
+  if curl -kfsS --max-time 3 "$base/login" -o /tmp/login.html; then break; fi
+  sleep 1
+done
+code="$(curl -ksS -c /tmp/cookies -o /tmp/login-result -w '%{http_code}' -H "Origin: $base" --data-urlencode user=admin --data-urlencode "password=$pw" "$base/login")"
+echo "login HTTP $code"
+test "$code" = 303
+grep -q 'mpn' /tmp/cookies
+code="$(curl -ksS -b /tmp/cookies -o /tmp/backup-page -w '%{http_code}' "$base/sites/preview/backups")"
+echo "backup page HTTP $code"
+test "$code" = 200
+if ! grep -Fq '/sites/preview/cloud/sync' /tmp/backup-page; then
+  grep -E 'Off-site|cloud|alert-error' /tmp/backup-page | cut -c1-500 || true
+  status
+  exit 1
+fi
 # Same-size remote corruption must NOT permit deleting the local copy.
 cp "$remote/files.tar.gz" /tmp/original-cloud-file
 printf X | dd of="$remote/files.tar.gz" bs=1 count=1 conv=notrunc 2>/dev/null
