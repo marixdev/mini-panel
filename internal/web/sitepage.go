@@ -172,7 +172,11 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		v.Deploy = &deployView{}
 		v.Error = s.listText(T, ctl.Request{Op: "site.deployinfo", Site: row.Name}, v.Deploy)
 	case "overview":
-		v.Kinds = s.Resource.Kinds(siteKinds)
+		kinds := siteKinds
+		if v.AlpineLab {
+			kinds = []string{"static", "php"}
+		}
+		v.Kinds = s.Resource.Kinds(kinds)
 		if want := r.URL.Query().Get("change_kind"); want != row.Kind && slices.Contains(v.Kinds, want) {
 			v.ChangeKind = want
 		}
@@ -216,7 +220,9 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		} else {
 			v.BackupKeep = 7 // a helper from before the number could be chosen
 		}
-		if v.AlpineLab { break }
+		if v.AlpineLab {
+			break
+		}
 		v.Cloud = s.loadCloudText(T, row.Name)
 		v.BackupLocal = v.BackupKeep
 		var l struct {

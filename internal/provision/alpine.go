@@ -53,7 +53,7 @@ func AlpineVhost(s site.Site) (string, error) {
 	}
 	head += fmt.Sprintf("    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", names, s.Root, LogDir(s.Name), LogDir(s.Name))
 	if s.Kind == site.Static {
-		return head + "    index index.html;\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
+		return head + "    index index.html;\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
 	}
 	// Block credentials and uploads that contain executable PHP even before an app is marked installed.
 	head += "    location = /wp-config.php { deny all; }\n    location ~* ^/wp-content/uploads/.*\\.php(?:/|$) { deny all; }\n"
@@ -72,7 +72,9 @@ func AlpineVhost(s site.Site) (string, error) {
 `, s.BodyLimit(), AlpinePHPSocket(s), s.RequestSeconds()), nil
 }
 
-func AlpinePoolPath(s site.Site) string { return distro.Alpine.PHPPoolDir(s.PHPVersion) + "mpn-site-" + s.Name + ".conf" }
+func AlpinePoolPath(s site.Site) string {
+	return distro.Alpine.PHPPoolDir(s.PHPVersion) + "mpn-site-" + s.Name + ".conf"
+}
 
 func AlpinePool(s site.Site, o Options) string {
 	// Use the Alpine memory policy before rendering the per-site pool.
@@ -88,8 +90,12 @@ func AlpinePool(s site.Site, o Options) string {
 
 func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 	conf, err := AlpineVhost(s)
-	if err != nil { return nil, err }
-	if o.TLS && !s.TLS { return nil, fmt.Errorf("install a custom certificate before enabling Alpine TLS") }
+	if err != nil {
+		return nil, err
+	}
+	if o.TLS && !s.TLS {
+		return nil, fmt.Errorf("install a custom certificate before enabling Alpine TLS")
+	}
 	// shadow supplies useradd/userdel; runuser copies the welcome page as the
 	// site account. Neither root nor nginx follows user-created symlinks.
 	plan := installer.Plan{{Name: "Alpine account and directories", Actions: []installer.Action{
@@ -98,15 +104,11 @@ func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 		createRootAction(s.User, s.Root),
 		logDirAction(s),
 	}}}
-	if step, ok := defaultPageStep(s); ok { plan = append(plan, step) }
+	if step, ok := defaultPageStep(s); ok {
+		plan = append(plan, step)
+	}
 	if s.Kind == site.PHP {
-		plan = append(plan, installer.Step{Name: "PHP " + s.PHPVersion + " pool", Actions: []installer.Action{
-			installer.WriteFile(AlpinePoolPath(s), AlpinePool(s, o), 0644),
-			installer.Run("sh", "-ec", fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled", distro.Alpine.PHPPoolDir(s.PHPVersion))),
-			installer.Run(distro.Alpine.PHPFPMBinary(s.PHPVersion), "-t"),
-			installer.Run("rc-update", "add", distro.Alpine.PHPService(s.PHPVersion), "default"),
-			installer.Run("rc-service", distro.Alpine.PHPService(s.PHPVersion), "restart"),
-		}})
+		plan = append(plan, alpinePoolStep(s, o))
 	}
 	return append(plan, installer.Step{Name: "Alpine nginx vhost", Actions: []installer.Action{
 		installer.WriteFile(AlpineVhostPath(s), conf, 0644),
@@ -128,7 +130,9 @@ fi
 }
 
 func AlpineRemovePlan(s site.Site, purge bool) (installer.Plan, error) {
-	if err := AlpineValidate(s); err != nil { return nil, err }
+	if err := AlpineValidate(s); err != nil {
+		return nil, err
+	}
 	plan := installer.Plan{{Name: "Remove Alpine nginx vhost", Actions: []installer.Action{
 		installer.Run("nginx", "-t"),
 		installer.Run("rm", "-f", AlpineVhostPath(s)),
@@ -136,16 +140,7 @@ func AlpineRemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 		installer.Run("rc-service", "nginx", "reload"),
 	}}}
 	if s.Kind == site.PHP {
-		plan = append(plan, installer.Step{Name: "Remove PHP pool", Actions: []installer.Action{
-			installer.Run("rm", "-f", AlpinePoolPath(s)),
-			installer.Run("sh", "-ec", fmt.Sprintf(`if ls %[1]s*.conf >/dev/null 2>&1; then
-  %[2]s -t
-  rc-service %[3]s restart
-else
-  if rc-service %[3]s status >/dev/null 2>&1; then rc-service %[3]s stop; fi
-  if [ -L /etc/runlevels/default/%[3]s ]; then rc-update del %[3]s default; fi
-fi`, distro.Alpine.PHPPoolDir(s.PHPVersion), distro.Alpine.PHPFPMBinary(s.PHPVersion), distro.Alpine.PHPService(s.PHPVersion))),
-		}})
+		plan = append(plan, alpineDropPoolStep(s))
 	}
 	if purge {
 		plan = append(plan, installer.Step{Name: "Remove marked account and files", Actions: []installer.Action{
@@ -162,7 +157,9 @@ fi`, s.User, accountMark(s.Name))),
 // AlpineVhostPlan switches a provisioned site without recreating its account or pool.
 func AlpineVhostPlan(s site.Site) (installer.Plan, error) {
 	conf, err := AlpineVhost(s)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return installer.Plan{{Name: "Alpine nginx vhost", Actions: []installer.Action{
 		installer.WriteFile(AlpineVhostPath(s), conf, 0644),
 		installer.Run("nginx", "-t"),
@@ -172,13 +169,85 @@ func AlpineVhostPlan(s site.Site) (installer.Plan, error) {
 
 // AlpineTLSPlan installs an already checked custom certificate, then tests and reloads nginx.
 func AlpineTLSPlan(s site.Site, chain, key []byte) (installer.Plan, error) {
-	if !s.TLS || s.SSLMode != site.SSLCustom { return nil, fmt.Errorf("Alpine supports custom certificates only") }
+	if !s.TLS || s.SSLMode != site.SSLCustom {
+		return nil, fmt.Errorf("Alpine supports custom certificates only")
+	}
 	p, err := AlpineVhostPlan(s)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	dir := CertDir(s.Name)
 	return append(installer.Plan{{Name: "Alpine site certificate", Actions: []installer.Action{
 		installer.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", dir),
 		installer.WriteFile(dir+"/fullchain.pem", string(chain), 0644),
 		installer.WriteFile(dir+"/privkey.pem", string(key), 0600),
 	}}}, p...), nil
+}
+
+// alpinePoolStep creates only the target pool, checks it before starting FPM,
+// and waits for its version-specific socket before nginx is switched.
+func alpinePoolStep(s site.Site, o Options) installer.Step {
+	service := distro.Alpine.PHPService(s.PHPVersion)
+	return installer.Step{Name: "PHP " + s.PHPVersion + " pool", Actions: []installer.Action{
+		installer.WriteFile(AlpinePoolPath(s), AlpinePool(s, o), 0644),
+		installer.Run("sh", "-ec", fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled", distro.Alpine.PHPPoolDir(s.PHPVersion))),
+		installer.Run(distro.Alpine.PHPFPMBinary(s.PHPVersion), "-t"),
+		installer.Run("rc-update", "add", service, "default"),
+		installer.Run("rc-service", service, "restart"),
+		installer.Run("sh", "-ec", `socket=$1
+for i in $(seq 1 15); do
+  if test -S "$socket"; then exit 0; fi
+  sleep 1
+done
+echo "PHP-FPM socket did not become ready" >&2
+exit 1`, "mpn-pool-ready", AlpinePHPSocket(s)),
+	}}
+}
+
+func alpineDropPoolStep(s site.Site) installer.Step {
+	return installer.Step{Name: "Remove PHP pool", Actions: []installer.Action{
+		installer.Run("rm", "-f", AlpinePoolPath(s)),
+		installer.Run("sh", "-ec", fmt.Sprintf(`if ls %[1]s*.conf >/dev/null 2>&1; then
+  %[2]s -t
+  rc-service %[3]s restart
+else
+  if rc-service %[3]s status >/dev/null 2>&1; then rc-service %[3]s stop; fi
+  if [ -L /etc/runlevels/default/%[3]s ]; then rc-update del %[3]s default; fi
+fi`, distro.Alpine.PHPPoolDir(s.PHPVersion), distro.Alpine.PHPFPMBinary(s.PHPVersion), distro.Alpine.PHPService(s.PHPVersion))),
+	}}
+}
+
+// AlpineChangePlan updates a provisioned static/PHP website in place.
+// Different PHP versions have different sockets, so start and test the
+// target before switching nginx; retire the old pool only after the switch.
+// Never recreate home directories, welcome files, certificates or databases.
+func AlpineChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
+	if err := AlpineValidate(old); err != nil {
+		return nil, err
+	}
+	if err := AlpineValidate(cur); err != nil {
+		return nil, err
+	}
+	if old.Name != cur.Name || old.User != cur.User || old.Root != cur.Root || old.Generation != cur.Generation {
+		return nil, fmt.Errorf("Alpine settings must preserve site identity and document root")
+	}
+	if old.Kind != cur.Kind && (old.App != "" || cur.App != "") {
+		return nil, fmt.Errorf("changing the type of an application-managed Alpine site is not supported")
+	}
+	if o.TLS && !cur.TLS {
+		return nil, fmt.Errorf("install a custom certificate before enabling Alpine TLS")
+	}
+	var plan installer.Plan
+	if cur.Kind == site.PHP {
+		plan = append(plan, alpinePoolStep(cur, o))
+	}
+	vhost, err := AlpineVhostPlan(cur)
+	if err != nil {
+		return nil, err
+	}
+	plan = append(plan, vhost...)
+	if old.Kind == site.PHP && (cur.Kind != site.PHP || old.PHPVersion != cur.PHPVersion) {
+		plan = append(plan, alpineDropPoolStep(old))
+	}
+	return plan, nil
 }

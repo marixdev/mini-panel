@@ -100,5 +100,40 @@ jobs:
             fi
             echo "PHP_NATIVE_PASS arch=$(uname -m) version=$version result=$got"
           done
+          # Verify an actual in-place PHP version and website type change.
+          # Keep the original files, identity and unrelated PHP 8.4 website.
+          probe() {
+            for attempt in $(seq 1 15); do
+              got="$(curl --noproxy "*" -fsS --max-time 10 -H "Host: $1" "http://127.0.0.1/$2" 2>/dev/null || true)"
+              test "$got" = "$3" && return 0
+              sleep 1
+            done
+            printf 'unexpected site response: %s\n' "$got" >&2
+            return 1
+          }
+          checksum="$(sha256sum /home/labphp83/htdocs/probe.php)"
+          mpn site set -name php-83 -php 8.4 -ini memory_limit=64M -apply -ram 512
+          probe php83.example.test probe.php '8.4 42'
+          probe php84.example.test probe.php '8.4 42'
+          test ! -S /run/php-fpm83/mpn-site-php-83.sock
+          test ! -L /etc/runlevels/default/php-fpm83
+          printf '%s\n' '<?php echo ini_get("memory_limit");' >/home/labphp83/htdocs/memory.php
+          chown labphp83:nginx /home/labphp83/htdocs/memory.php
+          chmod 0644 /home/labphp83/htdocs/memory.php
+          probe php83.example.test memory.php '64M'
+          if mpn site set -name php-83 -php 7.5 -apply; then exit 1; fi
+          probe php83.example.test probe.php '8.4 42'
+          mpn site set -name php-83 -kind static -from-kind php -apply -ram 512
+          printf 'static-ok\n' >/home/labphp83/htdocs/probe.txt
+          chown labphp83:nginx /home/labphp83/htdocs/probe.txt
+          chmod 0644 /home/labphp83/htdocs/probe.txt
+          probe php83.example.test probe.txt static-ok
+          test "$(curl --noproxy "*" -sS -o /dev/null -w '%{http_code}' -H 'Host: php83.example.test' http://127.0.0.1/probe.php)" = 404
+          probe php84.example.test probe.php '8.4 42'
+          mpn site set -name php-83 -kind php -from-kind static -php 8.5 -apply -ram 512
+          probe php83.example.test probe.php '8.5 42'
+          probe php85.example.test probe.php '8.5 42'
+          test "$checksum" = "$(sha256sum /home/labphp83/htdocs/probe.php)"
+          echo ALPINE_SITE_CHANGE_PASS
           if mpn services install -key php-7.5; then exit 1; fi
           ALPINE

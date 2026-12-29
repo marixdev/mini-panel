@@ -31,7 +31,7 @@ func TestStaticWithoutTLS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, out, "server_name blog.example.com www.blog.example.com;", "try_files $uri $uri/ =404;")
+	mustContain(t, out, "server_name blog.example.com www.blog.example.com;", "try_files $uri $uri/ =404;", `location ~* \.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$)`)
 	if strings.Count(out, "try_files $uri $uri/ =404;") != 1 || strings.Contains(out, "/etc/mpn/certs/blog") {
 		t.Errorf("the site is served on port 80 only:\n%s", out)
 	}

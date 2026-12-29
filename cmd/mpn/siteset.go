@@ -177,6 +177,9 @@ func siteSet(args []string) {
 		cur.Upstream = *upstream
 	}
 	fail(cur.Validate())
+	if distro.HostFamily() == distro.Alpine {
+		fail(provision.AlpineValidate(cur))
+	}
 	if cur.Kind == site.PHP && (changing || cur.PHPVersion != old.PHPVersion) && !slices.Contains(site.InstalledPHP(), cur.PHPVersion) {
 		fail(fmt.Errorf("php %s is not installed on this machine; install it first with: mpn plan -php %s -apply", cur.PHPVersion, cur.PHPVersion))
 	}
@@ -201,6 +204,37 @@ func siteSet(args []string) {
 		fmt.Println("# WARNING: nginx does not read .htaccess; migrate rewrite and access-control rules before switching.")
 	}
 	options := provision.Options{Profile: tune.New(tune.Input{RAMMB: *r.ram, CPUs: 1}), TLS: *r.tls, CertDir: *r.certDir, NodeMemMB: *r.nodeMem}
+	if distro.HostFamily() == distro.Alpine {
+		plan, err := provision.AlpineChangePlan(old, cur, options)
+		fail(err)
+		if !*apply {
+			fmt.Print(plan)
+			fmt.Println("# dry run: nothing was changed")
+			return
+		}
+		err = runPlanQuiet(plan)
+		if err == nil {
+			if changing {
+				err = st.ChangeSiteKind(cur, old.Kind)
+			} else {
+				err = st.UpdateSite(cur)
+			}
+		}
+		if err != nil {
+			// The executor restores files but services may already have been
+			// restarted. Re-apply the still-authoritative stored state.
+			recovery, recoveryErr := provision.AlpineChangePlan(cur, old, provision.Options{Profile: options.Profile})
+			if recoveryErr == nil {
+				recoveryErr = runPlanQuiet(recovery)
+			}
+			if recoveryErr != nil {
+				fail(fmt.Errorf("%w; Alpine runtime recovery failed: %v", err, recoveryErr))
+			}
+			fail(fmt.Errorf("%w; restored previous Alpine settings", err))
+		}
+		fmt.Printf("settings of site %q stored on Alpine\n", cur.Name)
+		return
+	}
 	plan, err := provision.ChangePlan(old, cur, options)
 	fail(err)
 	bg, err := st.BgServices(cur.Name)

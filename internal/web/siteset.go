@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"mpn/internal/ctl"
+	"mpn/internal/distro"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )
@@ -135,6 +136,9 @@ func (s *Server) siteSettingsRequest(r *http.Request, req ctl.Request, info site
 	T := translatorForRequest(r)
 	get := func(k string) string { return strings.TrimSpace(r.PostFormValue(k)) }
 	kind := site.Kind(req.Kind)
+	if distro.HostFamily() == distro.Alpine && (kind != site.Static && kind != site.PHP || get("php_backend") == "apache" || strings.Trim(get("root_sub"), "/") != "") {
+		return req, "Alpine supports static and Nginx PHP sites with the existing htdocs root only."
+	}
 	if kind != site.Proxy {
 		if info.RootOutside {
 			if req.Op != "site.kind" {
@@ -284,7 +288,8 @@ func (s *Server) changeSiteKind(w http.ResponseWriter, r *http.Request, ss webau
 		return
 	}
 	target := r.PostFormValue("kind")
-	if r.PostFormValue("from_kind") != row.Kind || target == row.Kind || !slices.Contains(siteKinds, target) {
+	if r.PostFormValue("from_kind") != row.Kind || target == row.Kind || !slices.Contains(s.Resource.Kinds(siteKinds), target) ||
+		(distro.HostFamily() == distro.Alpine && (row.App != "" || (target != "static" && target != "php"))) {
 		http.Error(w, T("err.kind"), http.StatusBadRequest)
 		return
 	}

@@ -59,6 +59,8 @@ var tpl = template.Must(template.New("vhost").Funcs(template.FuncMap{"apacheSock
 {{- end}}
 {{- if eq .Site.Kind "static"}}
     index index.html;
+    # Static sites must never send PHP source, including after a type change.
+    location ~* \.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }
     set $mpn_static_root {{.Site.Root}};
     if (-d /var/lib/mpn-deploy/{{.Site.Name}}/active/root) {
         set $mpn_static_root /var/lib/mpn-deploy/{{.Site.Name}}/active/root;

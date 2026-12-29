@@ -39,7 +39,7 @@
 </section>
 {{end}}
 
-{{with .Dom}}
+{{if not .AlpineLab}}{{with .Dom}}
 {{if call $.Can "full"}}<form method="post" action="/sites/{{$.Site.Name}}/domain" class="card mt-4 p-6" autocomplete="off">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
   <h2 class="h-section">{{T "dm.title"}}</h2>
@@ -72,9 +72,9 @@
   {{if .TLS}}<p class="alert-warn mt-5">{{T "dm.warn.ssl"}}</p>{{end}}
   <div class="mt-6 flex items-center gap-3"><button class="btn-primary">{{T "dm.save"}}</button><a class="btn-secondary" href="/sites/{{$.Site.Name}}">{{T "dm.reset"}}</a></div>
 </form>{{end}}
-{{end}}
+{{end}}{{end}}
 
-{{if and .Admin $o}}
+{{if and .Admin $o (not (and .AlpineLab .Site.App))}}
 <section id="change-kind" class="card mt-4 p-6">
   <h2 class="h-section">{{T "kind.change"}}</h2>
   <p class="hint">{{T (printf "kind.%s" .Site.Kind)}}</p>
@@ -96,7 +96,7 @@
     <input type="hidden" name="from_kind" value="{{.Site.Kind}}">
     <p class="text-sm font-medium">{{T (printf "kind.%s" .Site.Kind)}} → {{T (printf "kind.%s" $kind)}}</p>
     <p class="hint">{{T "kind.change.hint"}}</p>
-    {{if and (ne $kind "proxy") (not $o.RootOutside)}}
+    {{if and (not .AlpineLab) (ne $kind "proxy") (not $o.RootOutside)}}
     <div>
       <label class="label" for="kind-root">{{T "ov.root.sub"}}</label>
       <input id="kind-root" name="root_sub" class="field font-mono" value="{{$o.RootSub}}">
@@ -164,7 +164,7 @@
   <h2 class="h-section">{{T "ov.settings"}}</h2>
   <p class="mt-1 text-sm text-muted-foreground">{{T "ov.settings.sub"}}</p>
 
-  {{if ne $o.Kind "proxy"}}
+  {{if and (not .AlpineLab) (ne $o.Kind "proxy")}}
   <fieldset class="mt-6">
     <legend class="text-sm font-semibold">{{T "ov.root.title"}}</legend>
     {{if $o.RootOutside}}
@@ -186,7 +186,7 @@
     <label for="s-backend" class="label mt-3">{{T "ov.php.backend"}}</label>
     <select id="s-backend" name="php_backend" class="field max-w-xs">
       <option value="nginx"{{if ne $o.PHPBackend "apache"}} selected{{end}}>Nginx</option>
-      {{if not .Resource.Limited}}<option value="apache"{{if eq $o.PHPBackend "apache"}} selected{{end}}>Apache hybrid</option>{{end}}
+      {{if and (not .AlpineLab) (not .Resource.Limited)}}<option value="apache"{{if eq $o.PHPBackend "apache"}} selected{{end}}>Apache hybrid</option>{{end}}
     </select>
     <p class="hint">{{T "ov.php.backend.hint"}}</p>
     <label for="s-php" class="label mt-3">{{T "ov.php.version"}}</label>
