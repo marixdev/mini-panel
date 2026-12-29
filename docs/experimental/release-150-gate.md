@@ -156,3 +156,32 @@ are not signed release assets. WAF staging is root-only, exact Alpine 3.25
 nginx APK 1.30.9-r0, available on the 512 MiB-and-up profile, and off by
 default. Alpine PageSpeed, stable module distribution and deployed upgrade
 compatibility are separate gates.
+
+The [candidate packaging run](https://github.com/marixdev/mini-panel/actions/runs/52577846462)
+passed both architecture jobs and assembly. Its matching
+[panel binaries](https://github.com/marixdev/mini-panel/actions/runs/52577846463)
+and [OpenRC panel integration](https://github.com/marixdev/mini-panel/actions/runs/52577846451)
+also passed on commit `72fd89dd`. No stable WAF publication is implied.
+
+## Alpine PageSpeed native build experiment
+
+The glibc PageSpeed module is not a valid Alpine module. The upstream
+We-Amp module-v2.8.1 build script has Debian/Ubuntu/EL target recipes,
+requires Bazel 8.8.1, and relies on toolchains and executables that need
+musl-specific investigation. The experimental `alpine-pagespeed.yml`
+workflow checks out upstream commit
+`36b84789366e33976a24bb6e3fbee8a42f804ce4` and tests both native CPU
+architectures in Alpine 3.25. It verifies the Bazel distribution ZIP
+against the upstream GitHub release asset digest, checks native C++20,
+bootstraps Bazel with the local JDK and narrowly scoped large-file alias
+changes, then attempts the real nginx target against the exact Alpine
+nginx 1.30.9-r0 APK source. A successful action requires ELF inspection and
+nginx configuration/load success. Failure is a real failing job with
+diagnostic logs, not a completed build or a release artifact. No glibc
+compatibility layer, edge packages or production control is enabled.
+
+The full upstream PSOL archive/nginx ABI relink, actual HTTP rewrites,
+512 MiB memory profile, restart/rollback and module provenance for release
+must still pass before PageSpeed can be offered on Alpine. The initial
+experiment may encounter Java/protobuf/Python toolchain blockers; keep
+the feature hidden until it is validated.

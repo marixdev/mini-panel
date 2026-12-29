@@ -1,0 +1,74 @@
+name: Alpine PageSpeed native build (experimental)
+
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/alpine-pagespeed.yml'
+      - 'scripts/ci/alpine-pagespeed-build.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: alpine-pagespeed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: PageSpeed musl / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            machine: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            machine: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: We-Amp/mod_pagespeed
+          ref: 36b84789366e33976a24bb6e3fbee8a42f804ce4
+          path: pagespeed-source
+          persist-credentials: false
+      - name: Verify native runner and download exact Bazel source distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          test "$(git -C pagespeed-source rev-parse HEAD)" = 36b84789366e33976a24bb6e3fbee8a42f804ce4
+          test "$(cat pagespeed-source/.bazelversion)" = 8.8.1
+          mkdir -p "$RUNNER_TEMP/pagespeed-input" "$RUNNER_TEMP/pagespeed-report"
+          cd "$RUNNER_TEMP/pagespeed-input"
+          curl -fsSL --retry 3 --proto '=https' https://api.github.com/repos/bazelbuild/bazel/releases/tags/8.8.1 > release.json
+          digest="$(jq -er '.assets[] | select(.name == "bazel-8.8.1-dist.zip") | .digest | select(test("^sha256:[a-f0-9]{64}$"))' release.json)"
+          curl -fsSL --retry 3 --proto '=https' -o bazel-dist.zip https://github.com/bazelbuild/bazel/releases/download/8.8.1/bazel-8.8.1-dist.zip
+          printf '%s  bazel-dist.zip\n' "${digest#sha256:}" | tee SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cp SHA256SUMS "$RUNNER_TEMP/pagespeed-report/bazel-source-SHA256SUMS"
+      - name: Bootstrap Bazel and attempt the actual upstream nginx target on Alpine
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --init --cpus=2 \
+            -e EXPECT_MACHINE="${{ matrix.machine }}" \
+            -v "$RUNNER_TEMP/pagespeed-input:/input:ro" \
+            -v "$PWD/pagespeed-source:/source:ro" \
+            -v "$PWD/scripts/ci/alpine-pagespeed-build.sh:/build.sh:ro" \
+            alpine:3.25 sh /build.sh 2>&1 | tee "$RUNNER_TEMP/pagespeed-report/build.log"
+          grep -Fx ALPINE_PAGESPEED_NATIVE_BUILD_PASS "$RUNNER_TEMP/pagespeed-report/build.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpine-pagespeed-build-report-${{ matrix.arch }}
+          path: ${{ runner.temp }}/pagespeed-report/
+          if-no-files-found: warn
+          retention-days: 7
