@@ -5,6 +5,7 @@ package phpmodules
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -56,11 +57,13 @@ func TestRealAlpinePHPProfile(t *testing.T) {
 	}
 	fpm, err := RuntimeModules(ctx, distro.Alpine, version, true, dir)
 	if err != nil {
-		t.Fatal(err)
+		// Only the disposable root CI fixture prints runtime diagnostics.
+		// The production-facing probe deliberately never relays raw stderr.
+		diagnoseProfile(t, distro.Alpine.PHPFPMBinary(version), dir, err)
 	}
 	cli, err := RuntimeModules(ctx, distro.Alpine, version, false, dir)
 	if err != nil {
-		t.Fatal(err)
+		diagnoseProfile(t, distro.Alpine.PHPCLIBinary(version), dir, err)
 	}
 	if err := Verify(beforeFPM, fpm, overrides); err != nil {
 		t.Fatal(err)
@@ -89,4 +92,13 @@ func TestRealAlpinePHPProfile(t *testing.T) {
 		}
 	}
 	t.Logf("PHP_PROFILE_PASS version=%s ioncube=%v", version, staged)
+}
+
+func diagnoseProfile(t *testing.T, bin, dir string, err error) {
+	t.Helper()
+	cmd := exec.Command(bin, "-m")
+	cmd.Dir = "/"
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C", "LC_ALL=C", "HOME=/root", "PHP_INI_SCAN_DIR=" + dir}
+	out, runErr := cmd.CombinedOutput()
+	t.Fatalf("%v; disposable runtime diagnostic: %v\n%s", err, runErr, out)
 }
