@@ -132,3 +132,19 @@ func TestAlpineChangePlanStagesNewRuntimeBeforeRetiringOld(t *testing.T) {
 		t.Fatal("unported backend accepted")
 	}
 }
+
+func TestAlpineProxyLifecycle(t *testing.T) {
+	s := site.Site{Name: "proxy", User: "proxyuser", Kind: site.Proxy, Root: "/home/proxyuser/htdocs", Hostnames: []string{"proxy.example.test"}, Upstream: "http://127.0.0.1:18081"}
+	conf, err := AlpineVhost(s)
+	if err != nil || !strings.Contains(conf, "proxy_pass http://127.0.0.1:18081;") || strings.Contains(conf, "fastcgi_pass") {
+		t.Fatalf("proxy config: %v %s", err, conf)
+	}
+	o := Options{Profile: tune.New(tune.Input{RAMMB: 512, CPUs: 1})}
+	if _, err := AlpinePlan(s, o); err != nil { t.Fatal(err) }
+	if _, err := AlpineRemovePlan(s, true); err != nil { t.Fatal(err) }
+	cur := s
+	cur.Kind, cur.Upstream = site.Static, ""
+	if _, err := AlpineChangePlan(s, cur, o); err != nil { t.Fatal(err) }
+	s.Upstream = "http://127.0.0.1; include /etc/passwd"
+	if _, err := AlpineVhost(s); err == nil { t.Fatal("unsafe upstream accepted") }
+}

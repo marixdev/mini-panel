@@ -159,7 +159,7 @@
 </section>
 {{end}}
 
-{{if call .Can "manage"}}<form method="post" action="/sites/{{.Site.Name}}/settings" class="card mt-4 p-6" autocomplete="off">
+{{if and (call .Can "manage") (or .Admin (not (and .AlpineLab (eq .Site.Kind "proxy"))))}}<form method="post" action="/sites/{{.Site.Name}}/settings" class="card mt-4 p-6" autocomplete="off">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <h2 class="h-section">{{T "ov.settings"}}</h2>
   <p class="mt-1 text-sm text-muted-foreground">{{T "ov.settings.sub"}}</p>

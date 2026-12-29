@@ -18,8 +18,8 @@ func AlpineValidate(s site.Site) error {
 	if !site.ValidName(s.User) || strings.HasPrefix(s.User, "mpn-") || s.Root != site.HtdocsOf(s.User) {
 		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
 	}
-	if s.Kind != site.Static && (s.Kind != site.PHP || !distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
-		return fmt.Errorf("experimental Alpine supports static sites and listed PHP versions on nginx only")
+	if s.Kind != site.Static && s.Kind != site.Proxy && (s.Kind != site.PHP || !distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
+		return fmt.Errorf("experimental Alpine supports static, reverse proxy and listed PHP versions on nginx only")
 	}
 	if distro.AlpineSourcePHP(s.PHPVersion) {
 		for id := range s.PHPExtensions {
@@ -64,6 +64,9 @@ func AlpineVhost(s site.Site) (string, error) {
 	head += fmt.Sprintf("    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", names, s.Root, LogDir(s.Name), LogDir(s.Name))
 	if s.Kind == site.Static {
 		return head + "    index index.html;\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
+	}
+	if s.Kind == site.Proxy {
+		return head + fmt.Sprintf("    location / {\n        proxy_pass %s;\n        proxy_http_version 1.1;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $remote_addr;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n}\n", s.ProxyTarget()), nil
 	}
 	// Block credentials and uploads that contain executable PHP even before an app is marked installed.
 	head += "    location = /wp-config.php { deny all; }\n    location ~* ^/wp-content/uploads/.*\\.php(?:/|$) { deny all; }\n"
