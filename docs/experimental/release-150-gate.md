@@ -39,8 +39,8 @@ The branch pins nginx 1.30.9 for fresh installations, including Alpine.
 The glibc [package candidate](https://github.com/marixdev/mpn-packages/releases/tag/nginx-1.30.9-glibc-rc1)
 contains both PageSpeed and ModSecurity for Debian, Ubuntu and EL 9/10
 on amd64/arm64. The published manifest was verified against all 29 payload
-digests (28 modules plus CRS). The full Alpine optional module build/stage
-is separate. Do not enable Alpine modules merely because glibc builds pass.
+digests (28 modules plus CRS). Alpine uses a separate musl-native build and exact nginx APK revision.
+Do not install the glibc modules on Alpine.
 The [package-install workflow](https://github.com/marixdev/mini-panel/actions/runs/52462967581) passed all 14 jobs, loading both modules in all seven
 glibc targets on both architectures, including an HTTP smoke test. The
 production upgrade/rollback with existing loaded modules remains a separate gate.
@@ -134,3 +134,25 @@ failures leave older copies in place. Upgrades must not replace the helper
 while an old PID-file-based transfer is active. The native 512 MiB WebDAV
 fixture [passed on AMD64 and ARM64](https://github.com/marixdev/mini-panel/actions/runs/52529786332): real signed SQLite backup upload, same-size corruption,
 local retention, remote retention and fetch/restore, including the authenticated web backup page. Provider-specific live credentials and production upgrade tests remain separate. The [expanded lifecycle](https://github.com/marixdev/mini-panel/actions/runs/52530457099) also passed on both architectures, including restoring website files and refusing retention when the signing key is missing without creating a replacement. The [SQLite platform matrix](https://github.com/marixdev/mini-panel/actions/runs/52530457070) and [low-memory regression](https://github.com/marixdev/mini-panel/actions/runs/52530457212) passed again on the same code commit.
+
+## Alpine native WAF candidate
+
+The [native Alpine integration](https://github.com/marixdev/mini-panel/actions/runs/52538397816)
+passed on both AMD64 and ARM64 in 512 MiB no-swap containers: peak cgroup
+memory was approximately 231 MiB and 238 MiB respectively, with zero OOM
+kills. The tested lifecycle covers root-only staging, checksum/symlink
+refusal, off/detect/block, authenticated web controls, rollback on invalid
+configuration, continued panel access and OpenRC nginx restart. These are
+container workload measurements, not a rented VPS or a capacity guarantee.
+
+The Alpine compatibility workflow now uploads native module payloads only
+after the lifecycle passes, and assembles an unsigned
+`unsigned-alpine-waf-1.5.0-rc1-<commit>` artifact only if both architecture
+jobs succeed. It verifies each architecture, module/metadata/CRS hashes,
+pinned CRS digest and source/run provenance. Use the matching commit's
+panel binaries from the release-candidate workflow. Follow the bundled
+README on an isolated preview host; these short-lived Actions artifacts
+are not signed release assets. WAF staging is root-only, exact Alpine 3.25
+nginx APK 1.30.9-r0, available on the 512 MiB-and-up profile, and off by
+default. Alpine PageSpeed, stable module distribution and deployed upgrade
+compatibility are separate gates.

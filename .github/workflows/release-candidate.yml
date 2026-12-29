@@ -4,6 +4,8 @@ on:
     branches: [test/alpine-compatibility]
     paths:
       - '.github/workflows/release-candidate.yml'
+      - '.github/workflows/alpine-compatibility.yml'
+      - 'scripts/ci/alpine-waf.sh'
       - '**.go'
       - 'go.mod'
       - 'go.sum'
