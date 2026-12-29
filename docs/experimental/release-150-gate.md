@@ -69,9 +69,13 @@ production upgrade/rollback with existing loaded modules remains a separate gate
   2 GiB x86_64 platform tests, not EL 512 MiB benchmarks. The other
   modern EL versions and EL legacy runtimes still need their own lifecycle
   coverage before wider support claims.
-- SQLite is an optional installable CLI, not a service daemon. The private
-  SQLite file/snapshot code and PHP profile compiler do not yet provide
-  complete panel controls. Follow [the remaining design](php-extensions-sqlite-150.md).
+- SQLite is optional and requires no service daemon. Managed private SQLite
+  creation, listing, signed WAL-aware backup and recovery to a new ID passed
+  the [Alpine integration](https://github.com/marixdev/mini-panel/actions/runs/52524608583)
+  and the [14-job glibc platform matrix](https://github.com/marixdev/mini-panel/actions/runs/52525109832).
+  The controls are offered on the 512 MiB-and-up profile. Safe browser SQL
+  access (including Adminer isolation) and safe removal are not complete.
+  Follow [the remaining design](php-extensions-sqlite-150.md).
 - Keep incomplete features unavailable in the panel. Before advertising
   them, complete the integrated service lifecycle, UI, authorization,
   backup/restore and cross-site isolation tests.
@@ -106,13 +110,13 @@ production upgrade/rollback with existing loaded modules remains a separate gate
 
 ## Backup hardening follow-up
 
-The current candidate verifies the local MANIFEST identity, HMAC, selected payload checksums and gzip integrity before any restore mutation (all OSes). Pre-1.2 unsigned local backups require an explicit root CLI `-allow-legacy-unsigned` opt-in; bad signatures are never accepted. Per-site locks serialize backup, restore, retention and cloud fetch/sync. Retention refuses to delete older backups when a newer retained backup fails verification. Incomplete backups are retained for diagnosis. This is not an atomic point-in-time restore: existing overlay restore semantics remain. Daily Alpine backups on the 512 MiB-and-up profile and manual backups on the lower tier passed the local lifecycle tests. Alpine off-site backups and full SQLite integration still require separate lifecycle tests. Do not declare backup feature parity or publish before the updated integration checks pass.
+The current candidate verifies the local MANIFEST identity, HMAC, selected payload checksums and gzip integrity before any restore mutation (all OSes). Pre-1.2 unsigned local backups require an explicit root CLI `-allow-legacy-unsigned` opt-in; bad signatures are never accepted. Per-site locks serialize backup, restore, retention and cloud fetch/sync. Retention refuses to delete older backups when a newer retained backup fails verification. Incomplete backups are retained for diagnosis. This is not an atomic point-in-time restore: existing overlay restore semantics remain. Daily Alpine backups on the 512 MiB-and-up profile and manual backups on the lower tier passed the local lifecycle tests. The integrated SQLite archive/recovery matrix and the Alpine WebDAV lifecycle have now passed. Atomic whole-site restore, additional cloud-provider tests and deployed upgrade compatibility remain separate release gates.
 
 ## Alpine application runtime follow-up
 
 The isolated runtime branch passed [the OpenRC AMD64 and ARM64 integration jobs](https://github.com/marixdev/mini-panel/actions/runs/52522144617) for Node.js, Python and Go in the 512 MiB profile. The smoke tests exercise HTTP, restart, site removal, and non-root/no-new-privileges process boundaries. This does not validate every supported runtime version or public internet exposure. Re-run the combined backup/runtime checks on the integrated candidate before promotion.
 
-The root-only `mpn backup verify -site NAME -backup STAMP` command verifies the complete recovery point without extracting it or accessing database servers. It refuses missing keys rather than creating a replacement. The integrated OpenRC test checks success and tamper refusal. SQLite private-file recovery unit tests passed on [both CPU architectures](https://github.com/marixdev/mini-panel/actions/runs/52522968198); this is not yet integrated into site-level backup archives.
+The root-only `mpn backup verify -site NAME -backup STAMP` command verifies the complete recovery point without extracting it or accessing database servers. It refuses missing keys rather than creating a replacement. The integrated OpenRC test checks success and tamper refusal. SQLite private-file recovery unit tests passed on [both CPU architectures](https://github.com/marixdev/mini-panel/actions/runs/52522968198), and SQLite snapshots are now integrated into signed website backup archives.
 
 ## Off-site backup follow-up (candidate)
 
@@ -128,6 +132,5 @@ older remote copies, and local retention compares actual bytes rather than
 only sizes. Verification can require additional disk space/network time;
 failures leave older copies in place. Upgrades must not replace the helper
 while an old PID-file-based transfer is active. The native 512 MiB WebDAV
-fixture exercises real signed SQLite backup upload, same-size corruption,
-local retention, remote retention and fetch/restore; provider-specific live
-credentials and production upgrade tests remain separate.
+fixture [passed on AMD64 and ARM64](https://github.com/marixdev/mini-panel/actions/runs/52529786332): real signed SQLite backup upload, same-size corruption,
+local retention, remote retention and fetch/restore, including the authenticated web backup page. Provider-specific live credentials and production upgrade tests remain separate. The [expanded lifecycle](https://github.com/marixdev/mini-panel/actions/runs/52530457099) also passed on both architectures, including restoring website files and refusing retention when the signing key is missing without creating a replacement. The [SQLite platform matrix](https://github.com/marixdev/mini-panel/actions/runs/52530457070) and [low-memory regression](https://github.com/marixdev/mini-panel/actions/runs/52530457212) passed again on the same code commit.

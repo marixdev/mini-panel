@@ -46,8 +46,8 @@ The generated database ID determines the file. Its SQLite-managed read-only
 snapshot exports committed WAL data into a fresh private filename; the
 unit tests exercise an active WAL and link/path rejection. The file layer also provides canonical ID enumeration, streaming of a consistent
 snapshot with temporary-file cleanup, and bounded integrity-checked restore to
-a new database via an atomic no-replace rename. The production browser and
-panel backup manifest/restore integration are still pending.
+a new database via an atomic no-replace rename. The browser is still pending; the signed panel backup and restore integration
+is described below.
 The Unix account is the security boundary: filesystem identity checks
 around operations are additional safeguards, not a claim of race-proof
 SQLite VFS sandboxing against the same UID.
@@ -178,5 +178,5 @@ explicit NEW database ID, never overwriting an active database. CLI equivalents:
 `mpn sqlite restore -site NAME -backup STAMP -id ID -as NEW_ID -apply`.
 SQLite images are limited to 64 GiB, and each site's managed directory to 256
 IDs. Existing non-managed SQLite files are not discovered automatically.
-The [Alpine end-to-end matrix](https://github.com/marixdev/mini-panel/actions/runs/52524608583) passed on AMD64 and ARM64. A separate platform matrix exercises Debian 12/13, Ubuntu 22.04/24.04/26.04 and AlmaLinux 9/10 on both architectures. Browser SQL editing, safe deletion of active files, final lifecycle verification and translations remain separate gates. SQLite snapshots do not make
+The [Alpine end-to-end matrix](https://github.com/marixdev/mini-panel/actions/runs/52524608583) passed on AMD64 and ARM64. The [separate platform matrix](https://github.com/marixdev/mini-panel/actions/runs/52525109832) passed all 14 jobs on Debian 12/13, Ubuntu 22.04/24.04/26.04 and AlmaLinux 9/10 on both architectures. The [Alpine WebDAV off-site lifecycle](https://github.com/marixdev/mini-panel/actions/runs/52529786332) also passed on both architectures: upload, verification, retention, fetch and SQLite restore. Browser SQL editing, safe deletion of active files, final lifecycle verification and translations remain separate gates. SQLite snapshots do not make
 a multi-database website restore atomic.
