@@ -41,6 +41,7 @@ var pages = func() map[string]page {
 
 func (s *Server) execute(w io.Writer, v view) {
 	v.Resource = s.Resource
+	setIonCubeNotices(&v)
 	T := translatorForWriter(w)
 	if p, ok := pages[v.Page]; ok {
 		v.Title = T("page." + v.Page)

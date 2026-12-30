@@ -67,6 +67,7 @@ type overview struct {
 	Fields                         []phpField
 	More                           []phpField // settings that are not one of the six common ones
 	Extensions                     []extensionField
+	IonCubeReason                  string
 	Home                           string // the folder every web root lies in
 }
 

@@ -62,12 +62,12 @@ func TestTheOverviewShowsStateInformationAndTheSettingsOfAPhpSite(t *testing.T) 
 		}
 	}
 	// only versions that are installed are offered
-	for _, want := range []string{`<option>8.3</option>`, `<option selected>8.4</option>`} {
+	for _, want := range []string{`<option value="8.3">8.3</option>`, `<option value="8.4" selected>8.4</option>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("php versions: missing %q", want)
 		}
 	}
-	for _, not := range []string{`<option>7.4</option>`, `<option>8.5</option>`, `name="port"`, `name="upstream"`, `name="node"`} {
+	for _, not := range []string{`<option value="7.4"`, `<option value="8.5"`, `name="port"`, `name="upstream"`, `name="node"`} {
 		if strings.Contains(body, not) {
 			t.Errorf("a php site's overview must not show %q", not)
 		}

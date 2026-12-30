@@ -6,6 +6,8 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 
 ## [Unreleased]
 
+- **ionCube 兼容性 (1.5.0):** Mini Panel 1.5.0 在选择 PHP 和网站概览的 PHP 扩展中显示 ionCube 可用性。只有通过兼容性检查才能启用加载器。下表是候选版本的验证结果，不是上游支持承诺。请保持 SELinux enforcing；Alpine 仍属实验性支持。 未捆绑兼容 PHP 8.0 的加载器。 未捆绑兼容 Alpine ARM64 (musl) 的加载器。 未捆绑兼容 Alpine PHP 5.6 或 7.0 的加载器。 旧版 ARM64 加载器与 EL9/10 的 SELinux 强制模式不兼容。 [ionCube 兼容性 (1.5.0)](../docs/ioncube-compatibility.md).
+
 - 候选版内存配置：最低目标 256 MiB，推荐使用带节省内存设置的 512 MiB；128 MiB 仅尽力支持，不再作为发布条件。
 - 新增 SQLite 命令行服务、可配置的账户操作 TOTP 保护并强化委派授权。
 - 实验性 Alpine 3.25：在 x86_64 和 arm64 上通过 PHP 5.6、7.0–7.4、8.0–8.5 的 PHP-FPM/SQLite 生命周期测试。正式生产支持、统一 nginx 及站点级扩展控制尚未完成。

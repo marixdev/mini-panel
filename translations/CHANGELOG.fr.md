@@ -6,6 +6,8 @@ Traduit de [CHANGELOG.md](../CHANGELOG.md) (anglais). Autres langues : [English]
 
 ## [Unreleased]
 
+- **Compatibilité ionCube (1.5.0):** Mini Panel 1.5.0 affiche la disponibilité lors du choix de PHP et dans les extensions PHP de la vue d’ensemble du site. L’activation exige un contrôle de compatibilité. Le tableau décrit la validation du candidat, pas une garantie du fournisseur. Conservez SELinux enforcing ; Alpine reste expérimental. Aucun chargeur compatible PHP 8.0 inclus. Aucun chargeur compatible Alpine ARM64 (musl) inclus. Aucun chargeur Alpine compatible PHP 5.6 ou 7.0 inclus. L'ancien chargeur ARM64 est incompatible avec SELinux enforcing sur EL9/10. [Compatibilité ionCube (1.5.0)](../docs/ioncube-compatibility.md).
+
 - Profils mémoire du candidat : objectif de 256 Mio minimum, 512 Mio recommandés avec des réglages économes ; 128 Mio reste expérimental et ne conditionne plus la publication.
 - Service SQLite en ligne de commande, protection TOTP configurable des actions du compte et autorisations déléguées renforcées.
 - Alpine 3.25 expérimental : PHP 5.6, 7.0–7.4 et 8.0–8.5 sur x86_64 et arm64 ; tests du cycle PHP-FPM/SQLite réussis. Le support en production, nginx unifié et le contrôle des extensions par site restent à finaliser.
