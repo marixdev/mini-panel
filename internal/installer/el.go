@@ -193,7 +193,12 @@ func elPHPActions(t osinfo.Target, v string, exts []string) ([]Action, error) {
 command -v semanage >/dev/null || dnf -y -q install policycoreutils-python-utils
 logdir="/var/opt/remi/php$1/log/php-fpm"
 [ -d "$logdir" ] || exit 0
-[ ! -L "$logdir" ] && [ "$(stat -c %u "$logdir")" = 0 ]
+# Remi may assign ownership of its log directory to the service
+# account. Trust the fixed RPM-owned path, not a root-only owner test.
+[ "$(realpath -e "$logdir")" = "$logdir" ] || { echo "unexpected symlink in Remi FPM log path: $logdir" >&2; exit 1; }
+ownerpkg=$(rpm -qf --qf '%{NAME}\n' "$logdir")
+[ "$ownerpkg" = "php$1-php-fpm" ] || { echo "unexpected RPM owner of $logdir: $ownerpkg" >&2; exit 1; }
+ls -ldZ "$logdir"
 rule="$logdir(/.*)?"
 semanage fcontext -a -t httpd_log_t "$rule" 2>/dev/null || semanage fcontext -m -t httpd_log_t "$rule"
 restorecon -Rv "$logdir"
@@ -345,9 +350,10 @@ restorecon -R "$1"
 if [ -d /opt/mpn/ioncube ]; then
   label lib_t '/opt/mpn/ioncube(/.*)?'
   # A few pinned legacy vendor loaders contain ELF text relocations.
-  # Permit only those exact root-owned library files, never a whole
-  # directory or a global execmod boolean. Keep the default lib_t for
-  # modern loaders, and preserve the label across reboots/relabeling.
+  # On non-AArch64 targets permit only those exact root-owned library
+  # files, never a whole directory or global execmod boolean. ARM64
+  # textrel loaders are rejected by the runtime capability gate, so
+  # leave them at lib_t. Persist labels across reboots/relabeling.
   command -v readelf >/dev/null || dnf -y -q install binutils
   for loader in /opt/mpn/ioncube/*/ioncube_loader.so; do
     [ -f "$loader" ] || continue
@@ -359,7 +365,7 @@ if [ -d /opt/mpn/ioncube ]; then
     case "$(basename "$(dirname "$loader")")" in 5.6|7.[0-4]|8.[0-5]) ;; *) continue;; esac
     dynamic=$(LC_ALL=C readelf -d "$loader")
     type=lib_t
-    if printf '%s\n' "$dynamic" | grep -Eq '\(TEXTREL\)|\(FLAGS\).*TEXTREL'; then
+    if [ "$(uname -m)" != aarch64 ] && printf '%s\n' "$dynamic" | grep -Eq '\(TEXTREL\)|\(FLAGS\).*TEXTREL'; then
       type=textrel_shlib_t
     fi
     rule=$(printf '%s' "$loader" | sed 's/\./\\./g')

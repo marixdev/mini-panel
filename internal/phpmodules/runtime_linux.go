@@ -5,6 +5,7 @@ package phpmodules
 import (
 	"bytes"
 	"context"
+	"debug/elf"
 	"fmt"
 	"io"
 	"os"
@@ -124,6 +125,47 @@ func IonCubeStaged(version string) bool {
 	}
 	info, err := os.Lstat(path)
 	return err == nil && info.Mode().IsRegular() && rootOwned(info) && info.Size() > 0
+}
+
+// ionCubeAvailable distinguishes a staged vendor binary from one that
+// can safely be offered to a website. The pinned AArch64 legacy loaders
+// containing text relocations fail in confined EL 9/10 FPM even when
+// correctly labeled textrel_shlib_t. Keep them staged for diagnostics but
+// never loosen SELinux's executable-memory policy to make them load.
+// Position-independent loaders and other families still use normal probes.
+func ionCubeAvailable(f distro.Family, version string) bool {
+	if !IonCubeStaged(version) {
+		return false
+	}
+	if f != distro.EL {
+		return true
+	}
+	return ionCubeELFCompatible("/opt/mpn/ioncube/" + version + "/ioncube_loader.so")
+}
+
+func ionCubeELFCompatible(path string) bool {
+	file, err := elf.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	if file.Machine != elf.EM_AARCH64 {
+		return true
+	}
+	rel, err := file.DynValue(elf.DT_TEXTREL)
+	if err != nil || len(rel) != 0 {
+		return false
+	}
+	flags, err := file.DynValue(elf.DT_FLAGS)
+	if err != nil {
+		return false
+	}
+	for _, flag := range flags {
+		if flag&uint64(elf.DF_TEXTREL) != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // RuntimeModules runs the selected platform-owned PHP binary's -m probe,

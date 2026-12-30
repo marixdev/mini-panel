@@ -37,7 +37,7 @@ func Discover(ctx context.Context, f distro.Family, version string) ([]Item, err
 	if err != nil {
 		return nil, err
 	}
-	rows := Catalog(files, loaded, IonCubeStaged(version))
+	rows := Catalog(files, loaded, ionCubeAvailable(f, version))
 	if f == distro.Alpine && distro.AlpineSourcePHP(version) {
 		for i := range rows {
 			if rows[i].ID != "ioncube" && rows[i].CanSet {
@@ -78,7 +78,7 @@ func Prepare(ctx context.Context, f distro.Family, s site.Site) error {
 	if err != nil {
 		return err
 	}
-	profile, err := Build(s.PHPVersion, files, beforeFPM, IonCubeStaged(s.PHPVersion), s.PHPExtensions)
+	profile, err := Build(s.PHPVersion, files, beforeFPM, ionCubeAvailable(f, s.PHPVersion), s.PHPExtensions)
 	if err != nil {
 		return err
 	}

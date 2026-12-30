@@ -39,6 +39,7 @@ series="${version//./}"
 name="profile$series"; peer="peer$series"
 expected_file="/root/mpn-vm-lab/expected-$series"
 catalog="/root/mpn-vm-lab/catalog-$series.json"
+isolated_file="/root/mpn-vm-lab/isolated-$series"
 php="/usr/bin/php$version"
 shared="php$version-fpm"
 if [[ "$ID" == almalinux ]]; then
@@ -138,33 +139,66 @@ case "$phase" in
       flags+=(-extension ioncube=true)
       loader=loader-on
     elif [[ -s "/opt/mpn/ioncube/$version/ioncube_loader.so" ]]; then
-      echo "staged ionCube loader not exposed by the catalog" >&2; exit 1
+      # This is a verified capability limitation, not a successful loader
+      # test. Match the exact ELF condition independently, check rejection,
+      # and prove the two sites continue serving with SELinux enforcing.
+      test "$ID" = almalinux
+      test "$machine" = aarch64
+      readelf -d "/opt/mpn/ioncube/$version/ioncube_loader.so" | grep -Eq '\(TEXTREL\)|\(FLAGS\).*TEXTREL'
+      jq -e '.php_extensions[] | select(.id=="ioncube") | (.loaded|not) and (.can_set|not) and .reason=="no_compatible_loader"' "$catalog" >/dev/null
+      if mpn site extensions -name "$name" -php "$version" -extension ioncube=true -apply; then
+        echo "unexpected acceptance of incompatible ARM64 ionCube" >&2; exit 1
+      fi
+      test "$(getenforce)" = Enforcing
+      getsebool httpd_execmem | grep -Fx 'httpd_execmem --> off'
+      probe "$name" "sqlite-on loader-off"
+      probe "$peer" "sqlite-on loader-off"
+      echo "IONCUBE_UNSUPPORTED_TEXTREL os=$os release=$release arch=$machine php=$version"
+      touch "$isolated_file.incompatible"
     fi
     if (( ${#flags[@]} == 0 )); then
-      echo "No tested optional module is controllable on this runtime" >&2; exit 1
+      # The old custom EL runtime can compile SQLite into PHP itself.
+      # Only that independently verified incompatibility permits a
+      # baseline-only lifecycle test; do not report an extension pass.
+      test -f "$isolated_file.incompatible"
+      echo "LEGACY_PHP_BASELINE_ONLY php=$version"
     fi
     if mpn site extensions -name "$name" -php "$version" -extension not-a-module=true -apply; then
       echo "unexpected acceptance of unknown module" >&2; exit 1
     fi
     probe "$name" "sqlite-on loader-off"
-    mpn site extensions -name "$name" -php "$version" "${flags[@]}" -apply
+    if (( ${#flags[@]} > 0 )); then
+      mpn site extensions -name "$name" -php "$version" "${flags[@]}" -apply
+      assert_isolated
+      touch "$isolated_file"
+    fi
     printf '%s %s\n' "$sqlite" "$loader" > "$expected_file"
     probe "$name" "$sqlite $loader"
     probe "$peer" "sqlite-on loader-off"
     baseline
-    assert_isolated
     echo "LEGACY_PHP_BEFORE_REBOOT_PASS php=$version"
     ;;
   verify)
-    assert_isolated
+    if [[ -f "$isolated_file" ]]; then
+      assert_isolated
+    else
+      test -f "$isolated_file.incompatible"
+      systemctl is-active --quiet "$shared"
+      test -z "$(find /etc/systemd/system -maxdepth 1 -name "mpn-php-site-$name-*.service" -print -quit)"
+    fi
     probe "$name" "$(cat "$expected_file")"
     probe "$peer" "sqlite-on loader-off"
-    unit="$(mpn site info -name "$name" | jq -er '.run_detail')"
-    mpn site extensions -name "$name" -php "$version" -apply
-    probe "$name" "sqlite-on loader-off"
-    probe "$peer" "sqlite-on loader-off"
-    test ! -e "/etc/systemd/system/$unit"
-    test ! -e "/etc/mpn/php-profiles/${unit%.service}"
+    if [[ -f "$isolated_file" ]]; then
+      unit="$(mpn site info -name "$name" | jq -er '.run_detail')"
+      mpn site extensions -name "$name" -php "$version" -apply
+      probe "$name" "sqlite-on loader-off"
+      probe "$peer" "sqlite-on loader-off"
+      test ! -e "/etc/systemd/system/$unit"
+      test ! -e "/etc/mpn/php-profiles/${unit%.service}"
+      echo "LEGACY_PHP_EXTENSION_PROFILE_PASS php=$version"
+    else
+      echo "LEGACY_PHP_BASELINE_REBOOT_PASS php=$version"
+    fi
     baseline
     mpn site remove -name "$name" -purge -apply
     probe "$peer" "sqlite-on loader-off"

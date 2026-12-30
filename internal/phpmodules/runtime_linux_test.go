@@ -4,6 +4,8 @@ package phpmodules
 
 import (
 	"context"
+	"debug/elf"
+	"encoding/binary"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -101,4 +103,52 @@ func diagnoseProfile(t *testing.T, bin, dir string, err error) {
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C", "LC_ALL=C", "HOME=/root", "PHP_INI_SCAN_DIR=" + dir}
 	out, runErr := cmd.CombinedOutput()
 	t.Fatalf("%v; disposable runtime diagnostic: %v\n%s", err, runErr, out)
+}
+
+// Construct a minimal ELF64 dynamic section to exercise vendor metadata
+// without executing anything or depending on the test runner's architecture.
+func TestIonCubeELFCompatible(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		machine elf.Machine
+		tag     elf.DynTag
+		value   uint64
+		want    bool
+	}{
+		{"aarch64-pic", elf.EM_AARCH64, elf.DT_FLAGS, 0, true},
+		{"aarch64-textrel-tag", elf.EM_AARCH64, elf.DT_TEXTREL, 0, false},
+		{"aarch64-textrel-flag", elf.EM_AARCH64, elf.DT_FLAGS, uint64(elf.DF_TEXTREL), false},
+		{"amd64-unchanged", elf.EM_X86_64, elf.DT_TEXTREL, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := make([]byte, 224)
+			copy(b, []byte{0x7f, 'E', 'L', 'F', 2, 1, 1})
+			le := binary.LittleEndian
+			le.PutUint16(b[16:], uint16(elf.ET_DYN))
+			le.PutUint16(b[18:], uint16(tc.machine))
+			le.PutUint32(b[20:], 1)
+			le.PutUint64(b[40:], 64)
+			le.PutUint16(b[52:], 64)
+			le.PutUint16(b[58:], 64)
+			le.PutUint16(b[60:], 2)
+			// Section 0 is null, section 1 is the dynamic table.
+			le.PutUint32(b[128+4:], uint32(elf.SHT_DYNAMIC))
+			le.PutUint64(b[128+24:], 192)
+			le.PutUint64(b[128+32:], 32)
+			le.PutUint64(b[128+48:], 8)
+			le.PutUint64(b[128+56:], 16)
+			le.PutUint64(b[192:], uint64(tc.tag))
+			le.PutUint64(b[200:], tc.value)
+			path := filepath.Join(t.TempDir(), "loader.so")
+			if err := os.WriteFile(path, b, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if got := ionCubeELFCompatible(path); got != tc.want {
+				t.Errorf("ionCubeELFCompatible=%v, want %v", got, tc.want)
+			}
+		})
+	}
+	if ionCubeELFCompatible(filepath.Join(t.TempDir(), "missing.so")) {
+		t.Fatal("missing loader accepted")
+	}
 }
