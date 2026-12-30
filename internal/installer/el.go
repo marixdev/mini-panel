@@ -187,7 +187,7 @@ func elPHPActions(t osinfo.Target, v string, exts []string) ([]Action, error) {
 			Run(distro.InstallCommand(distro.PHPPackages(v, exts)...)...),
 			// Remi's per-version FPM log lives outside /var/log. EL10's
 			// policy may leave it var_t after RPM installation. Label only
-			// this service's log tree, not the whole Remi prefix.
+			// this service's log and runtime trees, not the whole Remi prefix.
 			Run("sh", "-ec", `command -v getenforce >/dev/null || exit 0
 [ "$(getenforce)" != Disabled ] || exit 0
 command -v semanage >/dev/null || dnf -y -q install policycoreutils-python-utils
@@ -213,6 +213,25 @@ matchpathcon -n "$logdir/error.log" | grep -Fq ':httpd_log_t:'
 restorecon -Rv "$logdir"
 matchpathcon -V "$logdir"
 if [ -e "$logdir/error.log" ]; then matchpathcon -V "$logdir/error.log"; fi
+# EL10 can also map the RPM-owned FPM runtime directory to usr_t.
+# The master needs the normal httpd_var_run_t label to create its PID.
+# Keep the rule confined to this version's FPM runtime directory.
+if [ "$2" = el10 ]; then
+  rundir="/var/opt/remi/php$1/run/php-fpm"
+  [ -d "$rundir" ] && [ "$(realpath -e "$rundir")" = "$rundir" ] || { echo "unexpected Remi FPM runtime path: $rundir" >&2; exit 1; }
+  ownerpkg=$(rpm -qf --qf '%{NAME}\n' "$rundir")
+  [ "$ownerpkg" = "php$1-php-fpm" ] || { echo "unexpected RPM owner of $rundir: $ownerpkg" >&2; exit 1; }
+  ls -ldZ "$rundir"
+  if ! matchpathcon -n "$rundir" | grep -Fq ':httpd_var_run_t:' || ! matchpathcon -n "$rundir/php-fpm.pid" | grep -Fq ':httpd_var_run_t:'; then
+    rule="/opt/remi/php$1/run/php-fpm(/.*)?"
+    semanage fcontext -a -t httpd_var_run_t "$rule" 2>/dev/null || semanage fcontext -m -t httpd_var_run_t "$rule"
+  fi
+  matchpathcon -n "$rundir" | grep -Fq ':httpd_var_run_t:'
+  matchpathcon -n "$rundir/php-fpm.pid" | grep -Fq ':httpd_var_run_t:'
+  restorecon -Rv "$rundir"
+  matchpathcon -V "$rundir"
+  if [ -e "$rundir/php-fpm.pid" ]; then matchpathcon -V "$rundir/php-fpm.pid"; fi
+fi
 `, "mpn-remi-fpm-log", short(v), t.Codename),
 		}, nil
 	}

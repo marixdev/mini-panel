@@ -51,11 +51,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Retry only the four failed groups from run 52715804247.
+        # Retry only the failed EL10 ARM64 8.0–8.2 group from run 52730091630.
         platform:
-          - {os: el9, arch: arm64, runner: ubuntu-24.04-arm}
           - {os: el10, arch: arm64, runner: ubuntu-24.04-arm}
-        php: ['7.2,7.3,7.4', '8.0,8.1,8.2']
+        php: ['8.0,8.1,8.2']
     steps:
       - uses: actions/checkout@v4
         with:

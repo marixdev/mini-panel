@@ -62,6 +62,8 @@ diagnostics() {
       getsebool httpd_execmem || true
       sesearch -A -s httpd_t -t textrel_shlib_t -c file -p execmod || true
       ls -lZd "/opt/mpn/ioncube/$version" "/opt/mpn/ioncube/$version/ioncube_loader.so" "/var/opt/remi/php$series/log/php-fpm" "/var/opt/remi/php$series/log/php-fpm/error.log" || true
+      ls -ldZ "/var/opt/remi/php$series/run/php-fpm" "/var/opt/remi/php$series/run/php-fpm/php-fpm.pid" || true
+      matchpathcon "/var/opt/remi/php$series/run/php-fpm" "/var/opt/remi/php$series/run/php-fpm/php-fpm.pid" || true
       if [[ -f "/opt/mpn/ioncube/$version/ioncube_loader.so" ]]; then
         readelf -d -lW "/opt/mpn/ioncube/$version/ioncube_loader.so" || true
       fi
