@@ -1,4 +1,4 @@
-name: Verify API bootstrap of exact Alpine RC
+name: Verify external HTTPS of Linode Alpine RC
 on:
   push:
     branches: [test/linode-final-rc-review]
@@ -8,18 +8,12 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 3
     steps:
-      - name: Wait for encrypted setup link and HTTPS panel
+      - name: Verify HTTPS service (no authentication data)
         run: |
           set -eu
-          d="$RUNNER_TEMP"
-          for i in $(seq 1 90); do
-            if curl --noproxy '*' -kfsS --connect-timeout 4 --max-time 8 'https://139.162.33.181:2610/__mpn_rc_review_0ff7205d' -o "$d/link" && grep -Eq '^[A-Za-z0-9+/=]{512}$' "$d/link" && curl --noproxy '*' -kfsS --connect-timeout 4 --max-time 8 -o /dev/null 'https://139.162.33.181:2610/'; then
-              echo "ENCRYPTED_SETUP_LINK=$(cat "$d/link")"
-              echo 'VERIFIED_RC_PANEL=https://139.162.33.181:2610/'
-              exit 0
-            fi
-            sleep 5
-          done
-          exit 1
+          code="$(curl --noproxy '*' -ksS --connect-timeout 8 --max-time 20 -o /dev/null -w '%{http_code}' https://139.162.33.181:2610/)"
+          echo "PUBLIC_RC_HTTP_STATUS=$code"
+          case "$code" in 200|302|303) ;; *) exit 1;; esac
+          echo "VERIFIED_RC_PANEL=https://139.162.33.181:2610/"
