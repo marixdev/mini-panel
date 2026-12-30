@@ -153,8 +153,8 @@ func (s *Server) siteSettingsRequest(r *http.Request, req ctl.Request, info site
 	T := translatorForRequest(r)
 	get := func(k string) string { return strings.TrimSpace(r.PostFormValue(k)) }
 	kind := site.Kind(req.Kind)
-	if distro.HostFamily() == distro.Alpine && (get("php_backend") == "apache" || strings.Trim(get("root_sub"), "/") != "") {
-		return req, "Alpine requires the existing htdocs root and Nginx."
+	if distro.HostFamily() == distro.Alpine && strings.Trim(get("root_sub"), "/") != "" {
+		return req, "Alpine requires the existing htdocs root."
 	}
 	if kind != site.Proxy {
 		if info.RootOutside {

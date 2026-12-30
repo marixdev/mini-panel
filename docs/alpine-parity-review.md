@@ -6,10 +6,10 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 | --- | --- | --- |
 | nginx / static / reverse proxy | OpenRC, loopback HTTP | Public website listeners and firewall testing, same nginx version |
 | PHP 5.6, 7.0–8.5 | native and source runtime plans | Driver and extension coverage (including PostgreSQL), remove workflow, per-site isolation |
-| PostgreSQL 17/18 | missing from RC | Candidate passes native 17/18 OpenRC install, service controls, password change and DB removal on both architectures; combined test checks mixed DB recovery; Native PHP PostgreSQL packages added; PHP 8.4 CLI drivers verified on both architectures; source PHP builds, Adminer and safe service removal remain |
+| PostgreSQL 17/18 | missing from RC | Candidate passes native 17/18 OpenRC install, service controls, password change and DB removal on both architectures; combined test checks mixed DB recovery; Native PHP PostgreSQL packages added; PHP 8.4 CLI drivers verified on both architectures; all 18 source builds and fresh installs verified on AMD64/ARM64; existing installed source PHP slot upgrade, Adminer and safe service removal remain |
 | MariaDB / SQLite | local management | Validate optional database install, permissions and all restore paths |
 | MySQL | not ported; Alpine MariaDB package is not identical | Assess native availability, supported versions and migration; never silently substitute MariaDB |
-| Apache Hybrid | rejected by AlpineValidate | Isolated per-site Apache service, FastCGI socket, nginx proxy, config validation, rollback, resource profiles |
+| Apache Hybrid | OpenRC isolated candidate (ordinary PHP sites) | Two native architecture jobs pass isolated backends, rewrite and switching at 512 MiB; startup rollback observed on failed health check; ordinary PHP selector added, final integrated UI regression pending |
 | Node.js | RC used system /usr/bin/node | Candidate supports native 18/20/22/24/26, verified on AMD64/ARM64 including concurrent sites, switch and removal; combined regression still required |
 | Python | system Python and per-site venv | Candidate provides native Python 3.14 and pip installer, package and lifecycle checks; combined regression still required |
 | Go | compiled executable website | Document deployment and runtime; do not start arbitrary privileged executables |

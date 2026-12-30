@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"mpn/internal/distro"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/installer"
 	"mpn/internal/provision"
 	"mpn/internal/site"
@@ -183,6 +184,7 @@ func siteSet(args []string) {
 	fail(cur.Validate())
 	if distro.HostFamily() == distro.Alpine {
 		fail(provision.AlpineValidate(cur))
+		if *apply && cur.Apache() && resourceprofile.Detect().Limited() { fail(fmt.Errorf("Apache hybrid requires the full memory profile")) }
 	}
 	if cur.Kind == site.PHP && (changing || cur.PHPVersion != old.PHPVersion) && !slices.Contains(site.InstalledPHP(), cur.PHPVersion) {
 		fail(fmt.Errorf("php %s is not installed on this machine; install it first with: mpn plan -php %s -apply", cur.PHPVersion, cur.PHPVersion))

@@ -18,9 +18,10 @@ func AlpineValidate(s site.Site) error {
 	if !site.ValidName(s.User) || strings.HasPrefix(s.User, "mpn-") || s.Root != site.HtdocsOf(s.User) {
 		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
 	}
-	if s.Kind == site.PHP && (!distro.AlpinePHP(s.PHPVersion) || s.Apache()) {
-		return fmt.Errorf("Alpine PHP requires a listed PHP version on nginx")
+	if s.Kind == site.PHP && !distro.AlpinePHP(s.PHPVersion) {
+		return fmt.Errorf("Alpine PHP requires a listed PHP version")
 	}
+	if s.Apache() && s.App != "" { return fmt.Errorf("Alpine Apache candidate requires an ordinary PHP site") }
 	if appKind(s.Kind) && s.MemMB != 0 {
 		return fmt.Errorf("custom hard application memory limits are not yet supported on Alpine")
 	}
@@ -76,6 +77,22 @@ func AlpineVhost(s site.Site) (string, error) {
 	}
 	// Block credentials and uploads that contain executable PHP even before an app is marked installed.
 	head += "    location = /wp-config.php { deny all; }\n    location ~* ^/wp-content/uploads/.*\\.php(?:/|$) { deny all; }\n"
+	if s.Apache() {
+		return head + fmt.Sprintf(`    client_max_body_size %s;
+    location ~* \.(?:php[0-9]+|phtml|phar|inc)(?:[./]|$) { return 404; }
+    location / {
+        proxy_pass http://unix:%s:;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_read_timeout %ds;
+    }
+}
+`, s.BodyLimit(), site.ApacheSocket(s.Name), s.RequestSeconds()), nil
+	}
 	return head + fmt.Sprintf(`    index index.php index.html;
     client_max_body_size %s;
     location / { try_files $uri $uri/ /index.php?$query_string; }
@@ -102,6 +119,9 @@ func AlpinePool(s site.Site, o Options) string {
 	text := PHPPool(s, o)
 	text = strings.Replace(text, "listen = "+s.NginxPHPSocket(), "listen = "+AlpinePHPSocket(s), 1)
 	text = strings.Replace(text, "["+s.Name+"]", "[mpn-site-"+s.Name+"]", 1)
+	if s.Apache() {
+		return strings.Replace(text, "listen = "+site.ApachePHPSocket(s.Name), "listen = "+AlpinePHPSocket(s), 1)
+	}
 	text = strings.Replace(text, "listen.owner = "+distro.WebUser(), "listen.owner = nginx", 1)
 	text = strings.Replace(text, "listen.group = "+distro.WebUser(), "listen.group = nginx\nlisten.mode = 0660", 1)
 	return text
@@ -128,6 +148,7 @@ func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 	}
 	if s.Kind == site.PHP {
 		plan = append(plan, alpinePoolStep(s, o))
+		if s.Apache() { step, err := alpineApacheStep(s,o); if err != nil { return nil,err }; plan = append(plan, step) }
 	}
 	if appKind(s.Kind) {
 		plan = append(plan, alpineAppStep(s, o, false))
@@ -161,6 +182,7 @@ func AlpineRemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 		installer.Run("nginx", "-t"),
 		installer.Run("rc-service", "nginx", "reload"),
 	}}}
+	if s.Apache() { plan = append(plan, alpineDropApacheStep(s)) }
 	if s.Kind == site.PHP {
 		plan = append(plan, alpineDropPoolStep(s))
 	}
@@ -271,6 +293,7 @@ func AlpineChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 	var plan installer.Plan
 	if cur.Kind == site.PHP {
 		plan = append(plan, alpinePoolStep(cur, o))
+		if cur.Apache() { step, err := alpineApacheStep(cur,o); if err != nil { return nil,err }; plan = append(plan,step) }
 	}
 	if appKind(cur.Kind) {
 		plan = append(plan, alpineAppStep(cur, o, true))
@@ -280,6 +303,7 @@ func AlpineChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 		return nil, err
 	}
 	plan = append(plan, vhost...)
+	if old.Apache() && !cur.Apache() { plan = append(plan, alpineDropApacheStep(old)) }
 	if old.Kind == site.PHP && (cur.Kind != site.PHP || alpinePHPIdentity(old) != alpinePHPIdentity(cur)) {
 		plan = append(plan, alpineDropPoolStep(old))
 	}

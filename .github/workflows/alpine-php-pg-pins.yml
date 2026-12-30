@@ -1,7 +1,7 @@
 name: Alpine source PHP PostgreSQL package integration
 on:
   push:
-    branches: [feat/alpine-php-pg-pins]
+    branches: [feat/alpine-php-pg-pins, test/alpine-combined-candidate]
   workflow_dispatch:
 permissions:
   contents: read

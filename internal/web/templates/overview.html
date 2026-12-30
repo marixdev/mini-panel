@@ -186,7 +186,7 @@
     <label for="s-backend" class="label mt-3">{{T "ov.php.backend"}}</label>
     <select id="s-backend" name="php_backend" class="field max-w-xs">
       <option value="nginx"{{if ne $o.PHPBackend "apache"}} selected{{end}}>Nginx</option>
-      {{if and (not .AlpineLab) (not .Resource.Limited)}}<option value="apache"{{if eq $o.PHPBackend "apache"}} selected{{end}}>Apache hybrid</option>{{end}}
+      {{if and (not .Resource.Limited) (not (and .AlpineLab .Site.App))}}<option value="apache"{{if eq $o.PHPBackend "apache"}} selected{{end}}>Apache hybrid</option>{{end}}
     </select>
     <p class="hint">{{T "ov.php.backend.hint"}}</p>
     <label for="s-php" class="label mt-3">{{T "ov.php.version"}}</label>
