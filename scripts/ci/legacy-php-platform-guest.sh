@@ -70,11 +70,19 @@ assert_isolated() {
   unit="$(mpn site info -name "$name" | jq -er '.run_detail')"
   [[ "$unit" == "mpn-php-site-$name-"*.service ]]
   systemctl is-enabled --quiet "$unit"
-  systemctl is-active --quiet "$unit"
-  pid="$(systemctl show -p MainPID --value "$unit")"
-  test "$pid" -gt 1
   profile="${unit%.service}"
   sock="/run/php/$profile.sock"
+  # Type=simple becoming active does not guarantee the FPM socket is
+  # already bound, especially on an emulated boot. Never start it here.
+  for i in $(seq 1 60); do
+    pid="$(systemctl show -p MainPID --value "$unit")"
+    if systemctl is-active --quiet "$unit" && [[ "$pid" =~ ^[0-9]+$ ]] && (( pid > 1 )) && test -S "$sock"; then
+      break
+    fi
+    sleep 2
+  done
+  systemctl is-active --quiet "$unit"
+  test "$pid" -gt 1
   test -S "$sock"
   test "$(stat -c %U:%a "/etc/mpn/php-profiles/$profile/fpm.conf")" = root:600
   test "$(stat -c %U:%a "/etc/mpn/php-profiles/$profile/conf.d")" = root:700

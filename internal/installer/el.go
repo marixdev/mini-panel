@@ -328,6 +328,34 @@ restorecon -R "$1"
 # The loader is a shared library, never writable by the site account.
 if [ -d /opt/mpn/ioncube ]; then
   label lib_t '/opt/mpn/ioncube(/.*)?'
+  # A few pinned legacy vendor loaders contain ELF text relocations.
+  # Permit only those exact root-owned library files, never a whole
+  # directory or a global execmod boolean. Keep the default lib_t for
+  # modern loaders, and preserve the label across reboots/relabeling.
+  command -v readelf >/dev/null || dnf -y -q install binutils
+  for loader in /opt/mpn/ioncube/*/ioncube_loader.so; do
+    [ -f "$loader" ] || continue
+    for p in /opt /opt/mpn /opt/mpn/ioncube "$(dirname "$loader")" "$loader"; do
+      [ ! -L "$p" ] && [ "$(stat -c %u "$p")" = 0 ] && [ -z "$(find "$p" -maxdepth 0 -perm /022 -print)" ] || {
+        echo "unsafe ionCube loader ownership or permissions: $p" >&2; exit 1;
+      }
+    done
+    case "$(basename "$(dirname "$loader")")" in 5.6|7.[0-4]|8.[0-5]) ;; *) continue;; esac
+    dynamic=$(LC_ALL=C readelf -d "$loader")
+    type=lib_t
+    if printf '%s\n' "$dynamic" | grep -Eq '\(TEXTREL\)|\(FLAGS\).*TEXTREL'; then
+      type=textrel_shlib_t
+    fi
+    rule=$(printf '%s' "$loader" | sed 's/\./\\./g')
+    # New local rules take precedence over a matching directory rule.
+    # Reinsert only if the resolved label differs, including upgrades
+    # from old textrel loaders to normal PIC builds.
+    if ! matchpathcon -n "$loader" | grep -Fq ":$type:"; then
+      semanage fcontext -d -f f "$rule" 2>/dev/null || true
+      semanage fcontext -a -f f -t "$type" "$rule"
+    fi
+    matchpathcon -n "$loader" | grep -Fq ":$type:"
+  done
   restorecon -R /opt/mpn/ioncube
 fi
 restorecon /run/php

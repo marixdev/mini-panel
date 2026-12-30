@@ -49,7 +49,7 @@ func TestSystemdExtensionProfileSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	elText := flatten(el)
-	for _, want := range []string{"/opt/remi/php84/root/usr/sbin/php-fpm", "label httpd_config_t '/etc/mpn/php-profiles(/.*)?'", "label lib_t '/opt/mpn/ioncube(/.*)?'", "restorecon /run/php", "mpn-php-profile-selinux " + cur.PHPProfileDir()} {
+	for _, want := range []string{"/opt/remi/php84/root/usr/sbin/php-fpm", "label httpd_config_t '/etc/mpn/php-profiles(/.*)?'", "label lib_t '/opt/mpn/ioncube(/.*)?'", "type=textrel_shlib_t", "semanage fcontext -a -f f -t", "matchpathcon -n", "restorecon /run/php", "mpn-php-profile-selinux " + cur.PHPProfileDir()} {
 		if !strings.Contains(elText, want) {
 			t.Errorf("EL profile missing %q", want)
 		}

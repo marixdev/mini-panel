@@ -112,6 +112,10 @@ printf 'instance-id: mpn-qemu-%s-%s\nlocal-hostname: mpn-qemu-lab\n' "$os" "$ram
 cloud-localds seed.iso user-data meta-data
 if [[ -r /dev/kvm && -w /dev/kvm ]]; then
   accel=(-accel kvm -cpu host)
+elif [[ "$arch" == arm64 ]]; then
+  # Use a conventional ARMv8.2 CPU rather than exposing every emulated
+  # extension of -cpu max to recent guest kernels under TCG.
+  accel=(-accel tcg,thread=multi -cpu neoverse-n1)
 else
   accel=(-accel tcg,thread=multi -cpu max)
 fi
@@ -124,7 +128,7 @@ if [[ "$arch" == arm64 ]]; then
   seed=(-drive file="$d/seed.iso",format=raw,if=virtio,readonly=on)
 fi
 echo "QEMU_ACCEL=${accel[*]} arch=$arch os=$os versions=$versions"
-opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts" -p 2222)
+opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts" -p 2222)
 guest() { ssh -n "${opts[@]}" root@127.0.0.1 "$@"; }
 boot() {
   local mib="$1" phase="$2"
@@ -135,11 +139,20 @@ boot() {
     -drive file="$d/guest.qcow2",format=qcow2,if=virtio \
     "${seed[@]}" \
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0,romfile=
-  for i in $(seq 1 150); do
-    if guest 'test -f /root/mpn-vm-lab/cloud-ready' 2>/dev/null; then
+  local deadline=$((SECONDS + 1200))
+  if [[ "$arch" == arm64 ]]; then deadline=$((SECONDS + 1800)); fi
+  while (( SECONDS < deadline )); do
+    if ! test -s qemu.pid || ! kill -0 "$(cat qemu.pid)" 2>/dev/null; then
+      echo "QEMU exited during $phase" >&2
+      break
+    fi
+    # The persistent marker by itself is not a reboot readiness signal.
+    # Wait for systemd startup jobs to settle, but keep degraded status
+    # visible: actual service and HTTP checks below still have to pass.
+    if timeout 45 ssh -n "${opts[@]}" root@127.0.0.1 'test -f /root/mpn-vm-lab/cloud-ready && case "$(systemctl is-system-running 2>/dev/null)" in running|degraded) exit 0;; *) exit 1;; esac' 2>/dev/null; then
       echo "GUEST_BOOT_PASS configured_mib=$mib phase=$phase"; return 0
     fi
-    sleep 4
+    sleep 5
   done
   guest "test -f /root/mpn-vm-lab/cloud-ready" || true
   tail -100 "$d/serial-$phase.log" || true
@@ -149,7 +162,7 @@ shutdown_guest() {
   local pid
   pid="$(cat qemu.pid)"
   guest 'sync; poweroff' || true
-  for i in $(seq 1 60); do
+  for i in $(seq 1 120); do
     if [[ ! -e qemu.pid ]] || ! kill -0 "$pid" 2>/dev/null; then return 0; fi
     sleep 2
   done

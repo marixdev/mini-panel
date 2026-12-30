@@ -10,7 +10,7 @@ jobs:
     if: github.ref == 'refs/heads/test/legacy-php-platforms'
     name: ${{ matrix.platform.os }} / ${{ matrix.platform.arch }} / ${{ matrix.php }}
     runs-on: ${{ matrix.platform.runner }}
-    timeout-minutes: 85
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
