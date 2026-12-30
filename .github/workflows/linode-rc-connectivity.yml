@@ -1,0 +1,22 @@
+name: Linode review connectivity diagnosis
+on:
+  push:
+    branches: [test/linode-final-rc-review]
+    paths: ['.github/workflows/linode-rc-connectivity.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify exact target ref and SSH transport
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/linode-final-rc-target.json?ref=test/linode-final-rc-review" --jq .content | base64 -d > "$RUNNER_TEMP/target.json"
+          jq -e --arg run '52780239310' '.run==$run and (.id|type=="number") and (.ip|test("^[0-9.]+$"))' "$RUNNER_TEMP/target.json"
+          ip="$(jq -er .ip "$RUNNER_TEMP/target.json")"
+          timeout 10 ssh-keyscan -T 6 -t ed25519 "$ip" > "$RUNNER_TEMP/host.pub"
+          ssh-keygen -lf "$RUNNER_TEMP/host.pub"
