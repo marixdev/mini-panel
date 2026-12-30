@@ -41,6 +41,13 @@ test "$(curl -ksS -o /dev/null -w '%{http_code}' "$base/_adminer/ticket?t=bad")"
 test "$(curl -ksS -o /dev/null -w '%{http_code}' "$base/_pma/ticket?t=bad")" = 404
 pw="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 printf '%s\n' "$pw" | mpn web passwd -stdin
+# Password changes restart the web listener. Wait for its new socket before login.
+ready=0
+for i in $(seq 1 30); do
+  if curl -kfsS --max-time 2 "$base/login" >/dev/null; then ready=1; break; fi
+  sleep 1
+done
+test "$ready" = 1
 test "$(curl -ksS -o /dev/null -w '%{http_code}' -c /tmp/cookies -H "Origin: $base" --data-urlencode user=admin --data-urlencode "password=$pw" "$base/login")" = 303
 csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/browser/databases" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
 test -n "$csrf"
