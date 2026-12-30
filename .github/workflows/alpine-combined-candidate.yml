@@ -1,0 +1,35 @@
+name: Alpine combined candidate
+on:
+  push:
+    branches: [test/alpine-combined-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        pg: ["17", "18"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Combined regression tests
+        run: go test ./internal/site ./internal/provision ./internal/services ./internal/installer ./internal/web ./internal/ctl ./internal/backup ./internal/dbadmin ./internal/resourceprofile ./cmd/mpn
+      - name: Build candidate
+        run: |
+          mkdir -p "$RUNNER_TEMP/pg-lab" "$RUNNER_TEMP/node-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/pg-lab/mpn" ./cmd/mpn
+          cp "$RUNNER_TEMP/pg-lab/mpn" "$RUNNER_TEMP/node-lab/mpn"
+      - name: Mixed PostgreSQL, MariaDB, Node and signed recovery on Alpine 512 MiB
+        env:
+          PG_MAJOR: ${{ matrix.pg }}
+        run: bash scripts/ci/alpine-postgres.sh
+      - name: All Node majors and website switching
+        if: matrix.pg == '18'
+        run: bash scripts/ci/alpine-node-multiversion.sh

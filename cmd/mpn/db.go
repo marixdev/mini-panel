@@ -11,6 +11,7 @@ import (
 
 	"mpn/internal/dbadmin"
 	"mpn/internal/distro"
+	"mpn/internal/resourceprofile"
 )
 
 func runDB(args []string) {
@@ -21,7 +22,7 @@ func runDB(args []string) {
 		switch args[0] {
 		case "add", "list", "passwd", "remove":
 		default:
-			fail(errors.New("only local MariaDB management is ported on Alpine"))
+			fail(errors.New("only local database management is supported on Alpine"))
 		}
 	}
 	switch args[0] {
@@ -79,8 +80,10 @@ func dbAdd(args []string) {
 	if *engine != dbadmin.EngineMySQL && *engine != dbadmin.EnginePostgres {
 		fail(fmt.Errorf("-engine must be mysql or postgresql"))
 	}
-	if distro.HostFamily() == distro.Alpine && *engine != dbadmin.EngineMySQL {
-		fail(errors.New("only MariaDB is supported on Alpine"))
+	if distro.HostFamily() == distro.Alpine && *engine == dbadmin.EnginePostgres && *apply {
+		if !resourceprofile.Detect().Service("postgresql") || !postgresInstalled() {
+			fail(errors.New("PostgreSQL is not available; install it on the Services page first"))
+		}
 	}
 	st := openStore(*db)
 	defer st.Close()
@@ -124,7 +127,7 @@ func dbAdd(args []string) {
 			fmt.Printf("note: the record of %q was left from a database that no longer exists on the server; it was replaced\n", *name)
 		}
 	}
-	if distro.HostFamily() != distro.Alpine && *engine == dbadmin.EngineMySQL && postgresInstalled() { // names are unique across the two servers
+	if *engine == dbadmin.EngineMySQL && postgresInstalled() { // names are unique across the two servers
 		if used, uerr := pgAdmin().InUse(*name); uerr == nil && used {
 			fail(fmt.Errorf("a database or role named %q already exists on the PostgreSQL server", *name))
 		}
@@ -180,15 +183,12 @@ func dbPasswd(args []string) {
 	defer st.Close()
 	d, err := st.GetDatabase(*name)
 	fail(err)
-	if distro.HostFamily() == distro.Alpine && d.Engine != dbadmin.EngineMySQL {
-		fail(errors.New("only MariaDB is supported on Alpine"))
-	}
 	if !*apply {
 		fmt.Printf("would give user %q (site %q) a new password; the old one stops working at once\n(dry run: add -apply to do it)\n", d.Name, d.Site)
 		return
 	}
 	adm := adminFor(d.Engine)
-	if distro.HostFamily() == distro.Alpine {
+	if distro.HostFamily() == distro.Alpine && d.Engine != dbadmin.EnginePostgres {
 		fail(alpineLocalDB(dbAdmin(), d.Name))
 	}
 	var pw string
@@ -222,9 +222,6 @@ func dbRemove(args []string) {
 	defer st.Close()
 	d, err := st.GetDatabase(*name)
 	fail(err)
-	if distro.HostFamily() == distro.Alpine && d.Engine != dbadmin.EngineMySQL {
-		fail(errors.New("only MariaDB is supported on Alpine"))
-	}
 	if !*apply {
 		fmt.Printf("would DELETE database %q with all its data, and its user (site %q); this cannot be undone\n(dry run: add -apply to do it)\n", d.Name, d.Site)
 		return

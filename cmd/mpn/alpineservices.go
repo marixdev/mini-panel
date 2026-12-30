@@ -12,7 +12,7 @@ import (
 	"mpn/internal/unit"
 )
 
-func runAlpineServices(sub, key, action string, asJSON, apply bool) {
+func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 	switch sub {
 	case "status":
 		items := append(services.AlpineStatus(monitor.OpenRCState), services.SQLiteStatus(fileExists))
@@ -43,6 +43,9 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		var err error
 		kind, v, versioned := services.InstallVersion(key)
 		switch {
+		case key == services.Postgres:
+			if postgresInstalled() { fail(fmt.Errorf("PostgreSQL is already installed")) }
+			p, err = installer.AlpinePostgresPlan(series, hostProfile())
 		case versioned && kind == services.GroupNode:
 			if slices.Contains(site.ManagedNodeVersions(unit.NodeRoot), v) { fail(fmt.Errorf("Node.js %s is already installed", v)) }
 			p, err = installer.AlpineNodePlan(v)

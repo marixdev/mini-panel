@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 	"mpn/internal/services"
 	"mpn/internal/store"
 )
@@ -25,6 +26,11 @@ type dbOps interface {
 
 // pgPsql finds the client of the newest PostgreSQL that is installed (Debian: /usr/lib/postgresql/18/bin, EL: /usr/pgsql-18/bin).
 func pgPsql() (string, error) {
+	if distro.HostFamily() == distro.Alpine {
+		p := "/usr/bin/psql"
+		if _, err := os.Stat(p); err != nil { return "", err }
+		return p, nil
+	}
 	var found []string
 	for _, g := range []string{"/usr/lib/postgresql/*/bin/psql", "/usr/pgsql-*/bin/psql"} {
 		m, _ := filepath.Glob(g)

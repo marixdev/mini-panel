@@ -9,7 +9,7 @@ import (
 	"mpn/internal/monitor"
 )
 
-// The experimental Alpine allowlist is intentionally small. Unported
+// The Alpine allowlist includes only services with a native adapter. Unported
 // installers, per-site caches, and systemd socket-based units must not appear
 // as installable or controllable in a partially ported service page.
 func alpineDefs() []Def {
@@ -17,6 +17,7 @@ func alpineDefs() []Def {
 	defs := []Def{
 		{Key: "nginx", Label: "nginx", Group: GroupService, Units: []string{"nginx"}, Actions: []string{Start, Restart, Reload}},
 		{Key: "database", Label: "MariaDB", Group: GroupDatabase, Units: []string{f.DBService("mariadb")}, Actions: []string{Start, Stop, Restart}},
+		{Key: Postgres, Label: "PostgreSQL", Group: GroupDatabase, Units: []string{"postgresql"}, Actions: []string{Start, Stop, Restart, Reload}},
 	}
 	for _, v := range distro.AlpinePHPVersions() {
 		defs = append(defs, Def{Key: PHPKey(v), Label: "PHP-FPM " + v, Group: GroupPHP, Units: []string{f.PHPService(v)}, Actions: []string{Start, Stop, Restart, Reload}})
@@ -31,6 +32,9 @@ func AlpineStatus(state monitor.UnitState) []Item {
 		it := Item{Key: d.Key, Label: d.Label, Group: d.Group, Installed: id != "", Unit: id, State: st, Active: st == "active"}
 		if it.Installed {
 			it.Actions = d.Actions
+		} else if d.Key == Postgres {
+			it.Installable = true
+			it.Series, it.DefaultSeries = PGSeries, "18"
 		} else if d.Group == GroupPHP {
 			it.Installable = true
 		}
