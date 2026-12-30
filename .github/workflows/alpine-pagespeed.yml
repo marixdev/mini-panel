@@ -50,10 +50,13 @@ jobs:
           test "$(cat pagespeed-source/.bazelversion)" = 8.8.1
           mkdir -p "$RUNNER_TEMP/pagespeed-input" "$RUNNER_TEMP/pagespeed-report" "$RUNNER_TEMP/pagespeed-bazel-cache"
           cd "$RUNNER_TEMP/pagespeed-input"
-          curl -fsSL --retry 3 --proto '=https' https://api.github.com/repos/bazelbuild/bazel/releases/tags/8.8.1 > release.json
-          digest="$(jq -er '.assets[] | select(.name == "bazel-8.8.1-dist.zip") | .digest | select(test("^sha256:[a-f0-9]{64}$"))' release.json)"
-          curl -fsSL --retry 3 --proto '=https' -o bazel-dist.zip https://github.com/bazelbuild/bazel/releases/download/8.8.1/bazel-8.8.1-dist.zip
-          printf '%s  bazel-dist.zip\n' "${digest#sha256:}" | tee SHA256SUMS
+          # SHA256 of the exact upstream 8.8.1 source distribution,
+          # verified in the successful native AMD64 and ARM64 jobs.
+          # Do not depend on anonymous GitHub API rate limits.
+          digest=3c8784ad4f3d2ba6c6b2bbe424849886567ed644c491e9686d666e47efd13744
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o bazel-dist.zip https://github.com/bazelbuild/bazel/releases/download/8.8.1/bazel-8.8.1-dist.zip || \
+            curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o bazel-dist.zip https://releases.bazel.build/8.8.1/release/bazel-8.8.1-dist.zip
+          printf '%s  bazel-dist.zip\n' "$digest" | tee SHA256SUMS
           sha256sum -c SHA256SUMS
           cp SHA256SUMS "$RUNNER_TEMP/pagespeed-report/bazel-source-SHA256SUMS"
       - name: Identify exact native container image
