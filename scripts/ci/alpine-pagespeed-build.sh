@@ -164,8 +164,53 @@ readelf -d "$so"
 # dependency or nginx ABI failure; nginx -t is still the mandatory gate.
 nm -D --undefined-only "$so"
 readelf --version-info "$so" >/tmp/versions
-if grep -Eq 'GLIBC_[0-9]' /tmp/versions; then exit 1; fi
+cat /tmp/versions
 if readelf -d "$so" | grep -Eq 'libc\.so\.6|ld-linux'; then exit 1; fi
+if grep -Eq 'GLIBC_[0-9]' /tmp/versions; then
+  # Alpine's native AArch64 libgcc can retain two legacy weak unwind
+  # symbol versions named GLIBC_2.0. Do not confuse those with a
+  # dependency on glibc; prove the exact native provider and symbol
+  # binding. All other GLIBC references remain a hard failure.
+  test "$EXPECT_MACHINE" = aarch64
+  gccso="$(readlink -f "$(gcc -print-file-name=libgcc_s.so.1)")"
+  test -f "$gccso"
+  apk info --who-owns "$gccso" | grep -E 'libgcc-[0-9]'
+  readelf -d "$gccso" | grep -F 'libc.musl-aarch64.so.1'
+  if readelf -d "$gccso" | grep -Eq 'libc\.so\.6|ld-linux'; then exit 1; fi
+  readelf -W --dyn-syms "$so" >/tmp/ps-symbols
+  readelf -W --dyn-syms "$gccso" >/tmp/gcc-symbols
+  python3 - <<'PY'
+from pathlib import Path
+import re
+versions = Path("/tmp/versions").read_text()
+provider = None
+found = False
+for line in versions.splitlines():
+    m = re.search(r"File: (\S+)", line)
+    if m:
+        provider = m.group(1)
+    m = re.search(r"Name: (GLIBC_\S+)", line)
+    if m:
+        assert provider == "libgcc_s.so.1" and m.group(1) == "GLIBC_2.0", line
+        found = True
+assert found, "missing native GCC version provider"
+allowed = {"__register_frame_info", "__deregister_frame_info"}
+exports = Path("/tmp/gcc-symbols").read_text()
+seen = set()
+for line in Path("/tmp/ps-symbols").read_text().splitlines():
+    if not re.search(r"@GLIBC_[0-9]", line):
+        continue
+    cols = line.split()
+    name, ver = cols[7].split("@", 1)
+    assert cols[4] == "WEAK" and cols[6] == "UND" and name in allowed and ver == "GLIBC_2.0", line
+    assert any(len(fields := row.split()) >= 8 and fields[6] != "UND"
+               and re.fullmatch(re.escape(name) + r"@@?GLIBC_2\.0", fields[7])
+               for row in exports.splitlines()), name
+    seen.add(name)
+assert seen, "missing verified weak GCC symbol references"
+PY
+  echo ALPINE_PAGESPEED_NATIVE_GCC_VERSION_PASS
+fi
 # A successful link is not a supported module. Require actual nginx load;
 # full ABI relink, HTTP rewrite and panel lifecycle remain separate gates.
 printf 'load_module %s;\nevents {}\nhttp {}\n' "$(readlink -f "$so")" >/tmp/nginx-pagespeed.conf
