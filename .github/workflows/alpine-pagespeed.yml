@@ -20,7 +20,7 @@ jobs:
     if: github.ref == 'refs/heads/test/alpine-pagespeed'
     name: PageSpeed musl / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:

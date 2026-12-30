@@ -73,6 +73,16 @@ insert_once('        "src/event/modules/*.h",', '        "src/event/modules/*.h"
 insert_once('        "src/http/v2",', '        "src/http/v2",\n        "src/http/v3",')
 insert_once('        "src/event/modules",', '        "src/event/modules",\n        "src/event/quic",')
 p.write_text(s)
+# Alpine nginx development dependencies expose optional compression libs.
+# Match upstream's explicit macOS/reference curl feature set so its
+# static archive does not acquire undeclared host-library references.
+p = Path("bazel/BUILD")
+s = p.read_text()
+old = '            "CURL_USE_OPENSSL": "ON",\n            "OPENSSL_INCLUDE_DIR": "$$EXT_BUILD_DEPS/include",'
+new = '            "CURL_USE_OPENSSL": "ON",\n            "CURL_BROTLI": "OFF",\n            "CURL_ZSTD": "OFF",\n            "USE_NGHTTP2": "OFF",\n            "USE_LIBIDN2": "OFF",\n            "OPENSSL_INCLUDE_DIR": "$$EXT_BUILD_DEPS/include",'
+if s.count(old) != 1:
+    raise SystemExit("unexpected pinned curl configuration")
+p.write_text(s.replace(old, new, 1))
 PY
 # Compile an actual C++ consumer of the nginx Bazel target before AV1 and
 # thousands of PageSpeed sources. The source lives outside the upstream
@@ -150,6 +160,9 @@ so=bazel-bin/pagespeed/nginx/ngx_pagespeed_module.so
 test -s "$so"
 readelf -h "$so"
 readelf -d "$so"
+# Capture actual undefined external symbols for diagnosing any remaining
+# dependency or nginx ABI failure; nginx -t is still the mandatory gate.
+nm -D --undefined-only "$so"
 readelf --version-info "$so" >/tmp/versions
 if grep -Eq 'GLIBC_[0-9]' /tmp/versions; then exit 1; fi
 if readelf -d "$so" | grep -Eq 'libc\.so\.6|ld-linux'; then exit 1; fi
