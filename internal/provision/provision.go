@@ -151,7 +151,7 @@ func TLSPlan(s site.Site, chainPEM, keyPEM []byte, enable bool) (installer.Plan,
 // RemovePlan returns the steps that take a site off the server. The account and its files are kept unless
 // purge is set, because deleting them cannot be undone. A web root outside the user's home is never deleted.
 func RemovePlan(s site.Site, purge bool) (installer.Plan, error) {
-	if len(s.PHPExtensions) != 0 && !distro.AlpineNativePHP(s.PHPVersion) && !(distro.IsEL() && site.ValidPHPVersion(s.PHPVersion)) {
+	if len(s.PHPExtensions) != 0 && !distro.AlpineNativePHP(s.PHPVersion) && !((distro.Current() == distro.Debian || distro.IsEL()) && site.ValidPHPVersion(s.PHPVersion)) {
 		return nil, fmt.Errorf("PHP extension profiles are not yet ported on this platform or version")
 	}
 	if err := s.Validate(); err != nil {
@@ -213,7 +213,7 @@ fi`
 // Plan validates the site and returns the steps to provision it. Every value placed on a command line or
 // in a file has already passed site.Validate.
 func Plan(s site.Site, o Options) (installer.Plan, error) {
-	if len(s.PHPExtensions) != 0 && !distro.AlpineNativePHP(s.PHPVersion) && !(distro.IsEL() && site.ValidPHPVersion(s.PHPVersion)) {
+	if len(s.PHPExtensions) != 0 && !distro.AlpineNativePHP(s.PHPVersion) && !((distro.Current() == distro.Debian || distro.IsEL()) && site.ValidPHPVersion(s.PHPVersion)) {
 		return nil, fmt.Errorf("PHP extension profiles are not yet ported on this platform or version")
 	}
 	if err := s.Validate(); err != nil {

@@ -1,0 +1,49 @@
+name: Experimental Debian legacy PHP extension profiles
+on:
+  push:
+    branches: [test/legacy-debian-php-profiles]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    if: github.ref == 'refs/heads/test/legacy-debian-php-profiles'
+    name: Booted Debian 13 / PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['5.6', '7.0', '7.1', '7.2', '7.3', '7.4', '8.0', '8.1', '8.2']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and unit test candidate
+        run: |
+          go test ./internal/provision ./internal/phpmodules ./internal/installer
+          mkdir -p "$RUNNER_TEMP/debian-profile"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/debian-profile/mpn" ./cmd/mpn
+      - name: Install virtualization tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils openssh-client openssl
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+      - name: Install, isolate, reboot and reset PHP profile
+        env:
+          LAB_OS: debian
+          LAB_RAM: '2048'
+          LAB_MODE: debian-php-profile
+          LAB_PHP: ${{ matrix.php }}
+          LAB_DIR: ${{ runner.temp }}/debian-profile
+        run: bash scripts/ci/low-memory-vm-host.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: debian-legacy-php-${{ matrix.php }}-report
+          path: ${{ runner.temp }}/debian-profile/*.log
+          if-no-files-found: warn
+          retention-days: 7

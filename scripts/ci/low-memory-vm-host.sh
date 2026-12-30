@@ -10,6 +10,7 @@ mode="${LAB_MODE:-memory}"
 case "$mode" in
   memory) case "$ram" in 128|256|512) ;; *) exit 2;; esac; case "$os" in alpine|debian) ;; *) exit 2;; esac;;
   nginx-upgrade) test "$os" = debian && test "$ram" = 1024 && test "$swap_mode" = none;;
+  debian-php-profile) test "$os" = debian && test "$ram" = 2048 && test "$swap_mode" = none; case "${LAB_PHP:?}" in 5.6|7.0|7.1|7.2|7.3|7.4|8.0|8.1|8.2) ;; *) exit 2;; esac;;
   *) exit 2;;
 esac
 mkdir -p "$d"
@@ -113,6 +114,8 @@ guest 'set -eu; if [ -d /etc/cloud ]; then touch /etc/cloud/cloud-init.disabled;
 # Stream the binaries via SSH, avoiding dependencies on the guest SFTP/scp server.
 if [[ "$mode" == nginx-upgrade ]]; then
   files=(nginx-upgrade.test)
+elif [[ "$mode" == debian-php-profile ]]; then
+  files=(mpn "$GITHUB_WORKSPACE/scripts/ci/debian-php-profile-guest.sh")
 else
   files=(mpn apply "$GITHUB_WORKSPACE/scripts/ci/low-memory-vm-guest.sh")
 fi
@@ -129,6 +132,18 @@ if [[ "$mode" == nginx-upgrade ]]; then
   guest "MPN_NGINX_ROLLBACK_LAB=1 /root/mpn-vm-lab/nginx-upgrade.test -test.run ^TestNginxUpgradeRollbackBootedLab\$ -test.v -test.timeout=35m" 2>&1 | tee nginx-upgrade.log
   grep -Fq NGINX_REAL_PACKAGE_ROLLBACK_PASS nginx-upgrade.log
   grep -Fq NGINX_REAL_PACKAGE_UPGRADE_PASS nginx-upgrade.log
+  shutdown_guest
+  exit 0
+fi
+if [[ "$mode" == debian-php-profile ]]; then
+  boot "$ram" install
+  guest "bash /root/mpn-vm-lab/debian-php-profile-guest.sh install 13 $LAB_PHP" 2>&1 | tee install.log
+  bootid="$(guest cat /proc/sys/kernel/random/boot_id)"
+  shutdown_guest
+  boot "$ram" verify
+  test "$(guest cat /proc/sys/kernel/random/boot_id)" != "$bootid"
+  guest "bash /root/mpn-vm-lab/debian-php-profile-guest.sh verify 13 $LAB_PHP" 2>&1 | tee verify.log
+  grep -Fxq "DEBIAN_PHP_PROFILE_PASS major=13 php=$LAB_PHP" verify.log
   shutdown_guest
   exit 0
 fi

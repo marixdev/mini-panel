@@ -63,7 +63,7 @@ func TestSystemdExtensionProfileSwitch(t *testing.T) {
 		t.Fatal("experimental EL legacy profile plan:", err)
 	}
 	distro.SetForTest(distro.Debian)
-	if _, err := Plan(legacy, opts); err == nil {
-		t.Fatal("unverified Debian legacy profile offered")
+	if _, err := Plan(legacy, opts); err != nil {
+		t.Fatal("experimental Debian legacy profile plan:", err)
 	}
 }
