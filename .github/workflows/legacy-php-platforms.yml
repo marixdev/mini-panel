@@ -1,0 +1,70 @@
+name: Legacy PHP native platform and architecture verification
+on:
+  push:
+    branches: [test/legacy-php-platforms]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    if: github.ref == 'refs/heads/test/legacy-php-platforms'
+    name: ${{ matrix.platform.os }} / ${{ matrix.platform.arch }} / ${{ matrix.php }}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - {os: debian12, arch: amd64, runner: ubuntu-24.04}
+          - {os: debian12, arch: arm64, runner: ubuntu-24.04-arm}
+          - {os: debian13, arch: arm64, runner: ubuntu-24.04-arm}
+          - {os: ubuntu22, arch: amd64, runner: ubuntu-24.04}
+          - {os: ubuntu22, arch: arm64, runner: ubuntu-24.04-arm}
+          - {os: ubuntu24, arch: amd64, runner: ubuntu-24.04}
+          - {os: ubuntu24, arch: arm64, runner: ubuntu-24.04-arm}
+          - {os: ubuntu26, arch: amd64, runner: ubuntu-24.04}
+          - {os: ubuntu26, arch: arm64, runner: ubuntu-24.04-arm}
+          - {os: el9, arch: arm64, runner: ubuntu-24.04-arm}
+          - {os: el10, arch: arm64, runner: ubuntu-24.04-arm}
+        php: ['5.6,7.0,7.1', '7.2,7.3,7.4', '8.0,8.1,8.2']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build native candidate and test profile compiler
+        run: |
+          go test ./internal/provision ./internal/phpmodules ./internal/installer
+          mkdir -p "$RUNNER_TEMP/legacy-platform"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/legacy-platform/mpn" ./cmd/mpn
+      - name: Install native virtualization tools
+        env:
+          LAB_ARCH: ${{ matrix.platform.arch }}
+        run: |
+          set -eu
+          sudo apt-get update -q
+          if [ "$LAB_ARCH" = arm64 ]; then
+            sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils cloud-image-utils openssh-client openssl gnupg
+          else
+            sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils openssh-client openssl gnupg
+          fi
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+      - name: Verify scripts and boot native guest
+        env:
+          LAB_OS: ${{ matrix.platform.os }}
+          LAB_ARCH: ${{ matrix.platform.arch }}
+          LAB_PHP_SET: ${{ matrix.php }}
+          LAB_DIR: ${{ runner.temp }}/legacy-platform
+        run: |
+          bash -n scripts/ci/legacy-php-platform-host.sh
+          bash -n scripts/ci/legacy-php-platform-guest.sh
+          bash scripts/ci/legacy-php-platform-host.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-${{ matrix.platform.os }}-${{ matrix.platform.arch }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/legacy-platform/*.log
+          if-no-files-found: warn
+          retention-days: 7
