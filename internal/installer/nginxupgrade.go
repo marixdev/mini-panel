@@ -194,10 +194,16 @@ for f in ` + strings.Join(nginxAptFiles, " ") + `; do [ ! -e "$f" ] || cp -p "$f
 	}
 	return `set -eu
 b=` + b + `; dir=` + dir + `
+if [ -e "$b/recovery-required" ]; then
+  echo "Previous nginx upgrade did not finish recovery; inspect $b/old before retrying" >&2
+  exit 1
+fi
 rm -rf $b/old; install -d -m 0700 $b/old
 cp -a /etc/nginx $b/old/etc-nginx
 for f in $dir/*.so; do if [ -e "$f" ]; then cp -p "$f" $b/old/; fi; done
 ` + keep + `
+# Preserve this recovery point if the upgrade is interrupted or rollback fails.
+install -m 0600 /dev/null "$b/recovery-required"
 restore() {
   echo "nginx ` + NginxVersion + ` did not pass its check; putting nginx ` + old + ` back" >&2
   rollback_ok=1
@@ -208,7 +214,7 @@ restore() {
   ` + pinBack(t) + ` || rollback_ok=0
   v=$(nginx -v 2>&1) || rollback_ok=0
   case "$v" in "nginx version: nginx/` + old + `"|"nginx version: nginx/` + old + ` "*) ;; *) rollback_ok=0 ;; esac
-  if [ "$rollback_ok" = 1 ] && nginx -t && systemctl restart nginx; then
+  if [ "$rollback_ok" = 1 ] && nginx -t && systemctl restart nginx && rm -f "$b/recovery-required"; then
     echo "Previous nginx and modules restored; backup kept at $b/old" >&2
   else
     echo "nginx rollback needs manual recovery; backup kept at $b/old" >&2
@@ -223,6 +229,7 @@ case "$v" in "nginx version: nginx/` + NginxVersion + `"|"nginx version: nginx/`
 nginx -t || restore
 ` + pin + ` || restore
 systemctl restart nginx || restore
+rm -f "$b/recovery-required"
 echo "nginx ` + old + ` -> ` + NginxVersion + `"
 `
 }

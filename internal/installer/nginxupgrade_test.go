@@ -147,7 +147,7 @@ func TestNginxUpgradeFromUbuntusNginx(t *testing.T) {
 		last += 1 + i
 	}
 	// Going back reinstalls exactly the packages that were there, and the apt files as they were.
-	for _, w := range []string{"--allow-downgrades $(cat $b/old/packages)", `else rm -f "$f"; fi`} {
+	for _, w := range []string{"--allow-downgrades $(cat $b/old/packages)", `else rm -f "$f" || rollback_ok=0; fi`} {
 		if !strings.Contains(s, w) {
 			t.Errorf("going back lacks %q", w)
 		}
@@ -173,5 +173,27 @@ func TestNginxUpgradeOnELUsesVersionlock(t *testing.T) {
 	}
 	if strings.Contains(s, "apt-") {
 		t.Error("EL must not use apt")
+	}
+}
+
+func TestNginxUpgradePreservesUnresolvedRecovery(t *testing.T) {
+	s := nginxUpgradeScript(trixie, "1.30.7", false, "/usr/lib/nginx/modules", nil)
+	order := []string{
+		`if [ -e "$b/recovery-required" ]; then`,
+		"rm -rf $b/old",
+		"cp -a /etc/nginx $b/old/etc-nginx",
+		`install -m 0600 /dev/null "$b/recovery-required"`,
+		"restore() {",
+		`&& nginx -t && systemctl restart nginx && rm -f "$b/recovery-required"; then`,
+		"nginx rollback needs manual recovery",
+		"systemctl restart nginx || restore",
+		`rm -f "$b/recovery-required"`,
+	}
+	for _, want := range order {
+		i := strings.Index(s, want)
+		if i < 0 {
+			t.Fatalf("missing or out of order: %q", want)
+		}
+		s = s[i+len(want):]
 	}
 }

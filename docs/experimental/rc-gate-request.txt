@@ -1,1 +1,1 @@
-RC review request 2026-12-30: rerun exact-commit gates after terminal race fixture fix and actual booted nginx rollback test. No deployment or publication.
+RC review request 2026-12-30: fix obsolete rollback assertion, preserve interrupted/incomplete rollback recovery point, expand live website restore verification. No publication.

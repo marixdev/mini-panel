@@ -374,11 +374,25 @@ rpc '{"op":"backup.restore","site":"wp-example-test","backup":"latest","files":t
 grep -Fxq ChangedFile /home/labwp/htdocs/backup-probe.txt
 test "$(wp post get "$post" --field=post_content)" = ChangedDatabase
 cat /tmp/original.sql.gz > "$backupdir/wp_example_test.sql.gz"
+# Simulate actual data loss, not merely editing the existing files and rows.
+# Restore is an overlay of an existing provisioned site, not a bare-server import.
+runuser -u labwp -- rm /home/labwp/htdocs/index.php /home/labwp/htdocs/backup-probe.txt
+wp post delete "$post" --force >/dev/null
+test ! -e /home/labwp/htdocs/index.php
+test ! -e /home/labwp/htdocs/backup-probe.txt
+if wp post get "$post" --field=post_content >/dev/null 2>&1; then exit 1; fi
+runuser -u labwp -- sh -c 'echo RetainNewFile > /home/labwp/htdocs/after-backup.txt'
 curl -ksS --max-time 120 -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" \
   --data-urlencode site=wp-example-test --data-urlencode "backup=$stamp" \
   --data-urlencode confirm=wp-example-test --data-urlencode files=on \
   --data-urlencode database=wp_example_test "$base/backups/restore" -o /tmp/restore-result
 grep -Fxq AlpineBackupOriginal /home/labwp/htdocs/backup-probe.txt
+grep -Fxq RetainNewFile /home/labwp/htdocs/after-backup.txt
+wp core verify-checksums --locale=en_US
+wp_probe
+rc-service mariadb restart
+rc-service php-fpm84 restart
+rc-service nginx restart
 wp_probe
 test "$(stat -c '%U:%a' /home/labwp/htdocs/wp-config.php)" = labwp:600
 runuser -u labwp -- sqlite3 "$sq" 'INSERT INTO items VALUES(43);'

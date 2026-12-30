@@ -278,3 +278,19 @@ and loopback website, then retries the complete 1.30.9 upgrade normally.
 The new job is required by the review gate. It uses 1 GiB on x86_64, not
 a low-memory benchmark, and does not validate EL/Ubuntu upgrade paths.
 Results are pending; no production rollback or VPS has been performed.
+
+The first rollback lab run stopped before boot because an existing Ubuntu
+unit test expected the older shell text without failure accounting. The
+expectation now requires the rollback error check. The upgrade also creates
+a recovery-required marker before changing packages; interrupted upgrades
+or incomplete rollbacks refuse to overwrite the original rollback files on
+a retry. The marker is removed only after successful restart of the new or
+restored nginx. An administrator must inspect retained recovery data before
+clearing it after manual recovery.
+
+The OpenRC WordPress recovery lab now deliberately deletes core index.php,
+a backed-up website file, and the published database post. The authenticated
+restore must recover all three, preserve a newer unrelated file (documented
+overlay semantics), pass WordPress core checksums, and serve the original
+post again after restarting MariaDB, PHP-FPM and nginx. This is still an
+existing-site restore, not an atomic restore or bare-server recovery.
