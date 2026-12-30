@@ -281,7 +281,7 @@ func (s *Server) loginResult(r *http.Request, title string, row siteRow, passwor
 		host := hostOnly(r.Host)
 		if distro.HostFamily() == distro.Alpine {
 			host = "127.0.0.1"
-			res.Output += "\n\nExperimental Alpine: SSH/SFTP is loopback-only; use the panel File Manager or Terminal."
+			res.Output += "\n\n" + T("alpine.ssh.local")
 		}
 		res.Output += "\n\n" + T("res.access", host, row.User, password)
 	}

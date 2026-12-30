@@ -1,0 +1,13 @@
+package web
+
+func init() {
+	for k, v := range map[string]string{
+		"alpine.site.local": "HTTP của website chỉ có thể truy cập từ chính máy chủ (loopback).",
+		"alpine.ssh.local": "SSH/SFTP chỉ truy cập được từ chính máy chủ. Để truy cập tệp từ xa, hãy dùng Trình quản lý tệp hoặc Terminal trong panel.",
+		"alpine.backup.note": "Sao lưu cục bộ hằng ngày có trên cấu hình từ 512 MiB RAM; cấu hình thấp hơn sử dụng sao lưu thủ công. Khôi phục ghi đè các tệp và bảng đã sao lưu nhưng giữ các tệp mới không liên quan.",
+		"alpine.ssl.local": "Chỉ hỗ trợ chứng chỉ tùy chỉnh. HTTPS chỉ truy cập được từ chính máy chủ; không hỗ trợ cấp và gia hạn chứng chỉ tự động.",
+		"alpine.website.unsupported": "Loại website, phiên bản PHP hoặc ứng dụng đã chọn không được hỗ trợ. Trên Alpine, WordPress cần PHP 8.3–8.5 gốc.",
+	} {
+		vi[k] = v
+	}
+}

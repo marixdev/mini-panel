@@ -1,7 +1,6 @@
 {{define "content"}}
 <div class="mx-auto max-w-3xl">
   <h1 class="h-page">{{T "new.title"}}{{if .Kind}} · {{T (printf "kind.%s" .Kind)}}{{end}}</h1>
-  {{if .AlpineLab}}<p class="alert-warn mt-3">{{if .Resource.Limited}}Alpine preview: HTTP on loopback only.{{else}}Alpine preview: HTTP on loopback only. Node.js and Python require native runtimes installed on Alpine. Go requires a compiled executable.{{end}} SSH/SFTP is disabled by default; enable it from the website overview for local access.</p>{{end}}
   {{if not .Kind}}
   <p class="mt-1 text-sm text-muted-foreground">{{T "new.sub"}}</p>
   <div class="mt-6 grid gap-4 sm:grid-cols-2">
@@ -22,7 +21,7 @@
       <div{{if eq .Kind "static"}} class="sm:col-span-2"{{end}}>
         <label for="f-hosts" class="label">{{T "f.hosts"}}</label>
         <input id="f-hosts" name="hosts" class="field" required placeholder="example.com" data-hosts autofocus>
-        <p class="hint">{{T "f.hosts.hint"}}</p>
+        <p class="hint">{{if .AlpineLab}}{{T "alpine.site.local"}}{{else}}{{T "f.hosts.hint"}}{{end}}</p>
       </div>
       {{if eq .Kind "php"}}
       <div>

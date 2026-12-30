@@ -339,7 +339,7 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	if distro.HostFamily() == distro.Alpine {
 		kind := r.PostFormValue("kind")
 		if (!slices.Contains(siteKinds, kind) || (kind == "php" && !distro.AlpinePHP(r.PostFormValue("php")))) || (r.PostFormValue("app") != "" && (kind != "php" || r.PostFormValue("app") != apps.WordPressID || !distro.AlpineNativePHP(r.PostFormValue("php")))) {
-			nothing("Experimental Alpine supports static sites, reverse proxy, PHP runtimes, and WordPress on native PHP 8.3–8.5 only.")
+			nothing(T("alpine.website.unsupported"))
 			return
 		}
 	}
@@ -390,7 +390,6 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		res.Back = "/sites/new"
 		if res.OK {
 			res.Back = siteTab(name, "")
-			res.Output += "\n\nExperimental Alpine: HTTP on loopback only; SSH/SFTP is disabled by default; enable it from the website overview."
 			if app.App != "" {
 				ar := s.runText(r, T, T("act.app.install", appLabel(app.App), name), app.request(name))
 				res.Output += "\n\n" + ar.Output

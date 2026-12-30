@@ -186,7 +186,7 @@
 <section class="card mt-6 p-6">
   <h2 class="h-section">{{T "site.bk.create"}}</h2>
   {{if call .Can "manage"}}<form method="post" action="/backups/create" class="mt-4"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="site" value="{{.Site.Name}}"><input type="hidden" name="back" value="/sites/{{.Site.Name}}/backups"><button class="btn-primary">{{T "bk.create"}}</button></form>{{end}}
-  {{if .AlpineLab}}<p class="alert-warn mt-5">Experimental Alpine: local backups are available. Daily scheduled backups are enabled on the 512 MiB-and-up profile; low-memory profiles use manual backups. Restore overwrites archived files and database tables, but does not delete newer unrelated files.</p>{{else}}<p class="alert-warn mt-5">{{T "bk.note" .BackupKeep}}</p>{{end}}
+  {{if .AlpineLab}}<p class="hint mt-5">{{T "alpine.backup.note"}}</p>{{else}}<p class="alert-warn mt-5">{{T "bk.note" .BackupKeep}}</p>{{end}}
 </section>
 {{if call .Can "manage"}}<section class="card mt-6 p-6">
   <h2 class="h-section">{{T "bk.keep.title"}}</h2>
