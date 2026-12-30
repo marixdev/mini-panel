@@ -1,0 +1,99 @@
+name: Deploy exact Alpine RC to disposable Linode
+on:
+  push:
+    branches: [test/linode-final-rc-review]
+    paths: ['.github/workflows/linode-final-rc-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RC_SHA: 0ff7205d5a207257bb0a6170a28aba9218a8e561
+      LAB_BRANCH: test/linode-final-rc-review
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify final candidate review gate
+        run: |
+          set -eu
+          for pair in '52778507789 RC review readiness (no deployment)' '52778507990 Release candidate packaging (no publication)'; do
+            id="${pair%% *}"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$RC_SHA" '.head_sha==$sha and .status=="completed" and .conclusion=="success"' >/dev/null
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-mpn-1.5.0-rc1-0ff7205d5a207257bb0a6170a28aba9218a8e561
+          path: ${{ runner.temp }}/review-package
+          run-id: 52778507990
+          github-token: ${{ github.token }}
+      - name: Verify package and generate ephemeral SSH keypair
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/review-package"
+          chmod 700 "$d"
+          cd "$d"
+          grep -Fx "Commit: $RC_SHA" PROVENANCE
+          grep -Fx "Version: 1.5.0-rc1" PROVENANCE
+          sha256sum -c --strict SHA256SUMS
+          test -f mpn_linux_amd64 && test ! -L mpn_linux_amd64
+          test "$(./mpn_linux_amd64 version)" = 1.5.0-rc1 || { chmod 700 mpn_linux_amd64; test "$(./mpn_linux_amd64 version)" = 1.5.0-rc1; }
+          ssh-keygen -q -t ed25519 -N '' -f "$d/key" -C "mpn-review-$GITHUB_RUN_ID"
+          echo "REVIEW_PUBLIC_KEY=$(cat "$d/key.pub")"
+      - name: Wait for API provisioned disposable Alpine host
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/review-package"
+          for i in $(seq 1 180); do
+            if gh api "repos/$GITHUB_REPOSITORY/contents/.github/linode-final-rc-target.json?ref=$LAB_BRANCH" --jq .content 2>/dev/null | base64 -d >"$d/target.json" && jq -e --arg run "$GITHUB_RUN_ID" '.run==$run and (.id|type=="number") and (.ip|test("^[0-9.]+$"))' "$d/target.json" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 5
+          done
+          jq -e --arg run "$GITHUB_RUN_ID" '.run==$run' "$d/target.json" >/dev/null
+          ip="$(jq -er .ip "$d/target.json")"
+          id="$(jq -er .id "$d/target.json")"
+          python -c 'import ipaddress,sys; assert ipaddress.ip_address(sys.argv[1]).version==4' "$ip"
+          echo "LAB_IP=$ip" >>"$GITHUB_ENV"
+          echo "LAB_ID=$id" >>"$GITHUB_ENV"
+          # First contact to a new IP returned by the authenticated Linode API.
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -o UserKnownHostsFile="$d/known_hosts")
+          for i in $(seq 1 60); do
+            if ssh -n "${opts[@]}" "root@$ip" 'set -eu; grep -q "^ID=alpine$" /etc/os-release; grep -q "^VERSION_ID=3.25" /etc/os-release; test ! -e /usr/local/bin/mpn; test ! -e /etc/mpn-alpine-preview; test ! -e /etc/mpn-vps-lab'; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - name: Install verified RC on the fresh host
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/review-package"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o UserKnownHostsFile="$d/known_hosts")
+          ssh -n "${opts[@]}" "root@$LAB_IP" 'umask 077; mkdir -p /root/mpn-rc'
+          scp "${opts[@]}" "$d/mpn_linux_amd64" "root@$LAB_IP:/root/mpn-rc/mpn"
+          sha="$(sha256sum "$d/mpn_linux_amd64" | cut -d' ' -f1)"
+          ssh -n "${opts[@]}" "root@$LAB_IP" "set -eu; printf '%s  %s\\n' '$sha' /root/mpn-rc/mpn | sha256sum -c -; chmod 700 /root/mpn-rc/mpn; /root/mpn-rc/mpn alpine-preview -apply -php 8.4 -engine mariadb; rc-service mpn-root status; rc-service mpn-web status; nginx -t; nginx -v; curl --noproxy '*' -kfsS --max-time 20 -o /dev/null https://127.0.0.1:2610/; /usr/local/bin/mpn version"
+      - name: Expose authenticated manual-review UI on this disposable VPS only
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/review-package"
+          opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o UserKnownHostsFile="$d/known_hosts")
+          # Never put the one-time setup URL in a public action log.
+          ssh -n "${opts[@]}" "root@$LAB_IP" 'set -eu; umask 077; mpn web setup-link > /root/mpn-rc/setup-link'
+          ssh -n "${opts[@]}" "root@$LAB_IP" 'set -eu; test "$(cat /etc/mpn-alpine-preview)" = installed; f=/etc/nginx/http.d/01-mpn-panel-lab.conf; cp -p "$f" /root/mpn-rc/loopback.conf; sed -i "s/listen 127.0.0.1:2610 ssl;/listen 0.0.0.0:2610 ssl;/" "$f"; if ! nginx -t || ! rc-service nginx reload; then cp -p /root/mpn-rc/loopback.conf "$f"; rc-service nginx reload || true; exit 1; fi'
+          curl --noproxy '*' -kfsS --max-time 20 -o /dev/null "https://$LAB_IP:2610/"
+          ssh -n "${opts[@]}" "root@$LAB_IP" 'cat /root/mpn-rc/setup-link' | openssl pkeyutl -encrypt -pubin -inkey .github/linode-review-link.pub -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0 >"$d/encrypted-link"
+          printf 'ENCRYPTED_SETUP_LINK=%s\n' "$(cat "$d/encrypted-link")"
+          echo "REVIEW_URL=https://$LAB_IP:2610/"
+      - name: Remove runner-only key
+        if: always()
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/review-package"
+          if [ -n "${LAB_IP:-}" ] && [ -s "$d/known_hosts" ] && [ -f "$d/key" ]; then
+            ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o UserKnownHostsFile="$d/known_hosts" "root@$LAB_IP" "sed -i '/ mpn-review-$GITHUB_RUN_ID$/d' /root/.ssh/authorized_keys" || true
+          fi
+          rm -f "$d/key" "$d/key.pub"
