@@ -5,6 +5,7 @@ import (
 
 	"mpn/internal/installer"
 	"mpn/internal/site"
+	"mpn/internal/unit"
 )
 
 // AlpineAppService is a root-managed OpenRC service name, not an arbitrary init path.
@@ -24,7 +25,8 @@ func alpineAppScript(s site.Site, o Options) string {
 	case site.Node:
 		setup += "export NODE_ENV=production\n"
 		if mem > 0 { setup += fmt.Sprintf("export NODE_OPTIONS=--max-old-space-size=%d\n", mem) }
-		command = "/usr/bin/node ./" + s.Entry
+		setup += alpineNodeSelect(s.NodeVersion)
+		command = "\"$nodebin\" ./" + s.Entry
 	case site.Python:
 		setup += "export PYTHONUNBUFFERED=1\n"
 		entry := s.Entry
@@ -34,6 +36,12 @@ func alpineAppScript(s site.Site, o Options) string {
 		if mem > 0 { setup += fmt.Sprintf("export GOMEMLIMIT=%dMiB\n", mem) }
 	}
 	return "#!/bin/sh\nset -eu\n[ \"$(id -un)\" = " + s.User + " ] && [ \"$(id -u)\" -ne 0 ] || exit 1\nexport HOME=/home/" + s.User + "\nexport HOST=127.0.0.1 PORT=" + port + "\ncd " + s.Root + "\n" + setup + "grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status || exit 1\nexec " + command + "\n"
+}
+
+// Select the exact version both when testing the plan and when launching.
+// Never silently run another major; the native fallback preserves RC sites.
+func alpineNodeSelect(major string) string {
+	return fmt.Sprintf("nodebin=%s/%s/bin/node\n[ -x \"$nodebin\" ] || nodebin=/usr/bin/node\nv=$(\"$nodebin\" --version)\ncase \"$v\" in v%s.*) ;; *) echo 'Requested Node.js major is not installed' >&2; exit 1;; esac\nexport PATH=\"${nodebin%%/*}:$PATH\"\n", unit.NodeRoot, major, major)
 }
 
 func alpineAppInit(s site.Site) string {
@@ -52,7 +60,7 @@ func alpineAppStep(s site.Site, o Options, requireReady bool) installer.Step {
 	}
 	switch s.Kind {
 	case site.Node:
-		a = append(a, installer.Run("sh", "-ec", `v=$(node --version); case "$v" in "v$1."*) ;; *) echo "Requested Node.js major is not installed" >&2; exit 1;; esac`, "mpn-node-version", s.NodeVersion))
+		a = append(a, installer.Run("sh", "-ec", alpineNodeSelect(s.NodeVersion)))
 	case site.Python:
 		a = append(a, installer.Run("sh", "-ec", venvScript(s)))
 	}

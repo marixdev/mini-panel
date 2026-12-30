@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 
 	"mpn/internal/distro"
 	"mpn/internal/installer"
@@ -15,7 +16,11 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 	switch sub {
 	case "status":
 		items := append(services.AlpineStatus(monitor.OpenRCState), services.SQLiteStatus(fileExists))
-		items = append(items, services.AlpineRuntimeStatus(site.InstalledNode(unit.NodeRoot), site.SystemPython())...)
+		st := openStore(defaultDB)
+		sites, err := st.ListSites()
+		st.Close()
+		fail(err)
+		items = append(items, services.AlpineRuntimeStatus(site.InstalledNode(unit.NodeRoot), site.ManagedNodeVersions(unit.NodeRoot), site.SystemPython(), sites)...)
 		if asJSON {
 			printJSON(items)
 			return
@@ -39,8 +44,8 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		kind, v, versioned := services.InstallVersion(key)
 		switch {
 		case versioned && kind == services.GroupNode:
-			if fileExists("/usr/bin/node") { fail(fmt.Errorf("a native Node.js runtime is already installed")) }
-			p, err = installer.AlpineRuntimePlan("node", v)
+			if slices.Contains(site.ManagedNodeVersions(unit.NodeRoot), v) { fail(fmt.Errorf("Node.js %s is already installed", v)) }
+			p, err = installer.AlpineNodePlan(v)
 		case key == services.Python:
 			if fileExists("/usr/bin/python3") { fail(fmt.Errorf("a native Python runtime is already installed")) }
 			p, err = installer.AlpineRuntimePlan("python", installer.AlpinePythonMinor)
@@ -65,7 +70,20 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		requireLinuxRoot()
 		fail(runPlanQuiet(p))
 		fmt.Printf("%s is installed\n", key)
+	case "remove":
+		kind, v, ok := services.InstallVersion(key)
+		if !ok || kind != services.GroupNode { fail(fmt.Errorf("service removal is unavailable on Alpine")) }
+		st := openStore(defaultDB)
+		sites, err := st.ListSites()
+		st.Close()
+		fail(err)
+		p, err := installer.NodeRemovePlan(v, sites)
+		fail(err)
+		if !apply { fmt.Print(p); return }
+		requireLinuxRoot()
+		fail(runPlanQuiet(p))
+		fmt.Printf("Node.js %s removed\n", v)
 	default:
-		fail(fmt.Errorf("Alpine service management currently supports status, control and PHP/SQLite installation only"))
+		fail(fmt.Errorf("unsupported Alpine service operation"))
 	}
 }

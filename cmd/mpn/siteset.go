@@ -188,6 +188,7 @@ func siteSet(args []string) {
 		fail(fmt.Errorf("php %s is not installed on this machine; install it first with: mpn plan -php %s -apply", cur.PHPVersion, cur.PHPVersion))
 	}
 	if cur.Kind == site.Node && (changing || cur.NodeVersion != old.NodeVersion) && !slices.Contains(site.InstalledNode(unit.NodeRoot), cur.NodeVersion) {
+		if distro.HostFamily() == distro.Alpine { fail(fmt.Errorf("Node.js %s is not installed; install it from Services first", cur.NodeVersion)) }
 		fail(fmt.Errorf("node %s is not installed on this machine; install it first with: mpn plan -node %s -apply", cur.NodeVersion, cur.NodeVersion))
 	}
 	if cur.Kind == site.Python && (changing || cur.PyVersion != old.PyVersion) && !slices.Contains(site.InstalledPython("/usr/bin"), cur.PyVersion) {

@@ -27,3 +27,13 @@ func TestAlpineAppRuntimePlans(t *testing.T) {
 		if _, err := AlpinePlan(s, o); err == nil { t.Fatal("unsupported hard memory limit accepted") }
 	}
 }
+
+func TestAlpineNodeVersionSelection(t *testing.T) {
+	for _, v := range site.NodeVersions {
+		s := site.Site{Name:"app", User:"app", Root:"/home/app/htdocs", Kind:site.Node, NodeVersion:v, Entry:"server.js", Hostnames:[]string{"app.example.test"}}
+		script := alpineAppScript(s, Options{Profile:tune.New(tune.Input{RAMMB:512, CPUs:1})})
+		for _, want := range []string{"/opt/node/"+v+"/bin/node", "v"+v+".*", "/usr/bin/node", "export PATH=", "exec \"$nodebin\" ./server.js"} {
+			if !strings.Contains(script,want) { t.Errorf("Node %s: missing %q",v,want) }
+		}
+	}
+}

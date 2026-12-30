@@ -1,14 +1,31 @@
 package services
 
-import "testing"
+import (
+	"testing"
+
+	"mpn/internal/installer"
+	"mpn/internal/site"
+)
 
 func TestAlpineNativeRuntimeRows(t *testing.T) {
-	items := AlpineRuntimeStatus(nil, "")
-	if len(items) != 2 || !items[0].Installable || !items[1].Installable {
-		t.Fatalf("expected two native runtime choices: %+v", items)
+	items := AlpineRuntimeStatus(nil, nil, "", nil)
+	if len(items) != len(site.NodeVersions)+1 { t.Fatalf("unexpected runtime choices: %+v", items) }
+	for _, v := range site.NodeVersions {
+		found := false
+		for _, it := range items {
+			if it.Key == NodeKey(v) { found = true; if it.Installable != installer.AlpineNodeAvailable(v) { t.Fatal(it) } }
+		}
+		if !found { t.Fatalf("missing Node.js %s", v) }
 	}
-	items = AlpineRuntimeStatus([]string{"26"}, "3.14")
-	if len(items) != 2 || !items[0].Installed || !items[1].Installed || items[0].Installable || items[1].Installable {
-		t.Fatalf("installed runtimes must not offer replacement: %+v", items)
+	items = AlpineRuntimeStatus([]string{"18", "26"}, []string{"18"}, "3.14", []site.Site{{Name:"legacy", Kind:site.Node, NodeVersion:"18"}})
+	for _, it := range items {
+		switch it.Key {
+		case "node-18":
+			if !it.Installed || !it.Removable || it.Installable || len(it.UsedBy)!=1 { t.Fatal(it) }
+		case "node-26":
+			if !it.Installed || it.Removable || it.Installable { t.Fatal(it) }
+		case Python:
+			if !it.Installed || it.Installable { t.Fatal(it) }
+		}
 	}
 }

@@ -26,12 +26,12 @@ jobs:
           apk add --no-cache openrc jq
           /opt/test/mpn services status -json | jq -e ".[] | select(.key == \"node-26\" and .installable == true)"
           /opt/test/mpn services install -key=node-26 -apply
-          node --version | grep "^v26\\."
-          npm --version
+          /opt/node/26/bin/node --version | grep "^v26\\."
+          PATH="/opt/node/26/bin:$PATH" npm --version
           /opt/test/mpn services install -key=python -apply
           python3 --version | grep "^Python 3\\.14\\."
           python3 -m pip --version
           /opt/test/mpn services status -json | jq -e ".[] | select(.key == \"node-26\" and .installed == true)"
           /opt/test/mpn services status -json | jq -e ".[] | select(.key == \"python\" and .installed == true)"
-          if /opt/test/mpn services install -key=node-22 -apply; then exit 1; fi
+          if /opt/test/mpn services install -key=node-25 -apply; then exit 1; fi
           '

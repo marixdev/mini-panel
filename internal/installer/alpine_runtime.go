@@ -6,22 +6,14 @@ import (
 	"mpn/internal/distro"
 )
 
-// Native runtime majors in the Alpine 3.25 repositories. Never fetch a
-// glibc binary for Alpine, nor replace an already installed runtime.
-const AlpineNodeMajor = "26"
+// Python uses the native repository interpreter. Node.js versions use the
+// separately verified musl archives so multiple majors can coexist.
 const AlpinePythonMinor = "3.14"
 
 func AlpineRuntimePlan(kind, version string) (Plan, error) {
 	switch kind {
 	case "node":
-		if version != AlpineNodeMajor {
-			return nil, fmt.Errorf("Alpine 3.25 provides native Node.js %s", AlpineNodeMajor)
-		}
-		return Plan{{Name: "Native Node.js " + version, Actions: []Action{
-			Run("sh", "-ec", "test ! -e /usr/bin/node"),
-			Run(distro.Alpine.InstallCommand("nodejs~"+version, "npm")...),
-			Run("sh", "-ec", `case "$(node --version)" in "v$1."*) npm --version ;; *) exit 1 ;; esac`, "mpn-node-version", version),
-		}}}, nil
+		return AlpineNodePlan(version)
 	case "python":
 		if version != AlpinePythonMinor {
 			return nil, fmt.Errorf("Alpine 3.25 provides native Python %s", AlpinePythonMinor)
