@@ -190,7 +190,8 @@
     </select>
     <p class="hint">{{T "ov.php.backend.hint"}}</p>
     <label for="s-php" class="label mt-3">{{T "ov.php.version"}}</label>
-    <select id="s-php" name="php" class="field max-w-xs">{{range $v := $o.PHPVersions}}<option{{if eq $v $o.PHPVersion}} selected{{end}}>{{$v}}</option>{{end}}</select>
+    <select id="s-php" name="php" class="field max-w-xs">{{range $v := $o.PHPVersions}}<option value="{{$v}}"{{if eq $v $o.PHPVersion}} selected{{end}}>{{$v}}{{with index $.IonCubeLimits $v}} — {{T "ioncube.unavailable"}}{{end}}</option>{{end}}</select>
+    {{if .IonCubeLimits}}<p class="hint">{{T "ioncube.selection"}}</p>{{end}}
     <p class="hint">{{T "ov.php.notinstalled"}}</p>
 
     <h3 class="mt-6 text-sm font-medium text-foreground">{{T "ov.php.common"}}</h3>
@@ -308,6 +309,9 @@
   <div class="mt-8 flex items-center gap-3"><button class="btn-primary">{{T "ov.save"}}</button><a class="btn-secondary" href="/sites/{{.Site.Name}}">{{T "ov.reset"}}</a></div>
 </form>{{end}}
 
+{{if and $o.IonCubeReason (not .Resource.Limited) (call .Can "manage")}}
+<div role="status" class="alert-warn mt-4">{{T "ioncube.current" $o.PHPVersion}} {{T $o.IonCubeReason}} {{T "ioncube.selection"}}</div>
+{{end}}
 {{if and $o.Extensions (not .Resource.Limited) (call .Can "manage")}}
 <form method="post" action="/sites/{{.Site.Name}}/extensions" class="card mt-4 p-6" autocomplete="off">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -324,7 +328,7 @@
         <option value="on"{{if eq .Choice "on"}} selected{{end}}>{{T "ext.on"}}</option>
         <option value="off"{{if eq .Choice "off"}} selected{{end}}>{{T "ext.off"}}</option>
       </select>
-      {{else}}<span class="text-sm text-muted-foreground">{{T "ext.fixed"}}</span>{{end}}
+      {{else}}<span class="text-sm text-muted-foreground">{{if and (eq .ID "ioncube") $o.IonCubeReason}}{{T "ioncube.unavailable"}}{{else}}{{T "ext.fixed"}}{{end}}</span>{{end}}
     </div>
     {{end}}
   </div>

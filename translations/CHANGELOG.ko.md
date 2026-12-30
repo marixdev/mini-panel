@@ -6,6 +6,8 @@ Mini Panel의 모든 주요 변경 사항은 여기에 기록합니다. 버전 �
 
 ## [Unreleased]
 
+- **ionCube 호환성 (1.5.0):** Mini Panel 1.5.0은 PHP 선택 및 웹사이트 개요의 PHP 확장에서 ionCube 사용 가능 여부를 표시합니다. 호환성 검사 후에만 활성화할 수 있습니다. 아래 표는 릴리스 후보 검증 결과이며 공급업체 보증이 아닙니다. SELinux enforcing을 유지하세요. Alpine은 실험적입니다. PHP 8.0 호환 로더가 포함되어 있지 않습니다. Alpine ARM64 (musl) 호환 로더가 포함되어 있지 않습니다. Alpine PHP 5.6 또는 7.0 호환 로더가 포함되어 있지 않습니다. 구형 ARM64 로더는 EL9/10의 SELinux enforcing과 호환되지 않습니다. [ionCube 호환성 (1.5.0)](../docs/ioncube-compatibility.md).
+
 - 릴리스 후보 메모리 프로필: 최소 목표 256 MiB, 절약 설정의 512 MiB 권장. 128 MiB는 실험적이며 릴리스 필수 조건에서 제외.
 - SQLite CLI 서비스, 계정 작업별 TOTP 보호 설정, 위임 권한 강화.
 - 실험적 Alpine 3.25: x86_64 및 arm64의 PHP 5.6, 7.0–7.4, 8.0–8.5에서 PHP-FPM/SQLite 수명 주기 테스트 통과. 프로덕션 지원, nginx 통합, 사이트별 확장 제어는 아직 완료되지 않음.
