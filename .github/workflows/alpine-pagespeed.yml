@@ -2,7 +2,7 @@ name: Alpine PageSpeed native build (experimental)
 
 on:
   push:
-    branches: [test/alpine-compatibility]
+    branches: [test/alpine-pagespeed]
     paths:
       - '.github/workflows/alpine-pagespeed.yml'
       - 'scripts/ci/alpine-pagespeed-build.sh'
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   native:
-    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    if: github.ref == 'refs/heads/test/alpine-pagespeed'
     name: PageSpeed musl / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75

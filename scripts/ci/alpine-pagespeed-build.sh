@@ -53,6 +53,48 @@ bash -ec 'mapfile -t args < /tmp/nginx-args; ./configure "${args[@]}"'
 test -f objs/ngx_auto_config.h
 cp -a /source/. /work/pagespeed/
 cd /work/pagespeed
+# The pinned upstream Bazel nginx header target includes HTTP/3 headers in
+# its glob but not in its include path, and omits QUIC headers entirely.
+# Alpine's nginx has HTTP/3 enabled. Keep that ABI and declare the real
+# source headers in the sandbox rather than suppressing NGX_HTTP_V3.
+test -f /work/nginx/src/event/quic/ngx_event_quic.h
+test -f /work/nginx/src/http/v3/ngx_http_v3.h
+grep -Eq '^#define NGX_HTTP_V3[[:space:]]+1' /work/nginx/objs/ngx_auto_config.h
+python3 - <<'PY'
+from pathlib import Path
+p = Path("bazel/nginx.BUILD")
+s = p.read_text()
+def insert_once(old, new):
+    global s
+    if s.count(old) != 1:
+        raise SystemExit("unexpected pinned nginx header target: " + old)
+    s = s.replace(old, new, 1)
+insert_once('        "src/event/modules/*.h",', '        "src/event/modules/*.h",\n        "src/event/quic/*.h",')
+insert_once('        "src/http/v2",', '        "src/http/v2",\n        "src/http/v3",')
+insert_once('        "src/event/modules",', '        "src/event/modules",\n        "src/event/quic",')
+p.write_text(s)
+PY
+# Compile an actual C++ consumer of the nginx Bazel target before AV1 and
+# thousands of PageSpeed sources. The source lives outside the upstream
+# *.cc glob, so it is not linked into the real PageSpeed module.
+mkdir -p pagespeed/nginx/mpn_ci
+cat >pagespeed/nginx/mpn_ci/headers.cc <<'CPP'
+extern "C" {
+#include <ngx_http.h>
+}
+#if !NGX_HTTP_V3
+#error "HTTP/3 configuration missing from the nginx header target"
+#endif
+static_assert(sizeof(ngx_http_request_t) > 0);
+CPP
+cat >>pagespeed/nginx/BUILD <<'BAZEL'
+
+cc_library(
+    name = "mpn_nginx_header_probe",
+    srcs = ["mpn_ci/headers.cc"],
+    deps = ["@nginx//:nginx"],
+)
+BAZEL
 # NASM 3 supports -Ox but no longer lists it in -hf. The pinned upstream
 # libaom still checks the help text. Prove the actual assembler operation
 # first, then apply the same narrow workaround upstream uses for resolute.
@@ -94,6 +136,10 @@ set -- --config=clang -c opt --jobs=2 --verbose_failures \
   --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_pkgconfig_toolchain \
   --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_autoconf_toolchain \
   --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_automake_toolchain
+# Verify header paths and the actual configured HTTP/3 headers in Bazel's
+# sandbox before attempting the long dependency graph.
+bazel --output_user_root=/work/ps-bazel build "$@" //pagespeed/nginx:mpn_nginx_header_probe
+echo ALPINE_PAGESPEED_NGINX_HEADER_PROBE_PASS
 # Fail early on the previously failing AV1 dependency instead of waiting for
 # thousands of unrelated C++ compile actions. Bazel reuses its outputs for
 # the subsequent full module build.
