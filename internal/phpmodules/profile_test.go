@@ -81,3 +81,26 @@ func TestParseModules(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyIonCube24ModuleAlias(t *testing.T) {
+	before, err := ParseModules("[PHP Modules]\nCore\nPDO\n[Zend Modules]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := ParseModules("[PHP Modules]\nCore\nPDO\n[Zend Modules]\nthe ionCube PHP Loader + ionCube24\n")
+	if err != nil || !slices.Equal(after, []string{"core", "ioncube", "pdo"}) {
+		t.Fatalf("legacy ionCube alias: %v %v", after, err)
+	}
+	if err := Verify(before, after, map[string]bool{"ioncube": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(before, after, nil); err == nil {
+		t.Fatal("unrequested ionCube accepted")
+	}
+	if err := Verify(before, append(after, "the ionCube PHP Loader + unrelated"), map[string]bool{"ioncube": true}); err == nil {
+		t.Fatal("unrelated extension accepted")
+	}
+	if err := Verify(after, before, map[string]bool{"ioncube": false}); err != nil {
+		t.Fatal(err)
+	}
+}

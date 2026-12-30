@@ -42,7 +42,7 @@ var (
 
 func moduleID(name string) string {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "ioncube loader", "the ioncube php loader", "ioncube":
+	case "ioncube loader", "the ioncube php loader", "the ioncube php loader + ioncube24", "ioncube":
 		return "ioncube"
 	case "zend opcache":
 		return "opcache"
