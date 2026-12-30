@@ -13,6 +13,9 @@ func TestAlpinePostgresPlan(t *testing.T) {
 		p, err := AlpinePostgresPlan(v, profile)
 		if err != nil { t.Fatal(err) }
 		s := p.String()
+		for _, step := range p {
+			for _, action := range step.Actions { s += "\n" + action.Content + "\n" + strings.Join(action.Args, " ") }
+		}
 		for _, want := range []string{"postgresql"+v, "rc-service", "rc-update", "scram-sha-256", "listen_addresses", "auto_setup=no"} {
 			if !strings.Contains(s,want) { t.Errorf("version %s: plan lacks %s",v,want) }
 		}
