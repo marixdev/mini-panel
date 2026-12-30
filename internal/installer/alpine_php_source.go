@@ -9,33 +9,33 @@ import (
 )
 
 // These are the SHA-256 digests of the immutable candidate assets published
-// from successful mpn-packages run 52444123948. Both the executable archive
+// from successful mpn-packages run 52801556127. Both the executable archive
 // and its runtime APK dependency list must pass verification.
-const alpinePHPSourceRelease = "https://github.com/marixdev/mpn-packages/releases/download/alpine-php-3.25-rc1/"
+const alpinePHPSourceRelease = "https://github.com/marixdev/mpn-packages/releases/download/alpine-php-3.25-pg-rc2/"
 
 type alpinePHPSourcePin struct {
 	version, archive, libraries string
 }
 
 var alpinePHPSourcePins = map[string]alpinePHPSourcePin{
-	"5.6/amd64": {"5.6.40", "87de4e097cacb1a66c6b3aaf9f12bea54dcc5c52a6f2f0764edcb2752c5971ca", "5677b875c3dc17de64918cf1203335d73d792c4e7f01e8b7abb008d161c060b2"},
-	"5.6/arm64": {"5.6.40", "fb5f510d46134ffe98ea9415f0659d40e9139b54edde50693fc14f6e8f87a6bb", "903bdee5b57b9f207ca01a86a67249c298ec9edcdde057852efe44d5cce0b11c"},
-	"7.0/amd64": {"7.0.33", "49c4513c311307174c515c51852df0d741fa3243d01ef8214464b4d855716bf5", "eac5a1a2d0c321049f901f91bc7367be3d0c5313501053b0557ffb0e9b8e975a"},
-	"7.0/arm64": {"7.0.33", "40be9754cf8df0e6b6bfbf6743e178174fccd070a5797b30d88310369372167b", "85b82de746ea57aea8e7bdeadbbf17f8f1a6824f64de0d276fb66415e7bba843"},
-	"7.1/amd64": {"7.1.33", "d94ff73f9c6859dbcdee29a40b0f3bc219d9cd089b4a1498d36291004ec627fe", "eac5a1a2d0c321049f901f91bc7367be3d0c5313501053b0557ffb0e9b8e975a"},
-	"7.1/arm64": {"7.1.33", "859ec023125f3570b34d8f5e531c68268790df5b3e636d40e087f0085425416d", "85b82de746ea57aea8e7bdeadbbf17f8f1a6824f64de0d276fb66415e7bba843"},
-	"7.2/amd64": {"7.2.34", "83a82a1a323dac5d8c22dcd120287672a241d80f0833878ebd050fbade7ee7d8", "eac5a1a2d0c321049f901f91bc7367be3d0c5313501053b0557ffb0e9b8e975a"},
-	"7.2/arm64": {"7.2.34", "07f052f92e0efa4924cab620f917e197e83a8efc99a9461c9a937e5c2f803411", "85b82de746ea57aea8e7bdeadbbf17f8f1a6824f64de0d276fb66415e7bba843"},
-	"7.3/amd64": {"7.3.33", "2ffd9258a109c560befe07122d4433a74f731be9a29b39a6dcea2f306027a290", "eac5a1a2d0c321049f901f91bc7367be3d0c5313501053b0557ffb0e9b8e975a"},
-	"7.3/arm64": {"7.3.33", "7f5aecc490f37a30810c33c53b8c2276d4100f882218fd5ca3e3ca63f3cf7d73", "85b82de746ea57aea8e7bdeadbbf17f8f1a6824f64de0d276fb66415e7bba843"},
-	"7.4/amd64": {"7.4.33", "30f3b751e1ee3592544b970fdc39e67e2203a5d5885a2537ce28c00ed1fb9280", "cb7e650e4595381008d6b0b2a2826ab6a20aeacebc3951c61091e61f19026151"},
-	"7.4/arm64": {"7.4.33", "06a7175a341e67c9187047c736972f6adc3eeffdde73c66ab99394f84631ae65", "4796736049f4fd7a7487f1a05642743307a8c1a2f784c1abe31bb013b8b07698"},
-	"8.0/amd64": {"8.0.30", "aa32365718d50c13338a6ab7f06fb0194b222965b75e10a0ade08ecf2e25f861", "cb7e650e4595381008d6b0b2a2826ab6a20aeacebc3951c61091e61f19026151"},
-	"8.0/arm64": {"8.0.30", "c65bfaa6ececd677faa9fb66cd0a04a2d32d9dda92fb297517386808e010bf92", "4796736049f4fd7a7487f1a05642743307a8c1a2f784c1abe31bb013b8b07698"},
-	"8.1/amd64": {"8.1.34", "a6e86fae3b152f0c8afd7c1b0425b91fe417c5777ae44990559ce3526c387d99", "28aac01c096f10f24b4f550be335fa4d81ff3f3cfcda159b83a05fb078e8340d"},
-	"8.1/arm64": {"8.1.34", "43011856d96811d524f323e2846ca872decb681c1a6d09e1cd110c759446112a", "c923ce812717e4607ca3f7561b16f613f9fd164fb5297425987ff95dd9ab753e"},
-	"8.2/amd64": {"8.2.36", "c6941a154ffb4624076d308157d57a82a493e468a1efabee06d33a898e84a28a", "28aac01c096f10f24b4f550be335fa4d81ff3f3cfcda159b83a05fb078e8340d"},
-	"8.2/arm64": {"8.2.36", "4ade91729a8422af1d76e60f53cb6a9dc6085d68623b1ae7ee5a0d3b1addabaf", "c923ce812717e4607ca3f7561b16f613f9fd164fb5297425987ff95dd9ab753e"},
+	"5.6/amd64": {"5.6.40", "b902d0479671259f4295fa0ca575ac84985ba00fc3491f0c46281c1c720dd6c5", "32cfd6b8150f4a371824461472eb1bbd6cf63edf63024d4c8dcdf9a154977b50"},
+	"5.6/arm64": {"5.6.40", "a2cb74992fd273d14d114de161f535995903597c3290b318494e7cf998fc7c89", "40fe5574fffaea48122ebfd41124e89d1ce53934cd0e907d5dc4355a56fa6c83"},
+	"7.0/amd64": {"7.0.33", "69a5e999a424158f32512694f7e99ba23c8196749329fe8c0e4e5e3d1ca78fb3", "3f880e5638a6b4398b5b26cd0be1ededad03a86322712d4c5e4f390200bf19c4"},
+	"7.0/arm64": {"7.0.33", "1c596bbad6f2818b9b0146d0945be6135eec608d9efc2bdf36285449d9e07e7b", "e1f026626f31b33ebb760dab2f4e0cc72819f3b90357477df750a92a06d37cef"},
+	"7.1/amd64": {"7.1.33", "60eefbf0047d52bd6070a17641a639ddc8a21687b3f0bd4b17ed1376e2a2bddc", "3f880e5638a6b4398b5b26cd0be1ededad03a86322712d4c5e4f390200bf19c4"},
+	"7.1/arm64": {"7.1.33", "6bac5025301d80958c2c293fccadea4f9e3a300ae7f80a92904f575dd1fe0471", "e1f026626f31b33ebb760dab2f4e0cc72819f3b90357477df750a92a06d37cef"},
+	"7.2/amd64": {"7.2.34", "da232398416c9ca9c6ee1a6774844b01578f05e0422130bc6c54bb9520c4e70e", "3f880e5638a6b4398b5b26cd0be1ededad03a86322712d4c5e4f390200bf19c4"},
+	"7.2/arm64": {"7.2.34", "37da74946f7a5874048b7f2edaaecc23ffc428181199384d6cf7b70ab3b11f16", "e1f026626f31b33ebb760dab2f4e0cc72819f3b90357477df750a92a06d37cef"},
+	"7.3/amd64": {"7.3.33", "5c4ccda0317af4980289e260ebc14c7cc6f1b856d3c561ee20cd6d3f74140241", "3f880e5638a6b4398b5b26cd0be1ededad03a86322712d4c5e4f390200bf19c4"},
+	"7.3/arm64": {"7.3.33", "b6433f491d593df24f3195d75e880c63068009904c72e5ffedff684045627d1a", "e1f026626f31b33ebb760dab2f4e0cc72819f3b90357477df750a92a06d37cef"},
+	"7.4/amd64": {"7.4.33", "6b932a027cd33986d23f70607f0967edbad29de5d595f2ae2423e0c51a15f4eb", "7803050778d2f39b16cf7919aaa8429017314261f866ac4df552f1ca73a602a9"},
+	"7.4/arm64": {"7.4.33", "375729fa8c7b490f991c41035fc0bc8432121d96f2438caa0f5c2289510e199d", "0525e01b1d68bfc6505389fe4ced4b98d1a513c94f354285126c3afc4ea6f9d1"},
+	"8.0/amd64": {"8.0.30", "7a7c6004fca2d8fc9b4ead044856adcdf9f02884a1e896e3b16c5cfb0a6b8ca8", "7803050778d2f39b16cf7919aaa8429017314261f866ac4df552f1ca73a602a9"},
+	"8.0/arm64": {"8.0.30", "6f1794ab008300ff46e870923d962d7d5a56b48c5d23f9f1047979eb254a1f0a", "0525e01b1d68bfc6505389fe4ced4b98d1a513c94f354285126c3afc4ea6f9d1"},
+	"8.1/amd64": {"8.1.34", "e576d34120e939f8d062ba297c95d4f2037e46117ee909b29991e06ac278509e", "7646edc5e00d9c119f357fec3f8a66d52e69c89bb7491f1128a76041f10a40fb"},
+	"8.1/arm64": {"8.1.34", "0e69ea6e163346a8b986f22a09b8d139548b84ece1e57c405ea7dbfd3f67b048", "5bf6a3fc9042fdd4a6dabd0ce101cf0ea8a85bafb6eb73435a51de34fff34769"},
+	"8.2/amd64": {"8.2.36", "7fc602b9537929972f8620b627c7aabb130e925bc56cb2174d89365c3fb95682", "7646edc5e00d9c119f357fec3f8a66d52e69c89bb7491f1128a76041f10a40fb"},
+	"8.2/arm64": {"8.2.36", "4d77bf46e98c40e7c7ed0eafa198e11d5b85949d794655848003ff96184713d9", "5bf6a3fc9042fdd4a6dabd0ce101cf0ea8a85bafb6eb73435a51de34fff34769"},
 }
 
 // No FPM master is started or enabled on installation: each active site
@@ -92,7 +92,7 @@ test ! -e "$prefix" && test ! -L "$prefix"
 mv "$work$prefix" "$prefix"
 moved=1
 test "$("$prefix/bin/php" -r 'echo PHP_VERSION;')" = "$full_version"
-"$prefix/bin/php" -r 'foreach (array("mysqli","pdo_mysql","pdo_sqlite","sqlite3","curl","openssl","zip","mbstring","gd","xml","Zend OPcache") as $m) {if (!extension_loaded($m)) exit(1);} $db=new SQLite3(":memory:"); exit($db->querySingle("SELECT 42") == 42 ? 0 : 1);'
+"$prefix/bin/php" -r 'foreach (array("mysqli","pdo_mysql","pgsql","pdo_pgsql","pdo_sqlite","sqlite3","curl","openssl","zip","mbstring","gd","xml","Zend OPcache") as $m) {if (!extension_loaded($m)) exit(1);} $db=new SQLite3(":memory:"); exit($db->querySingle("SELECT 42") == 42 ? 0 : 1);'
 # Use a temporary pool for configuration validation only; never leave a
 # default pool that could start before a managed website exists.
 cat >"$work/check.conf" <<EOF

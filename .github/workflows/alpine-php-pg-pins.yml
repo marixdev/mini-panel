@@ -1,0 +1,35 @@
+name: Alpine source PHP PostgreSQL package integration
+on:
+  push:
+    branches: [feat/alpine-php-pg-pins]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Validate installer and pins
+        run: go test ./internal/installer ./internal/distro
+      - name: Build candidate
+        run: |
+          mkdir -p "$RUNNER_TEMP/php-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/php-lab/mpn" ./cmd/mpn
+      - name: Install every pinned source PHP package on native Alpine
+        run: |
+          docker run --rm --memory=512m --memory-swap=512m --cpus=1 -v "$RUNNER_TEMP/php-lab:/opt/test:ro" alpine:3.25 sh -ec '
+            apk add --no-cache openrc curl jq
+            for v in 5.6 7.0 7.1 7.2 7.3 7.4 8.0 8.1 8.2; do
+              /opt/test/mpn services install -key "php-$v" -apply
+              "/opt/mpn/php/$v/bin/php" -r "exit(extension_loaded(\"pgsql\") && in_array(\"pgsql\", PDO::getAvailableDrivers()) ? 0 : 1);"
+            done
+          '
