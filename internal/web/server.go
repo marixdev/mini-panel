@@ -478,6 +478,7 @@ type view struct {
 	BackupCloud                                bool // the copy off the server is on, so the number on this server can be lower
 	SiteNames                                  []string
 	PHPVersions                                []string
+	IonCubeLimits                              map[string]string
 	NodeVersions                               []string
 	Result                                     *result
 	Confirm                                    *confirm

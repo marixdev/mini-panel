@@ -6,6 +6,8 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 
 ## [Unreleased]
 
+- **ionCube-Kompatibilität (1.5.0):** Mini Panel 1.5.0 zeigt die Verfügbarkeit bei der PHP-Auswahl und in der Website-Übersicht unter PHP-Erweiterungen. Aktivierung ist nur nach Kompatibilitätsprüfung möglich. Die Tabelle dokumentiert den Release-Kandidaten, keine Herstellergarantie. SELinux enforcing beibehalten; Alpine bleibt experimentell. Kein kompatibler PHP-8.0-Loader enthalten. Kein kompatibler Alpine-ARM64-Loader (musl) enthalten. Kein kompatibler Alpine-Loader für PHP 5.6 oder 7.0 enthalten. Der ältere ARM64-Loader ist mit SELinux enforcing unter EL9/10 inkompatibel. [ionCube-Kompatibilität (1.5.0)](../docs/ioncube-compatibility.md).
+
 - Speicherprofile im Release-Kandidaten: Ziel mindestens 256 MiB, empfohlen 512 MiB mit sparsamen Vorgaben; 128 MiB wird nur nach Möglichkeit unterstützt und ist kein Freigabekriterium mehr.
 - SQLite-Kommandozeilendienst, konfigurierbarer TOTP-Schutz für ausgewählte Kontoaktionen und stärkere delegierte Berechtigungen.
 - Experimentelles Alpine 3.25: PHP 5.6, 7.0–7.4 und 8.0–8.5 auf x86_64 und arm64; PHP-FPM/SQLite-Lebenszyklustests bestanden. Produktionsunterstützung, einheitliches nginx und Erweiterungssteuerung pro Website sind noch nicht abgeschlossen.

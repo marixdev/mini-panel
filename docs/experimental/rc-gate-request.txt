@@ -1,1 +1,1 @@
-RC review request 2026-12-30: fix obsolete rollback assertion, preserve interrupted/incomplete rollback recovery point, expand live website restore verification. No publication.
+RC review request 2026-12-30: integrate verified legacy PHP support, EL10 SELinux runtime fix, and localized ionCube notices. Package exact final candidate for Linode Alpine manual review; no stable publication.
