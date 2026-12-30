@@ -200,6 +200,25 @@ The new EL PHP profile matrix expands the existing 8.4 SELinux lifecycle
 test to all combinations of AlmaLinux 9/10 and PHP 8.3/8.4/8.5. It probes
 the exact CLI and HTTP runtime version, rejects unknown modules, checks
 SQLite/ionCube independently on two websites, verifies SELinux labels,
-reboots, resets the profile and removes both sites. The six jobs are
-pending validation and remain x86_64 2 GiB disposable QEMU guests, not
+reboots, resets the profile and removes both sites. All six jobs [passed](https://github.com/marixdev/mini-panel/actions/runs/52587176823) and remain x86_64 2 GiB disposable QEMU guests, not
 low-memory benchmarks or Rocky/CentOS/ARM64 coverage.
+
+The [second native PageSpeed run](https://github.com/marixdev/mini-panel/actions/runs/52587176912)
+passed Bazel bootstrap on both CPU architectures, saved the native Bazel
+cache on each, and progressed to approximately 2,657/3,217 and 2,776/3,198
+build actions (AMD64 and ARM64 respectively). Both failed because the
+rules_foreign_cc downloaded CMake executable expected a non-musl loader.
+The next run explicitly overrides CMake, Ninja, make, m4, pkg-config,
+autoconf and automake with the existing APK-native system tools. It builds
+the AV1 (aom) target first so that this failure is detected early. No
+PageSpeed artifact or UI capability is offered until complete.
+
+The upgraded metadata fixture now populates legacy mail, MySQL/PostgreSQL,
+firewall, audit, notification, background process and cache records and
+compares their complete old-column contents. It checks that site identity
+generations are unique, persist across repeated database opens, that
+unmodified PHP profiles remain inherited, and that the old binary refuses
+the newer schema before restoring the old database snapshot. This is only
+metadata testing, not a live service rollback. RC binary packaging now
+runs for each development-branch push, including test-only changes, so
+matching commit provenance remains available alongside Alpine WAF artifacts.

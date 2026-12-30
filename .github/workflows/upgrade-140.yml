@@ -7,6 +7,11 @@ on:
       - 'scripts/ci/upgrade-140.sh'
       - 'internal/store/**'
       - 'internal/site/**'
+      - 'internal/backup/**'
+      - 'internal/sqlitefiles/**'
+      - 'internal/installer/migrate.go'
+      - 'cmd/mpn/backup*.go'
+      - 'cmd/mpn/sqlite*.go'
   workflow_dispatch:
 permissions:
   contents: read

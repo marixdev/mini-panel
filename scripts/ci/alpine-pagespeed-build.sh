@@ -12,6 +12,10 @@ if apk info -e gcompat || apk info -e glibc; then
   exit 1
 fi
 gperf --version
+cmake --version
+ninja --version
+make --version
+pkg-config --version
 nginx -V
 clang++ --version
 java -version
@@ -50,13 +54,25 @@ test -f objs/ngx_auto_config.h
 cp -a /source/. /work/pagespeed/
 cd /work/pagespeed
 export NGINX_PATH=/work/nginx CC=clang CXX=clang++
-# First attempt at upstream native dependency/build graph. The remote Java or
-# prebuilt protobuf toolchains may need further musl-specific porting.
-bazel --output_user_root=/work/ps-bazel build \
-  --config=clang -c opt --jobs=2 --verbose_failures \
+# Use APK-native host tools rather than rules_foreign_cc's prebuilt Linux
+# archives (their glibc dynamic loader is not available on Alpine). Explicit
+# extra_toolchains have priority over the registered binary defaults.
+set -- --config=clang -c opt --jobs=2 --verbose_failures \
   --java_runtime_version=local_jdk --tool_java_runtime_version=local_jdk \
   --repo_env=CC=clang --repo_env=CXX=clang++ --repo_env=NGINX_PATH=/work/nginx \
-  //pagespeed/nginx:ngx_pagespeed_module.so
+  --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_cmake_toolchain \
+  --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_ninja_toolchain \
+  --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_make_toolchain \
+  --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_m4_toolchain \
+  --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_pkgconfig_toolchain \
+  --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_autoconf_toolchain \
+  --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_automake_toolchain
+# Fail early on the previously failing AV1 dependency instead of waiting for
+# thousands of unrelated C++ compile actions. Bazel reuses its outputs for
+# the subsequent full module build.
+bazel --output_user_root=/work/ps-bazel build "$@" //pagespeed/kernel/image:aom
+echo ALPINE_PAGESPEED_AOM_PASS
+bazel --output_user_root=/work/ps-bazel build "$@" //pagespeed/nginx:ngx_pagespeed_module.so
 so=bazel-bin/pagespeed/nginx/ngx_pagespeed_module.so
 test -s "$so"
 readelf -h "$so"
