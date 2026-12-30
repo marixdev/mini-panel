@@ -1,0 +1,29 @@
+name: Alpine PostgreSQL candidate
+on:
+  push:
+    branches: [feat/alpine-postgres-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        pg: ["17", "18"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./internal/services ./internal/installer ./internal/web ./internal/dbadmin ./cmd/mpn
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pg-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/pg-lab/mpn" ./cmd/mpn
+      - name: Test PostgreSQL installation and database lifecycle on Alpine
+        env:
+          PG_MAJOR: ${{ matrix.pg }}
+        run: bash scripts/ci/alpine-postgres.sh

@@ -220,7 +220,6 @@ func backupCreate(args []string) {
 			names, pgNames := splitByEngine(dbs)
 			if distro.HostFamily() == distro.Alpine {
 				if err := provision.AlpineValidate(s); err != nil { report(s, err); return }
-				if len(pgNames) > 0 { report(s, errors.New("PostgreSQL backup is not ported on Alpine")); return }
 			}
 			dump := "/usr/bin/mysqldump" // only shown in a dry run
 			pg := backup.PG{Dump: "/usr/lib/postgresql/18/bin/pg_dump", DBs: pgNames}
@@ -406,12 +405,10 @@ func backupRestore(args []string) {
 	}
 	if distro.HostFamily() == distro.Alpine {
 		fail(provision.AlpineValidate(s))
-		if len(m.PGDBs) > 0 { fail(errors.New("PostgreSQL restore is not ported on Alpine")) }
 	}
 	for _, d := range dbs {
 		rec, err := st.GetDatabase(d)
 		fail(err)
-		if distro.HostFamily() == distro.Alpine && rec.Engine != dbadmin.EngineMySQL { fail(errors.New("only MariaDB restore is supported on Alpine")) }
 		if (rec.Engine == dbadmin.EnginePostgres) != slices.Contains(m.PGDBs, d) { fail(fmt.Errorf("database %q engine differs from the backup", d)) }
 		if rec.Site != s.Name {
 			fail(fmt.Errorf("database %q belongs to site %q, not %q", d, rec.Site, s.Name))

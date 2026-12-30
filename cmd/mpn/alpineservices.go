@@ -9,7 +9,7 @@ import (
 	"mpn/internal/services"
 )
 
-func runAlpineServices(sub, key, action string, asJSON, apply bool) {
+func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 	switch sub {
 	case "status":
 		items := append(services.AlpineStatus(monitor.OpenRCState), services.SQLiteStatus(fileExists))
@@ -35,6 +35,11 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		var err error
 		kind, v, versioned := services.InstallVersion(key)
 		switch {
+		case key == services.Postgres:
+			if postgresInstalled() {
+				fail(fmt.Errorf("PostgreSQL is already installed"))
+			}
+			p, err = installer.AlpinePostgresPlan(series, hostProfile())
 		case key == services.SQLite:
 			if fileExists(services.SQLiteBinary) {
 				fail(fmt.Errorf("SQLite is already installed"))
@@ -46,7 +51,7 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 			}
 			p, err = installer.AlpinePHPPlan(v, hostProfile())
 		default:
-			fail(fmt.Errorf("only SQLite and supported PHP runtime installation are ported to experimental Alpine"))
+			fail(fmt.Errorf("service installation is unavailable on Alpine"))
 		}
 		fail(err)
 		if !apply {
@@ -57,6 +62,6 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		fail(runPlanQuiet(p))
 		fmt.Printf("%s is installed\n", key)
 	default:
-		fail(fmt.Errorf("Alpine service management currently supports status, control and PHP/SQLite installation only"))
+		fail(fmt.Errorf("Alpine service management currently supports status, control and supported service installation only"))
 	}
 }

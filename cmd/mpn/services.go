@@ -60,6 +60,16 @@ func servicesProbe() services.Probe {
 
 // unitOf finds the unit that a service key stands for on this machine, or "".
 func unitOf(key string) string {
+	if distro.HostFamily() == distro.Alpine {
+		name := key
+		switch key {
+		case services.Postgres:
+		case "database": name = "mariadb"
+		default: return ""
+		}
+		id, _ := monitor.OpenRCState(name)
+		return id
+	}
 	cands, _ := services.Candidates(key)
 	for _, u := range cands {
 		if id, _ := monitor.SystemdState(u); id != "" {
@@ -299,10 +309,10 @@ func runServices(args []string) {
 		if !distro.ExperimentalAlpine(string(raw)) {
 			fail(fmt.Errorf("experimental service management requires Alpine 3.25"))
 		}
-		if *series != "" {
-			fail(fmt.Errorf("Alpine service management does not accept -series"))
+		if *series != "" && (sub != "install" || *key != services.Postgres) {
+			fail(fmt.Errorf("Alpine -series is only supported for PostgreSQL installation"))
 		}
-		runAlpineServices(sub, *key, *action, *asJSON, *apply)
+		runAlpineServices(sub, *key, *action, *series, *asJSON, *apply)
 		return
 	}
 
