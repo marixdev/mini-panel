@@ -22,3 +22,14 @@ PHP passes. A missing vendor loader is not treated as installable;
 a runtime with no tested controllable optional module fails explicitly.
 The tested RC branch is unchanged. Do not merge all legacy support until
 the relevant matrices and regression checks are verified.
+
+## First-run infrastructure fixes
+
+Run 52663938495 failed before PHP configuration: Debian unpadded SHA512
+base64 decoding, Ubuntu numeric-release cloud image filenames not matched,
+and ARM64 QEMU missing the optional PXE efi-virtio.rom. The exact Debian
+SHA512 values are now stored as hex (64 bytes, checked locally), Ubuntu
+selects ubuntu-<release>-server-cloudimg-<arch>.img from signed checksums,
+and the NIC PXE ROM is disabled because the guest boots from its local
+verified disk. No checksum/PGP verification was bypassed. The full native
+matrix must pass again; these infrastructure fixes are not PHP passes.

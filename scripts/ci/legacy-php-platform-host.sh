@@ -33,17 +33,17 @@ trap cleanup EXIT
 fetch() { curl --fail --location --retry 3 --max-time 600 --proto "=https" --proto-redir "=https" "$1" -o "$2"; }
 if [[ "$id" == debian ]]; then
   # Exact release cloud images and QCOW2 SHA512 from Debian Cloud Image Finder.
+  # Store the decoded 128-character hex digest (no base64 padding ambiguity).
   case "$os/$arch" in
-    debian12/amd64) build=20260821-2577; digest=xgL0KjdMCXuvy8d8LQNPsGy4qDHXkby6pdBD8CmHSwwy1By3K6i21QzP1kybSw3JreW25AZXEvPrFSM45TJyHw;;
-    debian12/arm64) build=20260712-2537; digest=UutngTDoWpv5889PcYHgYPpgpdtFNzcXR0xf+TBWRcXmyriwXKBCvPp5IdLKKc+f0ugV91q+LRaFV61yB68Sew;;
-    debian13/arm64) build=20260623-2518; digest=/TXl7HvTG8OCG6QxNVdKxCvfDe1NxuPIqGmV4AtCBttg8qd4K7nZQYjyswLfeC06+1sTveq6Je/ow5vFHOyDqA;;
+    debian12/amd64) build=20260821-2577; sha=c602f42a374c097bafcbc77c2d034fb06cb8a831d791bcbaa5d043f029874b0c32d41cb72ba8b6d50ccfd64c9b4b0dc9ade5b6e4065712f3eb152338e532721f;;
+    debian12/arm64) build=20260712-2537; sha=52eb678130e85a9bf9f3cf4f7181e060fa60a5db45373717474c5ff9305645c5e6cab8b05ca042bcfa7921d2ca29cf9fd2e815f75abe2d168557ad7207af127b;;
+    debian13/arm64) build=20260623-2518; sha=fd35e5ec7bd31bc3821ba43135574ac42bdf0ded4dc6e3c8a86995e00b4206db60f2a7782bb9d94188f2b302df782d3afb5b13bdeaba25efe8c39bc51cec83a8;;
     *) exit 2;;
   esac
   image="debian-$release-genericcloud-$arch-$build.qcow2"
   path="/cdimage/cloud/$codename/$build/$image"
+  [[ "$sha" =~ ^[0-9a-f]{128}$ ]] || { echo "Invalid pinned Debian SHA512" >&2; exit 1; }
   fetch "https://cloud.debian.org$path" base.qcow2 || fetch "https://cloudfront.debian.net$path" base.qcow2
-  sha="$(printf '%s' "$digest" | base64 -d | od -An -v -t x1 | tr -d ' \n')"
-  test "${#sha}" = 128
   printf '%s  base.qcow2\n' "$sha" | sha512sum -c -
 elif [[ "$id" == ubuntu ]]; then
   # Canonical's cloud-image signing key, separately pinned by fingerprint.
@@ -55,12 +55,12 @@ elif [[ "$id" == ubuntu ]]; then
   test "$actual" = "$fingerprint"
   gpg --batch --import vendor.key
   base="https://cloud-images.ubuntu.com/releases/$codename/release"
-  image="$codename-server-cloudimg-$arch.img"
+  image="ubuntu-$release-server-cloudimg-$arch.img"
   fetch "$base/SHA256SUMS" SHA256SUMS
   fetch "$base/SHA256SUMS.gpg" SHA256SUMS.gpg
   gpg --batch --verify SHA256SUMS.gpg SHA256SUMS
   sha="$(awk -v f="$image" '($2==f || $2=="*"f) && length($1)==64 {print $1}' SHA256SUMS)"
-  [[ "$sha" =~ ^[0-9a-fA-F]{64}$ ]]
+  [[ "$sha" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "Missing or ambiguous signed SHA256 for $image" >&2; exit 1; }
   fetch "$base/$image" base.qcow2
   printf '%s  base.qcow2\n' "$sha" | sha256sum -c -
 else
@@ -129,11 +129,12 @@ guest() { ssh -n "${opts[@]}" root@127.0.0.1 "$@"; }
 boot() {
   local mib="$1" phase="$2"
   rm -f qemu.pid
+  # Boot from signed local disk; no NIC PXE option ROM is needed.
   "$qemu" "${firmware[@]}" "${accel[@]}" -m "$mib" -smp 2 -no-reboot -display none \
     -serial "file:$d/serial-$phase.log" -pidfile "$d/qemu.pid" -daemonize \
     -drive file="$d/guest.qcow2",format=qcow2,if=virtio \
     "${seed[@]}" \
-    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0
+    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0,romfile=
   for i in $(seq 1 150); do
     if guest 'test -f /root/mpn-vm-lab/cloud-ready' 2>/dev/null; then
       echo "GUEST_BOOT_PASS configured_mib=$mib phase=$phase"; return 0
