@@ -13,6 +13,8 @@ func TestIonCubePlatformLimits(t *testing.T) {
 		arch, version, want string
 	}{
 		{distro.EL, "arm64", "7.2", "ioncube.elarm"},
+		{distro.EL, "arm64", "7.3", "ioncube.elarm"},
+		{distro.EL, "arm64", "7.4", "ioncube.elarm"},
 		{distro.EL, "amd64", "7.2", ""},
 		{distro.EL, "arm64", "8.1", ""},
 		{distro.EL, "amd64", "8.0", "ioncube.php80"},

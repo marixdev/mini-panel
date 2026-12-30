@@ -18,7 +18,7 @@ func ionCubePlatformLimit(f distro.Family, arch, version string) string {
 		return "ioncube.alpinearm"
 	case f == distro.Alpine && (version == "5.6" || version == "7.0"):
 		return "ioncube.alpinelegacy"
-	case f == distro.EL && arch == "arm64" && (version == "5.6" || version == "7.0" || version == "7.1" || version == "7.2"):
+	case f == distro.EL && arch == "arm64" && (version == "5.6" || version == "7.0" || version == "7.1" || version == "7.2" || version == "7.3" || version == "7.4"):
 		return "ioncube.elarm"
 	}
 	return ""
