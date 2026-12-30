@@ -230,6 +230,8 @@ func (f Family) PHPPackages(v string, exts []string) []string {
 				if v != "8.5" { // built into PHP 8.5
 					add = []string{prefix + "-opcache"}
 				}
+			case "pgsql":
+				add = []string{prefix + "-pgsql", prefix + "-pdo_pgsql"}
 			case "sqlite3":
 				add = []string{prefix + "-sqlite3", prefix + "-pdo_sqlite"}
 			case "fpm", "curl", "mbstring", "xml", "gd", "zip", "phar", "openssl", "tokenizer", "dom", "simplexml", "session", "ctype", "iconv", "fileinfo", "posix", "xmlreader", "xmlwriter":

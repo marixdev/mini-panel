@@ -124,6 +124,7 @@ func alreadyInstalled(key string) bool {
 	case key == services.SQLite:
 		return fileExists(services.SQLiteBinary)
 	case key == services.Redis || key == services.Memcached:
+		if distro.HostFamily() == distro.Alpine { _, bin, _ := installer.AlpineCachePackage(key); return fileExists(bin) }
 		return slices.ContainsFunc(installer.CacheBinaries(key), fileExists)
 	}
 	return false

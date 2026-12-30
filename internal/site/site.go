@@ -100,7 +100,7 @@ func ValidApp(id string) bool { return slices.Contains(Apps, id) }
 var reservedUsers = map[string]bool{
 	"root": true, "daemon": true, "bin": true, "sys": true, "sync": true, "games": true, "man": true, "lp": true,
 	"mail": true, "news": true, "uucp": true, "proxy": true, "www-data": true, "backup": true, "list": true,
-	"irc": true, "nobody": true, "nginx": true, "mysql": true, "mariadb": true, "redis": true, "memcache": true,
+	"irc": true, "nobody": true, "nginx": true, "mysql": true, "mariadb": true, "redis": true, "valkey": true, "memcached": true, "memcache": true,
 	"postfix": true, "sshd": true, "ubuntu": true, "debian": true, "admin": true, "administrator": true,
 }
 

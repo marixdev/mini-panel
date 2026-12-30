@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"mpn/internal/dbadmin"
+	"mpn/internal/installer"
 	"mpn/internal/provision"
 	"mpn/internal/distro"
 	"mpn/internal/tune"
@@ -36,6 +37,8 @@ func siteRemove(args []string) {
 	if distro.HostFamily() == distro.Alpine {
 		plan, err := provision.AlpineRemovePlan(s, *purge)
 		fail(err)
+		caches, err := st.ListSiteCaches(s.Name); fail(err)
+		for _, c := range caches { p, e := installer.AlpineCacheOffPlan(c.Kind,s.Name); fail(e); plan = append(p,plan...) }
 		if !*apply { fmt.Print(plan); fmt.Printf("# databases to delete: %v\n", dbNames); return }
 		for _, d := range dbs {
 			if d.Engine != dbadmin.EnginePostgres { fail(alpineLocalDB(dbAdmin(), d.Name)) }

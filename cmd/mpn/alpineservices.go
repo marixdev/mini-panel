@@ -21,6 +21,13 @@ func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 		st.Close()
 		fail(err)
 		items = append(items, services.AlpineRuntimeStatus(site.InstalledNode(unit.NodeRoot), site.ManagedNodeVersions(unit.NodeRoot), site.SystemPython(), sites)...)
+		caches := siteCaches()
+		for _, kind := range []string{services.Redis, services.Memcached} {
+			_, bin, _ := installer.AlpineCachePackage(kind)
+			on := fileExists(bin)
+			label := "Memcached"; if kind == services.Redis { label = "Redis (Valkey)" }
+			items = append(items, services.Item{Key:kind, Label:label, Group:services.GroupCache, Installed:on, Installable:!on, Removable:on && caches != nil, UsedBy:caches[kind]})
+		}
 		if asJSON {
 			printJSON(items)
 			return
@@ -43,6 +50,9 @@ func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 		var err error
 		kind, v, versioned := services.InstallVersion(key)
 		switch {
+		case key == services.Redis || key == services.Memcached:
+			if alreadyInstalled(key) { fail(fmt.Errorf("cache is already installed")) }
+			p, err = installer.AlpineCacheInstallPlan(key)
 		case key == services.Postgres:
 			if postgresInstalled() { fail(fmt.Errorf("PostgreSQL is already installed")) }
 			p, err = installer.AlpinePostgresPlan(series, hostProfile())
@@ -74,6 +84,11 @@ func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 		fail(runPlanQuiet(p))
 		fmt.Printf("%s is installed\n", key)
 	case "remove":
+		if installer.ValidCacheKind(key) {
+			caches := siteCaches(); if caches == nil { fail(fmt.Errorf("cannot verify cache users")) }
+			p, err := installer.AlpineCacheRemovePlan(key, caches[key]); fail(err)
+			if !apply { fmt.Print(p); return }; requireLinuxRoot(); fail(runPlanQuiet(p)); fmt.Printf("%s removed\n",key); return
+		}
 		kind, v, ok := services.InstallVersion(key)
 		if !ok || kind != services.GroupNode { fail(fmt.Errorf("service removal is unavailable on Alpine")) }
 		st := openStore(defaultDB)

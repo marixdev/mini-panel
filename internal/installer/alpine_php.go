@@ -18,7 +18,7 @@ func AlpinePHPPlan(v string, p tune.Profile) (Plan, error) {
 	}
 	f := distro.Alpine
 	p = p.AlpineLowMemory()
-	pkgs := f.PHPPackages(v, []string{"cli", "fpm", "mysql", "opcache", "sqlite3", "curl", "mbstring", "xml", "zip", "gd"})
+	pkgs := f.PHPPackages(v, []string{"cli", "fpm", "mysql", "pgsql", "opcache", "sqlite3", "curl", "mbstring", "xml", "zip", "gd"})
 	acts := []Action{
 		Run(f.InstallCommand(pkgs...)...),
 		WriteFile(f.PHPConfDir(v)+"99-mpn-opcache.ini", p.OpcacheINIFor(v), 0644),
