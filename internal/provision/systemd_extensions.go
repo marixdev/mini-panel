@@ -44,6 +44,19 @@ WantedBy=multi-user.target
 	}
 	if distro.IsEL() {
 		actions = append(actions, installer.PHPProfileSELinux(dir))
+		if s.PHPExtensions["ioncube"] {
+			// Root CLI probes do not establish that the SELinux-confined
+			// FPM process can load the vendor library. Run the actual FPM
+			// binary through systemd before switching the site's nginx
+			// configuration. PHP otherwise exits zero on loader failure.
+			actions = append(actions, installer.Run("sh", "-ec", `out=$(systemd-run --quiet --wait --pipe --collect --setenv="PHP_INI_SCAN_DIR=$1/conf.d" "$2" -m 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
+printf '%s\n' "$out"
+printf '%s\n' "$out" | grep -Eiq '^(the )?ioncube (php )?loader( \+ ioncube24)?$' || {
+  echo "ionCube cannot load in the systemd PHP-FPM context; the website has not switched runtimes" >&2
+  exit 1
+}
+`, "mpn-ioncube-fpm-probe", dir, bin))
+		}
 	}
 	actions = append(actions,
 		installer.Run("sh", "-ec", `PHP_INI_SCAN_DIR="$1/conf.d" "$2" -t -y "$1/fpm.conf" >/dev/null 2>&1`, "mpn-profile-test", dir, bin),

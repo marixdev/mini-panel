@@ -20,7 +20,12 @@ if [[ "$phase" == prepare ]]; then
   case "$version" in 5.6,7.0,7.1|7.2,7.3,7.4|8.0,8.1,8.2) ;; *) exit 2;; esac
   test ! -e /usr/local/bin/mpn
   if [[ "$ID" == almalinux ]]; then
-    dnf -y -q install jq
+    dnf -y -q install jq audit setools-console binutils
+    systemctl enable --now auditd
+    # Diagnostic only in this disposable VM: emit normally suppressed
+    # AVCs without changing access decisions or disabling enforcing mode.
+    semodule -DB
+    test "$(getenforce)" = Enforcing
   else
     apt-get update -q
     DEBIAN_FRONTEND=noninteractive apt-get install -y -q jq
@@ -46,7 +51,22 @@ diagnostics() {
   if ((rc != 0)); then
     systemctl --no-pager --full status nginx "$shared" mpn-root mpn-web || true
     journalctl --no-pager -b -n 100 || true
-    if [[ "$ID" == almalinux ]]; then ausearch -m avc -ts boot | tail -100 || true; fi
+    if [[ "$ID" == almalinux ]]; then
+      echo SELINUX_DIAGNOSTICS
+      getenforce
+      systemctl status auditd --no-pager || true
+      auditctl -s || true
+      ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i | tail -150 || true
+      journalctl -k --no-pager -b | grep -Ei 'avc:.*denied|SELinux' | tail -100 || true
+      getsebool httpd_execmem || true
+      sesearch -A -s httpd_t -t textrel_shlib_t -c file -p execmod || true
+      ls -lZd "/opt/mpn/ioncube/$version" "/opt/mpn/ioncube/$version/ioncube_loader.so" "/var/opt/remi/php$series/log/php-fpm" "/var/opt/remi/php$series/log/php-fpm/error.log" || true
+      if [[ -f "/opt/mpn/ioncube/$version/ioncube_loader.so" ]]; then
+        readelf -d -lW "/opt/mpn/ioncube/$version/ioncube_loader.so" || true
+      fi
+      systemctl cat "$shared" || true
+      systemctl show -p MemoryDenyWriteExecute -p NoNewPrivileges "$shared" || true
+    fi
     tail -n 40 "/var/log/mpn/sites/$name/error.log" "/var/log/mpn/sites/$name/php-profile-error.log" || true
   fi
 }

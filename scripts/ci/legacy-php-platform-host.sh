@@ -128,7 +128,7 @@ if [[ "$arch" == arm64 ]]; then
   seed=(-drive file="$d/seed.iso",format=raw,if=virtio,readonly=on)
 fi
 echo "QEMU_ACCEL=${accel[*]} arch=$arch os=$os versions=$versions"
-opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts" -p 2222)
+opts=(-i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=20 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts" -p 2222)
 guest() { ssh -n "${opts[@]}" root@127.0.0.1 "$@"; }
 boot() {
   local mib="$1" phase="$2"
@@ -161,7 +161,18 @@ boot() {
 shutdown_guest() {
   local pid
   pid="$(cat qemu.pid)"
-  guest 'sync; poweroff' || true
+  # The disposable guest can have an unattended-upgrade block inhibitor.
+  # Wait for package work, then perform a real systemd poweroff; never
+  # kill QEMU as a substitute for a successful reboot.
+  guest 'set -eu; test "$(cat /root/mpn-vm-lab/marker)" = mpn-qemu-disposable
+    systemd-inhibit --list || true
+    for i in $(seq 1 120); do
+      if ! systemctl is-active --quiet apt-daily.service apt-daily-upgrade.service; then break; fi
+      sleep 5
+    done
+    if systemctl is-active --quiet apt-daily.service apt-daily-upgrade.service; then echo "APT still active" >&2; exit 1; fi
+    sync
+    systemctl -i poweroff' || true
   for i in $(seq 1 120); do
     if [[ ! -e qemu.pid ]] || ! kill -0 "$pid" 2>/dev/null; then return 0; fi
     sleep 2
@@ -181,6 +192,10 @@ echo "CLOUD_INIT_EXIT=$cloud_rc"
 grep -Eq '^status: (done|degraded done)$' cloud-init.log
 guest 'set -eu; test "$(cat /root/mpn-vm-lab/marker)" = mpn-qemu-disposable; test -f /root/mpn-vm-lab/cloud-ready; test "$(hostname)" = mpn-qemu-lab; test -s /root/.ssh/authorized_keys'
 echo CLOUD_PREP_VERIFIED
+# Avoid nondeterministic apt auto-upgrades during this isolated test.
+if [[ "$id" == ubuntu || "$id" == debian ]]; then
+  guest 'systemctl mask --now apt-daily.timer apt-daily-upgrade.timer; printf "Acquire::Retries \"5\";\nAcquire::http::Timeout \"90\";\nAcquire::https::Timeout \"90\";\n" > /etc/apt/apt.conf.d/99-mpn-ci-retries'
+fi
 guest 'set -eu; if [ -d /etc/cloud ]; then touch /etc/cloud/cloud-init.disabled; fi; if command -v rc-update >/dev/null; then for svc in cloud-init-local cloud-init cloud-config cloud-final cloud-init-main; do rc-update del "$svc" boot 2>/dev/null || true; rc-update del "$svc" default 2>/dev/null || true; done; fi; sync'
 # Stream the binaries via SSH, avoiding dependencies on the guest SFTP/scp server.
 for f in mpn "$GITHUB_WORKSPACE/scripts/ci/legacy-php-platform-guest.sh"; do

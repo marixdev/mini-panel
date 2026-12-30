@@ -183,7 +183,23 @@ func elDatabaseActions(engine, series string) []Action {
 // gets its own systemd unit (mpn-php73-fpm), since there is no package to bring one.
 func elPHPActions(t osinfo.Target, v string, exts []string) ([]Action, error) {
 	if !distro.OwnPHP(v) {
-		return []Action{Run(distro.InstallCommand(distro.PHPPackages(v, exts)...)...)}, nil
+		return []Action{
+			Run(distro.InstallCommand(distro.PHPPackages(v, exts)...)...),
+			// Remi's per-version FPM log lives outside /var/log. EL10's
+			// policy may leave it var_t after RPM installation. Label only
+			// this service's log tree, not the whole Remi prefix.
+			Run("sh", "-ec", `command -v getenforce >/dev/null || exit 0
+[ "$(getenforce)" != Disabled ] || exit 0
+command -v semanage >/dev/null || dnf -y -q install policycoreutils-python-utils
+logdir="/var/opt/remi/php$1/log/php-fpm"
+[ -d "$logdir" ] || exit 0
+[ ! -L "$logdir" ] && [ "$(stat -c %u "$logdir")" = 0 ]
+rule="$logdir(/.*)?"
+semanage fcontext -a -t httpd_log_t "$rule" 2>/dev/null || semanage fcontext -m -t httpd_log_t "$rule"
+restorecon -Rv "$logdir"
+matchpathcon -V "$logdir"
+`, "mpn-remi-fpm-log", short(v)),
+		}, nil
 	}
 	rel, ok := ownPHPRelease[v]
 	if !ok {
@@ -355,6 +371,11 @@ if [ -d /opt/mpn/ioncube ]; then
       semanage fcontext -a -f f -t "$type" "$rule"
     fi
     matchpathcon -n "$loader" | grep -Fq ":$type:"
+    # Verify the actual label, not just the stored path rule. The pinned
+    # loader is a root-owned regular file, so force its exact context.
+    restorecon -Fv "$loader"
+    matchpathcon -V "$loader"
+    stat -c 'ionCube: %n %C %U:%a' "$loader"
   done
   restorecon -R /opt/mpn/ioncube
 fi

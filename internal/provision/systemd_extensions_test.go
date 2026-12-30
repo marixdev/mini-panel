@@ -54,6 +54,18 @@ func TestSystemdExtensionProfileSwitch(t *testing.T) {
 			t.Errorf("EL profile missing %q", want)
 		}
 	}
+	ion := cur
+	ion.PHPExtensions = map[string]bool{"ioncube": true}
+	ionPlan, err := ChangePlan(old, ion, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ionText := flatten(ionPlan)
+	probe := strings.Index(ionText, "mpn-ioncube-fpm-probe")
+	start := strings.Index(ionText, "systemctl restart "+ion.PHPProfileName()+".service")
+	if probe < 0 || start < 0 || probe > start || !strings.Contains(ionText, "systemd-run --quiet --wait --pipe") {
+		t.Fatal("EL ionCube must be tested through systemd before switching PHP runtimes")
+	}
 	if strings.Index(elText, "mpn-php-profile-selinux") > strings.Index(elText, "systemctl restart "+cur.PHPProfileName()+".service") {
 		t.Fatal("EL profile starts before SELinux labels are applied")
 	}
