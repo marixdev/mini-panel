@@ -20,7 +20,7 @@ func runDB(args []string) {
 	}
 	if distro.HostFamily() == distro.Alpine {
 		switch args[0] {
-		case "add", "list", "passwd", "remove":
+		case "add", "list", "passwd", "remove", "pma", "pmadrop", "pmaclean", "adminer", "adminerdrop", "adminerclean":
 		default:
 			fail(errors.New("only local database management is supported on Alpine"))
 		}

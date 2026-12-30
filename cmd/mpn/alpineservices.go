@@ -21,6 +21,10 @@ func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 		st.Close()
 		fail(err)
 		items = append(items, services.AlpineRuntimeStatus(site.InstalledNode(unit.NodeRoot), site.ManagedNodeVersions(unit.NodeRoot), site.SystemPython(), sites)...)
+		for _, tool := range []struct{ key,label,front,db string }{{services.Adminer,"Adminer",installer.AlpineAdminerFront,"postgresql"},{services.PhpMyAdmin,"phpMyAdmin",installer.AlpinePMAFront,"mariadb"}} {
+			_, state := monitor.OpenRCState(tool.db); on := fileExists(tool.front) && alreadyInstalled(tool.key)
+			items = append(items,services.Item{Key:tool.key, Label:tool.label, Group:services.GroupTool,Installed:on,Installable:!on && state=="active"})
+		}
 		caches := siteCaches()
 		for _, kind := range []string{services.Redis, services.Memcached} {
 			_, bin, _ := installer.AlpineCachePackage(kind)
@@ -50,6 +54,10 @@ func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 		var err error
 		kind, v, versioned := services.InstallVersion(key)
 		switch {
+		case key == services.Adminer || key == services.PhpMyAdmin:
+			front, db := installer.AlpineAdminerFront, "postgresql"; if key == services.PhpMyAdmin { front, db = installer.AlpinePMAFront, "mariadb" }
+			if fileExists(front) && alreadyInstalled(key) { fail(fmt.Errorf("database browser is already installed")) }; _,state := monitor.OpenRCState(db); if state != "active" { fail(fmt.Errorf("start the corresponding database first")) }
+			p,err = installer.AlpineBrowserInstallPlan(key,hostProfile())
 		case key == services.Redis || key == services.Memcached:
 			if alreadyInstalled(key) { fail(fmt.Errorf("cache is already installed")) }
 			p, err = installer.AlpineCacheInstallPlan(key)

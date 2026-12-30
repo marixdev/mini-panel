@@ -14,7 +14,7 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 | Python | system Python and per-site venv | Candidate provides native Python 3.14 and pip installer, package and lifecycle checks; combined regression still required |
 | Go | compiled executable website | Document deployment and runtime; do not start arbitrary privileged executables |
 | Redis / Memcached | OpenRC candidate (Redis protocol via Valkey) | Candidate tests passed on AMD64/ARM64: private socket, restart, TCP disabled, in-use removal guard, cleanup and 256 MiB rejection. Server data limits only; hard cgroup cap and PHP cache extensions remain |
-| Database web tools | Adminer/phpMyAdmin disabled | Adapt PHP/nginx handlers and temporary roles, verify site ownership and clean expiry |
+| Database web tools | OpenRC loopback Adminer/phpMyAdmin candidate | Verify authenticated tickets, database scope, expiry cleanup, rollback and browser removal; public access remains gated |
 | Security / fail2ban / antivirus | WAF partially ported | Port and test other service adapters; do not expose unimplemented operations |
 | Email / local DNS | unported service routes | Native packages, configuration, isolated state and OpenRC start/reload |
 | TLS | custom certificates, loopback | Automated ACME issue, renew, failure rollback and public validation |

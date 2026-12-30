@@ -72,10 +72,19 @@ func webOpenRC() error {
 	// Preserve the actual descriptor rather than overwriting fd 3, which
 	// may already belong to Go's runtime poller.
 	if _, err := unix.FcntlInt(f.Fd(), unix.F_SETFD, 0); err != nil { return err }
+	// Only grant the two pinned tool groups when their root-managed front is installed.
+	args := []string{"/usr/local/bin/mpn", "web", "-listen", "openrc", "-secure", "-trust-proxy", "-ssh", "127.0.0.1:22022"}
+	var groups []int
+	for _, tool := range []struct{front,group,flag,port string}{{installer.AlpineAdminerFront,"mpn-adminer","-adminer-port","2613"},{installer.AlpinePMAFront,"mpn-pma","-pma-port","2611"}} {
+		info,e := os.Lstat(tool.front); if os.IsNotExist(e) { continue }; if e != nil { return e }
+		stat,ok:=info.Sys().(*syscall.Stat_t); if !ok || !info.Mode().IsRegular() || stat.Uid != 0 || info.Mode().Perm()&0022 != 0 { return errors.New("unsafe browser frontend") }
+		g,e:=user.LookupGroup(tool.group); if e!=nil {return e}; id,e:=strconv.Atoi(g.Gid); if e!=nil || id<=0 || id==front || id==gid { return errors.New("invalid database browser group") }
+		groups=append(groups,id); args=append(args,tool.flag,tool.port)
+	}
 	runtime.LockOSThread()
 	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil { return err }
 	// Use Go's all-thread credential wrappers, not raw syscall setuid.
-	if err := syscall.Setgroups([]int{}); err != nil { return err }
+	if err := syscall.Setgroups(groups); err != nil { return err }
 	if err := syscall.Setgid(gid); err != nil { return err }
 	if err := syscall.Setuid(uid); err != nil { return err }
 	syscall.Umask(0077)
@@ -90,5 +99,5 @@ func webOpenRC() error {
 	if os.Getenv("GOGC") == "50" && os.Getenv("GOMEMLIMIT") == "48MiB" {
 		env = append(env, "GOGC=50", "GOMEMLIMIT=48MiB")
 	}
-	return syscall.Exec(binary, []string{binary, "web", "-listen", "openrc", "-secure", "-trust-proxy", "-ssh", "127.0.0.1:22022"}, env)
+	return syscall.Exec(binary, args, env)
 }
