@@ -6,8 +6,23 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: linode-final-review
+  cancel-in-progress: true
 jobs:
+  stop_previous:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Stop superseded key enrollment job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52780123086" --jq .status)
+          if [ "$status" != completed ]; then gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/52780123086/cancel"; fi
   preview:
+    needs: stop_previous
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -44,6 +59,12 @@ jobs:
           test "$(./mpn_linux_amd64 version)" = 1.5.0-rc1 || { chmod 700 mpn_linux_amd64; test "$(./mpn_linux_amd64 version)" = 1.5.0-rc1; }
           ssh-keygen -q -t ed25519 -N '' -f "$d/key" -C "mpn-review-$GITHUB_RUN_ID"
           echo "REVIEW_PUBLIC_KEY=$(cat "$d/key.pub")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linode-review-public-key
+          path: ${{ runner.temp }}/review-package/key.pub
+          if-no-files-found: error
+          retention-days: 1
       - name: Wait for API provisioned disposable Alpine host
         run: |
           set -euo pipefail
