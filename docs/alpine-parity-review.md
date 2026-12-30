@@ -9,7 +9,7 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 | PostgreSQL 17/18 | missing from RC | Candidate passes native 17/18 OpenRC install, service controls, password change and DB removal on both architectures; combined test checks mixed DB recovery; Native PHP PostgreSQL packages added; PHP 8.4 CLI drivers verified on both architectures; source PHP builds, Adminer and safe service removal remain |
 | MariaDB / SQLite | local management | Validate optional database install, permissions and all restore paths |
 | MySQL | not ported; Alpine MariaDB package is not identical | Assess native availability, supported versions and migration; never silently substitute MariaDB |
-| Apache Hybrid | rejected by AlpineValidate | Isolated per-site Apache service, FastCGI socket, nginx proxy, config validation, rollback, resource profiles |
+| Apache Hybrid | OpenRC isolated candidate (ordinary PHP sites) | Verify namespace and socket isolation, .htaccess rewrite, PHP version and backend switching, startup rollback and 512 MiB cap; UI remains gated pending test |
 | Node.js | RC used system /usr/bin/node | Candidate supports native 18/20/22/24/26, verified on AMD64/ARM64 including concurrent sites, switch and removal; combined regression still required |
 | Python | system Python and per-site venv | Candidate provides native Python 3.14 and pip installer, package and lifecycle checks; combined regression still required |
 | Go | compiled executable website | Document deployment and runtime; do not start arbitrary privileged executables |

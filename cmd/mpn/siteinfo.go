@@ -122,6 +122,12 @@ func running(s site.Site) (bool, string) {
 				return false, svc
 			}
 			_, err = sh(3*time.Second, "rc-service", svc, "status")
+			if err == nil && s.Apache() {
+				front := provision.AlpineApacheService(s)
+				if fi, e := os.Stat(site.ApacheSocket(s.Name)); e != nil || fi.Mode()&os.ModeSocket == 0 { return false, front }
+				_, err = sh(3*time.Second, "rc-service", front, "status")
+				return err == nil, svc+" + "+front
+			}
 			return err == nil, svc
 		}
 		if s.Kind == site.Node || s.Kind == site.Python || s.Kind == site.Go {

@@ -128,9 +128,8 @@ func TestAlpineChangePlanStagesNewRuntimeBeforeRetiringOld(t *testing.T) {
 	}
 	cur = old
 	cur.PHPBackend = "apache"
-	if _, err := AlpineChangePlan(old, cur, o); err == nil {
-		t.Fatal("unported backend accepted")
-	}
+	if p, err := AlpineChangePlan(old, cur, o); err != nil || !strings.Contains(p.String(), "rc-service mpn-apache-lab restart") { t.Fatalf("Apache conversion: %v",err) }
+	if _, err := AlpineChangePlan(old, cur, Options{Profile:tune.New(tune.Input{RAMMB:256, CPUs:1})}); err == nil { t.Fatal("Apache accepted on compact RAM") }
 }
 
 func TestAlpineProxyLifecycle(t *testing.T) {

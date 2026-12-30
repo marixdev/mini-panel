@@ -33,6 +33,15 @@ func binary() string {
 // Config uses a closed module list, not the distro's conf-enabled directory.
 // Applications cannot load modules, select another account or change Listen.
 func Config(s site.Site) (string, error) {
+	return config(s, distro.Current(), site.ApachePHPSocket(s.Name))
+}
+
+// AlpineConfig uses the OpenRC site's PHP socket, not systemd's directory.
+func AlpineConfig(s site.Site, phpSocket string) (string, error) {
+	return config(s, distro.Alpine, phpSocket)
+}
+
+func config(s site.Site, family distro.Family, phpSocket string) (string, error) {
 	if err := s.Validate(); err != nil {
 		return "", err
 	}
@@ -40,10 +49,16 @@ func Config(s site.Site) (string, error) {
 		return "", fmt.Errorf("Apache requires a PHP site with backend apache")
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "ServerRoot /etc/mpn-apache\nServerName %s\nListen %s\nPidFile /run/mpn-apache-%s/httpd.pid\nDefaultRuntimeDir /run/mpn-apache-%s\n", s.Primary(), endpoint(), s.Name, s.Name)
+	listen := "127.0.0.1:8081"
+	if family == distro.EL { listen = "127.0.0.1:8443" }
+	fmt.Fprintf(&b, "ServerRoot /etc/mpn-apache\nServerName %s\nListen %s\nPidFile /run/mpn-apache-%s/httpd.pid\nDefaultRuntimeDir /run/mpn-apache-%s\n", s.Primary(), listen, s.Name, s.Name)
 	moduleDir := "/usr/lib/apache2/modules"
-	if distro.IsEL() {
+	if family == distro.EL {
 		moduleDir = "/usr/lib64/httpd/modules"
+		fmt.Fprintf(&b, "LoadModule unixd_module %s/mod_unixd.so\n", moduleDir)
+	}
+	if family == distro.Alpine {
+		moduleDir = "/usr/lib/apache2"
 		fmt.Fprintf(&b, "LoadModule unixd_module %s/mod_unixd.so\n", moduleDir)
 	}
 	for _, m := range []string{"mpm_event", "authz_core", "authz_host", "dir", "mime", "alias", "rewrite", "headers", "expires", "setenvif", "remoteip", "proxy", "proxy_fcgi"} {
@@ -103,8 +118,15 @@ RemoteIPInternalProxy 127.0.0.1
     </FilesMatch>
     ProxyFCGISetEnvIf "req('X-Forwarded-Proto') == 'https'" HTTPS on
 </VirtualHost>
-`, s.User, s.RequestSeconds(), s.Primary(), strings.Join(s.Hostnames, " "), s.Root, site.ApachePHPSocket(s.Name), endpoint())
-	return b.String(), nil
+`, s.User, s.RequestSeconds(), s.Primary(), strings.Join(s.Hostnames, " "), s.Root, phpSocket, listen)
+	result := b.String()
+	if family == distro.Alpine {
+		result = strings.ReplaceAll(result, "/run/mpn-apache-"+s.Name+"/", "/run/mpn-apache-"+s.Name+"/runtime/")
+		result = strings.Replace(result, "DefaultRuntimeDir /run/mpn-apache-"+s.Name+"\n", "DefaultRuntimeDir /run/mpn-apache-"+s.Name+"/runtime\n", 1)
+		result = strings.Replace(result, "ErrorLog syslog:local6", "ErrorLog /dev/stderr", 1)
+		result = strings.Replace(result, `<FilesMatch "\\.php$">`, `<FilesMatch "(?i)\\.php$">`, 1)
+	}
+	return result, nil
 }
 
 // Service runs the master and workers without root, with no supplementary web

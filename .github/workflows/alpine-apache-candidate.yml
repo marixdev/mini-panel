@@ -1,0 +1,28 @@
+name: Alpine Apache hybrid candidate
+on:
+  push:
+    branches: [feat/alpine-apache-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hybrid:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Regression and renderer tests
+        run: go test ./internal/apache ./internal/provision ./internal/services ./internal/web ./internal/ctl ./cmd/mpn
+      - name: Build
+        run: |
+          mkdir -p "$RUNNER_TEMP/apache-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/apache-lab/mpn" ./cmd/mpn
+      - name: Two isolated Apache backends, rewrite and website switching on 512 MiB
+        run: bash scripts/ci/alpine-apache.sh

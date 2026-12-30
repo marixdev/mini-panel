@@ -7,6 +7,7 @@ import (
 	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/monitor"
+	"mpn/internal/provision"
 	"mpn/internal/services"
 	"mpn/internal/site"
 	"mpn/internal/unit"
@@ -21,6 +22,10 @@ func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 		st.Close()
 		fail(err)
 		items = append(items, services.AlpineRuntimeStatus(site.InstalledNode(unit.NodeRoot), site.ManagedNodeVersions(unit.NodeRoot), site.SystemPython(), sites)...)
+		for _, website := range sites {
+			if !website.Apache() { continue }; name := provision.AlpineApacheService(website); id, st := monitor.OpenRCState(name)
+			items = append(items, services.Item{Key:name, Label:website.Name, Group:services.GroupApache, Installed:id!="", Unit:id, State:st, Active:st=="active"})
+		}
 		caches := siteCaches()
 		for _, kind := range []string{services.Redis, services.Memcached} {
 			_, bin, _ := installer.AlpineCachePackage(kind)
