@@ -1,1 +1,1 @@
-RC review request 2026-12-30: exact-commit security, upgrade, memory, SQLite, backup and Alpine lifecycle. No deployment or publication.
+RC review request 2026-12-30: rerun exact-commit gates after terminal race fixture fix and actual booted nginx rollback test. No deployment or publication.

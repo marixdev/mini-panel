@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -265,9 +266,14 @@ func TestAnIdleTerminalClosesAndFreesItsSlot(t *testing.T) {
 }
 
 func TestTheTerminalLogsOpenAndCloseWithoutContent(t *testing.T) {
+	var mu sync.Mutex
 	var events []string
 	e := startTerminalEnv(t, func(s *Server) {
-		s.TermLog = func(ev, site string, err error) { events = append(events, ev+":"+site) }
+		s.TermLog = func(ev, site string, err error) {
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, ev+":"+site)
+		}
 	})
 	c, _, err := e.dial(t, e.wsPath(), nil)
 	if err != nil {
@@ -278,7 +284,13 @@ func TestTheTerminalLogsOpenAndCloseWithoutContent(t *testing.T) {
 	defer cancel()
 	_ = c.Write(ctx, websocket.MessageBinary, []byte("secret-typing"))
 	c.CloseNow()
-	eventually(t, "the close to be logged", func() bool { return len(events) >= 2 })
+	eventually(t, "the close to be logged", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(events) >= 2
+	})
+	mu.Lock()
+	defer mu.Unlock()
 	if !reflect.DeepEqual(events[:2], []string{"open:blog", "close:blog"}) {
 		t.Errorf("events %v", events)
 	}

@@ -183,35 +183,45 @@ func nginxUpgradeScript(t osinfo.Target, old string, distroBuild bool, dir strin
 		keep = `install -d -m 0700 $b/old/apt
 dpkg-query -W -f='${Package}=${Version} ${db:Status-Status}\n' ` + strings.Join(distroNginxPackages, " ") + ` 2>/dev/null | awk '$2 == "installed" {print $1}' > $b/old/packages
 for f in ` + strings.Join(nginxAptFiles, " ") + `; do [ ! -e "$f" ] || cp -p "$f" $b/old/apt/; done`
-		restoreFiles = `for f in ` + strings.Join(nginxAptFiles, " ") + `; do if [ -e "$b/old/apt/${f##*/}" ]; then cp -p "$b/old/apt/${f##*/}" "$f"; else rm -f "$f"; fi; done
+		restoreFiles = `for f in ` + strings.Join(nginxAptFiles, " ") + `; do if [ -e "$b/old/apt/${f##*/}" ]; then cp -p "$b/old/apt/${f##*/}" "$f" || rollback_ok=0; else rm -f "$f" || rollback_ok=0; fi; done
   ` + refresh + ` || true`
 	}
 	for i, c := range install {
 		install[i] = c + " || restore"
 	}
+	for i, c := range put {
+		put[i] = c + " || restore"
+	}
 	return `set -eu
 b=` + b + `; dir=` + dir + `
 rm -rf $b/old; install -d -m 0700 $b/old
 cp -a /etc/nginx $b/old/etc-nginx
-for f in $dir/*.so; do [ -e "$f" ] && cp -p "$f" $b/old/; done
+for f in $dir/*.so; do if [ -e "$f" ]; then cp -p "$f" $b/old/; fi; done
 ` + keep + `
 restore() {
   echo "nginx ` + NginxVersion + ` did not pass its check; putting nginx ` + old + ` back" >&2
+  rollback_ok=1
   ` + restoreFiles + `
-  ` + reinstallOld + ` || true
-  for f in $b/old/*.so; do [ -e "$f" ] && cp -p "$f" $dir/; done
-  rm -rf /etc/nginx && cp -a $b/old/etc-nginx /etc/nginx
-  ` + pinBack(t) + `
-  nginx -t && systemctl restart nginx
+  ` + reinstallOld + ` || rollback_ok=0
+  for f in $b/old/*.so; do if [ -e "$f" ]; then cp -p "$f" $dir/ || rollback_ok=0; fi; done
+  rm -rf /etc/nginx && cp -a $b/old/etc-nginx /etc/nginx || rollback_ok=0
+  ` + pinBack(t) + ` || rollback_ok=0
+  v=$(nginx -v 2>&1) || rollback_ok=0
+  case "$v" in "nginx version: nginx/` + old + `"|"nginx version: nginx/` + old + ` "*) ;; *) rollback_ok=0 ;; esac
+  if [ "$rollback_ok" = 1 ] && nginx -t && systemctl restart nginx; then
+    echo "Previous nginx and modules restored; backup kept at $b/old" >&2
+  else
+    echo "nginx rollback needs manual recovery; backup kept at $b/old" >&2
+  fi
   exit 1
 }
-` + unpin + `
+` + unpin + ` || restore
 ` + strings.Join(install, "\n") + `
 ` + strings.Join(put, "\n") + `
-v=$(nginx -v 2>&1)
-case "$v" in *nginx/` + NginxVersion + `*) ;; *) restore ;; esac
+v=$(nginx -v 2>&1) || restore
+case "$v" in "nginx version: nginx/` + NginxVersion + `"|"nginx version: nginx/` + NginxVersion + ` "*) ;; *) restore ;; esac
 nginx -t || restore
-` + pin + `
+` + pin + ` || restore
 systemctl restart nginx || restore
 echo "nginx ` + old + ` -> ` + NginxVersion + `"
 `
@@ -220,7 +230,7 @@ echo "nginx ` + old + ` -> ` + NginxVersion + `"
 // pinBack holds the old package again after restore() put it back.
 func pinBack(t osinfo.Target) string {
 	if t.EL() {
-		return "dnf -q versionlock add nginx || true"
+		return "dnf -q versionlock add nginx"
 	}
-	return "apt-mark hold nginx >/dev/null || true"
+	return "apt-mark hold nginx >/dev/null"
 }

@@ -6,8 +6,12 @@ ram="${LAB_RAM:?}"
 os="${LAB_OS:?}"
 swap_mode="${LAB_SWAP:-none}"
 case "$swap_mode" in none) ;; persistent) test "$ram" = 128;; *) exit 2;; esac
-case "$ram" in 128|256|512) ;; *) exit 2;; esac
-case "$os" in alpine|debian) ;; *) exit 2;; esac
+mode="${LAB_MODE:-memory}"
+case "$mode" in
+  memory) case "$ram" in 128|256|512) ;; *) exit 2;; esac; case "$os" in alpine|debian) ;; *) exit 2;; esac;;
+  nginx-upgrade) test "$os" = debian && test "$ram" = 1024 && test "$swap_mode" = none;;
+  *) exit 2;;
+esac
 mkdir -p "$d"
 cd "$d"
 cleanup() {
@@ -107,7 +111,12 @@ guest 'set -eu; test "$(cat /root/mpn-vm-lab/marker)" = mpn-qemu-disposable; tes
 echo CLOUD_PREP_VERIFIED
 guest 'set -eu; if [ -d /etc/cloud ]; then touch /etc/cloud/cloud-init.disabled; fi; if command -v rc-update >/dev/null; then for svc in cloud-init-local cloud-init cloud-config cloud-final cloud-init-main; do rc-update del "$svc" boot 2>/dev/null || true; rc-update del "$svc" default 2>/dev/null || true; done; fi; sync'
 # Stream the binaries via SSH, avoiding dependencies on the guest SFTP/scp server.
-for f in mpn apply "$GITHUB_WORKSPACE/scripts/ci/low-memory-vm-guest.sh"; do
+if [[ "$mode" == nginx-upgrade ]]; then
+  files=(nginx-upgrade.test)
+else
+  files=(mpn apply "$GITHUB_WORKSPACE/scripts/ci/low-memory-vm-guest.sh")
+fi
+for f in "${files[@]}"; do
   name="$(basename "$f")"
   sha="$(sha256sum "$f" | cut -d' ' -f1)"
   ssh "${opts[@]}" root@127.0.0.1 "umask 077; cat > /root/mpn-vm-lab/$name" < "$f"
@@ -115,6 +124,14 @@ for f in mpn apply "$GITHUB_WORKSPACE/scripts/ci/low-memory-vm-guest.sh"; do
 done
 echo GUEST_FILES_COPIED
 shutdown_guest
+if [[ "$mode" == nginx-upgrade ]]; then
+  boot "$ram" nginx-upgrade
+  guest "MPN_NGINX_ROLLBACK_LAB=1 /root/mpn-vm-lab/nginx-upgrade.test -test.run ^TestNginxUpgradeRollbackBootedLab\$ -test.v -test.timeout=35m" 2>&1 | tee nginx-upgrade.log
+  grep -Fq NGINX_REAL_PACKAGE_ROLLBACK_PASS nginx-upgrade.log
+  grep -Fq NGINX_REAL_PACKAGE_UPGRADE_PASS nginx-upgrade.log
+  shutdown_guest
+  exit 0
+fi
 boot "$ram" install
 guest "sh /root/mpn-vm-lab/low-memory-vm-guest.sh install $ram $swap_mode" 2>&1 | tee install.log
 bootid="$(guest cat /proc/sys/kernel/random/boot_id)"

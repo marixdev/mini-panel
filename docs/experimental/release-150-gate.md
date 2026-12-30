@@ -260,3 +260,21 @@ existing nginx modules and failure rollback, public Alpine installation,
 remaining legacy PHP profile combinations, full live-site backup restore,
 and final signing/publication still require validation or explicit scope
 decisions. Do not interpret the readiness job as a release approval.
+
+The first widened race run [identified a race in the terminal test fixture](https://github.com/marixdev/mini-panel/actions/runs/52655066355):
+its audit-event slice was read by the test while the HTTP handler appended
+a close event. The fixture now serializes both reads and writes with a
+mutex. The production audit implementation is not implicated by this trace;
+the full race run must pass without narrowing the test selection.
+
+The Nginx upgrade script now sends failed module installs, failed pinning,
+and failed version commands through rollback, checks the exact old version
+and reports an incomplete rollback rather than silently claiming recovery.
+The new booted Debian 13 QEMU lab runs the actual signed 1.30.7 package
+with both checksum-pinned v1.4.1 modules, injects an invalid local staged
+module after the ordinary checksum check to force a real nginx -t rollback,
+verifies the restored package, module digests, config, pin, systemd service
+and loopback website, then retries the complete 1.30.9 upgrade normally.
+The new job is required by the review gate. It uses 1 GiB on x86_64, not
+a low-memory benchmark, and does not validate EL/Ubuntu upgrade paths.
+Results are pending; no production rollback or VPS has been performed.

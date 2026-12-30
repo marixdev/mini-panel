@@ -1,0 +1,49 @@
+name: Booted nginx package upgrade and rollback
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths:
+      - '.github/workflows/nginx-upgrade-vm.yml'
+      - 'internal/installer/nginx*.go'
+      - 'scripts/ci/low-memory-vm-host.sh'
+      - 'docs/experimental/rc-gate-request.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build native installer test
+        run: |
+          go test ./internal/installer -run '^TestNginxUpgrade'
+          mkdir -p "$RUNNER_TEMP/nginx-upgrade"
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/nginx-upgrade/nginx-upgrade.test" ./internal/installer
+      - name: Install virtualization tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils openssh-client openssl
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+      - name: Boot Debian 13, install nginx 1.30.7, force rollback and retry 1.30.9
+        env:
+          LAB_MODE: nginx-upgrade
+          LAB_OS: debian
+          LAB_RAM: 1024
+          LAB_SWAP: none
+          LAB_DIR: ${{ runner.temp }}/nginx-upgrade
+        run: bash scripts/ci/low-memory-vm-host.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nginx-upgrade-vm-report
+          path: ${{ runner.temp }}/nginx-upgrade/*.log
+          if-no-files-found: warn
+          retention-days: 7

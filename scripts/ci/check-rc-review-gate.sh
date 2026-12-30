@@ -17,6 +17,7 @@ required=(
   'Alpine off-site backup and authenticated retention'
   'Fresh Alpine preview installation'
   'Nginx candidate package and module install'
+  'Booted nginx package upgrade and rollback'
 )
 for ((i=1; i<=attempts; i++)); do
   runs="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs" \
