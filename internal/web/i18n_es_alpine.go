@@ -7,6 +7,7 @@ func init() {
 		"alpine.backup.note": "Las copias locales diarias están disponibles a partir de 512 MiB de RAM; los perfiles inferiores usan copias manuales. La restauración sobrescribe archivos y tablas archivados, pero conserva archivos nuevos no relacionados.",
 		"alpine.ssl.local": "Solo se admiten certificados personalizados. HTTPS solo es accesible desde este servidor; no se admite la emisión ni renovación automática.",
 		"alpine.website.unsupported": "El tipo de sitio, versión de PHP o aplicación seleccionada no es compatible. WordPress en Alpine requiere PHP 8.3–8.5 nativo.",
+		"alpine.runtime.title": "Entornos de ejecución",
 	} {
 		es[k] = v
 	}

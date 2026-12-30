@@ -7,12 +7,15 @@ import (
 	"mpn/internal/installer"
 	"mpn/internal/monitor"
 	"mpn/internal/services"
+	"mpn/internal/site"
+	"mpn/internal/unit"
 )
 
 func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 	switch sub {
 	case "status":
 		items := append(services.AlpineStatus(monitor.OpenRCState), services.SQLiteStatus(fileExists))
+		items = append(items, services.AlpineRuntimeStatus(site.InstalledNode(unit.NodeRoot), site.SystemPython())...)
 		if asJSON {
 			printJSON(items)
 			return
@@ -35,6 +38,12 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 		var err error
 		kind, v, versioned := services.InstallVersion(key)
 		switch {
+		case versioned && kind == services.GroupNode:
+			if fileExists("/usr/bin/node") { fail(fmt.Errorf("a native Node.js runtime is already installed")) }
+			p, err = installer.AlpineRuntimePlan("node", v)
+		case key == services.Python:
+			if fileExists("/usr/bin/python3") { fail(fmt.Errorf("a native Python runtime is already installed")) }
+			p, err = installer.AlpineRuntimePlan("python", installer.AlpinePythonMinor)
 		case key == services.SQLite:
 			if fileExists(services.SQLiteBinary) {
 				fail(fmt.Errorf("SQLite is already installed"))
@@ -46,7 +55,7 @@ func runAlpineServices(sub, key, action string, asJSON, apply bool) {
 			}
 			p, err = installer.AlpinePHPPlan(v, hostProfile())
 		default:
-			fail(fmt.Errorf("only SQLite and supported PHP runtime installation are ported to experimental Alpine"))
+			fail(fmt.Errorf("service installation is unavailable on Alpine"))
 		}
 		fail(err)
 		if !apply {

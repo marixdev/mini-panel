@@ -1,0 +1,37 @@
+name: Alpine native runtimes
+on:
+  push:
+    branches: [feat/alpine-native-runtimes]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./internal/web ./internal/services ./internal/installer ./cmd/mpn
+      - run: |
+          mkdir -p "$RUNNER_TEMP/runtime-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/runtime-lab/mpn" ./cmd/mpn
+      - run: |
+          docker run --rm --memory=512m --memory-swap=512m -v "$RUNNER_TEMP/runtime-lab:/opt/test:ro" alpine:3.25 sh -ec '
+          apk add --no-cache openrc jq
+          /opt/test/mpn services status -json | jq -e ".[] | select(.key == \"node-26\" and .installable == true)"
+          /opt/test/mpn services install -key=node-26 -apply
+          node --version | grep "^v26\\."
+          npm --version
+          /opt/test/mpn services install -key=python -apply
+          python3 --version | grep "^Python 3\\.14\\."
+          python3 -m pip --version
+          /opt/test/mpn services status -json | jq -e ".[] | select(.key == \"node-26\" and .installed == true)"
+          /opt/test/mpn services status -json | jq -e ".[] | select(.key == \"python\" and .installed == true)"
+          if /opt/test/mpn services install -key=node-22 -apply; then exit 1; fi
+          '

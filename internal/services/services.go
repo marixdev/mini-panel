@@ -135,7 +135,7 @@ func ValidAction(key, action string) error {
 // server.
 func ValidInstall(key string) error {
 	switch key {
-	case PhpMyAdmin, Adminer, Postgres, SQLite, Redis, Memcached, "mariadb", "mysql":
+	case PhpMyAdmin, Adminer, Postgres, SQLite, Redis, Memcached, Python, "mariadb", "mysql":
 		return nil
 	}
 	if _, ok := phpVersion(key); ok {
