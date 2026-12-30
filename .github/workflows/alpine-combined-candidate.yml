@@ -23,9 +23,10 @@ jobs:
         run: go test ./internal/site ./internal/provision ./internal/services ./internal/installer ./internal/web ./internal/ctl ./internal/backup ./internal/dbadmin ./internal/resourceprofile ./cmd/mpn
       - name: Build candidate
         run: |
-          mkdir -p "$RUNNER_TEMP/pg-lab" "$RUNNER_TEMP/node-lab"
+          mkdir -p "$RUNNER_TEMP/pg-lab" "$RUNNER_TEMP/node-lab" "$RUNNER_TEMP/cache-lab"
           CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/pg-lab/mpn" ./cmd/mpn
           cp "$RUNNER_TEMP/pg-lab/mpn" "$RUNNER_TEMP/node-lab/mpn"
+          cp "$RUNNER_TEMP/pg-lab/mpn" "$RUNNER_TEMP/cache-lab/mpn"
       - name: Mixed PostgreSQL, MariaDB, Node and signed recovery on Alpine 512 MiB
         env:
           PG_MAJOR: ${{ matrix.pg }}
@@ -33,3 +34,6 @@ jobs:
       - name: All Node majors and website switching
         if: matrix.pg == '18'
         run: bash scripts/ci/alpine-node-multiversion.sh
+      - name: Per-site cache isolation and PHP PostgreSQL drivers
+        if: matrix.pg == '18'
+        run: bash scripts/ci/alpine-cache.sh
