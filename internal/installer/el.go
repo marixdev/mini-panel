@@ -199,11 +199,21 @@ logdir="/var/opt/remi/php$1/log/php-fpm"
 ownerpkg=$(rpm -qf --qf '%{NAME}\n' "$logdir")
 [ "$ownerpkg" = "php$1-php-fpm" ] || { echo "unexpected RPM owner of $logdir: $ownerpkg" >&2; exit 1; }
 ls -ldZ "$logdir"
-rule="$logdir(/.*)?"
-semanage fcontext -a -t httpd_log_t "$rule" 2>/dev/null || semanage fcontext -m -t httpd_log_t "$rule"
+# Respect existing SELinux equivalence mappings (EL9 maps the Remi
+# state tree to /var; EL10 can map /var/opt to /opt). On EL9 the
+# vendor policy already assigns httpd_log_t, so no custom rule is
+# needed. Never create a broad rule for unrelated /var/log services.
+if ! matchpathcon -n "$logdir" | grep -Fq ':httpd_log_t:' || ! matchpathcon -n "$logdir/error.log" | grep -Fq ':httpd_log_t:'; then
+  [ "$2" = el10 ] || { echo "unexpected SELinux log context for $logdir" >&2; matchpathcon "$logdir" "$logdir/error.log" >&2; exit 1; }
+  rule="/opt/remi/php$1/log/php-fpm(/.*)?"
+  semanage fcontext -a -t httpd_log_t "$rule" 2>/dev/null || semanage fcontext -m -t httpd_log_t "$rule"
+fi
+matchpathcon -n "$logdir" | grep -Fq ':httpd_log_t:'
+matchpathcon -n "$logdir/error.log" | grep -Fq ':httpd_log_t:'
 restorecon -Rv "$logdir"
 matchpathcon -V "$logdir"
-`, "mpn-remi-fpm-log", short(v)),
+if [ -e "$logdir/error.log" ]; then matchpathcon -V "$logdir/error.log"; fi
+`, "mpn-remi-fpm-log", short(v), t.Codename),
 		}, nil
 	}
 	rel, ok := ownPHPRelease[v]

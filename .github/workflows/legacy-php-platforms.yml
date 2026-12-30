@@ -5,28 +5,57 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: legacy-php-platforms-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  boot:
+  stop_superseded:
+    # One explicitly superseded run from before concurrency was declared.
+    # This job's token can only act in this repository, and the target
+    # run ID is fixed. Remove this transition job once cancellation settles.
     if: github.ref == 'refs/heads/test/legacy-php-platforms'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    continue-on-error: true
+    steps:
+      - name: Stop the superseded full-matrix run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          target=52715804247
+          run="repos/$GH_REPO/actions/runs/$target"
+          status="$(gh api "$run" --jq .status)"
+          if [ "$status" != completed ]; then
+            gh api --method POST "$run/cancel" || {
+              [ "$(gh api "$run" --jq .status)" = completed ] || exit 1
+            }
+          fi
+          for i in $(seq 1 20); do
+            if [ "$(gh api "$run" --jq .status)" = completed ]; then
+              gh api "$run" --jq '"SUPERSEDED_RUN_DONE conclusion=" + .conclusion'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Cancellation requested but previous run has not yet settled"
+  boot:
+    needs: stop_superseded
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/test/legacy-php-platforms' }}
     name: ${{ matrix.platform.os }} / ${{ matrix.platform.arch }} / ${{ matrix.php }}
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
+        # Retry only the four failed groups from run 52715804247.
         platform:
-          - {os: debian12, arch: amd64, runner: ubuntu-24.04}
-          - {os: debian12, arch: arm64, runner: ubuntu-24.04-arm}
-          - {os: debian13, arch: arm64, runner: ubuntu-24.04-arm}
-          - {os: ubuntu22, arch: amd64, runner: ubuntu-24.04}
-          - {os: ubuntu22, arch: arm64, runner: ubuntu-24.04-arm}
-          - {os: ubuntu24, arch: amd64, runner: ubuntu-24.04}
-          - {os: ubuntu24, arch: arm64, runner: ubuntu-24.04-arm}
-          - {os: ubuntu26, arch: amd64, runner: ubuntu-24.04}
-          - {os: ubuntu26, arch: arm64, runner: ubuntu-24.04-arm}
           - {os: el9, arch: arm64, runner: ubuntu-24.04-arm}
           - {os: el10, arch: arm64, runner: ubuntu-24.04-arm}
-        php: ['5.6,7.0,7.1', '7.2,7.3,7.4', '8.0,8.1,8.2']
+        php: ['7.2,7.3,7.4', '8.0,8.1,8.2']
     steps:
       - uses: actions/checkout@v4
         with:
