@@ -123,7 +123,7 @@ RemoteIPInternalProxy 127.0.0.1
 	if family == distro.Alpine {
 		result = strings.ReplaceAll(result, "/run/mpn-apache-"+s.Name+"/", "/run/mpn-apache-"+s.Name+"/runtime/")
 		result = strings.Replace(result, "DefaultRuntimeDir /run/mpn-apache-"+s.Name+"\n", "DefaultRuntimeDir /run/mpn-apache-"+s.Name+"/runtime\n", 1)
-		result = strings.Replace(result, "ErrorLog syslog:local6", "ErrorLog /dev/stderr", 1)
+		result = strings.Replace(result, "ErrorLog syslog:local6", "ErrorLog /run/mpn-apache-"+s.Name+"/runtime/error.log", 1)
 		result = strings.Replace(result, `<FilesMatch "\\.php$">`, `<FilesMatch "(?i)\\.php$">`, 1)
 	}
 	return result, nil
