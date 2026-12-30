@@ -1,0 +1,27 @@
+name: RC review readiness (no deployment)
+on:
+  push:
+    branches: [test/alpine-compatibility]
+    paths: ['docs/experimental/rc-gate-request.txt', 'scripts/ci/check-rc-review-gate.sh', '.github/workflows/rc-review-gate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rc-review-gate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wait for exact-commit required review workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/check-rc-review-gate.sh 75
+      - name: Clarify scope
+        run: echo 'Review readiness only; no VPS action, signed stable release, or Alpine PageSpeed support.'

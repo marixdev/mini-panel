@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/alpine-compatibility]
     paths:
+      - 'docs/experimental/rc-gate-request.txt'
       - '.github/workflows/upgrade-140.yml'
       - 'scripts/ci/upgrade-140.sh'
       - 'internal/store/**'

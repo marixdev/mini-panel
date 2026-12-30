@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/alpine-compatibility, main]
     paths:
+      - 'docs/experimental/rc-gate-request.txt'
       - 'internal/web/**'
       - 'internal/webauth/**'
       - 'internal/audit/**'
@@ -27,5 +28,5 @@ jobs:
             printf '%s\n' "$out"
             exit 1
           fi
-      - name: Run targeted security tests with race detector
-        run: go test -race -count=1 ./internal/web -run 'Test(ActionProtection|DelegatedActionProtection)'
+      - name: Run web, authentication, vhost, site identity and access security tests with race detector
+        run: go test -race -count=1 ./internal/web ./internal/webauth ./internal/vhost ./internal/store ./internal/access

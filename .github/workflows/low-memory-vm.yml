@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/alpine-compatibility]
     paths:
+      - 'docs/experimental/rc-gate-request.txt'
       - '.github/workflows/low-memory-vm.yml'
       - 'scripts/ci/low-memory-vm*.sh'
       - 'tools/qemu-vps-lab/**'

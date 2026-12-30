@@ -1,0 +1,1 @@
+RC review request 2026-12-30: exact-commit security, upgrade, memory, SQLite, backup and Alpine lifecycle. No deployment or publication.

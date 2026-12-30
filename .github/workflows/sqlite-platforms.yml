@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/alpine-compatibility]
     paths:
+      - 'docs/experimental/rc-gate-request.txt'
       - '.github/workflows/sqlite-platforms.yml'
       - 'scripts/ci/sqlite-platforms.sh'
       - 'cmd/mpn/sqlite.go'

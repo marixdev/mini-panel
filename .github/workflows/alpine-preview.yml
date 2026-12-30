@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/alpine-compatibility]
     paths:
+      - 'docs/experimental/rc-gate-request.txt'
       - '.github/workflows/alpine-preview.yml'
       - 'cmd/mpn/alpinepreview.go'
       - 'internal/installer/alpine_preview*.go'

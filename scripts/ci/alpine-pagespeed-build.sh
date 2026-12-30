@@ -53,6 +53,33 @@ bash -ec 'mapfile -t args < /tmp/nginx-args; ./configure "${args[@]}"'
 test -f objs/ngx_auto_config.h
 cp -a /source/. /work/pagespeed/
 cd /work/pagespeed
+# NASM 3 supports -Ox but no longer lists it in -hf. The pinned upstream
+# libaom still checks the help text. Prove the actual assembler operation
+# first, then apply the same narrow workaround upstream uses for resolute.
+if [ "$EXPECT_MACHINE" = x86_64 ]; then
+  nasm -v
+  printf 'bits 64\nglobal probe\nsection .text\nprobe:\n  mov eax, 0\n  ret\n' >/tmp/nasm-probe.asm
+  nasm -Ox -f elf64 -o /tmp/nasm-probe.o /tmp/nasm-probe.asm
+  test -s /tmp/nasm-probe.o
+  echo ALPINE_PAGESPEED_NASM_PROBE_PASS
+  nasm -hf >/tmp/nasm-help 2>&1 || true
+  if ! grep -Fq -- '-Ox' /tmp/nasm-help; then
+    python3 - <<'PY'
+from pathlib import Path
+import json
+p = Path("bazel/repositories.bzl")
+s = p.read_text()
+old = '        commit = AOM_COMMIT,\n        build_file_content = _ALL_SRCS_BUILD_FILE,'
+if s.count(old) != 1:
+    raise SystemExit("unexpected pinned aom repository definition")
+path = "build/cmake/aom_optimization.cmake"
+cmd = """grep -Fq 'MATCHES "-Ox"' %s && sed -i 's/MATCHES "-Ox"/MATCHES ".*"/' %s""" % (path, path)
+new = old + "\n        patch_cmds = [" + json.dumps(cmd) + "],"
+p.write_text(s.replace(old, new, 1))
+PY
+    echo ALPINE_PAGESPEED_NASM_HELP_WORKAROUND
+  fi
+fi
 export NGINX_PATH=/work/nginx CC=clang CXX=clang++
 # Use APK-native host tools rather than rules_foreign_cc's prebuilt Linux
 # archives (their glibc dynamic loader is not available on Alpine). Explicit

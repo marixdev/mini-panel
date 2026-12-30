@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/alpine-compatibility]
     paths:
+      - 'docs/experimental/rc-gate-request.txt'
       - '.github/workflows/alpine-cloud.yml'
       - 'cmd/mpn/cloud*.go'
       - 'cmd/mpn/backuplocal.go'

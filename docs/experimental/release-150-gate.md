@@ -222,3 +222,41 @@ the newer schema before restoring the old database snapshot. This is only
 metadata testing, not a live service rollback. RC binary packaging now
 runs for each development-branch push, including test-only changes, so
 matching commit provenance remains available alongside Alpine WAF artifacts.
+
+The [expanded upgrade/restore metadata tests](https://github.com/marixdev/mini-panel/actions/runs/52654008080)
+passed on both old release tags. The [OpenRC integration](https://github.com/marixdev/mini-panel/actions/runs/52654008072),
+[native WAF](https://github.com/marixdev/mini-panel/actions/runs/52654008147)
+and [RC packaging](https://github.com/marixdev/mini-panel/actions/runs/52654008222)
+also passed on commit `ea830c54`. Native PageSpeed reached the real
+system CMake AV1 compile, but AMD64 failed the libaom NASM help-text
+check. The next experiment verifies actual NASM -Ox assembly before
+applying the narrowly scoped upstream-style help-text workaround to the
+pinned AOM source; ARM64 remains unchanged. No production PageSpeed
+module is available yet.
+
+## Exact-commit manual-review gate
+
+Updating `docs/experimental/rc-gate-request.txt` starts the release-review
+matrix on this branch. The automated read-only `rc-review-gate.yml`
+checks the latest run of every required named workflow against the same
+head SHA, never treating skipped, cancelled or old results as passing.
+Security CI now exercises the complete web/auth/vhost/store/access
+packages under the race detector. The gate waits for RC packaging,
+security, metadata upgrade, 256/512 MiB booted VM, SQLite platform,
+Alpine OpenRC, WAF, WebDAV backup, fresh preview and nginx package tests.
+A failed or missing workflow blocks review.
+
+The VPS refresh workflow is now explicitly manual only: it requires
+these exact-commit checks and downloads the already tested RC package,
+verifying manifest, commit and version rather than rebuilding at deploy
+time. Independent SSH host fingerprint, temporary runner key, Alpine lab
+marker and stopped-state snapshot/rollback still apply. The optional
+PageSpeed experiment is not a manual-review gate, because it is not
+offered on Alpine; this does not authorize omitting any agreed feature
+from the final release. No live host is touched by the gate itself.
+
+Review readiness is distinct from production readiness. Live upgrade with
+existing nginx modules and failure rollback, public Alpine installation,
+remaining legacy PHP profile combinations, full live-site backup restore,
+and final signing/publication still require validation or explicit scope
+decisions. Do not interpret the readiness job as a release approval.

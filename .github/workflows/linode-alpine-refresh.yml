@@ -1,8 +1,5 @@
 name: Refresh existing Alpine Linode review candidate
 on:
-  push:
-    branches: [test/alpine-compatibility]
-    paths: ['docs/experimental/linode-refresh-request.txt']
   workflow_dispatch:
     inputs:
       host_fingerprint:
@@ -11,6 +8,7 @@ on:
         type: string
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: linode-alpine-rc-115042217
   cancel-in-progress: false
@@ -26,23 +24,37 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - name: Require exact-commit automated review checks
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/check-rc-review-gate.sh 1
+      - uses: actions/download-artifact@v4
         with:
-          go-version-file: go.mod
-      - name: Build and verify exact review candidate
+          name: unsigned-mpn-1.5.0-rc1-${{ github.sha }}
+          path: ${{ runner.temp }}/linode-review/package
+          run-id: ${{ steps.gate.outputs.package_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify matching packaged candidate (no rebuild on deployment)
+        shell: bash
         run: |
           set -euo pipefail
           d="$RUNNER_TEMP/linode-review"
-          mkdir -m 700 "$d"
-          go test ./internal/installer ./internal/provision ./internal/phpmodules ./internal/ctl ./internal/web
-          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=1.5.0-rc1" -o "$d/rc.next" ./cmd/mpn
+          chmod 700 "$d"
+          cd "$d/package"
+          grep -Fx "Commit: $GITHUB_SHA" PROVENANCE
+          grep -Fx "Version: 1.5.0-rc1" PROVENANCE
+          sha256sum -c --strict SHA256SUMS
+          test -f mpn_linux_amd64 && test ! -L mpn_linux_amd64
+          awk '$2=="mpn_linux_amd64" && length($1)==64 && $1 ~ /^[0-9a-f]+$/ {n++} END {exit n!=1}' SHA256SUMS
+          install -m 0700 mpn_linux_amd64 "$d/rc.next"
+          test "$("$d/rc.next" version)" = 1.5.0-rc1
           sha256sum "$d/rc.next" | cut -d" " -f1 >"$d/sha"
       - name: Pin existing review host and generate runner-only key
         run: |
           set -euo pipefail
           d="$RUNNER_TEMP/linode-review"
           expected="$REQUEST_FINGERPRINT"
-          if [ -z "$expected" ]; then expected="$(cat docs/experimental/linode-refresh-request.txt)"; fi
           printf '%s\n' "$expected" | grep -Eq '^SHA256:[A-Za-z0-9+/]{43}$'
           ssh-keyscan -T 10 -t ed25519 "$LAB_IP" >"$d/known_hosts"
           actual="$(ssh-keygen -lf "$d/known_hosts" | awk '{print $2}')"

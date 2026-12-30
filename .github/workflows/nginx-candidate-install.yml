@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/alpine-compatibility]
     paths:
+      - 'docs/experimental/rc-gate-request.txt'
       - '.github/workflows/nginx-candidate-install.yml'
       - 'internal/installer/nginx*.go'
       - 'internal/installer/el.go'
