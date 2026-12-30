@@ -21,8 +21,8 @@ trap 'cat /var/log/mpn-web.log /var/log/mpn-root.log /var/log/nginx/error.log 2>
 mpn services install -key postgresql -series 18 -apply
 mpn site add -name browser -user browser -kind static -host browser.example.test
 mpn site apply -name browser -apply
-mpn db add -site browser -name browserpg -engine postgresql -apply >/tmp/pg-fixture
-mpn db add -site browser -name browserdb -engine mysql -apply >/tmp/my-fixture
+mpn db add -site browser -name browser_pg -engine postgresql -apply >/tmp/pg-fixture
+mpn db add -site browser -name browser_db -engine mysql -apply >/tmp/my-fixture
 mpn services install -key adminer -apply
 sleep 6
 mpn services install -key phpmyadmin -apply
@@ -44,16 +44,16 @@ printf '%s\n' "$pw" | mpn web passwd -stdin
 test "$(curl -ksS -o /dev/null -w '%{http_code}' -c /tmp/cookies -H "Origin: $base" --data-urlencode user=admin --data-urlencode "password=$pw" "$base/login")" = 303
 csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/browser/databases" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
 test -n "$csrf"
-curl -kfsS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode name=browserpg "$base/databases/adminer" >/tmp/adminer-link
+curl -kfsS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode name=browser_pg "$base/databases/adminer" >/tmp/adminer-link
 link="$(grep -Eo 'https://127[.]0[.]0[.]1:2613/\?mpn_ticket=[A-Za-z0-9_-]+' /tmp/adminer-link | head -n 1)"
 test -n "$link"
 curl -kfsSL -b /tmp/cookies -c /tmp/cookies "$link" >/tmp/adminer-page
-grep -Fq browserpg /tmp/adminer-page
-curl -kfsS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode name=browserdb "$base/databases/pma" >/tmp/pma-link
+grep -Fq browser_pg /tmp/adminer-page
+curl -kfsS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode name=browser_db "$base/databases/pma" >/tmp/pma-link
 link="$(grep -Eo 'https://127[.]0[.]0[.]1:2611/signon[.]php\?t=[A-Za-z0-9_-]+' /tmp/pma-link | head -n 1)"
 test -n "$link"
 curl -kfsSL -b /tmp/cookies -c /tmp/cookies "$link" >/tmp/pma-page
-grep -Fq browserdb /tmp/pma-page
+grep -Fq browser_db /tmp/pma-page
 mpn db pmaclean -all -apply
 mpn db adminerclean -all -apply
 echo 'PASS: authenticated database browser links and ticket exchange'
