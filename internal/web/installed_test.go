@@ -27,7 +27,7 @@ func machine(t *testing.T, php []string, node []string) func(*Server) {
 func TestTheFormOffersOnlyVersionsThatAreInstalled(t *testing.T) {
 	h, _, c, _ := setupWith(t, createAnswers(), machine(t, []string{"8.3", "8.4"}, []string{"22"}))
 	body := do(h, "GET", "/sites/new?kind=php", nil, cookie(c)).Body.String()
-	if !strings.Contains(body, "<option>8.3</option>") || !strings.Contains(body, "<option selected>8.4</option>") || strings.Contains(body, "<option>7.4</option>") || strings.Contains(body, "<option>8.5</option>") {
+	if !strings.Contains(body, `<option value="8.3">8.3</option>`) || !strings.Contains(body, `<option value="8.4" selected>8.4</option>`) || strings.Contains(body, `<option value="7.4"`) || strings.Contains(body, `<option value="8.5"`) {
 		t.Errorf("php versions offered: %s", body)
 	}
 	body = do(h, "GET", "/sites/new?kind=node", nil, cookie(c)).Body.String()
