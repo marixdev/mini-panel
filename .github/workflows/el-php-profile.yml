@@ -1,7 +1,7 @@
-name: EL PHP extension profiles under enforcing SELinux
+name: Experimental legacy EL PHP extension profiles under enforcing SELinux
 on:
   push:
-    branches: [test/alpine-compatibility]
+    branches: [test/legacy-php-profiles]
     paths:
       - '.github/workflows/el-php-profile.yml'
       - 'scripts/ci/el-php-profile-*.sh'
@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   boot:
-    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    if: github.ref == 'refs/heads/test/legacy-php-profiles'
     name: Booted SELinux guest / ${{ matrix.os }} / PHP ${{ matrix.php }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [el9, el10]
-        php: ['8.3', '8.4', '8.5']
+        php: ['5.6', '7.3', '7.4', '8.0', '8.2']
     steps:
       - uses: actions/checkout@v4
         with:

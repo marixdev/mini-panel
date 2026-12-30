@@ -5,7 +5,7 @@ d="${LAB_DIR:?}"
 ram=2048
 os="${LAB_OS:?}"
 version="${LAB_PHP:?}"
-case "$version" in 8.3|8.4|8.5) ;; *) exit 2;; esac
+case "$version" in 5.6|7.0|7.1|7.2|7.3|7.4|8.0|8.1|8.2|8.3|8.4|8.5) ;; *) exit 2;; esac
 case "$os" in
   el9) major=9; fingerprint=BF18AC2876178908D6E71267D36CB86CB86B3716;;
   el10) major=10; fingerprint=EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572;;

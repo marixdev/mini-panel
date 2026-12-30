@@ -2,7 +2,7 @@
 # Install only in the designated disposable, locally booted QEMU guest.
 set -euo pipefail
 phase="${1:?}"; major="${2:?}"; version="${3:?}"
-case "$version" in 8.3|8.4|8.5) ;; *) exit 2;; esac
+case "$version" in 5.6|7.0|7.1|7.2|7.3|7.4|8.0|8.1|8.2|8.3|8.4|8.5) ;; *) exit 2;; esac
 series="${version//./}"
 test "$(id -u)" = 0
 test "$(hostname)" = mpn-qemu-lab
@@ -47,6 +47,8 @@ assert_isolated() {
   test "$(getenforce)" = Enforcing
 }
 php="/opt/remi/php${series}/root/usr/bin/php"
+case "$version" in 5.6|7.0|7.1|7.2|7.3) php="/opt/mpn/php/$version/bin/php";; esac
+expected_file=/root/mpn-vm-lab/expected-profile
 case "$phase" in
   install)
     test ! -e /usr/local/bin/mpn
@@ -55,7 +57,6 @@ case "$phase" in
     test "$(getenforce)" = Enforcing
     nginx -t
     "$php" -r 'exit(class_exists("SQLite3") && !function_exists("ioncube_loader_version") ? 0 : 1);'
-    test -s "/opt/mpn/ioncube/$version/ioncube_loader.so"
     test "$("$php" -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')" = "$version"
     for name in elprofile elpeer; do
       mpn site add -name "$name" -kind php -php "$version" -host "$name.example.test" -user "$name"
@@ -67,14 +68,34 @@ case "$phase" in
     done
     probe elprofile.example.test "sqlite-on loader-off"
     probe elpeer.example.test "sqlite-on loader-off"
-    mpn site info -name elprofile | jq -e '.php_extensions[] | select(.id=="sqlite3") | .loaded and .can_set'
-    mpn site info -name elprofile | jq -e '.php_extensions[] | select(.id=="ioncube") | (.loaded|not) and .can_set'
+    # Only modules actually reported toggleable by the installed runtime may
+    # be changed. Old source builds can compile SQLite into the binary, and
+    # not every vendor/version combination provides an ionCube loader.
+    mpn site info -name elprofile > /root/mpn-vm-lab/catalog.json
+    jq '.php_extensions' /root/mpn-vm-lab/catalog.json
+    flags=()
+    sqlite=sqlite-on
+    loader=loader-off
+    if jq -e '.php_extensions[] | select(.id=="sqlite3") | .loaded and .can_set' /root/mpn-vm-lab/catalog.json >/dev/null; then
+      flags+=(-extension sqlite3=false)
+      sqlite=sqlite-off
+    fi
+    if jq -e '.php_extensions[] | select(.id=="ioncube") | (.loaded|not) and .can_set' /root/mpn-vm-lab/catalog.json >/dev/null; then
+      test -s "/opt/mpn/ioncube/$version/ioncube_loader.so"
+      flags+=(-extension ioncube=true)
+      loader=loader-on
+    fi
+    if (( ${#flags[@]} == 0 )); then
+      echo "No tested optional module is controllable on this runtime" >&2
+      exit 1
+    fi
     if mpn site extensions -name elprofile -php "$version" -extension not-a-module=true -apply; then
       echo "unexpected acceptance of unknown module" >&2; exit 1
     fi
     probe elprofile.example.test "sqlite-on loader-off"
-    mpn site extensions -name elprofile -php "$version" -extension sqlite3=false -extension ioncube=true -apply
-    probe elprofile.example.test "sqlite-off loader-on"
+    mpn site extensions -name elprofile -php "$version" "${flags[@]}" -apply
+    printf '%s %s\n' "$sqlite" "$loader" > "$expected_file"
+    probe elprofile.example.test "$sqlite $loader"
     probe elpeer.example.test "sqlite-on loader-off"
     "$php" -r 'exit(class_exists("SQLite3") && !function_exists("ioncube_loader_version") ? 0 : 1);'
     assert_isolated
@@ -82,7 +103,7 @@ case "$phase" in
     ;;
   verify)
     assert_isolated
-    probe elprofile.example.test "sqlite-off loader-on"
+    probe elprofile.example.test "$(cat "$expected_file")"
     probe elpeer.example.test "sqlite-on loader-off"
     unit="$(mpn site info -name elprofile | jq -er '.run_detail')"
     mpn site extensions -name elprofile -php "$version" -apply

@@ -59,7 +59,11 @@ func TestSystemdExtensionProfileSwitch(t *testing.T) {
 	}
 	legacy := cur
 	legacy.PHPVersion = "7.4"
+	if _, err := Plan(legacy, opts); err != nil {
+		t.Fatal("experimental EL legacy profile plan:", err)
+	}
+	distro.SetForTest(distro.Debian)
 	if _, err := Plan(legacy, opts); err == nil {
-		t.Fatal("unverified EL legacy profile offered")
+		t.Fatal("unverified Debian legacy profile offered")
 	}
 }
