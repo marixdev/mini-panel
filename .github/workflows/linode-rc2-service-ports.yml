@@ -18,16 +18,29 @@ jobs:
       NEW_IP: '139.162.63.76'
       HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
       DOMAIN: rc2-lab.mpanel.org
-      RC_SHA: 90e0555a12db3ed679f6ca33013a13f22e1c2385
+      RC_SHA: cc55e46b7a2f2f4d4cc35b3416f9cc5e13318c9c
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Wait for the exact RC packaging run to succeed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53008549025 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+            read -r sha status conclusion <<< "$state"
+            test "$sha" = "$RC_SHA"
+            if [ "$status" = completed ]; then test "$conclusion" = success; exit 0; fi
+            sleep 10
+          done
+          exit 1
       - uses: actions/download-artifact@v4
         with:
-          name: unsigned-mpn-candidate-90e0555a12db3ed679f6ca33013a13f22e1c2385
+          name: unsigned-mpn-candidate-cc55e46b7a2f2f4d4cc35b3416f9cc5e13318c9c
           path: ${{ runner.temp }}/rc-package
-          run-id: 52951849430
+          run-id: 53008549025
           github-token: ${{ github.token }}
       - name: Verify exact lab identity and artifact
         env:
@@ -51,19 +64,19 @@ jobs:
           D="$RUNNER_TEMP/rc2-cutover"
           opts=(-i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10)
           P="$RUNNER_TEMP/rc-package"
-          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/disk-check-90e0555'
+          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/sqlite-check-cc55e46'
           for b in mpn mpn-cloud mpn-dns-agent; do
             expected=$(sha256sum "$P/${b}_linux_amd64" | cut -d' ' -f1)
-            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/disk-check-90e0555/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
-              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/disk-check-90e0555/$b.new"
+            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/sqlite-check-cc55e46/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
+              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-cc55e46/$b.new"
             fi
           done
           (cd "$P"; for b in mpn mpn-cloud mpn-dns-agent; do printf '%s  %s.new\n' "$(sha256sum "${b}_linux_amd64" | cut -d' ' -f1)" "$b"; done) > "$D/remote-sums"
-          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/disk-check-90e0555/SHA256SUMS"
+          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-cc55e46/SHA256SUMS"
           ssh "${opts[@]}" "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
           umask 077
-          cd /root/mpn-rc2/disk-check-90e0555
+          cd /root/mpn-rc2/sqlite-check-cc55e46
           sha256sum -c SHA256SUMS
           test "$(cat /etc/mpn-alpine-preview)" = installed
           test "$(mpn version)" = 1.5.0-rc2
@@ -107,6 +120,11 @@ jobs:
           printf '%s\n' "$info" | jq -e '(.disk_cut != true) and ((.disk_bytes | type) == "number") and (.disk_bytes > 0)' >/dev/null
           bytes="$(printf '%s\n' "$info" | jq -r '.disk_bytes')"
           printf 'PASS: existing website overview reports %s apparent bytes\n' "$bytes"
+          # Do not install SQLite or modify any database on the user's lab.
+          mpn services status -json | jq -e '[.[] | select(.key=="sqlite")] | length == 1' >/dev/null
+          mpn services status -json | jq -r '.[] | select(.key=="sqlite") | "SQLite installed: \(.installed)"'
+          mpn sqlite list -site rc2lab | jq -e 'type == "array"' >/dev/null
+          echo 'PASS: existing SQLite inventory accessible without modification'
           rc-service mpn-root status
           rc-service mpn-web status
           nginx -t
