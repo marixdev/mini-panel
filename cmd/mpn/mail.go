@@ -55,10 +55,10 @@ func currentWebmail(st *store.Store) mailWebInfo {
 	if panelPortOf() > 0 {
 		w.Port = webmailPortOf(st)
 	}
-	if in := frontInput(st); in.Domain != "" && in.Webmail { // the panel's name serves it under /webmail/, with no port
+	if in := frontInput(st); distro.HostFamily()!=distro.Alpine && in.Domain != "" && in.Webmail { // the panel's name serves it under /webmail/, with no port
 		w.URL = "https://" + in.Domain + "/webmail/"
 	}
-	if distro.HostFamily()==distro.Alpine {w.Active=exec.Command("rc-service","mpn-mail","status").Run()==nil;return w}
+	if distro.HostFamily()==distro.Alpine {w.Active=exec.Command("rc-service","mpn-mail","status").Run()==nil;if w.Port>0 {w.URL=fmt.Sprintf("https://127.0.0.1:%d",w.Port)};return w}
  w.Active = out(3*time.Second, "systemctl", "is-active", "mpn-mail.socket") == "active"
 	return w
 }
@@ -261,7 +261,7 @@ func runMail(args []string) {
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
  if distro.HostFamily()==distro.Alpine {
-  if sub=="ssl" || sub=="webmail" || sub=="autoconfig" {fail(errors.New("this mail operation is not yet ported to Alpine"))}
+  if sub=="ssl" || sub=="autoconfig" {fail(errors.New("this mail operation is not yet ported to Alpine"))}
   if *apply && sub!="disable" && resourceprofile.Detect().Limited(){fail(errors.New("mail requires the full memory profile"))}
  }
 	st := openStore(*db)
@@ -400,20 +400,20 @@ func runMail(args []string) {
 		}
 		if !*webOn {
 			if !*apply {
-				printPlans(mail.WebmailOffPlan())
+				if distro.HostFamily()==distro.Alpine {printPlans(mail.AlpineWebmailOffPlan())}else{printPlans(mail.WebmailOffPlan())}
 				fmt.Println("# checked only. Add -apply to turn the web mail off.")
 				return
 			}
 			requireLinuxRoot()
-			fail(runPlanQuiet(mail.WebmailOffPlan()))
+			if distro.HostFamily()==distro.Alpine {fail(runPlanQuiet(mail.AlpineWebmailOffPlan()))}else{fail(runPlanQuiet(mail.WebmailOffPlan()))}
 			fail(st.SetSetting(settingWebmail, "off"))
-			fail(webmailFirewall(st, false, 0))
-			fail(syncFront(st))
+			if distro.HostFamily()!=distro.Alpine {fail(webmailFirewall(st,false,0));fail(syncFront(st))}
 			fmt.Println("the web mail is off; its settings are kept")
 			return
 		}
 		wp := webmailPortOf(st)
 		plan, err := mail.WebmailPlanOn(wp, *binary)
+ if distro.HostFamily()==distro.Alpine {plan,err=mail.AlpineWebmailPlan(wp,*binary)}
 		fail(err)
 		if !*apply {
 			printPlans(plan)
@@ -426,8 +426,7 @@ func runMail(args []string) {
 		}
 		fail(runPlanQuiet(plan))
 		fail(st.SetSetting(settingWebmail, "on"))
-		fail(syncFront(st))
-		fail(webmailFirewall(st, true, wp))
+		if distro.HostFamily()!=distro.Alpine {fail(syncFront(st));fail(webmailFirewall(st,true,wp))}
 		fmt.Printf("the web mail is on, at port %d of this server\n", wp)
 
 	case "disable":
@@ -442,9 +441,9 @@ func runMail(args []string) {
 		fail(mailFirewallClose(st))
 		// The web mail has nothing to read once the servers stop, so it goes too. Its settings stay.
 		if v, _ := st.Setting(settingWebmail, "off"); v == "on" {
-			fail(runPlanQuiet(mail.WebmailOffPlan()))
+			if distro.HostFamily()==distro.Alpine {fail(runPlanQuiet(mail.AlpineWebmailOffPlan()))}else{fail(runPlanQuiet(mail.WebmailOffPlan()))}
 			fail(st.SetSetting(settingWebmail, "off"))
-			fail(webmailFirewall(st, false, 0))
+			if distro.HostFamily()!=distro.Alpine {fail(webmailFirewall(st,false,0))}
 		}
 		if distro.HostFamily()!=distro.Alpine {fail(syncFront(st))}
 		fmt.Println("mail is off; mailboxes, keys and lists are kept")
