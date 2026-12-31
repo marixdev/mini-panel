@@ -1,0 +1,202 @@
+name: RC2 live service ports acceptance
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-rc2-service-ports.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: alpine-live-dns-rc2
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      NEW_ID: '115362479'
+      NEW_IP: '139.162.63.76'
+      HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
+      DOMAIN: rc2-lab.mpanel.org
+      RC_SHA: c85a586f7b602c04ba167531c17b626c972ced63
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-mpn-candidate-c85a586f7b602c04ba167531c17b626c972ced63
+          path: ${{ runner.temp }}/rc-package
+          run-id: 52944557613
+          github-token: ${{ github.token }}
+      - name: Verify exact lab identity and artifact
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq jq dnsutils python3-cryptography
+          bash scripts/ci/linode-rc2-cutover.sh prepare
+          cd "$RUNNER_TEMP/rc-package"
+          grep -Fx "Commit: $RC_SHA" PROVENANCE
+          grep -Fx 'Version: 1.5.0-rc2' PROVENANCE
+          sha256sum -c --strict SHA256SUMS
+          chmod 700 mpn_linux_amd64
+          test "$(./mpn_linux_amd64 version)" = 1.5.0-rc2
+          test "$(dig +short @1.1.1.1 "$DOMAIN" A)" = "$NEW_IP"
+      - name: Install verified binaries with rollback and preserve existing data
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/rc2-cutover"
+          opts=(-i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10)
+          P="$RUNNER_TEMP/rc-package"
+          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/port-check-c85a586'
+          for b in mpn mpn-cloud mpn-dns-agent; do
+            scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/port-check-c85a586/$b.new"
+          done
+          (cd "$P"; for b in mpn mpn-cloud mpn-dns-agent; do printf '%s  %s.new\n' "$(sha256sum "${b}_linux_amd64" | cut -d' ' -f1)" "$b"; done) > "$D/remote-sums"
+          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/port-check-c85a586/SHA256SUMS"
+          ssh "${opts[@]}" "root@$NEW_IP" 'sh -s' <<'REMOTE'
+          set -eu
+          umask 077
+          cd /root/mpn-rc2/port-check-c85a586
+          sha256sum -c SHA256SUMS
+          test "$(cat /etc/mpn-alpine-preview)" = installed
+          test "$(mpn version)" = 1.5.0-rc2
+          df -h /; free -m
+          nginx -t
+          # Preserve the original executable before any overwrite; keep account, database and site data.
+          for b in mpn mpn-cloud; do
+            if test -f "/usr/local/bin/$b" && ! test -f "$b.before"; then cp -p "/usr/local/bin/$b" "$b.before"; fi
+          done
+          test -f mpn.before
+          cp -an /etc/nginx/http.d ./http.d.before
+          rollback() {
+            cp -p mpn.before /usr/local/bin/mpn
+            if test -f mpn-cloud.before; then cp -p mpn-cloud.before /usr/local/bin/mpn-cloud; fi
+            rc-service mpn-root restart || true
+            rc-service mpn-web restart || true
+          }
+          for b in mpn mpn-cloud; do install -m 0755 "$b.new" "/usr/local/bin/$b.rc2-new"; mv -f "/usr/local/bin/$b.rc2-new" "/usr/local/bin/$b"; done
+          if ! rc-service mpn-root restart || ! rc-service mpn-web restart || ! rc-service mpn-root status || ! rc-service mpn-web status; then rollback; exit 1; fi
+          sha256sum /usr/local/bin/mpn /usr/local/bin/mpn-cloud
+          test "$(sha256sum /usr/local/bin/mpn | cut -d' ' -f1)" = "$(sha256sum mpn.new | cut -d' ' -f1)"
+          echo 'PASS: verified RC2 binaries installed, original executable/config retained.'
+          REMOTE
+          curl --noproxy '*' -fsS --retry 6 --retry-all-errors --retry-delay 3 --max-time 15 -o /dev/null "https://$DOMAIN:2610/"
+      - name: Configure lab service frontends without exposing backend sockets
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/rc2-cutover"
+          ssh -i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" "root@$NEW_IP" 'sh -s' <<'REMOTE'
+          set -eu
+          umask 077
+          B=/root/mpn-rc2/port-check-c85a586
+          # Repair old RC listener configuration on this lab; preserve certificate, host guard and website files.
+          f=/etc/nginx/http.d/01-mpn-panel-lab.conf
+          grep -q 'listen 0.0.0.0:2610 ssl;' "$f"
+          if ! grep -Fq 'listen [::]:2610 ssl;' "$f"; then
+            sed -i '/listen 0.0.0.0:2610 ssl;/a\    listen [::]:2610 ssl;' "$f"
+          fi
+          # Tools are installed only when absent. The actual new installer creates public frontends.
+          rc-service mariadb status
+          if ! test -f /etc/nginx/http.d/02-mpn-pma.conf; then mpn services install -key phpmyadmin -apply; sleep 6; fi
+          if ! command -v psql >/dev/null 2>&1; then mpn services install -key postgresql -series 18 -apply; fi
+          rc-service postgresql status
+          if ! test -f /etc/nginx/http.d/04-mpn-adminer.conf; then mpn services install -key adminer -apply; sleep 6; fi
+          # Only the explicitly requested lab gets converted from any old private RC frontend.
+          for spec in '02-mpn-pma.conf:2611' '04-mpn-adminer.conf:2613'; do
+            name=${spec%:*}; port=${spec#*:}; f=/etc/nginx/http.d/$name
+            if grep -Fq "listen 127.0.0.1:$port ssl;" "$f"; then
+              sed -i "s/listen 127.0.0.1:$port ssl;/listen $port ssl;/" "$f"
+              grep -Fq "listen [::]:$port ssl;" "$f" || sed -i "/listen $port ssl;/a\    listen [::]:$port ssl;" "$f"
+            fi
+          done
+          # No change to production DNS or existing mail domain configuration.
+          if ! mpn mail status -json | jq -e '.on' >/dev/null; then mpn mail enable -host rc2-lab.mpanel.org -apply; fi
+          if ! mpn mail status -json | jq -e '.webmail.on and .webmail.public' >/dev/null; then mpn mail webmail -public=true -apply; fi
+          # The lab panel already uses the site's valid CA-issued certificate. Make only its tool frontends share it.
+          test -r /etc/mpn/certs/rc2lab/fullchain.pem
+          for name in 02-mpn-pma.conf 03-mpn-webmail.conf 04-mpn-adminer.conf; do
+            f=/etc/nginx/http.d/$name
+            test -f "$f"
+            cp -n -p "$f" "$B/$name.before-tls"
+            sed -i 's@/etc/mpn/certs/_panel/@/etc/mpn/certs/rc2lab/@g' "$f"
+          done
+          nginx -t
+          rc-service nginx restart
+          # Local DNS is a separate service. Keep previously configured zones intact.
+          if ! mpn localdns status | jq -e '.Enabled and .Running' >/dev/null; then mpn localdns enable; fi
+          # Preserve existing firewall state, refresh managed rules only if it was on.
+          if mpn firewall status -json | jq -e '.on' >/dev/null; then mpn firewall load; fi
+          rc-service mpn-web status
+          nginx -t
+          netstat -lnt | grep -E ':(25|53|80|443|465|587|993|2610|2611|2612|2613|143|3306|5432|8781)[[:space:]]' || true
+          free -m
+          REMOTE
+      - name: Verify trusted HTTPS from independent runner and protected tools
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No credentials or authenticated application data are read.
+          result=0
+          for port in 2610 2611 2612 2613; do
+            code=$(curl --noproxy '*' -sS --connect-timeout 8 --max-time 15 -o /dev/null -w '%{http_code}' "https://$DOMAIN:$port/" || true)
+            case "$port:$code" in
+              2610:200|2610:302|2610:303|2611:302|2611:303|2612:200|2612:302|2612:303|2613:302|2613:303)
+                echo "PASS trusted HTTPS $port (HTTP $code)" ;;
+              *) echo "FAIL trusted HTTPS $port (HTTP $code)"; result=1 ;;
+            esac
+          done
+          curl --noproxy '*' -sS --connect-timeout 8 --max-time 15 -o /dev/null -w 'Public website HTTPS HTTP %{http_code}\n' "https://$DOMAIN/"
+          exit "$result"
+      - name: Verify mail, authoritative DNS and private ports from independent runner
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, socket, ssl, smtplib
+          ip=os.environ["NEW_IP"]; ctx=ssl._create_unverified_context()
+          failed=[]
+          # Check service greeting/TLS, not mail delivery and not an attempt to relay.
+          for port in [25,465,587,993]:
+              try:
+                  if port==465:
+                      with smtplib.SMTP_SSL(ip,port,timeout=8,context=ctx) as c: c.ehlo()
+                  elif port in [25,587]:
+                      with smtplib.SMTP(ip,port,timeout=8) as c:
+                          code,_=c.ehlo()
+                          if code >= 400: raise RuntimeError("EHLO rejected")
+                          if port==587: c.starttls(context=ctx)
+                  else:
+                      with socket.create_connection((ip,port),8) as s:
+                          with ctx.wrap_socket(s,server_hostname=os.environ["DOMAIN"]) as tls:
+                              if not tls.recv(1024).startswith(b"* OK"): raise RuntimeError("unexpected IMAP greeting")
+                  print(f"PASS mail TCP {port} (protocol greeting/TLS)",flush=True)
+              except Exception as e:
+                  print(f"FAIL mail TCP {port}: {type(e).__name__}",flush=True); failed.append(port)
+          for port in [143,3306,5432,6379,8781,22022]:
+              try:
+                  with socket.create_connection((ip,port),3): pass
+              except OSError:
+                  print(f"PASS private port {port} unreachable",flush=True)
+              else:
+                  print(f"FAIL private port {port} reachable",flush=True); failed.append(port)
+          if failed: raise SystemExit("External mail/private check has failures: "+str(failed))
+          PY
+      - name: Verify DNS TCP and UDP without publishing a production zone
+        if: always() && !cancelled()
+        run: |
+          set -euo pipefail
+          for mode in +notcp +tcp; do
+            result=$(dig @"$NEW_IP" example.invalid A +norecurse +time=5 +tries=1 "$mode")
+            printf '%s\n' "$result" | grep -E 'status: (REFUSED|NXDOMAIN|NOERROR)'
+            echo "PASS DNS port 53 $mode"
+          done
+      - name: Clean runner-only recovery key
+        if: always()
+        run: bash scripts/ci/linode-rc2-cutover.sh cleanup
