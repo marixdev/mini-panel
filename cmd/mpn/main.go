@@ -90,6 +90,8 @@ func main() {
 		runWP(os.Args[2:])
 	case "mail":
 		runMail(os.Args[2:])
+ case "webmail-listen":
+  runWebmailListener(os.Args[2:])
 	case "services":
 		runServices(os.Args[2:])
 	case "notify":
