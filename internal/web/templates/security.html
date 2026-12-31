@@ -156,12 +156,12 @@
 </form>
 {{end}}
 
-{{if and (not .Resource.Limited) (not .AlpineLab)}}
+{{if not .Resource.Limited}}
 <section class="card mt-4 p-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0">
       <h2 class="h-section">{{T "sec.f2b.title"}}</h2>
-      <p class="mt-1 text-sm text-muted-foreground">{{T "sec.f2b.sub"}}</p>
+      <p class="mt-1 text-sm text-muted-foreground">{{if .AlpineLab}}{{T "sec.f2b.alpine"}}{{else}}{{T "sec.f2b.sub"}}{{end}}</p>
     </div>
     <span>{{if and $s.F2BOn $s.F2BActive}}<span class="badge-teal">{{T "sec.f2b.on"}}</span>{{else}}<span class="badge-gray">{{T "sec.f2b.off"}}</span>{{end}}</span>
   </div>
@@ -177,7 +177,9 @@
     </div>
   </form>
 </section>
+{{end}}
 
+{{if and (not .Resource.Limited) (not .AlpineLab)}}
 <section class="card mt-4 p-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0">
@@ -242,7 +244,7 @@
 </section>
 {{end}}
 
-{{if and (not .Resource.Limited) (not .AlpineLab)}}
+{{if not .Resource.Limited}}
 {{if $s.Jails}}
 <h2 class="h-section mt-8 mb-3">{{T "sec.jails"}}</h2>
 <div class="table-wrap">

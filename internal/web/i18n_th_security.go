@@ -21,6 +21,7 @@ func init() {
 		"sec.waf.crs":         "OWASP CRS %s",
 		"sec.waf.where":       "คำขอที่ตรวจพบจะถูกบันทึกใน /var/log/mpn/modsec_audit.log (เก็บไว้ 7 วัน) คำขอที่ถูกบล็อกจะปรากฏใน /var/log/mpn/sites/<website>/error.log ด้วย",
 		"sec.f2b.title":       "fail2ban",
+		"sec.f2b.alpine": "บน Alpine นั้น Fail2ban ป้องกันเฉพาะการเข้าสู่ระบบแผงควบคุม (บล็อกหนึ่งชั่วโมง) ไม่เปิดใช้ jail ของ SSH และ OWASP",
 		"sec.f2b.sub":         "แบนที่อยู่ IP โดยอัตโนมัติหลังจากเข้าสู่ระบบ SSH หรือแผงควบคุมล้มเหลวซ้ำ ๆ หรือถูกบล็อกโดย OWASP ซ้ำ ๆ การแบนมีผล 1 ชั่วโมง",
 		"sec.f2b.on":          "เปิดใช้งานอยู่",
 		"sec.f2b.off":         "ปิดใช้งานอยู่",

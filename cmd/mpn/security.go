@@ -14,6 +14,7 @@ import (
 	"mpn/internal/installer"
 	"mpn/internal/osinfo"
 	"mpn/internal/security"
+ "mpn/internal/resourceprofile"
 	"mpn/internal/store"
 )
 
@@ -107,6 +108,10 @@ func currentSecurity(st *store.Store) secStatus {
 		if s.WAFInstalled {
 			s.CRSVersion = installer.CRSVersion
 		}
+		if _,err:=exec.LookPath("fail2ban-client");err==nil {
+		 s.F2BInstalled=true; s.F2BActive=exec.Command("rc-service","fail2ban","status").Run()==nil
+		 if s.F2BActive {s.Jails=append(s.Jails,readJail("mpn-panel"))}
+		}
 		return s
 	}
 	s.WAFInstalled = fileExists(modsecModule()) && fileExists(security.CRSRules)
@@ -177,6 +182,7 @@ func wafOffPlan() installer.Plan {
 
 // f2bPlan installs fail2ban, writes the jails of mpn and starts it. fail2ban-client -t checks the whole configuration first.
 func f2bPlan(ignore []string) (installer.Plan, error) {
+ if distro.HostFamily()==distro.Alpine {return alpineF2BPlan(ignore)}
 	l := lockedPorts()
 	jail, err := security.JailConfig(l.SSH, l.Panel, ignore)
 	if err != nil {
@@ -212,6 +218,7 @@ func f2bPackages() []string {
 }
 
 func f2bOffPlan() installer.Plan {
+ if distro.HostFamily()==distro.Alpine {return installer.Plan{{Name:"Stop Alpine Fail2ban",Actions:[]installer.Action{installer.Run("sh","-ec","if rc-service fail2ban status >/dev/null 2>&1; then rc-service fail2ban stop; fi; if rc-update show default | grep -q fail2ban; then rc-update del fail2ban default; fi")}}} }
 	return installer.Plan{{Name: "turn fail2ban off", Actions: []installer.Action{
 		installer.Run("sh", "-c", "systemctl disable --now fail2ban 2>/dev/null || true"),
 	}}}
@@ -240,7 +247,7 @@ func runSecurity(args []string) {
 	st := openStore(*db)
 	defer st.Close()
 
-	if distro.HostFamily() == distro.Alpine && sub != "status" && sub != "waf" && sub != "waf-stage" {
+	if distro.HostFamily() == distro.Alpine && sub != "status" && sub != "waf" && sub != "waf-stage" && sub!="f2b" && sub!="unban" {
 		fail(fmt.Errorf("security operation not ported on Alpine"))
 	}
 	switch sub {
@@ -287,6 +294,7 @@ func runSecurity(args []string) {
 		fail(st.SetSetting(settingWAF, *mode))
 		fmt.Printf("the web application firewall is %s\n", *mode)
 	case "f2b":
+		if distro.HostFamily()==distro.Alpine && *apply && *on && resourceprofile.Detect().Limited(){fail(fmt.Errorf("Fail2ban requires the full memory profile"))}
 		list := ignoreList(st)
 		if *ignore != "" {
 			var err error
@@ -298,6 +306,7 @@ func runSecurity(args []string) {
 			return
 		}
 		requireLinuxRoot()
+		if distro.HostFamily()==distro.Alpine {fail(alpineF2BOwnership())}
 		if !*on {
 			fail(runPlanQuiet(f2bOffPlan()))
 			fail(st.SetSetting(settingF2B, "off"))
@@ -330,6 +339,7 @@ func runSecurity(args []string) {
 		fail(st.SetSetting(settingCloudflare, word))
 		fmt.Printf("the visitor addresses of Cloudflare are %s\n", word)
 	case "unban":
+		if distro.HostFamily()==distro.Alpine && (*jail!="mpn-panel" || (*apply && !alpineF2BManaged())) {fail(fmt.Errorf("only the managed panel log jail is enabled on Alpine"))}
 		fail(security.ValidJail(*jail))
 		addr, err := security.ValidAddr(*ip)
 		fail(err)

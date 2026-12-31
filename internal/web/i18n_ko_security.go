@@ -21,6 +21,7 @@ func init() {
 		"sec.waf.crs":         "OWASP CRS %s",
 		"sec.waf.where":       "탐지된 요청은 /var/log/mpn/modsec_audit.log에 기록됩니다(7일간 보관). 차단된 요청은 /var/log/mpn/sites/<website>/error.log에도 표시됩니다.",
 		"sec.f2b.title":       "fail2ban",
+		"sec.f2b.alpine": "Alpine에서는 Fail2ban이 패널 로그인만 보호합니다(1시간 차단). SSH 및 OWASP jail은 활성화되지 않습니다.",
 		"sec.f2b.sub":         "SSH 또는 패널 로그인에 반복적으로 실패하거나 OWASP 차단이 반복되는 IP 주소를 자동으로 차단합니다. 차단은 1시간 동안 유지됩니다.",
 		"sec.f2b.on":          "사용함",
 		"sec.f2b.off":         "사용 안 함",

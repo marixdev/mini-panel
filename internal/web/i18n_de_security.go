@@ -21,6 +21,7 @@ func init() {
 		"sec.waf.crs":         "OWASP CRS %s",
 		"sec.waf.where":       "Erkannte Anfragen werden in /var/log/mpn/modsec_audit.log protokolliert (7 Tage aufbewahrt). Blockierte Anfragen erscheinen außerdem in /var/log/mpn/sites/<website>/error.log.",
 		"sec.f2b.title":       "fail2ban",
+		"sec.f2b.alpine": "Unter Alpine schützt Fail2ban nur die Panel-Anmeldung (eine Stunde Sperre). SSH- und OWASP-Jails werden nicht aktiviert.",
 		"sec.f2b.sub":         "Sperrt IP-Adressen automatisch nach wiederholten fehlgeschlagenen Anmeldungen per SSH oder im Panel oder nach wiederholten OWASP-Blockierungen. Sperren dauern 1 Stunde.",
 		"sec.f2b.on":          "Aktiviert",
 		"sec.f2b.off":         "Deaktiviert",

@@ -21,6 +21,7 @@ func init() {
 		"sec.waf.crs":         "Bộ luật OWASP CRS %s",
 		"sec.waf.where":       "Các yêu cầu bộ luật bắt được nằm trong /var/log/mpn/modsec_audit.log (giữ 7 ngày). Yêu cầu bị chặn thật còn ghi vào /var/log/mpn/sites/<website>/error.log.",
 		"sec.f2b.title":       "fail2ban",
+		"sec.f2b.alpine": "Trên Alpine, Fail2ban chỉ bảo vệ đăng nhập Panel (chặn một giờ). Chưa bật jail SSH và OWASP.",
 		"sec.f2b.sub":         "Tự chặn địa chỉ IP sau nhiều lần đăng nhập SSH hoặc panel sai, và sau nhiều yêu cầu bị bộ luật OWASP chặn. Địa chỉ bị khóa 1 giờ.",
 		"sec.f2b.on":          "Đang bật",
 		"sec.f2b.off":         "Đang tắt",

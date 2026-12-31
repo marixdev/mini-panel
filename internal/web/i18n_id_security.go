@@ -21,6 +21,7 @@ func init() {
 		"sec.waf.crs":         "OWASP CRS %s",
 		"sec.waf.where":       "Permintaan yang terdeteksi dicatat di /var/log/mpn/modsec_audit.log (disimpan selama 7 hari). Permintaan yang diblokir juga muncul di /var/log/mpn/sites/<website>/error.log.",
 		"sec.f2b.title":       "fail2ban",
+		"sec.f2b.alpine": "Di Alpine, Fail2ban hanya melindungi proses masuk panel (blokir satu jam). Jail SSH dan OWASP tidak diaktifkan.",
 		"sec.f2b.sub":         "Otomatis memblokir alamat IP setelah login SSH atau panel gagal berulang kali, atau pemblokiran OWASP berulang. Pemblokiran berlangsung 1 jam.",
 		"sec.f2b.on":          "Aktif",
 		"sec.f2b.off":         "Nonaktif",
