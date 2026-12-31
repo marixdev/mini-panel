@@ -61,6 +61,19 @@ func AlpineMailSetupPlan(s State) (installer.Plan,error) {
 
 func AlpineMailOffPlan() installer.Plan {
  return installer.Plan{{Name:"Stop native Alpine mail candidate",Actions:[]installer.Action{
+  installer.Run("sh","-c",staleAutoconfigScript(nil)),
   installer.Run("sh","-ec","for service in postfix dovecot mpn-opendkim; do if rc-service \"$service\" status >/dev/null 2>&1; then rc-service \"$service\" stop; fi; if rc-update show default | grep -q \"$service\"; then rc-update del \"$service\" default; fi; done"),
+ }}}
+}
+
+const AlpineMailACMEConf = "/etc/nginx/http.d/05-mpn-mail-acme.conf"
+
+// The certificate is already validated by the ACME client. Use the native
+// daemons to reload instead of assuming systemd is present.
+func AlpineMailCertificatePlan(chain,key []byte) installer.Plan {
+ return installer.Plan{{Name:"Alpine mail certificate",Actions:[]installer.Action{
+ installer.Run("install","-d","-m","0750","-o","root","-g","root",CertDir),
+ installer.WriteFile(CertFile,string(chain),0644),installer.WriteFile(KeyFile,string(key),0600),
+ installer.Run("postfix","check"),installer.Run("postfix","reload"),installer.Run("doveadm","reload"),
  }}}
 }

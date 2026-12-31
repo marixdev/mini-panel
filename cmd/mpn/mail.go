@@ -261,7 +261,6 @@ func runMail(args []string) {
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
  if distro.HostFamily()==distro.Alpine {
-  if sub=="ssl" || sub=="autoconfig" {fail(errors.New("this mail operation is not yet ported to Alpine"))}
   if *apply && sub!="disable" && resourceprofile.Detect().Limited(){fail(errors.New("mail requires the full memory profile"))}
  }
 	st := openStore(*db)

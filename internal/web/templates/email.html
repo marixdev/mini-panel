@@ -46,7 +46,7 @@
     {{if eq $m.Cert.Mode "letsencrypt"}}
     <p class="mt-2 text-sm text-muted-foreground">{{T "mail.cert.days" $m.Cert.Days}}{{if $m.Cert.Issuer}} · {{$m.Cert.Issuer}}{{end}}</p>
     {{else}}<p class="alert-warn mt-3">{{T "mail.tls.note" $m.Host}}</p>{{end}}
-    {{if not .AlpineLab}}<form method="post" action="/email/ssl" class="mt-3"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn-secondary">{{if eq $m.Cert.Mode "letsencrypt"}}{{T "mail.cert.renew"}}{{else}}{{T "mail.cert.get"}}{{end}}</button></form>
+    {{if or (not .AlpineLab) .AlpinePublic}}<form method="post" action="/email/ssl" class="mt-3"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn-secondary">{{if eq $m.Cert.Mode "letsencrypt"}}{{T "mail.cert.renew"}}{{else}}{{T "mail.cert.get"}}{{end}}</button></form>
     <p class="hint">{{T "mail.cert.hint" $m.Host (or $m.ServerIP "–")}}</p>{{end}}
   </div>
   <details class="mt-4 rounded-lg border border-border">

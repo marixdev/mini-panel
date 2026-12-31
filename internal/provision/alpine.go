@@ -8,6 +8,7 @@ import (
 	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/site"
+	"mpn/internal/vhost"
 )
 
 // AlpineValidate deliberately limits the experimental lifecycle to configurations
@@ -107,6 +108,7 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 	}
 	head += fmt.Sprintf("    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", names, s.Root, LogDir(s.Name), LogDir(s.Name))
 	head += challenge
+ head += vhost.MailAutoconfigLocation()+"\n"
 	if s.Kind == site.Static {
 		return head + "    index index.html;\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
 	}

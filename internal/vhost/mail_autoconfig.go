@@ -8,3 +8,6 @@ const mailAutoconfigLocation = `    location = /.well-known/autoconfig/mail/conf
         default_type application/xml;
         alias ` + MailAutoconfigDir + `/$host.xml;
     }`
+
+// MailAutoconfigLocation returns the same read-only exact-match location for native Alpine vhosts.
+func MailAutoconfigLocation() string {return mailAutoconfigLocation}
