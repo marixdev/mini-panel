@@ -21,7 +21,7 @@ func alpineF2BPlan(ignore []string) (installer.Plan,error) {
  config,err:=alpineF2BConfig(ignore);if err!=nil{return nil,err}
  if !strings.Contains(config,"[mpn-panel]"){return nil,fmt.Errorf("missing managed jail")}
  return installer.Plan{{Name:"Install native Fail2ban",Actions:[]installer.Action{
-  installer.Run("apk","add","--no-cache","fail2ban","fail2ban-openrc","nftables"),
+  installer.Run("apk","add","--no-cache","fail2ban","fail2ban-openrc","nftables","busybox-openrc"),
   installer.Run("sh","-ec",`p=/var/log/mpn-web.log
 test -f "$p" && test ! -L "$p" && test "$(stat -c %u "$p")" = 0
 perm="$(stat -c %a "$p")"; test $((0$perm & 022)) = 0`),
