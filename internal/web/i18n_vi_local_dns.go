@@ -32,7 +32,7 @@ func init() {
 		"dns.local.running":           "BIND9 đang chạy.",
 		"dns.local.stopped":           "BIND9 đã được bật nhưng đang dừng.",
 		"dns.local.disabled":          "DNS cục bộ đang tắt.",
-		"dns.local.setup":             "Giải phóng cổng TCP và UDP 53. Mini Panel sẽ cài BIND9 nếu cần trên Debian và Ubuntu.",
+		"dns.local.setup":             "Giải phóng cổng TCP và UDP 53. Mini Panel sẽ cài BIND9 nếu cần trên Debian, Ubuntu và Alpine.",
 		"dns.local.enable":            "Bật DNS cục bộ",
 		"dns.local.disable":           "Tắt DNS cục bộ",
 		"dns.local.disablehint":       "Cấu hình các zone được giữ cho lần bật sau. Các tên miền đã trỏ về máy chủ này có thể mất phân giải.",

@@ -65,15 +65,18 @@ func runRoot(args []string) {
 	srv.AllowRequest = func(req ctl.Request) bool { return ctl.ResourceAllowed(profile, req) }
 	// Do not expose unported mutating commands on the experimental platform.
 	if distro.HostFamily() == distro.Alpine {
-		srv.AllowOperation = func(op string) bool {
-			switch op {
-			case "services.status", "services.control", "services.install", "services.remove", "site.cache", "site.cacheinfo", "site.list", "site.add", "site.apply", "site.info", "site.set", "site.extensions", "site.kind", "site.remove", "site.access", "site.panelkey", "db.list", "db.pma", "db.pmadrop", "db.adminer", "db.adminerdrop", "db.sqlite.list", "db.sqlite.browse", "db.sqlite.create", "db.sqlite.restore", "db.add", "db.passwd", "db.remove", "app.install", "site.ssl", "site.sslcustom", "site.csr", "site.sslinfo", "site.ssloff", "site.sslredirect", "backup.list", "backup.create", "backup.restore", "backup.keepinfo", "backup.keep", "backup.prune", "backup.local", "backup.localinfo", "cloud.status", "cloud.connect", "cloud.configure", "cloud.oauthstart", "cloud.oauthfinish", "cloud.finish", "cloud.disconnect", "cloud.enable", "cloud.sync", "cloud.list", "cloud.fetch", "audit.list", "audit.note", "security.status", "security.waf", "firewall.status", "firewall.enable", "firewall.disable", "firewall.add", "firewall.del", "scan.status", "scan.enable", "scan.disable", "scan.run", "scan.ignore":
-				return true
-			}
-			return false
-		}
+		srv.AllowOperation = alpineRootOperation
 	}
 	go pruneAuditDaily(*db)
 	log.Printf("listening on %s for user %s (uid %d)", *sock, *webUser, uid)
 	fail(srv.Serve(l))
+}
+
+// Alpine keeps an explicit allowlist until all platform operations are ported.
+func alpineRootOperation(op string) bool {
+	switch op {
+	case "services.status", "services.control", "services.install", "services.remove", "site.cache", "site.cacheinfo", "site.list", "site.add", "site.apply", "site.info", "site.set", "site.extensions", "site.kind", "site.remove", "site.access", "site.panelkey", "db.list", "db.pma", "db.pmadrop", "db.adminer", "db.adminerdrop", "db.sqlite.list", "db.sqlite.browse", "db.sqlite.create", "db.sqlite.restore", "db.add", "db.passwd", "db.remove", "app.install", "site.ssl", "site.sslcustom", "site.csr", "site.sslinfo", "site.ssloff", "site.sslredirect", "backup.list", "backup.create", "backup.restore", "backup.keepinfo", "backup.keep", "backup.prune", "backup.local", "backup.localinfo", "cloud.status", "cloud.connect", "cloud.configure", "cloud.oauthstart", "cloud.oauthfinish", "cloud.finish", "cloud.disconnect", "cloud.enable", "cloud.sync", "cloud.list", "cloud.fetch", "audit.list", "audit.note", "localdns.status", "localdns.enable", "localdns.disable", "localdns.change", "localdns.agent-enroll", "security.status", "security.waf", "firewall.status", "firewall.enable", "firewall.disable", "firewall.add", "firewall.del", "scan.status", "scan.enable", "scan.disable", "scan.run", "scan.ignore":
+		return true
+	}
+	return false
 }

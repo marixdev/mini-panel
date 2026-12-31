@@ -32,7 +32,7 @@ func init() {
 		"dns.local.running":           "BIND9 is running.",
 		"dns.local.stopped":           "BIND9 is enabled but stopped.",
 		"dns.local.disabled":          "Local DNS is disabled.",
-		"dns.local.setup":             "Make TCP and UDP port 53 available. Mini Panel installs BIND9 when needed on Debian and Ubuntu.",
+		"dns.local.setup":             "Make TCP and UDP port 53 available. Mini Panel installs BIND9 when needed on Debian, Ubuntu and Alpine.",
 		"dns.local.enable":            "Start Local DNS",
 		"dns.local.disable":           "Stop Local DNS",
 		"dns.local.disablehint":       "The zone definitions are kept for the next start. Delegated domains may become unavailable.",

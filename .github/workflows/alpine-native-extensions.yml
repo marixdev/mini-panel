@@ -1,0 +1,28 @@
+name: Alpine native PHP extension coverage
+on:
+  push:
+    branches: [feat/alpine-native-php-extensions, test/alpine-step2-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  modules:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./internal/distro ./internal/site ./internal/phpmodules ./internal/installer ./cmd/mpn
+      - name: Build candidate
+        run: |
+          mkdir -p "$RUNNER_TEMP/php-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/php-lab/mpn" ./cmd/mpn
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/php-lab/installer.test" ./internal/installer
+      - name: Native packages and site-specific cache extension toggle
+        run: bash scripts/ci/alpine-native-extensions.sh

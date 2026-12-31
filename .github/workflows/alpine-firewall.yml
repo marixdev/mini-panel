@@ -1,7 +1,7 @@
 name: Alpine OpenRC firewall candidate
 on:
   push:
-    branches: [feat/alpine-firewall-candidate, test/alpine-combined-candidate]
+    branches: [feat/alpine-firewall-candidate, test/alpine-combined-candidate, test/alpine-step2-candidate]
   workflow_dispatch:
 permissions:
   contents: read

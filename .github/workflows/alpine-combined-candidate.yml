@@ -1,7 +1,7 @@
 name: Alpine combined candidate
 on:
   push:
-    branches: [test/alpine-combined-candidate]
+    branches: [test/alpine-combined-candidate, test/alpine-step2-candidate]
   workflow_dispatch:
 permissions:
   contents: read
