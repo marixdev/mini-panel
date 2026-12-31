@@ -1,0 +1,64 @@
+name: RC2 review panel HTTPS
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-rc2-review-panel.yml']
+permissions:
+  contents: read
+concurrency:
+  group: alpine-live-dns-rc2
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NEW_ID: '115362479'
+      NEW_IP: '139.162.63.76'
+      HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify test lab identity
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: bash scripts/ci/linode-rc2-cutover.sh prepare
+      - name: Diagnose and repair lab panel listener
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          D="$RUNNER_TEMP/rc2-cutover"
+          ssh -i "$D/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$D/known_hosts" "root@$NEW_IP" 'sh -s' <<'REMOTE'
+          set -eu
+          f=/etc/nginx/http.d/01-mpn-panel-lab.conf
+          test "$(cat /etc/mpn-alpine-preview)" = installed
+          test "$(mpn version)" = 1.5.0-rc2
+          echo "Original lab listener directives:"
+          grep -E '^[[:space:]]*(listen|server_name|ssl_certificate|proxy_pass)[[:space:]]' "$f"
+          netstat -lnt | grep -E '(:2610|:443|:80)[[:space:]]' || true
+          cp -p "$f" /root/mpn-rc2/panel-review-backup.conf
+          sed -i -E 's@127\.0\.0\.1:2610@0.0.0.0:2610@g; s@(^[[:space:]]*server_name[[:space:]]+)[^;]+;@\1rc2-lab.mpanel.org;@; s@/etc/mpn/certs/_panel/@/etc/mpn/certs/rc2lab/@g' "$f"
+          grep -E '^[[:space:]]*(listen|server_name|ssl_certificate)[[:space:]]' "$f"
+          if ! nginx -t || ! rc-service nginx reload; then cp -p /root/mpn-rc2/panel-review-backup.conf "$f"; rc-service nginx reload || true; exit 1; fi
+          sleep 2
+          netstat -lnt | grep -E '(:2610|:443|:80)[[:space:]]' || true
+          if command -v nft >/dev/null; then nft list ruleset | grep -E 'hook input|policy |2610|dport' || true; fi
+          if command -v iptables >/dev/null; then iptables -S INPUT || true; fi
+          if command -v curl >/dev/null; then curl -fsS --resolve rc2-lab.mpanel.org:2610:127.0.0.1 --max-time 10 -o /dev/null https://rc2-lab.mpanel.org:2610/; fi
+          REMOTE
+          curl --noproxy '*' -fsS --retry 5 --retry-all-errors --retry-delay 3 --max-time 15 -o /dev/null https://rc2-lab.mpanel.org:2610/
+          echo 'PASS: trusted public lab panel.'
+      - name: Encrypt one-time setup link for authorized reviewer
+        run: |
+          set -euo pipefail
+          umask 077
+          D="$RUNNER_TEMP/rc2-cutover"
+          ssh -i "$D/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$D/known_hosts" "root@$NEW_IP" 'mpn web setup-link -quiet' | sed -E 's#^https?://[^/]+/setup#https://rc2-lab.mpanel.org:2610/setup#' > "$D/setup-link"
+          grep -Eq '^https://rc2-lab\.mpanel\.org:2610/setup\?t=[A-Za-z0-9_-]{43}$' "$D/setup-link"
+          openssl pkeyutl -encrypt -pubin -inkey .github/rc2-replacement-review.pub -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$D/setup-link" | base64 -w0 > "$D/encrypted"
+          printf 'ENCRYPTED_REVIEW_LINK=%s\n' "$(cat "$D/encrypted")"
+      - name: Cleanup private files
+        if: always()
+        run: bash scripts/ci/linode-rc2-cutover.sh cleanup
