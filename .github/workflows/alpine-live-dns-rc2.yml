@@ -1,0 +1,56 @@
+name: Alpine RC2 live DNS preflight
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/alpine-live-dns-rc2.yml']
+permissions:
+  contents: read
+concurrency:
+  group: alpine-live-dns-rc2
+  cancel-in-progress: false
+jobs:
+  dns:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify public Cloudflare A record
+        run: |
+          set -eu
+          for i in $(seq 1 18); do
+            a=$(dig +short +time=3 +tries=1 @1.1.1.1 rc2-lab.mpanel.org A | sort -u)
+            b=$(dig +short +time=3 +tries=1 @8.8.8.8 rc2-lab.mpanel.org A | sort -u)
+            if [ "$a" = 139.162.33.181 ] && [ "$b" = 139.162.33.181 ]; then
+              echo 'Both public resolvers return the expected lab IP.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Public DNS has not converged to the expected lab IP.'
+          exit 1
+      - name: Probe existing lab ports without changing live services
+        run: |
+          for port in 80 443 2610; do
+            if timeout 5 bash -c "echo >/dev/tcp/139.162.33.181/$port" 2>/dev/null; then
+              echo "TCP $port reachable"
+            else
+              echo "TCP $port not reachable"
+            fi
+          done
+          curl --noproxy '*' -k -sS --connect-timeout 5 --max-time 15 -o /dev/null -w 'Existing lab UI: HTTP %{http_code}\n' https://139.162.33.181:2610/ || true
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Validate existing Linode target using configured secret only
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN || secrets.LINODE_API_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "$LINODE_TOKEN" ]; then
+            echo '::notice::No LINODE_TOKEN or LINODE_API_TOKEN repository secret is configured. No VPS changes made.'
+            echo 'Linode credential unavailable' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          result=$(curl -fsS --max-time 20 -H "Authorization: Bearer $LINODE_TOKEN" https://api.linode.com/v4/linode/instances/115155158)
+          printf '%s' "$result" | jq -e 'select(.id == 115155158 and (.ipv4 | index("139.162.33.181"))) | {id, status, region, image, type}'
+          echo 'Existing lab identity verified. No VPS changes made.'
