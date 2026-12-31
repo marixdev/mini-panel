@@ -44,7 +44,7 @@ curl --noproxy '*' -fsS -H 'Host: public.example.test' "http://$hostip/.well-kno
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=public.example.test -addext subjectAltName=DNS:public.example.test -keyout /tmp/site.key -out /tmp/site.crt
 jq -n --rawfile key /tmp/site.key --rawfile cert /tmp/site.crt '{key:$key,cert:$cert,allow_untrusted:true}' | mpn site ssl-custom -name public -apply
 for i in $(seq 1 20); do
-  if curl --noproxy '*' -kfsS --max-time 2 --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture && curl --noproxy '*' -kfsS --max-time 2 --resolve 'public.example.test:443:[::1]' https://public.example.test/ | grep -Fq public-fixture; then break; fi
+  if curl --noproxy '*' -kfsS --max-time 2 --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture && curl --noproxy '*' -kfsS --max-time 2 --resolve 'public.example.test:443:[::1]' https://public.example.test/ | grep -Fq public-fixture && test "$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H 'Host: public.example.test' "http://$hostip/")" = 301; then break; fi
   sleep 1
 done
 curl --noproxy '*' -kfsS --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture
@@ -52,6 +52,9 @@ curl --noproxy '*' -kfsS --resolve 'public.example.test:443:[::1]' https://publi
 test "$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H 'Host: public.example.test' "http://$hostip/")" = 301
 curl --noproxy '*' -fsS -H 'Host: public.example.test' "http://$hostip/.well-known/acme-challenge/fixture" | grep -Fq challenge-fixture
 if curl --noproxy '*' -kfsS --max-time 2 --resolve "unknown.example.test:443:$hostip" https://unknown.example.test/; then exit 1; fi
+install -d -m 0755 /usr/share/mpn/mail-autoconfig
+printf '<clientConfig>fixture</clientConfig>\n' >/usr/share/mpn/mail-autoconfig/public.example.test.xml
+curl --noproxy '*' -kfsS --resolve "public.example.test:443:$hostip" https://public.example.test/.well-known/autoconfig/mail/config-v1.1.xml | grep -Fq '<clientConfig>fixture</clientConfig>'
 mpn site ssl-renew
 mpn site ssl-off -name public -apply
 echo 'PASS: IPv4/IPv6 websites, unknown host rejection, ACME challenge routing, custom TLS and renewal scheduling'

@@ -23,6 +23,14 @@ doveadm auth test ten@example.test 'correct horse battery'
 python3 - <<'PY'
 import email, imaplib, smtplib, socket, ssl, time
 ctx=ssl._create_unverified_context() # isolated self-signed test certificate only
+expected_cert=ssl.PEM_cert_to_DER_cert(open('/etc/mpn/certs/_mail/fullchain.pem').read())
+for attempt in range(20):
+    with ctx.wrap_socket(socket.create_connection(('127.0.0.1',993),timeout=10),server_hostname='mail.example.test') as conn:
+        if conn.getpeercert(binary_form=True)==expected_cert:
+            break
+    time.sleep(0.5)
+else:
+    raise AssertionError('IMAP certificate was not reloaded')
 addr='ten@example.test'
 password='correct horse battery'
 host=socket.gethostbyname(socket.gethostname())
@@ -42,6 +50,7 @@ with smtplib.SMTP('127.0.0.1',587,timeout=10) as smtp:
     smtp.ehlo()
     smtp.starttls(context=ctx)
     smtp.ehlo()
+    assert smtp.sock.getpeercert(binary_form=True)==expected_cert
     smtp.login(addr,password)
     smtp.sendmail(addr,['info@example.test'],'From: '+addr+'\r\nTo: info@example.test\r\nSubject: Native Alpine lab\r\n\r\nLocal delivery test\r\n')
 for _ in range(30):
