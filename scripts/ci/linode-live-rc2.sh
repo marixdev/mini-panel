@@ -38,29 +38,25 @@ recover)
   # Append only this runner's key; the cleanup step removes only this key.
   touch "$D/profile-key-added"
   api -X PUT --data-binary @"$D/profile-update" "$base/profile" >/dev/null
-  lishopts=(-i "$D/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$D/lish-hosts" -o ConnectTimeout=10)
-  lish="$(cat "$D/lish-user")@$GATE"
-  # Lish can keep the interactive session open even after responding to status.
-  # Verify a real status response or an actual serial login prompt, not merely a TCP connection.
-  for i in $(seq 1 4); do
-    out="$D/lish-status"; code=0
-    timeout 12 ssh -tt "${lishopts[@]}" "$lish" "$(cat "$D/primary-label") status" </dev/null > "$out" 2> "$D/lish-error" || code=$?
-    if [ "$code" = 0 ] && [ -s "$out" ] || grep -Eiq 'running|online|powered on|state:.*running' "$out"; then touch "$D/lish-verified"; break; fi
-    echo "Lish status attempt $i terminated with code $code."
-    if grep -Eiq 'permission denied' "$D/lish-error"; then echo 'Lish SSH key not accepted yet.'; fi
-    if grep -Eiq 'connection timed out|connection refused' "$D/lish-error"; then echo 'Lish gateway transport unavailable.'; fi
-    sleep 5
-  done
-  if [ ! -f "$D/lish-verified" ]; then
-    export D GATE LISH_USER="$(cat "$D/lish-user")" LISH_LABEL="$(cat "$D/primary-label")"
-    expect <<'PROBE'
-set timeout 30
+  # Official alternate Lish SSH ports. Pin the provider's published ED25519 fingerprint on every port.
+  export D GATE LISH_USER="$(cat "$D/lish-user")" LISH_LABEL="$(cat "$D/primary-label")"
+  for port in 443 2200 22; do
+    if ! ssh-keyscan -p "$port" -t ed25519 -T 8 "$GATE" 2>/dev/null > "$D/lish-port-hosts"; then echo "Lish TCP $port: no SSH host key"; continue; fi
+    if [ "$(ssh-keygen -lf "$D/lish-port-hosts" | awk '{print $2}' | sort -u)" != "$GATE_FP" ]; then echo "Lish TCP $port: host key not the published fingerprint"; continue; fi
+    cp "$D/lish-port-hosts" "$D/lish-hosts"
+    export LISH_PORT="$port"
+    if expect <<'PROBE'
+set timeout 28
 log_user 0
 set d $env(D)
-spawn ssh -tt -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$d/lish-hosts -o ConnectTimeout=10 "$env(LISH_USER)@$env(GATE)" $env(LISH_LABEL)
-send -- "\r"
+spawn ssh -v -tt -p $env(LISH_PORT) -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$d/lish-hosts -o ConnectTimeout=10 "$env(LISH_USER)@$env(GATE)" $env(LISH_LABEL)
 expect {
- -re {(?i)login:[[:space:]]*$} { set f [open "$d/lish-verified" w]; close $f; puts "Serial login prompt verified." }
+ -re {Connection established} { puts "Lish $env(LISH_PORT): TCP connected"; exp_continue -continue_timer }
+ -re {Offering public key} { puts "Lish $env(LISH_PORT): public key offered"; exp_continue -continue_timer }
+ -re {Server accepts key} { puts "Lish $env(LISH_PORT): server accepted public key"; exp_continue -continue_timer }
+ -re {Authenticated to} { puts "Lish $env(LISH_PORT): authenticated"; exp_continue -continue_timer }
+ -re {Sending command:} { send -- "\r"; exp_continue -continue_timer }
+ -re {(?i)login:[[:space:]]*$} { puts "Serial login prompt verified."; set f [open "$d/lish-verified" w]; close $f }
  -re {(?i)permission denied} { puts stderr "Lish SSH authentication rejected"; exit 1 }
  timeout { puts stderr "Lish serial prompt did not appear"; exit 1 }
  eof { puts stderr "Lish closed the connection"; exit 1 }
@@ -68,7 +64,8 @@ expect {
 close
 wait
 PROBE
-  fi
+    then printf '%s' "$port" > "$D/lish-port"; break; fi
+  done
   test -f "$D/lish-verified"
   echo 'Verified official Lish gateway and target access.'
   ROOT_PASS="Aa1!$(openssl rand -hex 24)"
@@ -85,14 +82,14 @@ PROBE
   wait_status "$PRIMARY_ID" running
   # Authenticate to the serial console through the verified provider gateway;
   # never send the password to an unverified public SSH host.
-  export ROOT_PASS D GATE
+  export ROOT_PASS D GATE LISH_PORT="$(cat "$D/lish-port")"
   export LISH_USER="$(cat "$D/lish-user")" LISH_LABEL="$(cat "$D/primary-label")"
   expect <<'EXPECT'
 set timeout 90
 log_user 0
 set d $env(D)
 set kf [open "$d/key.pub" r]; set pub [string trim [read $kf]]; close $kf
-spawn ssh -tt -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$d/lish-hosts -o ConnectTimeout=10 "$env(LISH_USER)@$env(GATE)" $env(LISH_LABEL)
+spawn ssh -tt -p $env(LISH_PORT) -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$d/lish-hosts -o ConnectTimeout=10 "$env(LISH_USER)@$env(GATE)" $env(LISH_LABEL)
 # Wait for serial getty. A newline is enough to refresh the prompt.
 send -- "\r"
 expect {
