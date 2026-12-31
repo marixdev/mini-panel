@@ -13,9 +13,12 @@ install -m 0644 -o root -g root /dev/null /var/log/mpn-web.log
 mpn security f2b -apply
 mpn security status -json | jq -e '.f2b_active and .f2b_on'
 for i in $(seq 1 6); do printf '%s login failed from 192.0.2.69\n' "$(date '+%Y/%m/%d %H:%M:%S')" >> /var/log/mpn-web.log; done
-for i in $(seq 1 20); do if fail2ban-client status mpn-panel | grep -Fq 192.0.2.69; then break; fi; sleep 1; done
+for i in $(seq 1 30); do
+ if fail2ban-client status mpn-panel | grep -Fq 192.0.2.69 && nft list table inet mpn-f2b 2>/dev/null | grep -Fq 192.0.2.69; then break; fi
+ sleep 1
+done
 fail2ban-client status mpn-panel | grep -F 192.0.2.69
-nft list table inet mpn-f2b
+nft list table inet mpn-f2b | grep -F 192.0.2.69
 mpn firewall enable -apply
 nft list table inet mpn
 mpn security unban -jail mpn-panel -ip 192.0.2.69 -apply
