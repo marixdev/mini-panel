@@ -14,7 +14,7 @@ func AlpineMailPackagesPlan(host string) (installer.Plan,error) {
  if distro.HostFamily()!=distro.Alpine {return nil,fmt.Errorf("Alpine mail requires Alpine Linux")}
  if err:=ValidDomain(host);err!=nil{return nil,err}
  return installer.Plan{{Name:"Native Alpine mail packages",Actions:[]installer.Action{
-  installer.Run("apk","add","--no-cache","postfix","postfix-openrc","dovecot","dovecot-openrc","dovecot-imapd","dovecot-lmtpd","opendkim","opendkim-openrc","openssl","shadow","busybox-openrc"),
+  installer.Run("apk","add","--no-cache","postfix","postfix-openrc","dovecot","dovecot-openrc","dovecot-lmtpd","opendkim","openssl","shadow","busybox-openrc"),
   installer.Run("sh","-ec","postconf -m | grep -Fxq texthash; postconf -a | grep -Fxq dovecot; doveadm pw -l | grep -Fq ARGON2ID; dovecot --version | grep -q '^2[.]4'"),
  }}},nil
 }
