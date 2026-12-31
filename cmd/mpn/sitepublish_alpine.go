@@ -28,7 +28,7 @@ func siteAlpinePublish(args []string) {
   conf, err := provision.AlpineVhostFor(s,true); fail(err)
   actions=append(actions,installer.WriteFile(path,conf,0644))
  }
- actions=append(actions,installer.Run("nginx","-t"),installer.Run("rc-service","nginx","reload"))
+ actions=append(actions,installer.Run("nginx","-t"),installer.Run("rc-service","nginx","restart"))
  plan:=installer.Plan{{Name:"Daily certificate renewal",Actions:[]installer.Action{
   installer.Run("apk","add","--no-cache","busybox-openrc"),
   installer.Run("sh","-ec", "grep -Eq '^[^#].*run-parts[[:space:]]+/etc/periodic/daily([[:space:]]|$)' /etc/crontabs/root"),
@@ -39,6 +39,12 @@ func siteAlpinePublish(args []string) {
  requireLinuxRoot()
  // A package or third-party default server must not be silently removed.
  if fi, err:=os.Lstat(provision.AlpinePublicDefault); err==nil && (!fi.Mode().IsRegular() || !provision.AlpinePublicEnabled()) { fail(fmt.Errorf("existing unmanaged public default configuration")) } else if err!=nil && !os.IsNotExist(err) { fail(err) }
- runApply(plan)
+ if err:=runPlanQuiet(plan);err!=nil {
+  // The executor restores managed configuration files first. A failed restart
+  // must not leave the previous panel/website listener stopped.
+  recovery:=runPlanQuiet(installer.Plan{{Name:"Restore previous nginx listeners",Actions:[]installer.Action{installer.Run("nginx","-t"),installer.Run("rc-service","nginx","restart")}}})
+  if recovery!=nil {fail(fmt.Errorf("publish failed: %v; nginx recovery also failed: %w",err,recovery))}
+  fail(err)
+ }
  fmt.Println("Alpine websites published; provider and host firewall must allow HTTP/HTTPS.")
 }

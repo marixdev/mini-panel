@@ -44,7 +44,7 @@ curl --noproxy '*' -fsS -H 'Host: public.example.test' "http://$hostip/.well-kno
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=public.example.test -addext subjectAltName=DNS:public.example.test -keyout /tmp/site.key -out /tmp/site.crt
 jq -n --rawfile key /tmp/site.key --rawfile cert /tmp/site.crt '{key:$key,cert:$cert,allow_untrusted:true}' | mpn site ssl-custom -name public -apply
 for i in $(seq 1 20); do
-  if curl --noproxy '*' -kfsS --max-time 2 --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture; then break; fi
+  if curl --noproxy '*' -kfsS --max-time 2 --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture && curl --noproxy '*' -kfsS --max-time 2 --resolve 'public.example.test:443:[::1]' https://public.example.test/ | grep -Fq public-fixture; then break; fi
   sleep 1
 done
 curl --noproxy '*' -kfsS --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture
