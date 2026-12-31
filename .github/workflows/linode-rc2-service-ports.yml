@@ -18,16 +18,16 @@ jobs:
       NEW_IP: '139.162.63.76'
       HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
       DOMAIN: rc2-lab.mpanel.org
-      RC_SHA: c85a586f7b602c04ba167531c17b626c972ced63
+      RC_SHA: e61b476aa1e177ec12c73f2f1b79723d0644573c
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: unsigned-mpn-candidate-c85a586f7b602c04ba167531c17b626c972ced63
+          name: unsigned-mpn-candidate-e61b476aa1e177ec12c73f2f1b79723d0644573c
           path: ${{ runner.temp }}/rc-package
-          run-id: 52944557613
+          run-id: 52946364693
           github-token: ${{ github.token }}
       - name: Verify exact lab identity and artifact
         env:
@@ -51,19 +51,19 @@ jobs:
           D="$RUNNER_TEMP/rc2-cutover"
           opts=(-i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10)
           P="$RUNNER_TEMP/rc-package"
-          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/port-check-c85a586'
+          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/port-check-e61b476'
           for b in mpn mpn-cloud mpn-dns-agent; do
             expected=$(sha256sum "$P/${b}_linux_amd64" | cut -d' ' -f1)
-            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/port-check-c85a586/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
-              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/port-check-c85a586/$b.new"
+            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/port-check-e61b476/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
+              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/port-check-e61b476/$b.new"
             fi
           done
           (cd "$P"; for b in mpn mpn-cloud mpn-dns-agent; do printf '%s  %s.new\n' "$(sha256sum "${b}_linux_amd64" | cut -d' ' -f1)" "$b"; done) > "$D/remote-sums"
-          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/port-check-c85a586/SHA256SUMS"
+          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/port-check-e61b476/SHA256SUMS"
           ssh "${opts[@]}" "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
           umask 077
-          cd /root/mpn-rc2/port-check-c85a586
+          cd /root/mpn-rc2/port-check-e61b476
           sha256sum -c SHA256SUMS
           test "$(cat /etc/mpn-alpine-preview)" = installed
           test "$(mpn version)" = 1.5.0-rc2
@@ -105,7 +105,7 @@ jobs:
           umask 077
           # Install system packages with their normal umask; backup directory is already root-only.
           umask 022
-          B=/root/mpn-rc2/port-check-c85a586
+          B=/root/mpn-rc2/port-check-e61b476
           command -v jq >/dev/null 2>&1 || apk add --no-cache jq
           # Repair old RC listener configuration on this lab; preserve certificate, host guard and website files.
           f=/etc/nginx/http.d/01-mpn-panel-lab.conf
