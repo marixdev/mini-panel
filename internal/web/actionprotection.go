@@ -27,8 +27,9 @@ var actionGroups = []actionGroupDef{
 	{"site_delete", []string{"POST /sites/remove"}},
 	{"site_kind", []string{"POST /sites/{name}/kind"}},
 	{"site_extensions", []string{"POST /sites/{name}/extensions"}},
-	{"db_delete", []string{"POST /databases/remove", "POST /databases/sqlite/remove"}},
-	{"db_password", []string{"POST /databases/passwd"}},
+	{"db_delete", []string{"POST /databases/remove", "POST /databases/sqlite/remove", "POST /databases/sqlite/delete-rows"}},
+	{"db_edit", []string{"POST /databases/sqlite/edit", "POST /databases/sqlite/update-row"}},
+ {"db_password", []string{"POST /databases/passwd"}},
 	{"backup_restore", []string{"POST /backups/restore"}},
 	{"vhost", []string{"POST /sites/{name}/vhost", "POST /sites/{name}/vhost/reset", "POST /sites/apply"}},
 	{"terminal", []string{"POST /sites/{name}/terminal/authorize"}},
@@ -548,3 +549,4 @@ func (s *Server) terminalSocketAllowed(w http.ResponseWriter, r *http.Request, s
 	http.Error(w, translatorForWriter(w)("action.expired"), http.StatusForbidden)
 	return false
 }
+

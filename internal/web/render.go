@@ -17,7 +17,7 @@ import (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-//go:embed assets/brand/*.svg assets/brand/fail2ban.png assets/404-server.webp assets/logo.svg assets/app.css assets/panel.css assets/app.js assets/theme.js assets/terminal.js assets/fileeditor.js assets/filemanager.js assets/monitor.js assets/editor assets/fonts assets/vendor/xterm.js assets/vendor/xterm.css assets/vendor/addon-fit.js
+//go:embed assets/brand/*.svg assets/brand/fail2ban.png assets/404-server.webp assets/logo.svg assets/app.css assets/panel.css assets/app.js assets/theme.js assets/terminal.js assets/fileeditor.js assets/filemanager.js assets/monitor.js assets/editor assets/fonts assets/vendor/xterm.js assets/vendor/xterm.css assets/vendor/addon-fit.js assets/sqliteadmin/manager.css assets/sqliteadmin/manager.js
 var assetFS embed.FS
 
 // page is a page drawn from the files in templates/: a shell (the frame around the page) and the page's own content.
@@ -30,7 +30,7 @@ type page struct {
 // and short-lived CLI commands, which must not allocate the web templates at startup.
 var pages = func() map[string]page {
 	m := map[string]page{}
-	for name, shell := range map[string]string{"login": "auth", "setup": "auth", "notfound": "auth", "sites": "base", "result": "base", "confirm": "base", "action2fa": "base", "sitenew": "base", "site": "base", "fileedit": "base", "filerename": "base", "pmaopen": "base", "firewall": "base", "security": "base", "email": "base", "cloudlist": "base", "monitor": "base", "dashboard": "base", "services": "base", "cloudflare-dns": "base", "local-dns": "base", "pagespeed": "base", "settings": "base", "users": "base", "update": "base", "emailcf": "base", "activity": "base", "notify": "base", "dbremote": "base", "sqlitebrowse": "base", "dbsettings": "base"} {
+	for name, shell := range map[string]string{"login": "auth", "setup": "auth", "notfound": "auth", "sites": "base", "result": "base", "confirm": "base", "action2fa": "base", "sitenew": "base", "site": "base", "fileedit": "base", "filerename": "base", "pmaopen": "base", "firewall": "base", "security": "base", "email": "base", "cloudlist": "base", "monitor": "base", "dashboard": "base", "services": "base", "cloudflare-dns": "base", "local-dns": "base", "pagespeed": "base", "settings": "base", "users": "base", "update": "base", "emailcf": "base", "activity": "base", "notify": "base", "dbremote": "base", "sqlitebrowse": "base", "sqlitemanager": "base", "dbsettings": "base"} {
 		m[name] = page{shell: shell, load: sync.OnceValue(func() *template.Template {
 			return template.Must(template.New(name).Funcs(template.FuncMap{"T": T, "stamp": stampText, "asset": assetURL, "serviceBrand": serviceBrand, "join": strings.Join, "ports": svcport.Join, "dnsRecordTypes": func() []string { return []string{"A", "AAAA", "CNAME", "MX", "TXT", "NS", "SRV"} }, "portServices": func() []string { return svcport.Services }, "siteMenu": siteMenu, "dict": dict, "lang": func() string { return defaultLanguage }, "langInfo": func() language { return languageOf(defaultLanguage) }, "languages": func() []language { return languages }, "runtime": func(row siteRow) string { return row.Runtime() }}).
 				ParseFS(templateFS, append([]string{"templates/" + shell + ".html", "templates/" + name + ".html", "templates/language.html", "templates/footer.html", "templates/meter.html"}, extraTemplates[name]...)...))
@@ -65,6 +65,8 @@ func (s *Server) execute(w io.Writer, v view) {
 
 // assetFiles maps the name a page uses to the embedded file and its type.
 var assetFiles = map[string]struct{ path, ctype string }{
+ "sqliteadmin/manager.css": {"assets/sqliteadmin/manager.css","text/css; charset=utf-8"},
+ "sqliteadmin/manager.js": {"assets/sqliteadmin/manager.js","text/javascript; charset=utf-8"},
 	"brand/adminer.svg":     {"assets/brand/adminer.svg", "image/svg+xml"},
 	"brand/almalinux.svg":   {"assets/brand/almalinux.svg", "image/svg+xml"},
 	"brand/apache.svg":      {"assets/brand/apache.svg", "image/svg+xml"},
@@ -167,3 +169,4 @@ func (s *Server) assetRoutes(mux routeMux) {
 
 // extraTemplates are files parsed together with a page, for parts of it that are too long to keep in one file.
 var extraTemplates = map[string][]string{"site": {"templates/files.html", "templates/filedialogs.html", "templates/fileicons.html", "templates/overview.html", "templates/siteheader.html", "templates/ssl.html", "templates/vhost.html", "templates/cron.html", "templates/bgtab.html", "templates/deployment.html", "templates/logs.html", "templates/cloud.html", "templates/wordpress.html", "templates/siteemail.html", "templates/activityrows.html"}, "fileedit": {"templates/fileicons.html"}, "activity": {"templates/activityrows.html"}}
+

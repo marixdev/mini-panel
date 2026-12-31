@@ -181,7 +181,12 @@ var accessRules = map[string]rule{
 	"POST /sites/{name}/ssl/redirect":       onPath(webauth.RoleFull),
 
 	// Databases: the database name must belong to the website that is checked (dbadmin.OwnedBy).
-	"GET /databases/sqlite":   {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
+	"GET /databases/sqlite/manage": {min:webauth.RoleManage,src:"query",field:"site",needPMA:true},
+ "GET /databases/sqlite/session": {min:webauth.RoleManage,src:"query",field:"site",needPMA:true},
+ "POST /databases/sqlite/api": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
+ "POST /databases/sqlite/update-row": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
+ "POST /databases/sqlite/delete-rows": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
+ "GET /databases/sqlite":   {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
 	"GET /databases/sqlite/edit": {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
 	"POST /databases/sqlite/edit": {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
 	"GET /databases/sqlite/remove": onQuery(webauth.RoleManage, "site"),
@@ -576,3 +581,4 @@ func (s *Server) canFunc(ss webauth.Session, siteName string) func(string) bool 
 		return u.RoleOn(siteName).AtLeast(webauth.Role(role))
 	}
 }
+

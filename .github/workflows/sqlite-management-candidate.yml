@@ -4,6 +4,7 @@ on:
     branches: [test/alpine-step2-candidate]
     paths:
       - 'internal/sqlitefiles/**'
+      - 'internal/sqlmanager/**'
       - 'internal/web/**'
       - 'internal/ctl/**'
       - 'cmd/mpn/sqlite.go'
@@ -28,4 +29,5 @@ jobs:
         run: |
           test "$(id -u)" != 0
           go test -count=1 -v ./internal/sqlitefiles
-          go test -count=1 ./internal/ctl ./internal/web -run SQLite
+          go test -count=1 ./internal/ctl ./internal/web -run 'SQLite|LanguageFilesArePaired|ActionProtection'
+

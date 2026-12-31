@@ -43,7 +43,8 @@ func (s *Server) listText(T translator, req ctl.Request, dst any) string {
 func (s *Server) dbPages(mux routeMux) {
 	// The list of databases is the Databases tab of each website; only the actions have addresses of their own.
 	mux.HandleFunc("POST /databases/add", s.auth(s.addDB))
-	mux.HandleFunc("GET /databases/sqlite", s.auth(s.sqliteBrowse))
+	s.sqliteManagerPages(mux)
+ mux.HandleFunc("GET /databases/sqlite", s.auth(s.sqliteBrowse))
 	mux.HandleFunc("GET /databases/sqlite/remove", s.auth(s.sqliteRemoveConfirm))
 	mux.HandleFunc("POST /databases/sqlite/remove", s.auth(s.sqliteRemove))
 	mux.HandleFunc("GET /databases/sqlite/edit", s.auth(s.sqliteEditPage))
@@ -341,3 +342,4 @@ func (s *Server) sqliteBrowse(w http.ResponseWriter, r *http.Request, ss webauth
 	v.Table, v.Tables, v.Columns, v.Rows, v.RowIDs = preview.Table, preview.Tables, preview.Columns, preview.Rows, preview.RowIDs
 	s.show(w, http.StatusOK, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
 }
+

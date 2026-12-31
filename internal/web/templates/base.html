@@ -10,6 +10,7 @@
 <script src="{{asset "theme.js"}}"></script>
 <link rel="stylesheet" href="{{asset "app.css"}}">
 <link rel="stylesheet" href="{{asset "panel.css"}}">
+{{if eq .Page "sqlitemanager"}}<link rel="stylesheet" href="{{asset "sqliteadmin/manager.css"}}"><script src="{{asset "sqliteadmin/manager.js"}}" defer></script>{{end}}
 </head>
 <body class="flex min-h-dvh flex-col">
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground">{{T "nav.skip"}}</a>
@@ -189,3 +190,4 @@
 <script src="{{asset "app.js"}}" defer></script>
 </body>
 </html>{{end}}
+

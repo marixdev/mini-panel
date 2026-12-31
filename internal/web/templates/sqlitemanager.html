@@ -1,0 +1,65 @@
+{{define "content"}}{{with .SQLiteManager}}
+<section id="mpn-sqliteadmin" class="mpn-sqliteadmin" data-site="{{.Site}}" data-name="{{.Name}}">
+  <p class="sq-back"><a class="sq-link" href="/sites/{{.Site}}/databases">← {{index .Labels "back"}}</a></p>
+  <div class="sq-page-heading">
+    <div>
+      <h1 class="h-page">{{index .Labels "title"}}</h1>
+      <p class="sq-context"><strong>{{.Name}}</strong><span>{{.Site}}</span><span id="sq-readonly" class="sq-tag" hidden>{{index .Labels "viewOnly"}}</span></p>
+    </div>
+  </div>
+  <div hidden id="sq-labels">{{range $k,$v := .Labels}}<span data-label="{{$k}}">{{$v}}</span>{{end}}</div>
+  <noscript><p class="sq-error">{{index .Labels "noJS"}}</p></noscript>
+  <p id="sq-status" role="status">{{index .Labels "loading"}}</p>
+  <div id="sq-error" class="sq-error" role="alert" hidden><span id="sq-error-message"></span> <button type="button" class="sq-btn" id="sq-retry" hidden>{{index .Labels "retry"}}</button></div>
+  <div id="sq-workspace" class="sq-workspace" hidden>
+    <aside class="sq-card sq-sidebar">
+      <h2>{{index .Labels "tables"}}</h2>
+      <select id="sq-table-select" class="sq-field sq-mobile-tables" aria-label="{{index .Labels "tables"}}"></select>
+      <nav aria-label="{{index .Labels "tables"}}" class="sq-desktop-tables" id="sq-table-list"></nav>
+    </aside>
+    <section class="sq-card sq-content" id="sq-table-panel" hidden>
+      <header class="sq-toolbar">
+        <div class="sq-table-title"><h2 id="sq-table-heading"></h2><p class="sq-muted" id="sq-count"></p></div>
+        <div class="sq-actions">
+          <button type="button" class="sq-btn" id="sq-structure" aria-pressed="false">{{index .Labels "structure"}}</button>
+          <button type="button" class="sq-btn" id="sq-filter-btn" aria-expanded="false" aria-controls="sq-filters">{{index .Labels "filter"}}</button>
+          <button type="button" class="sq-btn" id="sq-refresh">{{index .Labels "refresh"}}</button>
+          <button type="button" class="sq-btn sq-danger-text" id="sq-delete" hidden>{{index .Labels "delete"}}</button>
+        </div>
+      </header>
+      <div id="sq-filters" class="sq-subpanel" hidden>
+        <div id="sq-filter-list"></div>
+        <div class="sq-actions">
+          <button type="button" id="sq-add-filter" class="sq-btn">{{index .Labels "add"}}</button>
+          <button type="button" id="sq-apply-filter" class="sq-btn sq-primary">{{index .Labels "apply"}}</button>
+          <button type="button" id="sq-clear-filter" class="sq-btn">{{index .Labels "clear"}}</button>
+        </div>
+      </div>
+      <form id="sq-edit" class="sq-subpanel" hidden>
+        <h3 id="sq-edit-title"></h3>
+        <label class="sq-label" for="sq-edit-kind">{{index .Labels "type"}}</label>
+        <select class="sq-field" id="sq-edit-kind"><option value="text">TEXT</option><option value="integer">INTEGER</option><option value="real">REAL</option><option value="null">NULL</option></select>
+        <div id="sq-edit-value-group"><label class="sq-label" for="sq-edit-value">{{index .Labels "value"}}</label><textarea class="sq-field sq-textarea" id="sq-edit-value" maxlength="4096" rows="4"></textarea></div>
+        <div class="sq-actions"><button type="submit" id="sq-save" class="sq-btn sq-primary">{{index .Labels "save"}}</button><button type="button" id="sq-cancel-edit" class="sq-btn">{{index .Labels "cancel"}}</button></div>
+      </form>
+      <div id="sq-confirm" class="sq-subpanel" role="alert" hidden>
+        <p id="sq-confirm-message"></p>
+        <div class="sq-actions"><button type="button" class="sq-btn sq-danger" id="sq-confirm-delete">{{index .Labels "delete"}}</button><button type="button" class="sq-btn" id="sq-cancel-delete">{{index .Labels "cancel"}}</button></div>
+      </div>
+      <div class="sq-table-wrap" id="sq-table-wrap" aria-busy="false">
+        <table class="sq-table"><thead id="sq-head"></thead><tbody id="sq-body"></tbody></table>
+      </div>
+      <footer id="sq-footer" class="sq-footer">
+        <p class="sq-muted" id="sq-range"></p>
+        <div class="sq-actions">
+          <label for="sq-limit">{{index .Labels "limit"}}</label>
+          <select id="sq-limit" class="sq-field"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option></select>
+          <button type="button" class="sq-btn" id="sq-prev" aria-label="{{index .Labels "previous"}}">‹</button>
+          <button type="button" class="sq-btn" id="sq-next" aria-label="{{index .Labels "next"}}">›</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+</section>
+{{end}}
+{{end}}

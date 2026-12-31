@@ -24,6 +24,7 @@ import (
 	"mpn/internal/site"
 	"mpn/internal/services"
 	"mpn/internal/sqlitefiles"
+ "mpn/internal/sqlmanager"
 )
 
 const sqliteMaxImage = int64(64 << 30)
@@ -98,8 +99,15 @@ func runSQLiteWorker(args []string) {
 		} else {
 			if err := st.EditCell(ctx, id, input); err != nil { fail(errors.New("unable to edit SQLite cell; reload and retry")) }
 		}
-	case "browse":
-		input, err := io.ReadAll(io.LimitReader(os.Stdin, 129))
+	case "manager-read", "manager-write":
+        var input sqlmanager.Request
+        raw, err := io.ReadAll(io.LimitReader(os.Stdin,65537))
+        if err!=nil || len(raw)>65536 || json.Unmarshal(raw,&input)!=nil { fail(errors.New("invalid SQLite manager request")) }
+        out, err:=st.Manager(ctx,id,input,op=="manager-write")
+        if err!=nil { fail(errors.New("SQLite manager operation failed")) }
+        printJSON(out)
+    case "browse":
+        input, err := io.ReadAll(io.LimitReader(os.Stdin, 129))
 		fail(err)
 		result, err := st.Browse(ctx, id, string(input))
 		fail(err)
@@ -217,15 +225,15 @@ func runSQLite(args []string) {
 	s, err := st.GetSite(*name)
 	fail(err)
 	switch args[0] {
-	case "create", "browse", "remove", "cell", "edit":
+	case "create", "browse", "remove", "cell", "edit", "manager-read", "manager-write":
 		if fi, err := os.Stat(services.SQLiteBinary); err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0111 == 0 {
 			fail(errors.New("install SQLite in Services first"))
 		}
 	}
 	switch args[0] {
-	case "cell", "edit", "remove":
+	case "cell", "edit", "remove", "manager-read", "manager-write":
 		if !sqlitefiles.ValidID(*id) { fail(errors.New("invalid SQLite database ID")) }
-		if args[0] != "cell" {
+		if args[0] != "cell" && args[0] != "manager-read" {
 			if !*apply { fmt.Println("would change SQLite database; add -apply"); return }
 			lock, err := lockBackupSite(s.Name)
 			fail(err)
@@ -239,7 +247,7 @@ func runSQLite(args []string) {
 		if args[0] != "remove" { cmd.Stdin = os.Stdin }
 		cmd.Stdout = os.Stdout
 		fail(cmd.Run())
-		if args[0] != "cell" { fmt.Println("SQLite database updated") }
+		if args[0] != "cell" && args[0] != "manager-read" && args[0] != "manager-write" { fmt.Println("SQLite database updated") }
 	case "browse":
 		if !sqlitefiles.ValidID(*id) || len(*table) > 128 {
 			fail(errors.New("invalid SQLite database ID or table"))
@@ -336,3 +344,4 @@ func restoreSQLiteOne(s site.Site, dir, id, as string) error {
 	cmd.Stdin = z
 	return cmd.Run()
 }
+
