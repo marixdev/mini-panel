@@ -27,3 +27,25 @@ jobs:
           for port in 22 80 443 2610; do
             if timeout 4 bash -c "echo >/dev/tcp/139.162.33.181/$port" 2>/dev/null; then echo "TCP $port reachable"; else echo "TCP $port unavailable"; fi
           done
+
+      - name: Verify scoped recovery authentication without modifying the VPS
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: |
+          set -eu
+          umask 077
+          export KEY="$RUNNER_TEMP/lab-recovery"
+          /usr/bin/python3 - <<'PY'
+          import hashlib,hmac,os
+          from pathlib import Path
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          from cryptography.hazmat.primitives import serialization
+          seed=hmac.new(os.environ["LINODE_TOKEN"].encode(),b"mini-panel/linode-115155158/rc2-lab-recovery/v1",hashlib.sha256).digest()
+          Path(os.environ["KEY"]).write_bytes(Ed25519PrivateKey.from_private_bytes(seed).private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.OpenSSH,serialization.NoEncryption()))
+          PY
+          trap 'rm -f "$KEY" "$RUNNER_TEMP/lab-known-hosts"' EXIT
+          if ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -o UserKnownHostsFile="$RUNNER_TEMP/lab-known-hosts" root@139.162.33.181 'grep -E "^(ID|VERSION_ID)=" /etc/os-release; if test -e /etc/mpn-alpine-preview; then printf "Panel marker: "; cat /etc/mpn-alpine-preview; else echo "Fresh host: panel marker absent"; fi'; then
+            echo "Scoped SSH recovery works."
+          else
+            echo "::warning::The public port is reachable but the recovery key is not accepted."
+          fi
