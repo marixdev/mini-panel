@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"mpn/internal/dbadmin"
+	"mpn/internal/distro"
 )
 
 // The temporary users of the database browser (phpMyAdmin). See internal/dbadmin/temp.go for why they exist.
@@ -32,7 +33,9 @@ func dbPma(args []string) {
 		fmt.Printf("would make a temporary user for database %q (all privileges on that database only, valid for %s)\n(dry run: add -apply to do it)\n", d.Name, dbadmin.TempTTL)
 		return
 	}
+	if d.Engine == dbadmin.EnginePostgres { fail(fmt.Errorf("open PostgreSQL with Adminer")) }
 	adm := dbAdmin()
+	if distro.HostFamily() == distro.Alpine { fail(alpineLocalDB(adm,d.Name)) }
 	_, _ = adm.CleanTemp(time.Now()) // every visit also sweeps the visits that ended without a logout
 	u, err := adm.CreateTemp(d.Name, time.Now())
 	fail(err)

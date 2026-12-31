@@ -207,10 +207,8 @@ func (s *Server) siteTab(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 		v.SM = s.loadSiteMailText(T, row, r.Host)
 	case "databases":
 		v.DBBase = dbadmin.BaseName(row.Name)
-		if !v.AlpineLab {
-			v.PMA = s.pmaOn()
-			v.Adminer = s.adminerOn()
-		}
+		v.PMA = s.pmaOn()
+		v.Adminer = s.adminerOn()
 		if !s.Resource.Limited() { v.PostgresOn = s.postgresOn() }
 		v.Error = s.listText(T, ctl.Request{Op: "db.list", Site: row.Name}, &v.DBs)
 		if !s.Resource.Limited() {

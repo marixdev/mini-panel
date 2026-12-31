@@ -1,0 +1,29 @@
+name: Alpine database browser candidate
+on:
+  push:
+    branches: [feat/alpine-db-browsers, test/alpine-combined-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Regression tests
+        run: go test ./internal/installer ./internal/web ./internal/dbadmin ./internal/ctl ./cmd/mpn
+      - name: Build test artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/panel-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/panel-lab/mpn" ./cmd/mpn
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/panel-lab/installer.test" ./internal/installer
+      - name: Real loopback TLS, database login and ticket exchange on 512 MiB
+        run: bash scripts/ci/alpine-db-browsers.sh
