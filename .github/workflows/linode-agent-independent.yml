@@ -1,0 +1,44 @@
+name: DNS Agent isolated real Linode secondary
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-agent-independent.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: alpine-live-dns-rc2
+  cancel-in-progress: false
+jobs:
+  live-agent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-mpn-candidate-242feefaaf67cf50d612ee70b32c7f3b899d9b58
+          path: ${{ runner.temp }}/rc-package
+          run-id: 52897349117
+          github-token: ${{ github.token }}
+      - name: Verify package and tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wireguard-tools dnsutils jq
+          bash -n scripts/ci/linode-agent-independent.sh
+          bash scripts/ci/linode-agent-independent.sh prepare
+      - name: Provision one temporary Alpine secondary only
+        id: provision
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: bash scripts/ci/linode-agent-independent.sh provision
+      - name: Test remote Agent with isolated CI primary and direct public DNS
+        if: steps.provision.outcome == 'success'
+        run: bash scripts/ci/linode-agent-independent.sh agent
+      - name: Always delete only this uniquely labeled VPS and verify
+        if: always()
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: bash scripts/ci/linode-agent-independent.sh cleanup
