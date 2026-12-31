@@ -55,7 +55,7 @@ func siteSSL(args []string) {
 	if alpine {
 		if !provision.AlpinePublicEnabled() { fail(fmt.Errorf("publish Alpine websites first: mpn site publish -apply")) }
 		fail(provision.AlpineValidate(s))
-		if !fileExists(provision.AlpineVhostPath(s.Name)) { fail(fmt.Errorf("apply the website before requesting a certificate")) }
+		if !fileExists(provision.AlpineVhostPath(s)) { fail(fmt.Errorf("apply the website before requesting a certificate")) }
 	}
 	// With -cf the names are proved through the DNS of Cloudflare (a TXT record), so a name behind its proxy, or one that does not lead
 	// here yet, can have a certificate. The token comes on standard input and is kept for the renewals, readable by root only.

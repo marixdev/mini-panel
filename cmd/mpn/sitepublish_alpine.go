@@ -21,7 +21,7 @@ func siteAlpinePublish(args []string) {
  sites, err := st.ListSites(); fail(err)
  actions := []installer.Action{installer.WriteFile(provision.AlpinePublicDefault, provision.AlpinePublicDefaultText, 0644)}
  for _, s := range sites {
-  path := provision.AlpineVhostPath(s.Name)
+  path := provision.AlpineVhostPath(s)
   fi, err := os.Lstat(path)
   if os.IsNotExist(err) { continue }; fail(err)
   if !fi.Mode().IsRegular() { fail(fmt.Errorf("refusing non-regular site config %s", path)) }
