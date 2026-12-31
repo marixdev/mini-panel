@@ -1,0 +1,55 @@
+name: Alpine RC2 authorized rebuild and real two-VPS validation
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-rebuild-live-rc2.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: alpine-live-dns-rc2
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-mpn-candidate-242feefaaf67cf50d612ee70b32c7f3b899d9b58
+          path: ${{ runner.temp }}/rc-package
+          run-id: 52897349117
+          github-token: ${{ github.token }}
+      - name: Install runner tools and verify immutable package
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dnsutils jq python3-cryptography
+          bash -n scripts/ci/linode-rebuild-live-rc2.sh
+          bash scripts/ci/linode-rebuild-live-rc2.sh prepare
+      - name: Rebuild only the authorized test VPS with scoped recovery SSH key
+        id: recover
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: bash scripts/ci/linode-rebuild-live-rc2.sh recover
+      - name: Install exact RC2 on the fresh Alpine primary
+        id: binary
+        run: bash scripts/ci/linode-rebuild-live-rc2.sh primary-binary
+      - name: Create one disposable Alpine DNS Agent VPS
+        id: provision
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: bash scripts/ci/linode-rebuild-live-rc2.sh provision
+      - name: Exercise authenticated DNS sync and public TCP UDP across two VPS
+        if: steps.provision.outcome == 'success'
+        run: bash scripts/ci/linode-rebuild-live-rc2.sh agent
+      - name: Verify real public Let’s Encrypt HTTP and HTTPS
+        if: always() && steps.binary.outcome == 'success'
+        run: bash scripts/ci/linode-rebuild-live-rc2.sh tls
+      - name: Remove temporary credentials and delete only the newly created VPS
+        if: always()
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: bash scripts/ci/linode-rebuild-live-rc2.sh cleanup
