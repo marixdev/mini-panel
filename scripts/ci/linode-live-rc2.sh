@@ -40,11 +40,35 @@ recover)
   api -X PUT --data-binary @"$D/profile-update" "$base/profile" >/dev/null
   lishopts=(-i "$D/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$D/lish-hosts" -o ConnectTimeout=10)
   lish="$(cat "$D/lish-user")@$GATE"
-  # Check access to this exact target before making any power or password change.
-  for i in $(seq 1 12); do
-    if timeout 15 ssh "${lishopts[@]}" "$lish" "$(cat "$D/primary-label") status" > "$D/lish-status" 2>/dev/null; then touch "$D/lish-verified"; break; fi
+  # Lish can keep the interactive session open even after responding to status.
+  # Verify a real status response or an actual serial login prompt, not merely a TCP connection.
+  for i in $(seq 1 4); do
+    out="$D/lish-status"; code=0
+    timeout 12 ssh -tt "${lishopts[@]}" "$lish" "$(cat "$D/primary-label") status" </dev/null > "$out" 2> "$D/lish-error" || code=$?
+    if [ "$code" = 0 ] && [ -s "$out" ] || grep -Eiq 'running|online|powered on|state:.*running' "$out"; then touch "$D/lish-verified"; break; fi
+    echo "Lish status attempt $i terminated with code $code."
+    if grep -Eiq 'permission denied' "$D/lish-error"; then echo 'Lish SSH key not accepted yet.'; fi
+    if grep -Eiq 'connection timed out|connection refused' "$D/lish-error"; then echo 'Lish gateway transport unavailable.'; fi
     sleep 5
   done
+  if [ ! -f "$D/lish-verified" ]; then
+    export D GATE LISH_USER="$(cat "$D/lish-user")" LISH_LABEL="$(cat "$D/primary-label")"
+    expect <<'PROBE'
+set timeout 30
+log_user 0
+set d $env(D)
+spawn ssh -tt -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$d/lish-hosts -o ConnectTimeout=10 "$env(LISH_USER)@$env(GATE)" $env(LISH_LABEL)
+send -- "\r"
+expect {
+ -re {(?i)login:[[:space:]]*$} { set f [open "$d/lish-verified" w]; close $f; puts "Serial login prompt verified." }
+ -re {(?i)permission denied} { puts stderr "Lish SSH authentication rejected"; exit 1 }
+ timeout { puts stderr "Lish serial prompt did not appear"; exit 1 }
+ eof { puts stderr "Lish closed the connection"; exit 1 }
+}
+close
+wait
+PROBE
+  fi
   test -f "$D/lish-verified"
   echo 'Verified official Lish gateway and target access.'
   ROOT_PASS="Aa1!$(openssl rand -hex 24)"
