@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+ osuser "os/user"
+ "strconv"
 	"path/filepath"
 	"strings"
 	"time"
@@ -270,15 +272,24 @@ func alpineScanLock() (*os.File,error) {
 
 // Run the parser as the site's Unix account, not root, and limit it to one
 // thread. A site can rename files during scanning, but cannot make YARA read
-// root-only files. The file list is passed through stdin, not a shell.
+// root-only files. Root-owned group-readable temporary input files avoid shell parsing and user modification.
 func alpineYaraRunner(user string) malware.Runner {
  return func(paths []string)(map[string][]string,error) {
-  if user=="" || user=="root" {return nil,fmt.Errorf("invalid site scan account")}
+  account,err:=osuser.Lookup(user);if err!=nil{return nil,err}
+  uid,err:=strconv.Atoi(account.Uid);if err!=nil || uid<=0{return nil,fmt.Errorf("invalid site scan account")}
+  gid,err:=strconv.Atoi(account.Gid);if err!=nil || gid<=0{return nil,fmt.Errorf("invalid site scan group")}
+  dir,err:=os.MkdirTemp("/run","mpn-yara-");if err!=nil{return nil,err};defer os.RemoveAll(dir)
+  if err=os.Chown(dir,0,gid);err!=nil{return nil,err}
+  if err=os.Chmod(dir,0750);err!=nil{return nil,err}
+  list, rules:=filepath.Join(dir,"files"), filepath.Join(dir,"rules.yar")
+  for path,content:=range map[string]string{list:strings.Join(paths,"\n")+"\n",rules:malware.Rules()} {
+   if err=os.WriteFile(path,[]byte(content),0640);err!=nil{return nil,err}
+   if err=os.Chown(path,0,gid);err!=nil{return nil,err}
+  }
   ctx,cancel:=context.WithTimeout(context.Background(),2*time.Minute);defer cancel()
-  cmd:=exec.CommandContext(ctx,"runuser","-u",user,"--","nice","-n","19","yara","-w","-f","-p","1","-a","60","--scan-list",malware.RuleFile,"/dev/stdin")
-  cmd.Stdin=strings.NewReader(strings.Join(paths,"\n")+"\n")
+  cmd:=exec.CommandContext(ctx,"runuser","-u",user,"--","nice","-n","19","yara","-w","-f","-p","1","-a","60","--scan-list",rules,list)
   out,err:=cmd.Output()
-  if err!=nil{return nil,fmt.Errorf("site YARA scan: %w",err)}
+  if err!=nil{var ee *exec.ExitError;if errors.As(err,&ee){return nil,fmt.Errorf("site YARA scan: %s",strings.TrimSpace(string(ee.Stderr)))};return nil,fmt.Errorf("site YARA scan: %w",err)}
   return malware.ParseOutput(string(out)),nil
  }
 }
