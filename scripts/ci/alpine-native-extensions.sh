@@ -30,17 +30,29 @@ rc-update add container-net default
 rc-service container-net start
 MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabApply$' -test.v -test.timeout=10m
 MPN_ALPINE_LAB=1 /opt/test/installer.test -test.run '^TestAlpineLabPanelApply$' -test.v -test.timeout=10m
+wait_body() {
+ expected="$1"
+ consecutive=0
+ for i in $(seq 1 30); do
+  if curl -fsS -H 'Host: cachephp.example.test' http://127.0.0.1/ 2>/dev/null | grep -Fxq "$expected"; then
+   consecutive=$((consecutive + 1))
+   if [ "$consecutive" -ge 3 ]; then return 0; fi
+  else
+   consecutive=0
+  fi
+  sleep 1
+ done
+ curl -sSi -H 'Host: cachephp.example.test' http://127.0.0.1/ || :
+ return 1
+}
 mpn site add -name cachephp -user cachephp -kind php -php 8.4 -host cachephp.example.test
 mpn site apply -name cachephp -apply
 printf '%s\n' '<?php echo (int)extension_loaded("redis"), (int)extension_loaded("memcached");' >/home/cachephp/htdocs/index.php
-for i in $(seq 1 15); do if curl -fsS -H 'Host: cachephp.example.test' http://127.0.0.1/ | grep -Fxq 11; then break; fi; sleep 1; done
-curl -fsS -H 'Host: cachephp.example.test' http://127.0.0.1/ | grep -Fx 11
+wait_body 11
 mpn site extensions -name cachephp -php 8.4 -extension redis=false -extension memcached=false -apply
-for i in $(seq 1 15); do if curl -fsS -H 'Host: cachephp.example.test' http://127.0.0.1/ | grep -Fxq 00; then break; fi; sleep 1; done
-curl -fsS -H 'Host: cachephp.example.test' http://127.0.0.1/ | grep -Fx 00
+wait_body 00
 php84 -r 'exit(extension_loaded("redis") && extension_loaded("memcached") ? 0 : 1);'
 mpn site extensions -name cachephp -php 8.4 -apply
-for i in $(seq 1 15); do if curl -fsS -H 'Host: cachephp.example.test' http://127.0.0.1/ | grep -Fxq 11; then break; fi; sleep 1; done
-curl -fsS -H 'Host: cachephp.example.test' http://127.0.0.1/ | grep -Fx 11
+wait_body 11
 echo 'PASS: per-site PHP cache module isolation'
 ALPINE
