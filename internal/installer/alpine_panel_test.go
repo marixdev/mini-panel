@@ -39,3 +39,11 @@ func TestAlpinePanelServiceBootHooks(t *testing.T) {
 		t.Fatal("missing startup dependencies")
 	}
 }
+
+func TestAlpinePublicHTTPSPorts(t *testing.T) {
+	config := "listen 0.0.0.0:2610 ssl;\nlisten [::]:2610 ssl;\nlisten 2611 ssl;\nlisten 127.0.0.1:2612 ssl;\nlisten [::1]:2613 ssl;\n# listen 9999 ssl;\nlisten 8080;"
+	got := AlpinePublicHTTPSPorts(config)
+	if len(got) != 3 || got[0] != 2610 || got[1] != 2610 || got[2] != 2611 {
+		t.Fatalf("unexpected public HTTPS ports: %v", got)
+	}
+}

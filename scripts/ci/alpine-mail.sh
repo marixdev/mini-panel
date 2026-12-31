@@ -46,7 +46,7 @@ with smtplib.SMTP(host,25,timeout=10,source_address=(host,0)) as smtp:
     smtp.mail('outside@example.test')
     code,_=smtp.rcpt('outside@invalid.test')
     assert code >= 400, code
-with smtplib.SMTP('127.0.0.1',587,timeout=10) as smtp:
+with smtplib.SMTP(host,587,timeout=10) as smtp:
     smtp.ehlo()
     smtp.starttls(context=ctx)
     smtp.ehlo()
@@ -60,8 +60,18 @@ with smtplib.SMTP('127.0.0.1',587,timeout=10) as smtp:
     assert smtp.sock.getpeercert(binary_form=True)==expected_cert
     smtp.login(addr,password)
     smtp.sendmail(addr,['info@example.test'],'From: '+addr+'\r\nTo: info@example.test\r\nSubject: Native Alpine lab\r\n\r\nLocal delivery test\r\n')
+with smtplib.SMTP_SSL(host,465,context=ctx,timeout=10) as smtp:
+    smtp.login(addr,password)
+    assert smtp.sock.getpeercert(binary_form=True)==expected_cert
+try:
+    conn=socket.create_connection((host,143),timeout=2)
+except OSError:
+    pass
+else:
+    conn.close()
+    raise AssertionError('private IMAP port 143 is exposed')
 for _ in range(30):
-    with imaplib.IMAP4_SSL('127.0.0.1',993,ssl_context=ctx,timeout=10) as imap:
+    with imaplib.IMAP4_SSL(host,993,ssl_context=ctx,timeout=10) as imap:
         imap.login(addr,password)
         imap.select('INBOX')
         _,data=imap.search(None,'SUBJECT','"Native Alpine lab"')
@@ -74,7 +84,7 @@ for _ in range(30):
     time.sleep(1)
 else:
     raise AssertionError('local delivery did not arrive')
-print('PASS: restricted relay, authenticated submission, alias delivery, DKIM and IMAP')
+print('PASS: restricted relay, external-interface SMTP 25/465/587, IMAPS 993, private 143, alias delivery and DKIM')
 PY
 MPN_ALPINE_MAIL_LAB=1 /opt/test/mail.test -test.run '^TestAlpineMailLabStop$' -test.v
 for service in postfix dovecot mpn-opendkim; do if rc-service "$service" status; then exit 1; fi; done

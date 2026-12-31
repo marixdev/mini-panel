@@ -95,6 +95,11 @@ func runAlpineServices(sub, key, action, series string, asJSON, apply bool) {
 		}
 		requireLinuxRoot()
 		fail(runPlanQuiet(p))
+		if key == services.Adminer || key == services.PhpMyAdmin {
+			st := openStore(defaultDB)
+			defer st.Close()
+			fail(mailFirewallReload(st)) // refresh public panel/browser locked ports
+		}
 		fmt.Printf("%s is installed\n", key)
 	case "remove":
 		if installer.ValidCacheKind(key) {

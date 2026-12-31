@@ -83,7 +83,15 @@ func lockedPorts() firewall.Locked {
 	}
 	sort.Ints(l.SSH)
 	l.SSH = slices.Compact(l.SSH)
-	if distro.HostFamily()==distro.Alpine { return l } // panel and database browser stay loopback-only.
+	if distro.HostFamily()==distro.Alpine {
+		for _, path := range []string{installer.AlpinePanelFront, installer.AlpinePMAFront, installer.AlpineAdminerFront} {
+			if b, err := os.ReadFile(path); err == nil {
+				l.Panel = append(l.Panel, installer.AlpinePublicHTTPSPorts(string(b))...)
+			}
+		}
+		l.Panel = uniqSorted(l.Panel)
+		return l
+	}
 	if b, err := os.ReadFile(panelNginx); err == nil {
 		for _, m := range listenSSLRe.FindAllStringSubmatch(string(b), -1) {
 			n, _ := strconv.Atoi(m[1])

@@ -13,8 +13,8 @@ import (
 const AlpineAdminerFront = "/etc/nginx/http.d/04-mpn-adminer.conf"
 const AlpinePMAFront = "/etc/nginx/http.d/02-mpn-pma.conf"
 
-// Alpine browser ports remain local, like the panel. No firewall or public
-// listener changes are made by installing a browser.
+// Database browser HTTPS frontends follow the panel access policy. The
+// authenticated reverse proxy and local PHP/database sockets are unchanged.
 func AlpineBrowserInstallPlan(key string, profile tune.Profile) (Plan,error) {
 	if profile.Resource.Limited() { return nil,fmt.Errorf("database browsers require the full memory profile") }
 	f:=distro.Alpine
@@ -49,8 +49,10 @@ func AlpineBrowserInstallPlan(key string, profile tune.Profile) (Plan,error) {
 	pool=strings.Replace(pool,"listen.owner = "+distro.WebUser(),"listen.owner = nginx",1)
 	pool=strings.Replace(pool,"listen.group = "+distro.WebUser(),"listen.group = nginx\nlisten.mode = 0660",1)
 	nginx=strings.ReplaceAll(nginx,"/run/php/"+sock+".sock","/run/"+f.PHPService(php)+"/"+sock+".sock")
-	nginx=strings.Replace(nginx,"listen "+port+" ssl;","listen 127.0.0.1:"+port+" ssl;",1)
-	nginx=strings.Replace(nginx,"    listen [::]:"+port+" ssl;\n","",1)
+	if !AlpinePanelPublic() {
+		nginx=strings.Replace(nginx,"listen "+port+" ssl;","listen 127.0.0.1:"+port+" ssl;",1)
+		nginx=strings.Replace(nginx,"    listen [::]:"+port+" ssl;\n","",1)
+	}
 	nginx=strings.ReplaceAll(nginx,security.OffInclude,"")
 	acts=append(acts,
 		WriteFile(f.PHPPoolDir(php)+sock+".conf",p.BrowserPool(pool),0644),

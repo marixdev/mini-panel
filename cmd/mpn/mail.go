@@ -253,7 +253,7 @@ func runMail(args []string) {
 	domain := fs.String("domain", "", "the mail domain")
 	address := fs.String("address", "", "the mailbox or alias address")
 	targets := fs.String("targets", "", "alias-set: the addresses its mail goes to, separated by commas")
-	webPublic := fs.Bool("public",false,"Alpine webmail: explicitly bind the webmail HTTPS port to public interfaces")
+	webPublic := fs.Bool("public",true,"Alpine webmail: bind HTTPS to public interfaces; false keeps it on loopback")
 	webOn := fs.Bool("on", true, "webmail: turn the web mail on (false turns it off)")
 	binary := fs.String("binary", "", "webmail: install the program from this file on the machine instead of downloading it (the checksum is still checked)")
 	email := fs.String("email", "", "ssl: contact address for Let's Encrypt (optional)")
@@ -408,7 +408,7 @@ func runMail(args []string) {
 			requireLinuxRoot()
 			if distro.HostFamily()==distro.Alpine {fail(runPlanQuiet(mail.AlpineWebmailOffPlan()))}else{fail(runPlanQuiet(mail.WebmailOffPlan()))}
 			fail(st.SetSetting(settingWebmail, "off"))
-			if distro.HostFamily()!=distro.Alpine {fail(webmailFirewall(st,false,0));fail(syncFront(st))}
+			fail(webmailFirewall(st,false,0)); if distro.HostFamily()!=distro.Alpine {fail(syncFront(st))}
 			fmt.Println("the web mail is off; its settings are kept")
 			return
 		}
@@ -430,7 +430,8 @@ func runMail(args []string) {
   fail(err)
  }
  fail(st.SetSetting(settingWebmail, "on"))
-		if distro.HostFamily()!=distro.Alpine {fail(syncFront(st));fail(webmailFirewall(st,true,wp))}
+		if distro.HostFamily()!=distro.Alpine {fail(syncFront(st))}
+		fail(webmailFirewall(st,distro.HostFamily()!=distro.Alpine || *webPublic,wp))
 		fmt.Printf("the web mail is on, at port %d of this server\n", wp)
 
 	case "disable":
@@ -447,7 +448,7 @@ func runMail(args []string) {
 		if v, _ := st.Setting(settingWebmail, "off"); v == "on" {
 			if distro.HostFamily()==distro.Alpine {fail(runPlanQuiet(mail.AlpineWebmailOffPlan()))}else{fail(runPlanQuiet(mail.WebmailOffPlan()))}
 			fail(st.SetSetting(settingWebmail, "off"))
-			if distro.HostFamily()!=distro.Alpine {fail(webmailFirewall(st,false,0))}
+			fail(webmailFirewall(st,false,0))
 		}
 		if distro.HostFamily()!=distro.Alpine {fail(syncFront(st))}
 		fmt.Println("mail is off; mailboxes, keys and lists are kept")

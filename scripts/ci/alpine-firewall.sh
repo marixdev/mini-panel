@@ -17,7 +17,13 @@ nft list table inet foreign
 nft delete chain inet foreign input
 mpn firewall enable -apply
 mpn firewall status -json | jq -e '.on and .active and (.locked.panel|length==0)'
-nft list table inet mpn
+mkdir -p /etc/nginx/http.d
+printf "listen 0.0.0.0:2610 ssl;\nlisten [::]:2610 ssl;\n" >/etc/nginx/http.d/01-mpn-panel-lab.conf
+printf "listen 2611 ssl;\nlisten [::]:2611 ssl;\n" >/etc/nginx/http.d/02-mpn-pma.conf
+printf "listen 127.0.0.1:2613 ssl;\n" >/etc/nginx/http.d/04-mpn-adminer.conf
+mpn firewall load
+mpn firewall status -json | jq -e '(.locked.panel | sort) == [2610,2611]'
+nft list table inet mpn | grep -E 'tcp dport .*2610.*2611.*accept'
 nft list table inet foreign
 mpn firewall add -action allow -proto tcp -port 8080 -apply
 nft list table inet mpn | grep -F 'tcp dport 8080 accept'
@@ -27,5 +33,5 @@ mpn firewall disable -apply
 if nft list table inet mpn; then exit 1; fi
 nft list table inet foreign
 mpn firewall status -json | jq -e '(.on|not) and (.active|not)'
-echo 'PASS: real nftables enable, reload, disable, foreign input guard and no public panel ports'
+echo 'PASS: real nftables enable, reload, disable, foreign input guard and only public panel/browser ports'
 ALPINE

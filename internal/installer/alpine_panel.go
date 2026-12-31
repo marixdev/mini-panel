@@ -3,6 +3,8 @@ package installer
 import (
 	"fmt"
 	"path/filepath"
+	"os"
+	"strconv"
 	"strings"
 
 	"mpn/internal/distro"
@@ -53,7 +55,7 @@ func buildAlpinePanel(osRelease, self string, loopbackOnly bool) (Plan, error) {
 		}},
 		{frontendName, []Action{
 			Run("sh", "-ec", panelCertScript),
-			WriteFile("/etc/nginx/http.d/01-mpn-panel-lab.conf", frontend, 0644),
+			WriteFile(AlpinePanelFront, frontend, 0644),
 			Run("nginx", "-t"),
 			Run("rc-update", "add", "nginx", "default"),
 			Run("rc-service", "nginx", "restart"),
@@ -178,3 +180,43 @@ server {
     }
 }
 `
+
+// AlpinePanelFront is the managed Nginx TLS frontend on Alpine.
+const AlpinePanelFront = "/etc/nginx/http.d/01-mpn-panel-lab.conf"
+
+// AlpinePublicHTTPSPorts identifies only wildcard HTTPS listeners, not
+// loopback-only listeners or the private sockets of the tools.
+func AlpinePublicHTTPSPorts(config string) []int {
+	var ports []int
+	for _, line := range strings.Split(config, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 3 || f[0] != "listen" || strings.TrimSuffix(f[2], ";") != "ssl" {
+			continue
+		}
+		addr := f[1]
+		if i := strings.LastIndexByte(addr, ':'); i >= 0 {
+			switch addr[:i] {
+			case "0.0.0.0", "[::]", "*":
+				addr = addr[i+1:]
+			default:
+				continue
+			}
+		}
+		n, err := strconv.Atoi(addr)
+		if err == nil && n > 0 && n <= 65535 {
+			ports = append(ports, n)
+		}
+	}
+	return ports
+}
+
+func AlpinePanelPublic() bool {
+	b, err := os.ReadFile(AlpinePanelFront)
+	if err != nil {
+		return false
+	}
+	for _, p := range AlpinePublicHTTPSPorts(string(b)) {
+		if p == 2610 { return true }
+	}
+	return false
+}

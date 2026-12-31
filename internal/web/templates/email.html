@@ -95,11 +95,11 @@
     <span>{{if $m.Webmail.On}}<span class="badge-teal">{{T "mail.on.badge"}}</span>{{else}}<span class="badge-gray">{{T "sec.f2b.off"}}</span>{{end}}</span>
   </div>
   {{if $m.Webmail.On}}
-  {{if and .AlpineLab (not $m.Webmail.Public)}}<p class="hint">{{T "alpine.webmail.local"}}</p>{{else}}<p class="mt-4 text-sm"><a class="link font-mono" href="{{$m.WebURL}}" target="_blank" rel="noopener noreferrer">{{$m.WebURL}}</a></p>{{end}}
+  {{if and .AlpineLab (not $m.Webmail.Public)}}<p class="hint">{{T "alpine.webmail.local"}}</p><form method="post" action="/email/webmail" class="mt-3"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1"><input type="hidden" name="public" value="1"><button class="btn-secondary">{{T "alpine.webmail.public"}}</button></form>{{else}}<p class="mt-4 text-sm"><a class="link font-mono" href="{{$m.WebURL}}" target="_blank" rel="noopener noreferrer">{{$m.WebURL}}</a></p>{{end}}
   <p class="hint">{{T "mail.web.idle"}}</p>
   <form method="post" action="/email/webmail" class="mt-4"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="0"><button class="btn-secondary">{{T "mail.web.off"}}</button></form>
   {{else}}
-  <form method="post" action="/email/webmail" class="mt-4"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1">{{if .AlpineLab}}<label class="flex gap-2 my-3"><input type="checkbox" name="public" value="1">{{T "alpine.webmail.public"}}</label>{{end}}<button class="btn-primary">{{T "mail.web.on"}}</button></form>
+  <form method="post" action="/email/webmail" class="mt-4"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1">{{if .AlpineLab}}<label class="flex gap-2 my-3"><input type="checkbox" name="public" value="1" checked>{{T "alpine.webmail.public"}}</label>{{end}}<button class="btn-primary">{{T "mail.web.on"}}</button></form>
   <p class="hint">{{T "mail.web.note"}}</p>
   {{end}}
 </section>

@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"mpn/internal/distro"
+	"mpn/internal/firewall"
+	"mpn/internal/store"
 	"mpn/internal/localdns"
  "mpn/internal/resourceprofile"
 )
@@ -244,6 +246,30 @@ func runLocalDNS(args []string) {
 		fail(fmt.Errorf("unknown Local DNS action"))
 	}
 	fail(p.apply(state))
+	if p.openRC && (args[0] == "enable" || args[0] == "disable") && fileExists(defaultDB) {
+		st := openStore(defaultDB)
+		defer st.Close()
+		fail(alpineLocalDNSFirewall(st, state.Enabled))
+	}
+}
+
+// Only manage rules owned by Local DNS; never remove independent user rules.
+func alpineLocalDNSFirewall(st *store.Store, enabled bool) error {
+	const tag = "Mini Panel Local DNS"
+	if enabled {
+		for _, proto := range []string{"tcp", "udp"} {
+			if _, err := st.AddFirewallRule(firewall.Rule{Action: firewall.Allow, Proto: proto, Port: "53", Comment: tag}); err != nil && !errors.Is(err, store.ErrExists) { return err }
+		}
+	} else {
+		rules, err := st.FirewallRules()
+		if err != nil { return err }
+		for _, r := range rules {
+			if r.Comment == tag {
+				if err := st.DeleteFirewallRule(r.ID); err != nil { return err }
+			}
+		}
+	}
+	return mailFirewallReload(st)
 }
 
 func (p primaryDNSPlatform) load() (localdns.State, error) {
