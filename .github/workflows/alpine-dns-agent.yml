@@ -1,0 +1,26 @@
+name: Alpine DNS secondary agent
+on:
+  push:
+    branches: [feat/alpine-dns-agent]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  agent:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./cmd/mpn-dns-agent ./internal/localdns ./cmd/mpn
+      - run: |
+          mkdir -p "$RUNNER_TEMP/agent-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/agent-lab/mpn" ./cmd/mpn
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/agent-lab/mpn-dns-agent" ./cmd/mpn-dns-agent
+      - run: bash scripts/ci/alpine-dns-agent.sh
