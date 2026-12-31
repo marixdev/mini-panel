@@ -35,6 +35,7 @@ func AlpineWebmailPlan(port int, localBinary string)(installer.Plan,error){
    if len(a.Args)==3 && a.Args[0]=="sh" && strings.Contains(a.Args[2],"useradd --system") {a.Args[2]=strings.ReplaceAll(a.Args[2],"/usr/sbin/nologin","/sbin/nologin")}
    // Alpine has no systemd; the config step does an explicit OpenRC reload.
    if len(a.Args)>1 && a.Args[0]=="nginx" && a.Args[1]=="-s" {continue}
+   if len(a.Args)==3 && a.Args[0]=="sh" && strings.Contains(a.Args[2],"systemctl") {continue}
    acts=append(acts,a)
   }
   p[i].Actions=acts
