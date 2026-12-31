@@ -39,6 +39,8 @@ mpn services install -key adminer -apply
 sleep 6
 mpn services install -key phpmyadmin -apply
 sleep 6
+php83 -l /usr/share/mpn/phpmyadmin/signon.php
+php83 -l /usr/share/mpn/adminer/adminer-plugins.php
 base="https://$hostip:2610"
 mpn firewall status -json | jq -e '(.locked.panel | sort) == [2610,2611,2613]'
 for i in $(seq 1 20); do
@@ -95,11 +97,36 @@ link="$(grep -Eo 'https://[0-9.]+:2613/\?mpn_ticket=[A-Za-z0-9_-]+' /tmp/adminer
 test -n "$link"
 curl -kfsSL -b /tmp/cookies -c /tmp/cookies "$link" >/tmp/adminer-page
 grep -Fq browser_pg /tmp/adminer-page
+# A one-use link must keep status 403 but render the responsive branded HTML notice.
+test "$(curl -ksS -b /tmp/cookies -H 'Accept-Language: vi' -D /tmp/notice-headers -o /tmp/notice-body -w '%{http_code}' "$link")" = 403
+grep -iq '^Content-Type: text/html' /tmp/notice-headers
+grep -Fq 'name="viewport"' /tmp/notice-body
+grep -Fq 'Mini Panel' /tmp/notice-body
+grep -Fq 'Liên kết này đã được dùng hoặc đã hết hạn' /tmp/notice-body
+grep -Fq 'Về bảng điều khiển' /tmp/notice-body
+grep -Fq 'HTTP 403' /tmp/notice-body
 curl -kfsS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode name=browser_db "$base/databases/pma" >/tmp/pma-link
 link="$(grep -Eo 'https://[0-9.]+:2611/signon[.]php\?t=[A-Za-z0-9_-]+' /tmp/pma-link | head -n 1)"
 test -n "$link"
 curl -kfsSL -b /tmp/cookies -c /tmp/cookies "$link" >/tmp/pma-page
 grep -Fq browser_db /tmp/pma-page
+# A one-use link must keep status 403 but render the responsive branded HTML notice.
+test "$(curl -ksS -b /tmp/cookies -H 'Accept-Language: vi' -D /tmp/notice-headers -o /tmp/notice-body -w '%{http_code}' "$link")" = 403
+grep -iq '^Content-Type: text/html' /tmp/notice-headers
+grep -Fq 'name="viewport"' /tmp/notice-body
+grep -Fq 'Mini Panel' /tmp/notice-body
+grep -Fq 'Liên kết này đã được dùng hoặc đã hết hạn' /tmp/notice-body
+grep -Fq 'Về bảng điều khiển' /tmp/notice-body
+grep -Fq 'HTTP 403' /tmp/notice-body
+echo 'PASS: responsive expired-ticket notices for Adminer and phpMyAdmin'
+# Verify upgrades repair installed notice assets without reinstalling either browser.
+printf '\n<!-- outdated notice -->\n' >> /usr/share/mpn/phpmyadmin/signon.php
+printf '\n// outdated notice\n' >> /usr/share/mpn/adminer/adminer-plugins.php
+mpn panel sync -apply
+! grep -Fq 'outdated notice' /usr/share/mpn/phpmyadmin/signon.php
+! grep -Fq 'outdated notice' /usr/share/mpn/adminer/adminer-plugins.php
+php83 -l /usr/share/mpn/phpmyadmin/signon.php
+php83 -l /usr/share/mpn/adminer/adminer-plugins.php
 mpn db pmaclean -all -apply
 mpn db adminerclean -all -apply
 echo 'PASS: authenticated database browser links and ticket exchange'

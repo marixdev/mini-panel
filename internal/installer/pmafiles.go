@@ -14,7 +14,7 @@ func PMAFiles(panelPort int) map[string]string {
 	repl := strings.NewReplacer("@BACKEND@", PanelSocket, "@PANELPORT@", fmt.Sprint(panelPort))
 	files := map[string]string{
 		pmaDir + "/config.inc.php": pmaConfig(),
-		pmaDir + "/signon.php":     repl.Replace(pmaSignon),
+		pmaDir + "/signon.php":     repl.Replace(strings.ReplaceAll(pmaSignon, "@NOTICE@", browserNoticePHP)),
 		pmaDir + "/logout.php":     repl.Replace(pmaLogout),
 	}
 	for path, content := range pmaThemeFiles() {
@@ -25,3 +25,6 @@ func PMAFiles(panelPort int) map[string]string {
 
 // PMAPHPService is the service of PHP-FPM that runs the browser; it is told to read the files again after they are replaced.
 func PMAPHPService() string { return distro.PHPService(pmaPHP) }
+
+// BrowserPHPServiceFor identifies the shared PHP-FPM for both database browsers on the specified OS.
+func BrowserPHPServiceFor(f distro.Family) string { return f.PHPService(pmaPHP) }

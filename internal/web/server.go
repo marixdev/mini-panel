@@ -114,7 +114,7 @@ type routeMux interface {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	s.routes(mux)
-	return s.guard(mux)
+	return browserNotices(s.guard(mux))
 }
 
 // routes registers every address of the panel. Each authenticated one must also have a rule in accessRules (access.go).

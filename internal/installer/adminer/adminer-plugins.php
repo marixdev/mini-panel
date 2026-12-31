@@ -19,21 +19,10 @@ const MPN_DB_RE = '/^[a-z0-9][a-z0-9_]{0,31}$/';
 // The mark of Mini Panel (internal/web/assets/logo.svg), shown where Adminer's logo was.
 const MPN_LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjkwMCAxMjIxIDY3MDAgNjcwMCIgd2lkdGg9IjE2MCIgaGVpZ2h0PSIxNjAiIHJvbGU9ImltZyI+CiAgPHRpdGxlPk1pbmkgUGFuZWw8L3RpdGxlPgogIDxwYXRoIGZpbGw9IiMyRjQxOTYiIGQ9Ik0zOTU2LjEzIDIyODguMDljLTg3Ljg2LDAgLTE1OS44LDAuMDEgLTE1OS44LDAuMDcgMCwtMCAtMzUuOTYsNjIuMzUgLTc5LjksMTM4LjQzbC0yMzYxLjI0IDQwODkuNjhjLTQzLjg5LDc2LjA4IC03LjkyLDEzOC4zNyA3OS45MywxMzguMzdsMTIxNS41OSAwYzg3Ljg3LDAgMTk1LjczLC02Mi4yOSAyMzkuNjUsLTEzOC4zN2w4MjYuMDcgLTE0MzAuNzRjNDMuOTQsLTc2LjE0IDc5LjksLTY2LjQ3IDc5LjksMjEuNDFsMCAxMzg3LjkzYzAsODcuODggNzEuOTMsMTU5Ljc4IDE1OS43OSwxNTkuNzhsMTAwOS45MSAwYzg3LjksMCAxNTkuODIsLTcxLjkgMTU5LjgyLC0xNTkuNzhsMCAtNDA0Ni45N2MwLC04Ny45MSAtNzEuOTIsLTE1OS44IC0xNTkuODIsLTE1OS44bC0xMDA5LjkgLTAuMDF6Ii8+CiAgPHBhdGggZmlsbD0iIzU1NjlCRiIgZD0iTTY0NzQuODEgMjI4OC4wOWMtODcuODgsMCAtMTU5LjgxLDAuMDEgLTE1OS44MSwwLjA3IDAsLTAgLTM1Ljk0LDYyLjM1IC03OS45LDEzOC40M2wtMjM2MS4xOSA0MDg5LjY4Yy00My45NCw3Ni4wOCAtOCwxMzguMzcgNzkuOTMsMTM4LjM3bDEyMTUuNTQgMGM4Ny45MiwwIDE5NS43NiwtNjIuMjkgMjM5LjYxLC0xMzguMzdsODI2LjEyIC0xNDMwLjc0YzQzLjk1LC03Ni4xNCA3OS44OSwtNjYuNDcgNzkuODksMjEuNDFsMCAxMzg3LjkzYzAsODcuODggNzEuOTEsMTU5Ljc4IDE1OS44LDE1OS43OGwxMDA5Ljg4IDBjODcuOTEsMCAxNTkuOCwtNzEuOSAxNTkuOCwtMTU5Ljc4bDAgLTQwNDYuOTdjMCwtODcuOTEgLTcxLjksLTE1OS44IC0xNTkuOCwtMTU5LjhsLTEwMDkuODggLTAuMDF6Ii8+CiAgPHBhdGggZmlsbD0iIzM5NDlBQiIgZD0iTTM3OTYuMzQgNTEwNi45NGwwIDEwMjUuMDcgMTMyOS41MiAtMjMwMi43NiAwIC0xMzgxLjM1YzAsLTg3LjkxIC03MS45MiwtMTU5LjggLTE1OS44MiwtMTU5LjhsLTEwMDkuOSAtMC4wMWMtODcuODYsMCAtMTU5LjgsMC4wMSAtMTU5LjgsMC4wNyAwLC0wIC0zNS45Niw2Mi4zNSAtNzkuOSwxMzguNDNsLTIzNjEuMjQgNDA4OS42OGMtNDMuODksNzYuMDggLTcuOTIsMTM4LjM3IDc5LjkzLDEzOC4zN2wxMjE1LjU5IDBjODcuODcsMCAxOTUuNzMsLTYyLjI5IDIzOS42NSwtMTM4LjM3bDgyNi4wNyAtMTQzMC43NGM0My45NCwtNzYuMTQgNzkuOSwtNjYuNDcgNzkuOSwyMS40eiIvPgo8L3N2Zz4K';
 
+@NOTICE@
+
 function mpn_text(string $key): string {
-    static $t = [
-        'vi' => ['gate' => 'Hãy mở Adminer từ bảng điều khiển: nút Adminer ở tab Cơ sở dữ liệu của website.', 'used' => 'Liên kết này đã được dùng hoặc đã hết hạn. Hãy mở lại Adminer từ bảng điều khiển.', 'conf' => 'Adminer chưa được cấu hình xong.', 'bad' => 'Bảng điều khiển trả lời không đúng.', 'back' => 'Về bảng điều khiển'],
-        'zh' => ['gate' => '请从控制面板打开 Adminer：网站“数据库”标签页中的 Adminer 按钮。', 'used' => '此链接已被使用或已过期。请从控制面板重新打开 Adminer。', 'conf' => 'Adminer 尚未配置完成。', 'bad' => '控制面板的回复无效。', 'back' => '返回控制面板'],
-        'en' => ['gate' => 'Open Adminer from the panel: the Adminer button on the Databases tab of a website.', 'used' => 'This link was already used or has expired. Open Adminer again from the panel.', 'conf' => 'Adminer is not fully set up.', 'bad' => 'The panel sent an invalid answer.', 'back' => 'Back to the panel'],
-    ];
-    $lang = 'en';
-    foreach (explode(',', (string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')) as $l) {
-        $l = strtolower(substr(trim($l), 0, 2));
-        if (isset($t[$l])) {
-            $lang = $l;
-            break;
-        }
-    }
-    return $t[$lang][$key];
+    return mpn_browser_text('Adminer', $key);
 }
 
 function mpn_host(): string {
@@ -47,16 +36,7 @@ function mpn_panel_url(): string {
 
 // mpn_gate ends the request with a short page in the panel's look and nothing of Adminer in it.
 function mpn_gate(string $message, int $code): void {
-    http_response_code($code);
-    header('Content-Type: text/html; charset=utf-8');
-    header('Cache-Control: no-store');
-    header("Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-    $h = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    echo "<!DOCTYPE html>\n<html lang='en' data-theme='light'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-        . "<meta name='robots' content='noindex'><title>Adminer · Mini Panel</title><link rel='stylesheet' href='adminer.css'>"
-        . "<body class='mpn-gate'><main><p class='mpn-gate-brand'><img src='" . MPN_LOGO . "' alt=''>Mini Panel <span>/ Adminer</span></p>"
-        . "<p class='mpn-gate-text'>" . $h($message) . "</p><p><a class='mpn-btn' href='" . $h(mpn_panel_url()) . "'>" . $h(mpn_text('back')) . "</a></p></main>";
-    exit;
+    mpn_notice('Adminer', $message, $code, mpn_panel_url());
 }
 
 function mpn_key(): string {

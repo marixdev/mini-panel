@@ -23,6 +23,11 @@ func panelMigrate(st *store.Store, apply bool) {
 			fmt.Fprintf(os.Stderr, "could not install %s: %v; the copy to off-site storage will not work until mpn update -apply runs\n", mpnCloudFile, err)
 		}
 	}
+	if distro.HostFamily() == distro.Alpine {
+		if apply { requireLinuxRoot() }
+		fail(syncAlpineBrowserFiles(apply))
+		return
+	}
 	nginxUpgrade(apply)
 	notifyUnit(apply)
 	unit, err := os.ReadFile(installer.WebUnitFile)

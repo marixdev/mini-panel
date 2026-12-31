@@ -38,9 +38,7 @@ func AlpineBrowserInstallPlan(key string, profile tune.Profile) (Plan,error) {
 		pool,front,nginx,sock,port=adminerPool(),AlpineAdminerFront,AdminerNginx(2610,2613),"mpn-adminer","2613"
 	case "phpmyadmin":
 		acts=append(acts,Run("sh","-ec",pmaUserScript),Run("sh","-ec",pmaInstallScript),Run("sh","-ec",pmaStateScript))
-		repl:=strings.NewReplacer("@BACKEND@",PanelSocket,"@PANELPORT@","2610")
-		acts=append(acts,WriteFile(pmaDir+"/config.inc.php",pmaConfig(),0644),WriteFile(pmaDir+"/signon.php",repl.Replace(pmaSignon),0644),WriteFile(pmaDir+"/logout.php",repl.Replace(pmaLogout),0644))
-		files:=pmaThemeFiles()
+		files:=PMAFiles(2610)
 		for _, path:=range slices.Sorted(maps.Keys(files)) { acts=append(acts,WriteFile(path,files[path],0644)) }
 		pool,front,nginx,sock,port=pmaPool(),AlpinePMAFront,PMANginx(2610,2611),"mpn-pma","2611"
 	default: return nil,fmt.Errorf("unknown database browser")

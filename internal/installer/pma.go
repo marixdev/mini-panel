@@ -147,19 +147,24 @@ const pmaSignon = `<?php
 declare(strict_types=1);
 header('Cache-Control: no-store');
 header('Referrer-Policy: same-origin');
+@NOTICE@
 function stop(string $message, int $code): void {
-    http_response_code($code);
-    header('Content-Type: text/plain; charset=utf-8');
-    echo $message;
-    exit;
+    $path = str_starts_with((string) ($_SERVER['SCRIPT_NAME'] ?? ''), '/pma/');
+    $host = preg_replace('/:\\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    if (!preg_match('/^(\\[[0-9a-fA-F:.]+\\]|[A-Za-z0-9.\\-]{1,253})$/', $host)) $host = 'localhost';
+    $back = $path ? '/' : 'https://' . $host . ':@PANELPORT@/';
+    mpn_notice('phpMyAdmin', $message, $code, $back);
+}
+function pma_text(string $key): string {
+    return mpn_browser_text('phpMyAdmin', $key);
 }
 $t = $_GET['t'] ?? '';
 if (!is_string($t) || !preg_match('/^[A-Za-z0-9_-]{43}$/', $t)) {
-    stop("Hãy mở phpMyAdmin từ bảng điều khiển: nút phpMyAdmin ở danh sách cơ sở dữ liệu.", 403);
+    stop(pma_text('gate'), 403);
 }
 $key = trim((string) @file_get_contents('` + pmaConf + `/secret'));
 if (strlen($key) < 32) {
-    stop('phpMyAdmin chưa được cấu hình xong.', 500);
+    stop(pma_text('conf'), 500);
 }
 $ch = curl_init('http://localhost/_pma/ticket?t=' . $t);
 curl_setopt_array($ch, [CURLOPT_UNIX_SOCKET_PATH => '@BACKEND@', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_HTTPHEADER => ['X-Mpn-Key: ' . $key]]);
@@ -167,12 +172,12 @@ $body = curl_exec($ch);
 $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 if ($code !== 200 || !is_string($body)) {
-    stop("Liên kết này đã được dùng hoặc đã hết hạn. Hãy mở lại phpMyAdmin từ bảng điều khiển.", 403);
+    stop(pma_text('used'), 403);
 }
 $d = json_decode($body, true);
 if (!is_array($d) || !preg_match('/^pma_[0-9a-z]{6,8}_[0-9a-z]{8}$/', (string) ($d['user'] ?? ''))
     || !is_string($d['password'] ?? null) || !preg_match('/^[a-z0-9_]{1,32}$/', (string) ($d['database'] ?? ''))) {
-    stop('Bảng điều khiển trả lời không đúng.', 502);
+    stop(pma_text('bad'), 502);
 }
 $base = str_starts_with((string) ($_SERVER['SCRIPT_NAME'] ?? ''), '/pma/') ? '/pma/' : '/';
 $params = ['lifetime' => 0, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax'];
@@ -345,7 +350,7 @@ func pmaStep(o Options) (Step, error) {
 		Run("sh", "-c", pmaInstallScript),
 		Run("sh", "-c", pmaStateScript),
 		WriteFile(pmaDir+"/config.inc.php", pmaConfig(), 0o644),
-		WriteFile(pmaDir+"/signon.php", repl.Replace(pmaSignon), 0o644),
+		WriteFile(pmaDir+"/signon.php", repl.Replace(strings.ReplaceAll(pmaSignon, "@NOTICE@", browserNoticePHP)), 0o644),
 		WriteFile(pmaDir+"/logout.php", repl.Replace(pmaLogout), 0o644),
 	)
 	themeFiles := pmaThemeFiles()

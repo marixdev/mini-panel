@@ -5,9 +5,11 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 
 	"mpn/internal/certs"
+	"mpn/internal/distro"
 	"mpn/internal/front"
 	"mpn/internal/installer"
 	"mpn/internal/mail"
@@ -108,6 +110,16 @@ func syncFront(st *store.Store) error {
 			}
 		}
 	}
+	if fileExists(installer.AdminerVersionFile) {
+		if pp := panelPortOf(); pp > 0 {
+			for path, content := range installer.AdminerFiles(pp) {
+				if b, err := os.ReadFile(path); err != nil || string(b) != content {
+					acts = append(acts, installer.WriteFile(path, content, 0o644))
+					phpReload = true
+				}
+			}
+		}
+	}
 	for _, path := range front.Managed {
 		if _, ok := want[path]; !ok && fileExists(path) {
 			acts = append(acts, installer.Run("rm", "-f", path))
@@ -146,4 +158,47 @@ func printFront(st *store.Store) {
 	if in.Webmail {
 		fmt.Printf("web mail:    https://%s/webmail/\n", in.Domain)
 	}
+}
+
+// syncAlpineBrowserFiles refreshes installed browser assets without reinstalling the service,
+// changing its listener, or starting a stopped service. Alpine uses a separate OpenRC frontend.
+func syncAlpineBrowserFiles(apply bool) error {
+	port := panelPortOf()
+	if port <= 0 {
+		return nil
+	}
+	var acts []installer.Action
+	add := func(files map[string]string) {
+		for path, content := range files {
+			if b, err := os.ReadFile(path); err != nil || string(b) != content {
+				acts = append(acts, installer.WriteFile(path, content, 0o644))
+			}
+		}
+	}
+	if fileExists(installer.PMAVersionFile) {
+		add(installer.PMAFiles(port))
+	}
+	if fileExists(installer.AdminerVersionFile) {
+		add(installer.AdminerFiles(port))
+	}
+	if len(acts) == 0 {
+		return nil
+	}
+	slices.SortStableFunc(acts, func(a, b installer.Action) int {
+		if a.Path < b.Path { return -1 }
+		if a.Path > b.Path { return 1 }
+		return 0
+	})
+	svc := installer.BrowserPHPServiceFor(distro.Alpine)
+	if exec.Command("rc-service", svc, "status").Run() == nil {
+		if apply {
+			acts = append(acts, installer.Run("rc-service", svc, "reload"))
+		}
+	}
+	plan := installer.Plan{{Name: "refresh installed Alpine database browser pages", Actions: acts}}
+	if !apply {
+		fmt.Print(plan)
+		return nil
+	}
+	return runPlanQuiet(plan)
 }

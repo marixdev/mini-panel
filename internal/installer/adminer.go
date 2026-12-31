@@ -117,7 +117,7 @@ var adminerCSS string
 func AdminerFiles(panelPort int) map[string]string {
 	repl := strings.NewReplacer("@BACKEND@", PanelSocket, "@PANELPORT@", fmt.Sprint(panelPort), "@KEYFILE@", AdminerKeyFile)
 	return map[string]string{
-		adminerDir + "/adminer-plugins.php": repl.Replace(adminerPlugin),
+		adminerDir + "/adminer-plugins.php": repl.Replace(strings.ReplaceAll(adminerPlugin, "@NOTICE@", browserNoticePHP)),
 		adminerDir + "/adminer.css":         adminerCSS,
 	}
 }

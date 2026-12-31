@@ -17,6 +17,7 @@ import (
 	"mpn/internal/certs"
 	"mpn/internal/cfdns"
 	"mpn/internal/dnscheck"
+	"mpn/internal/distro"
 	"mpn/internal/front"
 	"mpn/internal/installer"
 	"mpn/internal/panelssl"
@@ -321,6 +322,11 @@ func runPanel(args []string) {
 	case "migrate":
 		panelMigrate(st, *apply)
 	case "sync":
+		if distro.HostFamily() == distro.Alpine {
+			if *apply { requireLinuxRoot() }
+			fail(syncAlpineBrowserFiles(*apply))
+			return
+		}
 		// Writes or removes the server blocks that give the panel, the database browser and the web mail an address without a port,
 		// to match what is true now. Every command that changes one of the things they depend on does this by itself; this is for
 		// a person who changed a file by hand, or who wants to see what would exist.
