@@ -53,7 +53,10 @@ jobs:
           P="$RUNNER_TEMP/rc-package"
           ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/port-check-c85a586'
           for b in mpn mpn-cloud mpn-dns-agent; do
-            scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/port-check-c85a586/$b.new"
+            expected=$(sha256sum "$P/${b}_linux_amd64" | cut -d' ' -f1)
+            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/port-check-c85a586/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
+              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/port-check-c85a586/$b.new"
+            fi
           done
           (cd "$P"; for b in mpn mpn-cloud mpn-dns-agent; do printf '%s  %s.new\n' "$(sha256sum "${b}_linux_amd64" | cut -d' ' -f1)" "$b"; done) > "$D/remote-sums"
           scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/port-check-c85a586/SHA256SUMS"
@@ -72,14 +75,20 @@ jobs:
           done
           test -f mpn.before
           cp -an /etc/nginx/http.d ./http.d.before
+          wait_ready() {
+            for i in $(seq 1 30); do
+              if rc-service mpn-root status >/dev/null 2>&1 && rc-service mpn-web status >/dev/null 2>&1 && curl -fsS --max-time 3 --resolve rc2-lab.mpanel.org:2610:127.0.0.1 https://rc2-lab.mpanel.org:2610/ -o /dev/null; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
           rollback() {
-            cp -p mpn.before /usr/local/bin/mpn
-            if test -f mpn-cloud.before; then cp -p mpn-cloud.before /usr/local/bin/mpn-cloud; fi
+            for b in mpn mpn-cloud; do if test -f "$b.before"; then install -m 0755 "$b.before" "/usr/local/bin/$b.rollback"; mv -f "/usr/local/bin/$b.rollback" "/usr/local/bin/$b"; fi; done
             rc-service mpn-root restart || true
-            rc-service mpn-web restart || true
+            wait_ready || true
           }
           for b in mpn mpn-cloud; do install -m 0755 "$b.new" "/usr/local/bin/$b.rc2-new"; mv -f "/usr/local/bin/$b.rc2-new" "/usr/local/bin/$b"; done
-          if ! rc-service mpn-root restart || ! rc-service mpn-web restart || ! rc-service mpn-root status || ! rc-service mpn-web status; then rollback; exit 1; fi
+          if ! rc-service mpn-root restart || ! wait_ready; then rollback; exit 1; fi
           sha256sum /usr/local/bin/mpn /usr/local/bin/mpn-cloud
           test "$(sha256sum /usr/local/bin/mpn | cut -d' ' -f1)" = "$(sha256sum mpn.new | cut -d' ' -f1)"
           echo 'PASS: verified RC2 binaries installed, original executable/config retained.'
@@ -94,6 +103,7 @@ jobs:
           set -eu
           umask 077
           B=/root/mpn-rc2/port-check-c85a586
+          command -v jq >/dev/null 2>&1 || apk add --no-cache jq
           # Repair old RC listener configuration on this lab; preserve certificate, host guard and website files.
           f=/etc/nginx/http.d/01-mpn-panel-lab.conf
           grep -q 'listen 0.0.0.0:2610 ssl;' "$f"
