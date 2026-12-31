@@ -1,0 +1,79 @@
+name: RC2 independent public service acceptance
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-rc2-external-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      NEW_IP: '139.162.63.76'
+      DOMAIN: rc2-lab.mpanel.org
+    steps:
+      - name: Confirm only the lab DNS target
+        run: |
+          test "$(dig +short @1.1.1.1 "$DOMAIN" A)" = "$NEW_IP"
+      - name: Verify trusted HTTPS from independent runner and protected tools
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No credentials or authenticated application data are read.
+          result=0
+          for port in 2610 2611 2612 2613; do
+            code=$(curl --noproxy '*' -sS --connect-timeout 8 --max-time 15 -o /dev/null -w '%{http_code}' "https://$DOMAIN:$port/" || true)
+            case "$port:$code" in
+              2610:200|2610:302|2610:303|2611:302|2611:303|2612:200|2612:302|2612:303|2613:302|2613:303)
+                echo "PASS trusted HTTPS $port (HTTP $code)" ;;
+              *) echo "FAIL trusted HTTPS $port (HTTP $code)"; result=1 ;;
+            esac
+          done
+          curl --noproxy '*' -sS --connect-timeout 8 --max-time 15 -o /dev/null -w 'Public website HTTPS HTTP %{http_code}\n' "https://$DOMAIN/"
+          exit "$result"
+      - name: Verify mail, authoritative DNS and private ports from independent runner
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, socket, ssl, smtplib
+          ip=os.environ["NEW_IP"]; ctx=ssl._create_unverified_context()
+          failed=[]
+          # Check service greeting/TLS, not mail delivery and not an attempt to relay.
+          for port in [25,465,587,993]:
+              try:
+                  if port==465:
+                      with smtplib.SMTP_SSL(ip,port,timeout=8,context=ctx) as c: c.ehlo()
+                  elif port in [25,587]:
+                      with smtplib.SMTP(ip,port,timeout=8) as c:
+                          code,_=c.ehlo()
+                          if code >= 400: raise RuntimeError("EHLO rejected")
+                          if port==587: c.starttls(context=ctx)
+                  else:
+                      with socket.create_connection((ip,port),8) as s:
+                          with ctx.wrap_socket(s,server_hostname=os.environ["DOMAIN"]) as tls:
+                              if not tls.recv(1024).startswith(b"* OK"): raise RuntimeError("unexpected IMAP greeting")
+                  print(f"PASS mail TCP {port} (protocol greeting/TLS)",flush=True)
+              except Exception as e:
+                  print(f"FAIL mail TCP {port}: {type(e).__name__}",flush=True); failed.append(port)
+          for port in [143,3306,5432,6379,8781,22022]:
+              try:
+                  with socket.create_connection((ip,port),3): pass
+              except OSError:
+                  print(f"PASS private port {port} unreachable",flush=True)
+              else:
+                  print(f"FAIL private port {port} reachable",flush=True); failed.append(port)
+          if failed: raise SystemExit("External mail/private check has failures: "+str(failed))
+          PY
+      - name: Verify DNS TCP and UDP without publishing a production zone
+        if: always()
+        run: |
+          set -euo pipefail
+          for mode in +notcp +tcp; do
+            result=$(dig @"$NEW_IP" example.invalid A +norecurse +time=5 +tries=1 "$mode")
+            printf '%s\n' "$result" | grep -E 'status: (REFUSED|NXDOMAIN|NOERROR)'
+            echo "PASS DNS port 53 $mode"
+          done
