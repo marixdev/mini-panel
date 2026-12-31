@@ -1,0 +1,44 @@
+name: RC2 lab service diagnostics (read only)
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-rc2-port-diagnostics.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      NEW_ID: '115362479'
+      NEW_IP: '139.162.63.76'
+      HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pinned read-only lab observation
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci/linode-rc2-cutover.sh prepare
+          D="$RUNNER_TEMP/rc2-cutover"
+          ssh -i "$D/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$D/known_hosts" "root@$NEW_IP" 'sh -s' <<'REMOTE'
+          free -m
+          for s in mpn-root mpn-web nginx mariadb postgresql php-fpm84 postfix dovecot mpn-mail mpn-local-dns; do
+            printf "%s: " "$s"; rc-service "$s" status 2>/dev/null || true
+          done
+          netstat -lnt
+          for f in /etc/nginx/http.d/0[1-4]-mpn*.conf; do
+            test -f "$f" || continue
+            echo "$f"; grep -E '^[[:space:]]*(listen|ssl_certificate)[[:space:]]' "$f"
+          done
+          for n in apk curl wget tar mpn initdb postgres php-fpm84; do
+            ids=$(pidof "$n" 2>/dev/null || true); test -z "$ids" || printf '%s: %s\n' "$n" "$ids"
+          done
+          dmesg | grep -Ei 'out of memory|oom-kill' | tail -n 5 || true
+          REMOTE
+      - name: Cleanup
+        if: always()
+        run: bash scripts/ci/linode-rc2-cutover.sh cleanup
