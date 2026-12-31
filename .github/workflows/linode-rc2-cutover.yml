@@ -1,0 +1,44 @@
+name: RC2 real DNS TLS and old lab retirement
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-rc2-cutover.yml']
+permissions:
+  contents: read
+concurrency:
+  group: alpine-live-dns-rc2
+  cancel-in-progress: false
+jobs:
+  tls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEW_ID: '115362479'
+      NEW_IP: '139.162.63.76'
+      HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify replacement identity and pinned SSH host key
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dnsutils jq python3-cryptography
+          bash -n scripts/ci/linode-rc2-cutover.sh
+          bash scripts/ci/linode-rc2-cutover.sh prepare
+      - name: Verify two DNS resolvers and real Let’s Encrypt staging and production
+        id: tls
+        run: bash scripts/ci/linode-rc2-cutover.sh tls
+      - name: Enable only this lab review panel with trusted certificate and encrypted setup link
+        if: steps.tls.outcome == 'success'
+        run: bash scripts/ci/linode-rc2-cutover.sh panel
+      - name: Delete previously approved obsolete test VPS only after HTTPS verification
+        if: always() && steps.tls.outcome == 'success'
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: bash scripts/ci/linode-rc2-cutover.sh retire
+      - name: Remove private runner files
+        if: always()
+        run: bash scripts/ci/linode-rc2-cutover.sh cleanup
