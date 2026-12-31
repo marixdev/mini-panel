@@ -19,15 +19,22 @@ for service in postfix dovecot mpn-opendkim; do rc-service "$service" status; do
 test -S /var/spool/postfix/opendkim/opendkim.sock
 MPN_ALPINE_MAIL_LAB=1 /opt/test/mail.test -test.run '^TestAlpineMailLabRenewCertificate$' -test.v
 test -s /usr/share/mpn/mail-autoconfig/example.test.xml
+for i in $(seq 1 20); do
+ if doveadm auth test ten@example.test 'correct horse battery'; then break; fi
+ sleep 1
+done
 doveadm auth test ten@example.test 'correct horse battery'
 python3 - <<'PY'
 import email, imaplib, smtplib, socket, ssl, time
 ctx=ssl._create_unverified_context() # isolated self-signed test certificate only
 expected_cert=ssl.PEM_cert_to_DER_cert(open('/etc/mpn/certs/_mail/fullchain.pem').read())
 for attempt in range(20):
-    with ctx.wrap_socket(socket.create_connection(('127.0.0.1',993),timeout=10),server_hostname='mail.example.test') as conn:
-        if conn.getpeercert(binary_form=True)==expected_cert:
-            break
+    try:
+        with ctx.wrap_socket(socket.create_connection(('127.0.0.1',993),timeout=10),server_hostname='mail.example.test') as conn:
+            if conn.getpeercert(binary_form=True)==expected_cert:
+                break
+    except OSError:
+        pass
     time.sleep(0.5)
 else:
     raise AssertionError('IMAP certificate was not reloaded')

@@ -75,5 +75,6 @@ func AlpineMailCertificatePlan(chain,key []byte) installer.Plan {
  installer.Run("install","-d","-m","0750","-o","root","-g","root",CertDir),
  installer.WriteFile(CertFile,string(chain),0644),installer.WriteFile(KeyFile,string(key),0600),
  installer.Run("postfix","check"),installer.Run("postfix","reload"),installer.Run("doveadm","reload"),
+ installer.Run("sh","-ec", `for i in $(seq 1 50); do if test -S /run/dovecot/auth-client && rc-service dovecot status >/dev/null 2>&1; then exit 0; fi; sleep 0.2; done; echo "Dovecot authentication socket did not return" >&2; exit 1`),
  }}}
 }

@@ -43,18 +43,31 @@ printf 'challenge-fixture\n' >/var/lib/mpn/acme/.well-known/acme-challenge/fixtu
 curl --noproxy '*' -fsS -H 'Host: public.example.test' "http://$hostip/.well-known/acme-challenge/fixture" | grep -Fq challenge-fixture
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=public.example.test -addext subjectAltName=DNS:public.example.test -keyout /tmp/site.key -out /tmp/site.crt
 jq -n --rawfile key /tmp/site.key --rawfile cert /tmp/site.crt '{key:$key,cert:$cert,allow_untrusted:true}' | mpn site ssl-custom -name public -apply
-for i in $(seq 1 20); do
-  if curl --noproxy '*' -kfsS --max-time 2 --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture && curl --noproxy '*' -kfsS --max-time 2 --resolve 'public.example.test:443:[::1]' https://public.example.test/ | grep -Fq public-fixture && test "$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H 'Host: public.example.test' "http://$hostip/")" = 301; then break; fi
-  sleep 1
-done
-curl --noproxy '*' -kfsS --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture
-curl --noproxy '*' -kfsS --resolve 'public.example.test:443:[::1]' https://public.example.test/ | grep -Fq public-fixture
-test "$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H 'Host: public.example.test' "http://$hostip/")" = 301
-curl --noproxy '*' -fsS -H 'Host: public.example.test' "http://$hostip/.well-known/acme-challenge/fixture" | grep -Fq challenge-fixture
-if curl --noproxy '*' -kfsS --max-time 2 --resolve "unknown.example.test:443:$hostip" https://unknown.example.test/; then exit 1; fi
 install -d -m 0755 /usr/share/mpn/mail-autoconfig
 printf '<clientConfig>fixture</clientConfig>\n' >/usr/share/mpn/mail-autoconfig/public.example.test.xml
-curl --noproxy '*' -kfsS --resolve "public.example.test:443:$hostip" https://public.example.test/.well-known/autoconfig/mail/config-v1.1.xml | grep -Fq '<clientConfig>fixture</clientConfig>'
+# Reload is asynchronous. Require all routes, redirects and certificate
+# selection to work for three successive rounds, not just one new worker.
+check_routes() {
+ curl --noproxy '*' -kfsS --max-time 2 --resolve "public.example.test:443:$hostip" https://public.example.test/ | grep -Fq public-fixture || return 1
+ curl --noproxy '*' -kfsS --max-time 2 --resolve 'public.example.test:443:[::1]' https://public.example.test/ | grep -Fq public-fixture || return 1
+ test "$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -H 'Host: public.example.test' "http://$hostip/")" = 301 || return 1
+ curl --noproxy '*' -fsS --max-time 2 -H 'Host: public.example.test' "http://$hostip/.well-known/acme-challenge/fixture" | grep -Fq challenge-fixture || return 1
+ curl --noproxy '*' -kfsS --max-time 2 --resolve "public.example.test:443:$hostip" https://public.example.test/.well-known/autoconfig/mail/config-v1.1.xml | grep -Fq '<clientConfig>fixture</clientConfig>' || return 1
+ if curl --noproxy '*' -kfsS --max-time 2 --resolve "unknown.example.test:443:$hostip" https://unknown.example.test/; then return 1; fi
+ return 0
+}
+ready=0
+for i in $(seq 1 30); do
+ if check_routes; then ready=$((ready+1)); else ready=0; fi
+ if [ "$ready" = 3 ]; then break; fi
+ sleep 1
+done
+if [ "$ready" != 3 ]; then
+ echo "HTTPS/HTTP/Autoconfig routes did not converge after reload" >&2
+ set -x
+ check_routes || true
+ exit 1
+fi
 mpn site ssl-renew
 mpn site ssl-off -name public -apply
 echo 'PASS: IPv4/IPv6 websites, unknown host rejection, ACME challenge routing, custom TLS and renewal scheduling'
