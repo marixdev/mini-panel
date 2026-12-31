@@ -72,3 +72,39 @@ mpn site ssl-renew
 mpn site ssl-off -name public -apply
 echo 'PASS: IPv4/IPv6 websites, unknown host rejection, ACME challenge routing, custom TLS and renewal scheduling'
 ALPINE
+
+# A fresh CLI installation now publishes only the panel TLS frontend by default.
+# Run independently of the isolated laboratory installer above.
+docker run --rm --init -i --memory=512m --memory-swap=512m --cpus=1 \
+  -v "$RUNNER_TEMP/panel-lab:/opt/test:ro" alpine:3.25 sh -es <<'FRESH'
+set -eu
+apk add --no-cache openrc curl
+printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+mkdir -p /run/openrc
+printf 'default\n' > /run/openrc/softlevel
+cat >/etc/init.d/container-net <<'SERVICE'
+#!/sbin/openrc-run
+depend() { provide net; }
+start() { ip route >/dev/null; }
+SERVICE
+chmod +x /etc/init.d/container-net
+rc-update add container-net default
+rc-service container-net start
+/opt/test/mpn alpine-preview -apply
+hostip="$(hostname -i | awk '{print $1}')"
+test -n "$hostip"
+curl --noproxy '*' -kfsS --max-time 10 -o /dev/null "https://$hostip:2610/"
+curl --noproxy '*' -gkfsS --max-time 10 -o /dev/null 'https://[::1]:2610/'
+test "$(curl --noproxy '*' -ksS -o /dev/null -w '%{http_code}' -H 'Host: attacker.example.test' "https://$hostip:2610/")" = 421
+# Do not print the setup token or place it in artifacts.
+link="$(mpn web setup-link -quiet)"
+token="${link##*?t=}"
+test "${#token}" = 43
+curl --noproxy '*' -kfsS --max-time 10 -o /dev/null "https://$hostip:2610/setup?t=$token"
+unset link token
+test ! -e /etc/nginx/http.d/00-mpn-public-default.conf
+test "$(curl --noproxy '*' -ksS -o /dev/null -w '%{http_code}' "https://$hostip:2610/_adminer/")" = 404
+grep -Fx 'ListenAddress 127.0.0.1' /etc/ssh/mpn-lab.conf
+test -S /run/mpn-web/web.sock
+echo 'PASS: fresh Alpine public IPv4/IPv6 HTTPS panel, setup link, strict Host guard, isolated backend and private website/SSH defaults'
+FRESH

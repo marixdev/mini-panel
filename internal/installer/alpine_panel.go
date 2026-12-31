@@ -3,15 +3,27 @@ package installer
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"mpn/internal/distro"
 )
 
-// BuildAlpinePanel is a loopback-only laboratory plan. This does not modify
-// the supported installer or enable the panel for remote production access.
+// BuildAlpinePanel keeps the isolated laboratory plan available for local tests.
 func BuildAlpinePanel(osRelease, self string) (Plan, error) {
+	return buildAlpinePanel(osRelease, self, true)
+}
+
+// Only the TLS frontend changes its bind address. The privileged helper, web
+// socket, database browsers and managed SSH service are not exposed.
+func buildAlpinePanel(osRelease, self string, loopbackOnly bool) (Plan, error) {
 	if !distro.ExperimentalAlpine(osRelease) || !filepath.IsAbs(self) {
 		return nil, fmt.Errorf("Alpine panel lab requires Alpine 3.25 and an absolute binary path")
+	}
+	frontend := alpinePanelNginx
+	frontendName := "Loopback TLS frontend"
+	if !loopbackOnly {
+		frontend = strings.Replace(frontend, "listen 127.0.0.1:2610 ssl;", "listen 0.0.0.0:2610 ssl;\n    listen [::]:2610 ssl;", 1)
+		frontendName = "Public TLS panel frontend (2610 only)"
 	}
 	return Plan{
 		{"Experimental panel accounts and binary", []Action{
@@ -39,9 +51,9 @@ func BuildAlpinePanel(osRelease, self string) (Plan, error) {
 			Run("rc-service", "mpn-root", "start"),
 			Run("rc-service", "mpn-web", "start"),
 		}},
-		{"Loopback TLS frontend (laboratory only)", []Action{
+		{frontendName, []Action{
 			Run("sh", "-ec", panelCertScript),
-			WriteFile("/etc/nginx/http.d/01-mpn-panel-lab.conf", alpinePanelNginx, 0644),
+			WriteFile("/etc/nginx/http.d/01-mpn-panel-lab.conf", frontend, 0644),
 			Run("nginx", "-t"),
 			Run("rc-update", "add", "nginx", "default"),
 			Run("rc-service", "nginx", "restart"),
@@ -140,7 +152,7 @@ start_pre() {
 }
 `
 
-// This remains loopback-only, with no database browser.
+// Base TLS frontend. Public installs replace only the listener directives.
 const alpinePanelNginx = `map $http_upgrade $mpn_lab_connection {
     default upgrade;
     '' close;

@@ -17,15 +17,17 @@ import (
 const alpinePreviewMarker = "/etc/mpn-alpine-preview"
 
 // runAlpinePreview installs only on a fresh Alpine 3.25 machine. It never
-// changes the stable installer, binds public panel ports, opens the firewall,
-// or tries to replace an existing installation. A failed install is marked
+// changes the stable installer, opens the firewall, or tries to replace an
+// existing installation. Only the HTTPS panel frontend is public by default.
+// A failed install is marked
 // and cannot be blindly repeated on the same partially modified host.
 func runAlpinePreview(args []string) {
 	fs := flag.NewFlagSet("alpine-preview", flag.ExitOnError)
 	php := fs.String("php", "none", "optional PHP version (5.6, 7.0–7.4, 8.0–8.5)")
 	engine := fs.String("engine", "none", "optional database (mariadb or none)")
 	cloudBinary := fs.String("cloud-binary", "", "optional native, trusted mpn-cloud build for the 512 MiB-and-up profile")
-	apply := fs.Bool("apply", false, "install the experimental loopback-only panel on this fresh Alpine machine")
+	loopbackPanel := fs.Bool("loopback-panel", false, "restrict HTTPS panel access to localhost (SSH tunnel required)")
+	apply := fs.Bool("apply", false, "install Mini Panel on this fresh Alpine machine")
 	_ = fs.Parse(args)
 	if fs.NArg() != 0 || (*php != "none" && !distro.AlpinePHP(*php)) || (*engine != "none" && *engine != "mariadb") {
 		fail(fmt.Errorf("invalid Alpine preview arguments"))
@@ -40,7 +42,7 @@ func runAlpinePreview(args []string) {
 		fail(fmt.Errorf("could not determine available host memory"))
 	}
 	profile := tune.New(tune.Input{RAMMB: ram, CPUs: runtime.NumCPU()})
-	plan, err := installer.BuildAlpinePreview(string(raw), selfPath(), *php, *engine, profile)
+	plan, err := installer.BuildAlpinePreviewWithPanelAccess(string(raw), selfPath(), *php, *engine, profile, *loopbackPanel)
 	fail(err)
 	if *cloudBinary != "" {
 		if profile.Resource.Limited() || !filepath.IsAbs(*cloudBinary) {
@@ -55,7 +57,7 @@ func runAlpinePreview(args []string) {
 		}})
 	}
 	if !*apply {
-		fmt.Println("# Experimental, loopback-only Alpine preview (dry run)")
+		fmt.Println("# Alpine release candidate installation (dry run)")
 		fmt.Print(plan)
 		return
 	}
@@ -80,6 +82,10 @@ func runAlpinePreview(args []string) {
 		fail(fmt.Errorf("preview installation failed; partial state may remain (use a fresh image before retrying): %w", err))
 	}
 	fail(os.WriteFile(alpinePreviewMarker, []byte("installed\n"), 0600))
-	fmt.Println("Alpine preview ready on https://127.0.0.1:2610 (use an SSH tunnel).")
-	fmt.Println("Run mpn web setup-link as root for your one-time setup URL. This is not a production installation.")
+	if *loopbackPanel {
+		fmt.Println("Mini Panel is ready on https://127.0.0.1:2610 (SSH tunnel required).")
+	} else {
+		fmt.Printf("Mini Panel is ready on https://%s:2610/ (allow TCP 2610 in your firewall).\n", serverAddress())
+	}
+	fmt.Println("Run mpn web setup-link as root for your one-time setup URL; use localhost through your tunnel if loopback-only.")
 }

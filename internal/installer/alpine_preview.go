@@ -3,14 +3,20 @@ package installer
 import "mpn/internal/tune"
 
 // BuildAlpinePreview combines the tested base and OpenRC panel plans for
-// a fresh, explicit opt-in installation. Do not expose this through the
-// stable public installer until the remaining platform ports are complete.
+// a fresh installation. The HTTPS panel is reachable remotely by default;
+// publishing website ports remains a separate explicit operation.
 func BuildAlpinePreview(osRelease, self, php, engine string, p tune.Profile) (Plan, error) {
+	return BuildAlpinePreviewWithPanelAccess(osRelease, self, php, engine, p, false)
+}
+
+// BuildAlpinePreviewWithPanelAccess also supports administrators who explicitly
+// require panel access through a local SSH tunnel only.
+func BuildAlpinePreviewWithPanelAccess(osRelease, self, php, engine string, p tune.Profile, loopbackOnly bool) (Plan, error) {
 	base, err := BuildAlpineBase(osRelease, php, engine, p)
 	if err != nil {
 		return nil, err
 	}
-	panel, err := BuildAlpinePanel(osRelease, self)
+	panel, err := buildAlpinePanel(osRelease, self, loopbackOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +33,7 @@ func BuildAlpinePreview(osRelease, self, php, engine string, p tune.Profile) (Pl
 			Run("rc-service", "crond", "start"),
 		}})
 	}
-	return append(plan, Step{Name: "Verify loopback preview", Actions: []Action{
+	return append(plan, Step{Name: "Verify HTTPS panel", Actions: []Action{
 		Run("rc-service", "mpn-root", "status"),
 		Run("rc-service", "mpn-web", "status"),
 		Run("nginx", "-t"),
