@@ -31,7 +31,7 @@ func siteAlpinePublish(args []string) {
  actions=append(actions,installer.Run("nginx","-t"),installer.Run("rc-service","nginx","reload"))
  plan:=installer.Plan{{Name:"Daily certificate renewal",Actions:[]installer.Action{
   installer.Run("apk","add","--no-cache","busybox-openrc"),
-  installer.Run("sh","-ec", "grep -Eq \'^[^#].*run-parts[[:space:]]+/etc/periodic/daily([[:space:]]|$)\' /etc/crontabs/root"),
+  installer.Run("sh","-ec", "grep -Eq '^[^#].*run-parts[[:space:]]+/etc/periodic/daily([[:space:]]|$)' /etc/crontabs/root"),
   installer.WriteFile("/etc/periodic/daily/mpn-ssl-renew", "#!/bin/sh\nexec nice -n 10 /usr/local/bin/mpn site ssl-renew -apply\n",0755),
   installer.Run("rc-update","add","crond","default"),installer.Run("rc-service","crond","start"),
  }},{Name:"Public website listeners (80/443 only)",Actions:actions}}
