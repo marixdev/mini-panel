@@ -14,6 +14,7 @@
 {{if $sm.Stopped}}<p class="alert-warn mb-4">{{T "mail.stopped"}}</p>{{end}}
 
 {{/* Webmail link for this site */}}
+{{if not .AlpineLab}}
 {{if $sm.WebURL}}
 <div class="mb-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
   <svg class="size-4 shrink-0 text-primary" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m3 7 7 5 7-5"/></svg>
@@ -23,6 +24,8 @@
 <div class="mb-4 rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
   {{T "se.webmail.hint"}} <a class="link" href="/sites/{{$site.Name}}">{{T "se.goto.overview"}}</a>
 </div>
+{{end}}
+
 {{end}}
 
 {{if not $sm.Domains}}
@@ -37,7 +40,7 @@
       {{if $d.On}}<span class="badge-teal">{{T "mail.on.badge"}}</span>{{else}}<span class="badge-gray">{{T "se.domain.off"}}</span>{{end}}
     </div>
     <div class="flex items-center gap-2">
-      {{if and $d.On $d.Cloudflare (call $.Can "manage")}}<a class="btn-sm gap-1.5" href="/sites/{{$site.Name}}/email/cf?domain={{$d.Name}}"><svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.6 11 4 4 0 0 0 6 19z"/></svg>{{T "mail.cf.btn"}}</a>{{end}}
+      {{if and (not $.AlpineLab) $d.On $d.Cloudflare (call $.Can "manage")}}<a class="btn-sm gap-1.5" href="/sites/{{$site.Name}}/email/cf?domain={{$d.Name}}"><svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.6 11 4 4 0 0 0 6 19z"/></svg>{{T "mail.cf.btn"}}</a>{{end}}
       {{if not $d.On}}{{if call $.Can "manage"}}
       <form method="post" action="/sites/{{$site.Name}}/email/domain/add">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">

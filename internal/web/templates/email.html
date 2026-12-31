@@ -46,8 +46,8 @@
     {{if eq $m.Cert.Mode "letsencrypt"}}
     <p class="mt-2 text-sm text-muted-foreground">{{T "mail.cert.days" $m.Cert.Days}}{{if $m.Cert.Issuer}} · {{$m.Cert.Issuer}}{{end}}</p>
     {{else}}<p class="alert-warn mt-3">{{T "mail.tls.note" $m.Host}}</p>{{end}}
-    <form method="post" action="/email/ssl" class="mt-3"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn-secondary">{{if eq $m.Cert.Mode "letsencrypt"}}{{T "mail.cert.renew"}}{{else}}{{T "mail.cert.get"}}{{end}}</button></form>
-    <p class="hint">{{T "mail.cert.hint" $m.Host (or $m.ServerIP "–")}}</p>
+    {{if not .AlpineLab}}<form method="post" action="/email/ssl" class="mt-3"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn-secondary">{{if eq $m.Cert.Mode "letsencrypt"}}{{T "mail.cert.renew"}}{{else}}{{T "mail.cert.get"}}{{end}}</button></form>
+    <p class="hint">{{T "mail.cert.hint" $m.Host (or $m.ServerIP "–")}}</p>{{end}}
   </div>
   <details class="mt-4 rounded-lg border border-border">
     <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-rose-700 dark:text-rose-400">{{T "mail.off.title2"}}</summary>
@@ -86,7 +86,7 @@
   </div>
 </section>
 
-<section class="card mt-4 p-6">
+{{if not .AlpineLab}}<section class="card mt-4 p-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0">
       <h2 class="h-section">{{T "mail.web.title"}}</h2>
@@ -102,7 +102,7 @@
   <form method="post" action="/email/webmail" class="mt-4"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="on" value="1"><button class="btn-primary">{{T "mail.web.on"}}</button></form>
   <p class="hint">{{T "mail.web.note"}}</p>
   {{end}}
-</section>
+</section>{{end}}
 
 <section class="card mt-4 p-6">
   <h2 class="h-section">{{T "mail.sites.title"}}</h2>
