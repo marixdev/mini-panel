@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+ "os/exec"
+ "mpn/internal/resourceprofile"
 	"strings"
 	"time"
 
@@ -40,6 +42,7 @@ type mailWebInfo struct {
 }
 
 func panelPortOf() int {
+ if distro.HostFamily()==distro.Alpine {if fileExists("/etc/nginx/http.d/01-mpn-panel-lab.conf"){return 2610};return 0}
 	if p := listenPorts(panelNginx); len(p) > 0 {
 		return p[0]
 	}
@@ -55,7 +58,8 @@ func currentWebmail(st *store.Store) mailWebInfo {
 	if in := frontInput(st); in.Domain != "" && in.Webmail { // the panel's name serves it under /webmail/, with no port
 		w.URL = "https://" + in.Domain + "/webmail/"
 	}
-	w.Active = out(3*time.Second, "systemctl", "is-active", "mpn-mail.socket") == "active"
+	if distro.HostFamily()==distro.Alpine {w.Active=exec.Command("rc-service","mpn-mail","status").Run()==nil;return w}
+ w.Active = out(3*time.Second, "systemctl", "is-active", "mpn-mail.socket") == "active"
 	return w
 }
 
@@ -127,7 +131,7 @@ func currentMail(st *store.Store) mailStatus {
 	if s.Installed {
 		s.Cert = currentMailCert(st, host)
 		for _, svc := range []string{"postfix", "dovecot", "opendkim"} {
-			s.Services[svc] = out(3*time.Second, "systemctl", "is-active", svc) == "active"
+			if distro.HostFamily()==distro.Alpine {name:=svc;if svc=="opendkim"{name="mpn-opendkim"};s.Services[svc]=exec.Command("rc-service",name,"status").Run()==nil} else {s.Services[svc] = out(3*time.Second, "systemctl", "is-active", svc) == "active"}
 		}
 	}
 	doms, _ := st.MailDomains()
@@ -221,6 +225,7 @@ func mailApplyState(st *store.Store) error {
 	}
 	state.Dovecot24 = dovecot24()
 	plan, err := mail.UpdatePlan(state)
+ if distro.HostFamily()==distro.Alpine {plan,err=mail.AlpineMailSetupPlan(state)}
 	if err != nil {
 		return err
 	}
@@ -255,6 +260,10 @@ func runMail(args []string) {
 	purge := fs.Bool("purge", false, "domain-del, box-del: also delete the stored mail")
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
+ if distro.HostFamily()==distro.Alpine {
+  if sub=="ssl" || sub=="webmail" || sub=="autoconfig" {fail(errors.New("this mail operation is not yet ported to Alpine"))}
+  if *apply && sub!="disable" && resourceprofile.Detect().Limited(){fail(errors.New("mail requires the full memory profile"))}
+ }
 	st := openStore(*db)
 	defer st.Close()
 
@@ -343,20 +352,24 @@ func runMail(args []string) {
 		}
 		if !*apply {
 			pk, err := mail.PackagesPlan(h)
+ if distro.HostFamily()==distro.Alpine {pk,err=mail.AlpineMailPackagesPlan(h)}
 			fail(err)
 			state, _ := st.MailState()
 			state.Host = h
 			state.Dovecot24 = dovecot24()
 			setup, err := mail.SetupPlan(state)
+ if distro.HostFamily()==distro.Alpine {setup,err=mail.AlpineMailSetupPlan(state)}
 			fail(err)
 			printPlans(pk, setup)
 			fmt.Printf("# checked only. Mail would open ports %v. Add -apply to install and start it.\n", mail.PublicPorts)
 			return
 		}
 		requireLinuxRoot()
+  if distro.HostFamily()==distro.Alpine {fail(alpineMailOwnership(true))}
 		fail(st.SetMailHost(h))
 		// The packages step removes Exim, Sendmail and OpenSMTPD first (see mail.ConflictingPackages).
 		pk, err := mail.PackagesPlan(h)
+ if distro.HostFamily()==distro.Alpine {pk,err=mail.AlpineMailPackagesPlan(h)}
 		fail(err)
 		fail(runPlanQuiet(pk))
 		if c := conflictingMTA(); c != "" {
@@ -366,10 +379,11 @@ func runMail(args []string) {
 		fail(err)
 		state.Dovecot24 = dovecot24() // known only now that Dovecot is installed
 		setup, err := mail.SetupPlan(state)
+ if distro.HostFamily()==distro.Alpine {setup,err=mail.AlpineMailSetupPlan(state)}
 		fail(err)
-		fail(runPlanQuiet(setup))
+		if err:=runPlanQuiet(setup);err!=nil {if distro.HostFamily()==distro.Alpine {_=runPlanQuiet(mail.AlpineMailOffPlan())};fail(err)}
 		fail(st.SetMailOn(true))
-		fail(syncFront(st))
+		if distro.HostFamily()!=distro.Alpine {fail(syncFront(st))}
 		fail(mailFirewallOpen(st))
 		fmt.Printf("mail is on for %s\n", h)
 
@@ -418,12 +432,12 @@ func runMail(args []string) {
 
 	case "disable":
 		if !*apply {
-			printPlans(mail.OffPlan())
+			if distro.HostFamily()==distro.Alpine {printPlans(mail.AlpineMailOffPlan())} else {printPlans(mail.OffPlan())}
 			fmt.Println("# checked only. Add -apply to stop the mail servers. Mailboxes and keys are kept.")
 			return
 		}
 		requireLinuxRoot()
-		fail(runPlanQuiet(mail.OffPlan()))
+		if distro.HostFamily()==distro.Alpine {fail(alpineMailOwnership(false));fail(runPlanQuiet(mail.AlpineMailOffPlan()))} else {fail(runPlanQuiet(mail.OffPlan()))}
 		fail(st.SetMailOn(false))
 		fail(mailFirewallClose(st))
 		// The web mail has nothing to read once the servers stop, so it goes too. Its settings stay.
@@ -432,7 +446,7 @@ func runMail(args []string) {
 			fail(st.SetSetting(settingWebmail, "off"))
 			fail(webmailFirewall(st, false, 0))
 		}
-		fail(syncFront(st))
+		if distro.HostFamily()!=distro.Alpine {fail(syncFront(st))}
 		fmt.Println("mail is off; mailboxes, keys and lists are kept")
 
 	case "domain-add":
@@ -568,10 +582,27 @@ func dovecot24() bool {
 // conflictingMTA names a mail server other than the ones mpn manages that is listening on port 25. Installing Postfix next to Exim
 // (the default on some images) would leave two servers fighting for the port.
 func conflictingMTA() string {
-	for _, name := range []string{"exim4", "sendmail", "opensmtpd"} {
+	for _, name := range []string{"exim4", "exim", "sendmail", "opensmtpd"} {
+ if distro.HostFamily()==distro.Alpine {if exec.Command("rc-service",name,"status").Run()==nil || openRCEnabled(name){return name};continue}
 		if out(3*time.Second, "systemctl", "is-active", name) == "active" {
 			return name
 		}
 	}
 	return ""
+}
+
+// First-time ownership guard prevents the candidate from taking over an
+// independently installed mail system. The marker permits retry after failure.
+func alpineMailOwnership(create bool) error {
+ const marker="/etc/mpn/mail/.alpine-managed"
+ if b,err:=os.ReadFile(marker);err==nil && string(b)=="Mini Panel Alpine mail\n" {return nil}
+ if !create {return fmt.Errorf("this mail installation is not managed by Mini Panel")}
+ if c:=conflictingMTA();c!="" {return fmt.Errorf("mail-conflict: %s is active or enabled",c)}
+ for _,name:=range []string{"postfix","dovecot","opendkim","mpn-opendkim"} {
+  if exec.Command("rc-service",name,"status").Run()==nil || openRCEnabled(name){return fmt.Errorf("mail-conflict: %s is active or enabled",name)}
+ }
+ for _,path:=range []string{"/etc/postfix/main.cf","/etc/dovecot/dovecot.conf","/etc/opendkim.conf"} {if fileExists(path){return fmt.Errorf("mail-conflict: existing configuration %s; migrate it first",path)}}
+ if err:=os.MkdirAll("/etc/mpn/mail",0755);err!=nil{return err}
+ f,err:=os.OpenFile(marker,os.O_WRONLY|os.O_CREATE|os.O_EXCL,0600);if err!=nil{return err};defer f.Close()
+ _,err=f.WriteString("Mini Panel Alpine mail\n");return err
 }
