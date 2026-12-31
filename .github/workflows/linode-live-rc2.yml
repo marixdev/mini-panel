@@ -29,7 +29,7 @@ jobs:
           sudo apt-get install -y -qq expect dnsutils jq
           bash -n scripts/ci/linode-live-rc2.sh
           bash scripts/ci/linode-live-rc2.sh prepare
-      - name: Verify interactive Lish and restore temporary SSH access
+      - name: Verify official Lish SSH routes and restore temporary SSH access
         id: recover
         env:
           LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
