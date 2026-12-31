@@ -14,7 +14,7 @@ import (
 func alpineF2BConfig(ignore []string) (string,error) {
  trusted,err:=security.ValidIgnore(ignore);if err!=nil{return "",err}
  ign:=append([]string{"127.0.0.0/8","::1"},trusted...)
- return "# Managed by Mini Panel\n[DEFAULT]\nignoreip = "+strings.Join(ign," ")+"\nbanaction = nftables[table=mpn-f2b, chain=mpn-f2b-chain]\nbanaction_allports = nftables[table=mpn-f2b, chain=mpn-f2b-chain, type=allports]\nbantime = 1h\nfindtime = 10m\n\n[sshd]\nenabled = false\n\n[mpn-panel]\nenabled = true\nfilter = mpn-panel\nbackend = polling\nlogpath = /var/log/mpn-web.log tail\nport = 2610\nmaxretry = 5\n",nil
+ return "# Managed by Mini Panel\n[DEFAULT]\nignoreip = "+strings.Join(ign," ")+"\nbanaction = nftables[table=mpn-f2b, chain=mpn-f2b-chain]\nbanaction_allports = nftables[table=mpn-f2b, chain=mpn-f2b-chain, type=allports]\nbantime = 1h\nfindtime = 10m\n\n[sshd]\nenabled = false\n\n[sshd-ddos]\nenabled = false\n\n[mpn-panel]\nenabled = true\nfilter = mpn-panel\nbackend = polling\nlogpath = /var/log/mpn-web.log\nport = 2610\nmaxretry = 5\n",nil
 }
 
 func alpineF2BPlan(ignore []string) (installer.Plan,error) {
