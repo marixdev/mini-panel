@@ -12,6 +12,7 @@ on:
       - 'cmd/mpn/siteinfo.go'
       - 'internal/distro/platform.go'
       - 'internal/apps/install.go'
+      - 'internal/web/i18n_*_alpine.go'
   workflow_dispatch:
 permissions:
   contents: read

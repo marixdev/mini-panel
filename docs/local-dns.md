@@ -6,6 +6,10 @@ Open **DNS → Local DNS** as an administrator. Local DNS is off by default. Sta
 
 Allow inbound UDP and TCP on port 53 in the host firewall and in your VPS provider's firewall. Keep TCP available between primary and secondary nameservers for zone transfers.
 
+## Alpine 3.25 (next release candidate)
+
+The Alpine primary uses native BIND and OpenRC. Alpine AMD64 and ARM64 are also supported by the candidate secondary agent, tested with 256 MiB RAM. The secondary does not require Mini Panel and needs no additional agent management port: allow DNS over TCP/UDP 53 and SSH only as needed for installation. The agent uses a dedicated OpenRC service; check it with `rc-service mpn-dns-agent status` or `mpn-dns-agent status`. Consult local logs under the agent's configured log directory instead of systemd's journal. Use the signed release containing Alpine support when it ships; the currently published stable agent may not support Alpine yet.
+
 ## Serve a zone
 
 1. Create a **Primary zone**. Enter the domain and its primary nameserver. For a nameserver inside the zone, also supply its IP so the zone contains the nameserver's A or AAAA record.

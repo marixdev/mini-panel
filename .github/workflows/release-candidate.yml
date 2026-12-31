@@ -1,7 +1,7 @@
 name: Release candidate packaging (no publication)
 on:
   push:
-    branches: [test/alpine-compatibility]
+    branches: [test/alpine-compatibility, test/alpine-step2-candidate]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: github.ref == 'refs/heads/test/alpine-compatibility'
+    if: github.ref == 'refs/heads/test/alpine-compatibility' || github.ref == 'refs/heads/test/alpine-step2-candidate'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -45,6 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=1.5.0-rc1
+          if [[ "$GITHUB_REF_NAME" == test/alpine-step2-candidate ]]; then VERSION=1.5.0-rc2; fi
           mkdir -p candidate
           for arch in amd64 arm64; do
             GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "candidate/mpn_linux_$arch" ./cmd/mpn
@@ -61,7 +62,7 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: unsigned-mpn-1.5.0-rc1-${{ github.sha }}
+          name: unsigned-mpn-candidate-${{ github.sha }}
           path: candidate/
           if-no-files-found: error
           retention-days: 7

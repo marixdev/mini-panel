@@ -5,7 +5,7 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 | Feature | RC baseline | Work needed before parity |
 | --- | --- | --- |
 | nginx / static / reverse proxy | OpenRC, loopback HTTP | Root-only opt-in `mpn site publish -apply` enables website IPv4/IPv6 listeners and rejects unknown hosts; native nftables/OpenRC lifecycle passed both architectures; integrated UI and provider firewall/live acceptance remain |
-| PHP 5.6, 7.0–8.5 | native and source runtime plans | Driver and extension coverage (including PostgreSQL), remove workflow, per-site isolation |
+| PHP 5.6, 7.0–8.5 | native and source runtime plans | PostgreSQL/SQLite drivers and shared bcmath/exif/ftp/soap/sockets tested on PHP 5.6 and 7.0–8.2; native 8.3–8.5 tested separately. Legacy compiled-in modules cannot be toggled; old installed runtimes require a separately planned upgrade. |
 | PostgreSQL 17/18 | missing from RC | Candidate passes native 17/18 OpenRC install, service controls, password change and DB removal on both architectures; combined test checks mixed DB recovery; Native PHP PostgreSQL packages added; PHP 8.4 CLI drivers verified on both architectures; all 18 source builds and fresh installs verified on AMD64/ARM64; existing installed source PHP slot upgrade and safe service removal remain |
 | MariaDB / SQLite | local management | Validate optional database install, permissions and all restore paths |
 | MySQL | not ported; Alpine MariaDB package is not identical | Assess native availability, supported versions and migration; never silently substitute MariaDB |
@@ -15,8 +15,8 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 | Go | compiled executable website | Document deployment and runtime; do not start arbitrary privileged executables |
 | Redis / Memcached | OpenRC candidate (Redis protocol via Valkey) | Candidate tests passed on AMD64/ARM64: private socket, restart, TCP disabled, in-use removal guard, cleanup and 256 MiB rejection. Server data limits only; hard cgroup cap and PHP cache extensions remain |
 | Database web tools | Adminer/phpMyAdmin candidate | Loopback TLS, authenticated login, temporary role exchange and cleanup passed on both architectures; combined gate passed on both architectures; removal remains |
-| Security / fail2ban / antivirus | WAF and YARA candidate | YARA native scan and daily cron passed on both architectures; 256 MiB rejected; integrated UI regression pending; Fail2ban remains unported |
-| Email / local DNS | unported service routes | Native packages, configuration, isolated state and OpenRC start/reload |
+| Security / fail2ban / antivirus | WAF and YARA candidate | YARA native scan and daily cron passed on both architectures; 256 MiB rejected; integrated UI regression tested; Fail2ban native OpenRC/nftables candidate tested on both architectures |
+| Email / local DNS | Native OpenRC candidate | Email: SMTP authentication, DKIM, alias delivery, IMAP, local certificate replacement and on-demand Webmail exercised on both architectures. Optional Webmail HTTPS listener defaults to loopback. Native BIND primary and secondary agent tested; secondary at 256 MiB. Signed agent SSH provisioning and real public mail CA issuance remain acceptance tests. |
 | TLS | custom certificates, loopback | Candidate ACME HTTP/DNS issuance and daily OpenRC cron renewal; real CA issuance and renewal on a public domain still require validation |
 | SSH/SFTP | panel-managed access uses loopback | Secure remote opt-in, firewall and isolation, password changes |
 | Website runtime tools | OpenRC app runner; PM2, deploy, cron and background tools not all ported | Test every action and ensure privileged helper and UI agree |
@@ -24,3 +24,10 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 | Custom vhost / aliases / PageSpeed / webmail | AlpineValidate rejects | Port with security boundaries, ensure module availability and matching nginx builds |
 
 Release gate: run native amd64 and arm64 tests, test on 512 MiB with real load, and ensure 128/256 MiB cannot access hidden operations directly. Test upgrades without data loss on an isolated instance, not the current manual review VPS. Re-run all existing RC gates on the final exact commit.
+
+## Candidate verification notes
+
+- Source PHP package prerelease: [alpine-php-3.25-optional-rc1](https://github.com/marixdev/mpn-packages/releases/tag/alpine-php-3.25-optional-rc1). Both archive and dependency-list SHA-256 are pinned. Legacy PHP versions are end-of-life; prefer a supported modern PHP version for new sites.
+- Website publishing is an explicit root action and does not publish the panel, database browsers or SSH. Webmail has its own separate opt-in; its backend always remains on loopback. Provider and host firewall settings are the administrator's responsibility.
+- Mail certificate issuance requires public website HTTP for the HTTP-01 challenge and correct DNS. Native container tests verify certificate installation and daemon reload using a test certificate, not a real CA.
+- DNS Agent runs separately on the secondary. Alpine uses OpenRC and native BIND, not systemd or a second Panel. Automated SSH installation downloads the latest **signed** release; do not use unsigned RC artifacts in production.
