@@ -28,7 +28,7 @@
       {{end}}
     </div>
   </div>
-  {{if $f.Conflict}}<p class="alert-warn mt-4">{{T "fw.conflict" $f.Conflict $f.Conflict}}</p>{{end}}
+  {{if $f.Conflict}}<p class="alert-warn mt-4">{{if .AlpineLab}}{{$f.Conflict}}{{else}}{{T "fw.conflict" $f.Conflict $f.Conflict}}{{end}}</p>{{end}}
   {{if not $f.On}}{{if not $f.Conflict}}<p class="hint">{{T "fw.enable.hint"}}</p>{{end}}{{else}}<p class="hint">{{T "fw.disable.d"}}</p>{{end}}
   {{if not $f.HasNft}}<p class="hint">{{T "fw.nonft"}}</p>{{end}}
 </section>
@@ -42,7 +42,7 @@
   <p class="hint">{{T "fw.locked.d"}}</p>
 </section>
 
-<section class="card mt-4 p-6" id="ports">
+{{if not .AlpineLab}}<section class="card mt-4 p-6" id="ports">
   <h2 class="h-section">{{T "port.title"}}</h2>
   <p class="mt-1 text-sm text-muted-foreground">{{T "port.sub"}}</p>
   {{if $f.PortErr}}<div role="alert" class="alert-error mt-4"><span>{{$f.PortErr}}</span></div>{{end}}
@@ -112,7 +112,7 @@
     <li>{{T "port.hint.provider"}}</li>
     <li>{{T "port.hint.detect"}}</li>
   </ul>
-</section>
+</section>{{end}}
 
 <h2 class="h-section mt-8 mb-3">{{T "fw.rules"}}</h2>
 {{if $f.Rules}}

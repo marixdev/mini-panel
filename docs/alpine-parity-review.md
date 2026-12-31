@@ -4,7 +4,7 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 
 | Feature | RC baseline | Work needed before parity |
 | --- | --- | --- |
-| nginx / static / reverse proxy | OpenRC, loopback HTTP | Root-only opt-in `mpn site publish -apply` enables website IPv4/IPv6 listeners and rejects unknown hosts; provider firewall and live acceptance remain |
+| nginx / static / reverse proxy | OpenRC, loopback HTTP | Root-only opt-in `mpn site publish -apply` enables website IPv4/IPv6 listeners and rejects unknown hosts; native nftables/OpenRC lifecycle passed both architectures; integrated UI and provider firewall/live acceptance remain |
 | PHP 5.6, 7.0–8.5 | native and source runtime plans | Driver and extension coverage (including PostgreSQL), remove workflow, per-site isolation |
 | PostgreSQL 17/18 | missing from RC | Candidate passes native 17/18 OpenRC install, service controls, password change and DB removal on both architectures; combined test checks mixed DB recovery; Native PHP PostgreSQL packages added; PHP 8.4 CLI drivers verified on both architectures; all 18 source builds and fresh installs verified on AMD64/ARM64; existing installed source PHP slot upgrade and safe service removal remain |
 | MariaDB / SQLite | local management | Validate optional database install, permissions and all restore paths |

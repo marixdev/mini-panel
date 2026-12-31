@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -63,24 +64,26 @@ func lockedPorts() firewall.Locked {
 		l.SSH = append(l.SSH, n)
 	}
 	for _, line := range strings.Split(out(5*time.Second, "ss", "-ltnpH"), "\n") {
-		if !strings.Contains(line, `"sshd"`) {
+		if !strings.Contains(line, `"sshd"`) && !(distro.HostFamily()==distro.Alpine && strings.Contains(line, `"dropbear"`)) {
 			continue
 		}
 		f := strings.Fields(line)
 		if len(f) > 3 {
-			if _, port, err := net.SplitHostPort(f[3]); err == nil {
+			if addr, port, err := net.SplitHostPort(f[3]); err == nil {
+				if distro.HostFamily()==distro.Alpine { if ip:=net.ParseIP(addr); ip!=nil && ip.IsLoopback() {continue} }
 				n, _ := strconv.Atoi(port)
 				l.SSH = append(l.SSH, n)
 			}
 		}
 	}
 	// The addresses of ssh.socket, where systemd holds them: ss names systemd, not sshd, as the owner while no session is open.
-	l.SSH = append(l.SSH, svcport.ActiveSocketPorts(out(5*time.Second, "systemctl", "show", "ssh.socket", "-p", "ActiveState", "-p", "Listen"))...)
+	if distro.HostFamily()!=distro.Alpine { l.SSH = append(l.SSH, svcport.ActiveSocketPorts(out(5*time.Second, "systemctl", "show", "ssh.socket", "-p", "ActiveState", "-p", "Listen"))...) }
 	if len(l.SSH) == 0 {
 		l.SSH = []int{22}
 	}
 	sort.Ints(l.SSH)
 	l.SSH = slices.Compact(l.SSH)
+	if distro.HostFamily()==distro.Alpine { return l } // panel and database browser stay loopback-only.
 	if b, err := os.ReadFile(panelNginx); err == nil {
 		for _, m := range listenSSLRe.FindAllStringSubmatch(string(b), -1) {
 			n, _ := strconv.Atoi(m[1])
@@ -114,6 +117,7 @@ func uniqSorted(ports []int) []int {
 
 // conflict names another firewall that is running; two of them together make rules nobody can read.
 func conflict() string {
+	if distro.HostFamily()==distro.Alpine { return alpineFirewallConflict() }
 	// The service of ufw is "active" on a machine where ufw is installed but turned off, so the service says nothing; ufw itself does.
 	if strings.Contains(out(5*time.Second, "ufw", "status"), "Status: active") {
 		return "ufw"
@@ -159,6 +163,10 @@ func loadPlan(rules []firewall.Rule) installer.Plan {
 }
 
 func enablePlan(rules []firewall.Rule) installer.Plan {
+	if distro.HostFamily()==distro.Alpine {
+		p:=installer.Plan{{Name:"OpenRC firewall service",Actions:[]installer.Action{installer.WriteFile("/etc/init.d/mpn-firewall", alpineFirewallService,0755),installer.Run("rc-update","-u"),installer.Run("rc-update","add","mpn-firewall","default")}}}
+		return append(p,loadPlan(rules)...)
+	}
 	plan := installer.Plan{{Name: "nftables", Actions: []installer.Action{
 		installer.Run("sh", "-c", "[ -x "+nftBin+" ] || "+strings.Join(distro.InstallCommand("nftables"), " ")),
 		installer.WriteFile(fwOffFile, firewall.Unload, 0o600),
@@ -171,6 +179,8 @@ func enablePlan(rules []firewall.Rule) installer.Plan {
 }
 
 func disablePlan() installer.Plan {
+ if distro.HostFamily()==distro.Alpine { return installer.Plan{{Name:"Remove only Mini Panel firewall",Actions:[]installer.Action{installer.WriteFile(fwOffFile,firewall.Unload,0600),installer.Run(nftBin,"-c","-f",fwOffFile),installer.Run(nftBin,"-f",fwOffFile),installer.Run("sh","-ec","if rc-update show default | grep -q mpn-firewall; then rc-update del mpn-firewall default; fi")}}} }
+
 	return installer.Plan{{Name: "remove the firewall", Actions: []installer.Action{
 		// The unit stays "active" after it has loaded the rules (RemainAfterExit), so it is stopped as well as disabled: stopping
 		// it runs the script that deletes the table, and the state it reports is then the truth. The table is also deleted
@@ -215,6 +225,7 @@ func runFirewall(args []string) {
 		}
 		return
 	case "load":
+		if distro.HostFamily()==distro.Alpine { requireLinuxRoot(); fail(alpineFirewallPreflight()) }
 		on, err := st.FirewallOn()
 		fail(err)
 		if !on {
@@ -227,7 +238,9 @@ func runFirewall(args []string) {
 		fmt.Println("firewall loaded")
 		return
 	case "enable":
+		if distro.HostFamily()==distro.Alpine && *apply { requireLinuxRoot(); if _,err:=exec.LookPath("ss");err!=nil {fail(runPlanQuiet(installer.Plan{{Name:"Alpine listener inventory",Actions:[]installer.Action{installer.Run("apk","add","--no-cache","iproute2")}}}))}; fail(alpineFirewallPreflight()) }
 		if c := conflict(); c != "" {
+			if distro.HostFamily()==distro.Alpine { fail(fmt.Errorf("firewall-conflict: %s; resolve the existing input rules before enabling Mini Panel firewall",c)) }
 			fail(fmt.Errorf("firewall-conflict: %s is running. Two firewalls together give rules nobody can read; turn %s off first (systemctl disable --now %s)", c, c, c))
 		}
 		rules, err := st.FirewallRules()
@@ -268,6 +281,7 @@ func runFirewall(args []string) {
 
 	rules, err := st.FirewallRules()
 	fail(err)
+	if distro.HostFamily()==distro.Alpine && *apply { requireLinuxRoot(); fail(alpineFirewallPreflight()) }
 	locked := lockedPorts()
 	var added firewall.Rule
 	if sub == "add" {
@@ -311,4 +325,36 @@ func runFirewall(args []string) {
 		fail(st.DeleteFirewallRule(*id))
 		fmt.Printf("rule %d removed\n", *id)
 	}
+}
+
+const alpineFirewallService = `#!/sbin/openrc-run
+description="Mini Panel nftables firewall"
+depend() { after net sshd dropbear; }
+start() { ebegin "Load Mini Panel firewall"; /usr/local/bin/mpn firewall load; eend $?; }
+# Keep the filtering rules active until an explicit disable or kernel shutdown.
+stop() { return 0; }
+`
+
+func alpineFirewallConflict() string {
+ raw, err := exec.Command(nftBin,"-j","list","ruleset").Output()
+ if err!=nil {return "nftables ruleset unavailable"}
+ return alpineInputConflict(raw)
+}
+
+func alpineInputConflict(raw []byte) string {
+ var data struct { NFT []struct { Chain *struct { Family,Table,Hook string } `json:"chain"` } `json:"nftables"` }
+ if err:=json.Unmarshal(raw,&data);err!=nil || data.NFT==nil{return "nftables ruleset unavailable"}
+ for _, item:=range data.NFT {
+  c:=item.Chain
+  if c!=nil && c.Hook=="input" && !(c.Family=="inet" && c.Table=="mpn") { return c.Family+" "+c.Table }
+ }
+ return ""
+}
+
+func alpineFirewallPreflight() error {
+ // Never fall back to a guessed SSH port when the listener inventory cannot be read.
+ if _,err:=exec.LookPath("ss");err!=nil { return fmt.Errorf("install iproute2 before enabling the Alpine firewall") }
+ if _,err:=exec.Command("ss","-ltnpH").Output();err!=nil {return fmt.Errorf("cannot inspect the SSH listeners: %w",err)}
+ if c:=alpineFirewallConflict();c!="" {return fmt.Errorf("firewall-conflict: %s",c)}
+ return nil
 }
