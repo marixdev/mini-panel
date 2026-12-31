@@ -27,8 +27,8 @@ var actionGroups = []actionGroupDef{
 	{"site_delete", []string{"POST /sites/remove"}},
 	{"site_kind", []string{"POST /sites/{name}/kind"}},
 	{"site_extensions", []string{"POST /sites/{name}/extensions"}},
-	{"db_delete", []string{"POST /databases/remove", "POST /databases/sqlite/remove", "POST /databases/sqlite/delete-rows"}},
-	{"db_edit", []string{"POST /databases/sqlite/edit", "POST /databases/sqlite/update-row"}},
+	{"db_delete", []string{"POST /databases/remove", "POST /databases/sqlite/remove", "POST /databases/sqlite/delete-rows", "POST /databases/sqlite/drop-schema"}},
+	{"db_edit", []string{"POST /databases/sqlite/edit", "POST /databases/sqlite/update-row", "POST /databases/sqlite/schema", "POST /databases/sqlite/insert-rows"}},
  {"db_password", []string{"POST /databases/passwd"}},
 	{"backup_restore", []string{"POST /backups/restore"}},
 	{"vhost", []string{"POST /sites/{name}/vhost", "POST /sites/{name}/vhost/reset", "POST /sites/apply"}},
@@ -307,7 +307,7 @@ type actionChallengeView struct {
 func actionDetails(r *http.Request) []string {
 	// Only show operation identifiers, never arbitrary passwords, keys or file contents.
 	d := []string{r.URL.Path}
-	for _, k := range []string{"site", "hosts", "name", "from_kind", "kind", "version", "engine", "backup", "sqlite", "sqlite_as", "mode", "purge", "action"} {
+	for _, k := range []string{"site", "hosts", "name", "command", "from_kind", "kind", "version", "engine", "backup", "sqlite", "sqlite_as", "mode", "purge", "action"} {
 		if v := r.PostFormValue(k); v != "" {
 			if len(v) > 256 {
 				v = v[:256]

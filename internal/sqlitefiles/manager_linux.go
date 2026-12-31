@@ -90,6 +90,7 @@ func managerGet(ctx context.Context,tx *sql.Tx,q sqlmanager.Query,identity unix.
  p:=sqlmanager.Page{Rows:[]sqlmanager.Row{},TableInfo:sqlmanager.TableInfo{Columns:[]sqlmanager.Column{}}}
  if q.Limit<1||q.Limit>100||q.Offset<0||q.Offset>1000000{return p,errManager}
  cols,alias,e:=managerSchema(ctx,tx,q.TableName);if e!=nil{return p,e};p.TableInfo.Columns=cols
+ if complete,err:=managerComplete(ctx,tx,q.TableName,cols);err==nil && complete {p.TableInfo.SchemaKey,e=managerSchemaKey(ctx,tx,identity,q.TableName);if e!=nil{return p,e};p.TableInfo.CanAlter=true}
  where,args,e:=managerWhere(cols,q.Condition);if e!=nil{return p,e}
  table:="main."+quoteIdentifier(q.TableName)
  if e=tx.QueryRowContext(ctx,"SELECT count(*) FROM "+table+where,args...).Scan(&p.TableInfo.Count);e!=nil{return p,e}
@@ -138,16 +139,18 @@ func managerWrite(ctx context.Context,tx *sql.Tx,req sqlmanager.Request,identity
  return map[string]int{"rowsAffected":len(ids)},nil
 }
 func (s *Store) Manager(ctx context.Context,id string,req sqlmanager.Request,write bool)(any,error){
- if write!=(req.Command=="UpdateRow"||req.Command=="DeleteRows"){return nil,errManager}
+ if write && !sqlmanager.IsWrite(req.Command) || !write && !sqlmanager.IsRead(req.Command){return nil,errManager}
  mode:="ro";if write{mode="rw"}
  db,identity,e:=s.cellDB(id,mode);if e!=nil{return nil,e};defer db.Close()
  pragma:="PRAGMA query_only=ON";if write{pragma="PRAGMA foreign_keys=ON"}
  if _,e=db.ExecContext(ctx,pragma);e!=nil{return nil,e}
  tx,e:=db.BeginTx(ctx,nil);if e!=nil{return nil,e};defer tx.Rollback()
  var out any
- switch req.Command{case "ListTables":names,err:=managerTables(ctx,tx);out=map[string][]string{"tables":names};e=err
+ switch req.Command{case "ListTables":names,err:=managerTables(ctx,tx);e=err;if e==nil {var key string;key,e=managerSchemaKey(ctx,tx,identity,"");out=map[string]any{"tables":names,"schemaKey":key}}
  case "GetTable":out,e=managerGet(ctx,tx,req.Params,identity)
+ case "ExportRows":out,e=managerExport(ctx,tx,req.Params,identity)
  case "UpdateRow","DeleteRows":out,e=managerWrite(ctx,tx,req,identity)
+ case "CreateTable","RenameTable","AddColumn","RenameColumn","DropColumn","DropTable","InsertRows":out,e=managerAdvanced(ctx,tx,req,identity)
  default:e=errManager}
  if e!=nil{return nil,e}
  final,e:=s.check(id+".sqlite3",false);if e!=nil||!same(identity,final){return nil,fmt.Errorf("database changed")}

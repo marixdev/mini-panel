@@ -11,9 +11,16 @@
   <noscript><p class="sq-error">{{index .Labels "noJS"}}</p></noscript>
   <p id="sq-status" role="status">{{index .Labels "loading"}}</p>
   <div id="sq-error" class="sq-error" role="alert" hidden><span id="sq-error-message"></span> <button type="button" class="sq-btn" id="sq-retry" hidden>{{index .Labels "retry"}}</button></div>
+  <form id="sq-advanced" class="sq-card sq-subpanel" hidden>
+    <h2 id="sq-advanced-title"></h2>
+    <div id="sq-advanced-fields"></div>
+    <p id="sq-advanced-note" class="sq-muted" role="status"></p>
+    <div class="sq-actions"><button type="submit" id="sq-advanced-submit" class="sq-btn sq-primary">{{index .Labels "save"}}</button><button type="button" id="sq-advanced-cancel" class="sq-btn">{{index .Labels "cancel"}}</button></div>
+  </form>
   <div id="sq-workspace" class="sq-workspace" hidden>
     <aside class="sq-card sq-sidebar">
       <h2>{{index .Labels "tables"}}</h2>
+      <button type="button" class="sq-btn sq-primary" id="sq-create-table" hidden>{{index .Labels "createTable"}}</button>
       <select id="sq-table-select" class="sq-field sq-mobile-tables" aria-label="{{index .Labels "tables"}}"></select>
       <nav aria-label="{{index .Labels "tables"}}" class="sq-desktop-tables" id="sq-table-list"></nav>
     </aside>
@@ -21,6 +28,10 @@
       <header class="sq-toolbar">
         <div class="sq-table-title"><h2 id="sq-table-heading"></h2><p class="sq-muted" id="sq-count"></p></div>
         <div class="sq-actions">
+          <button type="button" class="sq-btn" id="sq-insert" hidden>{{index .Labels "insertRow"}}</button>
+          <button type="button" class="sq-btn" id="sq-schema" hidden>{{index .Labels "changeSchema"}}</button>
+          <button type="button" class="sq-btn" id="sq-import" hidden>{{index .Labels "importJSON"}}</button>
+          <button type="button" class="sq-btn" id="sq-export" hidden>{{index .Labels "exportJSON"}}</button>
           <button type="button" class="sq-btn" id="sq-structure" aria-pressed="false">{{index .Labels "structure"}}</button>
           <button type="button" class="sq-btn" id="sq-filter-btn" aria-expanded="false" aria-controls="sq-filters">{{index .Labels "filter"}}</button>
           <button type="button" class="sq-btn" id="sq-refresh">{{index .Labels "refresh"}}</button>

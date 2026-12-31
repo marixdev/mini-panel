@@ -11,7 +11,7 @@
   const operators = ["eq","neq","like","lt","lte","gt","gte","null","notnull"];
   const kinds = ["text","integer","real","null","blob"];
   const state = {session:null, tables:[], table:null, data:null, selected:new Set(), filters:[], applied:[], limit:50, offset:0,
-    history:[], busy:false, working:false, structure:false, editing:null, confirming:false, sequence:0, retry:null};
+    history:[], schemaKey:null, advanced:null, busy:false, working:false, structure:false, editing:null, confirming:false, sequence:0, retry:null};
   const bytes = value => new TextEncoder().encode(value).length;
   function element(tag, text, cls) {
     const e = document.createElement(tag);
@@ -62,6 +62,7 @@
   function closeActions() {
     state.editing = null; state.confirming = false;
     id("edit").hidden = true; id("confirm").hidden = true;
+    state.advanced=null; id("advanced").hidden=true;
   }
   function updateControls() {
     const busy = state.busy || state.working;
@@ -85,6 +86,13 @@
     id("confirm-delete").disabled = !writable || !state.confirming || !state.selected.size;
     id("table-select").disabled = state.working;
     id("table-list").querySelectorAll("button").forEach(b => { b.disabled = state.working; });
+    const schemaAvailable=!!state.data?.tableInfo.canAlter && !!state.data?.tableInfo.schemaKey;
+    id("create-table").hidden=!state.session?.canWrite||!state.schemaKey;
+    id("create-table").disabled=!writable;
+    for(const name of ["insert","schema","import"]){id(name).hidden=!state.session?.canWrite||!schemaAvailable;id(name).disabled=!writable;}
+    id("export").hidden=!schemaAvailable;id("export").disabled=busy;
+    id("advanced-submit").disabled=busy;
+    id("advanced-cancel").disabled=state.working;
     id("body").querySelectorAll("[data-write]").forEach(e => {
       e.disabled = !writable || (e.type === "checkbox" && !e.checked && state.selected.size >= MAX_DELETE);
     });
@@ -240,6 +248,116 @@
     if(!canWrite()||!state.confirming||!state.selected.size||state.selected.size>MAX_DELETE)return;
     submitWrite("DeleteRows",{tableName:state.table,keys:[...state.selected]},"/databases/sqlite/delete-rows");
   }
+  function field(parent,label,control) {
+    const wrapper=element("label",undefined,"sq-advanced-field");wrapper.append(element("span",label,"sq-label"),control);parent.append(wrapper);return control;
+  }
+  function textInput(value="",max=128) {
+    const input=element("input",undefined,"sq-field");input.type="text";input.value=value;input.maxLength=max;return input;
+  }
+  function pick(options) {
+    const select=element("select",undefined,"sq-field");
+    for(const [value,label] of options){const option=element("option",label);option.value=value;select.append(option);}return select;
+  }
+  function kindValue(parent,label,allowDefault=true) {
+    const opts=(allowDefault?[["default",t("useDefault")]]:[]).concat([["null","NULL"],["text","TEXT"],["integer","INTEGER"],["real","REAL"],["blob","BLOB (HEX)"]]);
+    const row=element("div",undefined,"sq-advanced-value");parent.append(row);
+    const kind=field(row,label,pick(opts)), text=field(row,t("value"),textInput("",8192));
+    const sync=()=>{text.parentElement.hidden=kind.value==="default"||kind.value==="null";};kind.addEventListener("change",sync);sync();
+    return ()=>kind.value==="default"?null:{kind:kind.value,text:kind.value==="null"?"":text.value};
+  }
+  function showAdvanced(title,submitLabel,action) {
+    closeActions();setError("");state.advanced=action;
+    id("advanced-title").textContent=title;id("advanced-submit").textContent=submitLabel;
+    id("advanced-fields").replaceChildren();id("advanced-note").textContent="";id("advanced").hidden=false;
+    id("advanced").scrollIntoView({block:"nearest"});updateControls();return id("advanced-fields");
+  }
+  function definition(parent,adding,onRemove) {
+    const card=element("div",undefined,"sq-definition"), row=element("div",undefined,"sq-definition-row");card.append(row);parent.append(card);
+    const name=field(row,t("column"),textInput()), type=field(row,t("type"),pick(["TEXT","INTEGER","REAL","BLOB","NUMERIC"].map(v=>[v,v])));
+    name.required=true;
+    const flags=element("div",undefined,"sq-actions");card.append(flags);
+    const check=(label)=>{const input=element("input");input.type="checkbox";const wrap=element("label",undefined,"sq-check");wrap.append(input,element("span",label));flags.append(wrap);return input;};
+    const pk=adding?null:check(t("key")), nn=check(t("notNull")), unique=adding?null:check(t("unique"));
+    const value=kindValue(card,t("defaultValue"));
+    if(onRemove)flags.append(button(t("clear"),()=>onRemove(card),"sq-btn sq-danger-text"));
+    return ()=>({name:name.value,type:type.value,primary:!!pk?.checked,notNull:nn.checked,unique:!!unique?.checked,default:value()});
+  }
+  function createTable() {
+    if(!canWrite()||!state.schemaKey)return;
+    const readers=new Map(), host=showAdvanced(t("createTable"),t("save"),()=>submitWrite("CreateTable",{tableName:name.value,schemaKey:state.schemaKey,definitions:[...readers.values()].map(read=>read())},"/databases/sqlite/schema"));
+    const name=field(host,t("tableName"),textInput());name.required=true;
+    const columns=element("div",undefined,"sq-advanced-columns");host.append(columns);
+    const add=()=>{if(readers.size>=32)return;const read=definition(columns,false,card=>{if(readers.size>1){readers.delete(card);card.remove();}});readers.set(columns.lastElementChild,read);};
+    add();host.append(button(t("addColumn"),add));
+  }
+  function schemaAction() {
+    if(!canWrite()||!state.data?.tableInfo.schemaKey)return;
+    const table=state.table,key=state.data.tableInfo.schemaKey,cols=state.data.tableInfo.columns;let build=()=>null;
+    const host=showAdvanced(t("changeSchema"),t("save"),()=>{
+      const result=build();if(!result)return;
+      submitWrite(result.command,{tableName:table,schemaKey:key,...result.params},result.command.startsWith("Drop")?"/databases/sqlite/drop-schema":"/databases/sqlite/schema");
+    });
+    const mode=field(host,t("changeSchema"),pick([["RenameTable",t("renameTable")],["AddColumn",t("addColumn")],["RenameColumn",t("renameColumn")],["DropColumn",t("dropColumn")],["DropTable",t("dropTable")]]));
+    const detail=element("div",undefined,"sq-advanced-columns");host.append(detail);
+    function render(){
+      detail.replaceChildren();const c=mode.value;id("advanced-submit").textContent=t(c.startsWith("Drop")?"delete":"save");id("advanced-note").textContent=c.startsWith("Drop")?t("schemaWarning"):"";
+      if(c==="AddColumn"){const read=definition(detail,true);build=()=>({command:c,params:{definitions:[read()]}});return;}
+      const column=c==="RenameColumn"||c==="DropColumn"?field(detail,t("column"),pick(cols.map(v=>[v.name,v.name]))):null;
+      if(c.startsWith("Rename")){const name=field(detail,t("newName"),textInput());name.required=true;build=()=>({command:c,params:{columnName:column?.value||"",newName:name.value}});}
+      else{const expected=element("p",table,"sq-muted"),confirm=field(detail,t("typeName"),textInput());confirm.required=true;detail.prepend(expected);const sync=()=>expected.textContent=column?.value||table;if(column)column.addEventListener("change",sync);sync();build=()=>{if(confirm.value!==expected.textContent){setError(t("invalidChange"));return null;}return {command:c,params:{columnName:column?.value||"",confirm:confirm.value}};};}
+    }
+    mode.addEventListener("change",render);render();
+  }
+  function insertRow(){
+    if(!canWrite()||!state.data?.tableInfo.schemaKey)return;
+    const table=state.table,key=state.data.tableInfo.schemaKey,readers=[];
+    const host=showAdvanced(t("insertRow"),t("save"),()=>submitWrite("InsertRows",{tableName:table,schemaKey:key,records:[readers.map(read=>read()).filter(Boolean)]},"/databases/sqlite/insert-rows"));
+    for(const c of state.data.tableInfo.columns){const read=kindValue(host,c.name+" · "+c.dataType);readers.push(()=>{const value=read();return value?{column:c.name,...value}:null;});}
+  }
+  function importJSON(){
+    if(!canWrite()||!state.data?.tableInfo.schemaKey)return;
+    const table=state.table,key=state.data.tableInfo.schemaKey;let records=null;
+    const host=showAdvanced(t("importJSON"),t("importJSON"),()=>{if(!records){setError(t("invalidChange"));return;}submitWrite("InsertRows",{tableName:table,schemaKey:key,records},"/databases/sqlite/insert-rows");});
+    const file=element("input",undefined,"sq-field");file.type="file";file.accept=".json,application/json";field(host,t("chooseFile"),file);
+    id("advanced-note").textContent=t("importHint");const action=state.advanced;
+    file.addEventListener("change",async()=>{
+      records=null;const picked=file.files?.[0];if(!picked)return;
+      try{
+        if(picked.size>65536)throw Error(t("oversize"));
+        const data=JSON.parse(await picked.text());if(state.advanced!==action)return;
+        if(data.format!=="mpn-sqlite-v1"||!Array.isArray(data.rows)||data.rows.length<1||data.rows.length>100)throw Error(t("invalidChange"));
+        const allowed=new Set(state.data.tableInfo.columns.map(c=>c.name));
+        records=data.rows.map(row=>{if(!Array.isArray(row)||row.length>32)throw Error(t("invalidChange"));return row.map(c=>{
+          if(!c||!allowed.has(c.column)||!kinds.includes(c.kind)||typeof c.text!=="string")throw Error(t("invalidChange"));return {column:c.column,kind:c.kind,text:c.text};
+        });});
+        id("advanced-note").textContent=t("rows")+": "+records.length;setError("");
+      }catch(e){if(state.advanced===action){records=null;setError(message(e));}}
+    });
+  }
+  function exportJSON(){
+    if(!state.data?.tableInfo.schemaKey||state.busy)return;
+    const table=state.table,filter=state.applied.map(f=>({...f}));
+    const host=showAdvanced(t("exportJSON"),t("exportJSON"),async()=>{
+      const start=Number(offset.value);if(!Number.isInteger(start)||start<0||start>MAX_OFFSET){setError(t("invalidPage"));return;}
+      const action=state.advanced;state.working=true;updateControls();setError("");
+      try{
+        const data=await command("ExportRows",{tableName:table,condition:{cases:filter,logicalOperator:"and"},limit:state.limit,offset:start});
+        if(state.advanced!==action)return;
+        if(data.format!=="mpn-sqlite-v1"||!Array.isArray(data.rows)||!Number.isInteger(data.nextOffset))throw Error(t("requestFailed"));
+        const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+        const a=element("a");a.href=url;a.download=table.replace(/[^a-zA-Z0-9_-]/g,"_")+"-"+start+".json";a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        offset.value=String(data.nextOffset);id("advanced-note").textContent=t("rows")+": "+data.rows.length+" · "+t(data.hasMore?"exportMore":"exportDone");
+      }catch(e){setError(message(e));}finally{state.working=false;updateControls();}
+    });
+    const offset=element("input",undefined,"sq-field");offset.type="number";offset.min="0";offset.max=String(MAX_OFFSET);offset.value=String(state.offset);field(host,t("offset"),offset);id("advanced-note").textContent=t("exportHint");
+  }
+  id("advanced").addEventListener("submit",event=>{event.preventDefault();if(!state.busy&&!state.working)state.advanced?.();});
+  id("advanced-cancel").addEventListener("click",closeActions);
+  id("create-table").addEventListener("click",createTable);
+  id("schema").addEventListener("click",schemaAction);
+  id("insert").addEventListener("click",insertRow);
+  id("import").addEventListener("click",importJSON);
+  id("export").addEventListener("click",exportJSON);
   async function boot() {
     setError("");status(t("loading"));id("workspace").hidden=true;
     if(!/^[a-zA-Z0-9_-]{1,64}$/.test(scope.site||"")||!/^[a-z0-9][a-z0-9_]{0,31}$/.test(scope.name||"")){
@@ -251,7 +369,7 @@
       state.session=session;id("readonly").hidden=session.canWrite;
       const result=await command("ListTables",{});
       if(!Array.isArray(result.tables)||!result.tables.every(n=>typeof n==="string"))throw Error(t("requestFailed"));
-      state.tables=result.tables;
+      state.tables=result.tables;state.schemaKey=typeof result.schemaKey==="string"?result.schemaKey:null;updateControls();
       status("");id("workspace").hidden=false;
       const requested=new URLSearchParams(location.search).get("table");
       if(state.tables.length)selectTable(state.tables.includes(requested)?requested:state.tables[0]);else status(t("empty"));

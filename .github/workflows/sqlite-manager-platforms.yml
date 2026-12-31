@@ -1,0 +1,56 @@
+name: SQLite manager all supported OS
+on:
+  push:
+    branches: [test/alpine-step2-candidate]
+    paths:
+      - 'internal/sqlitefiles/**'
+      - 'internal/sqlmanager/**'
+      - 'internal/ctl/request.go'
+      - 'cmd/mpn/sqlite.go'
+      - 'scripts/ci/sqlite-manager-platforms.sh'
+      - '.github/workflows/sqlite-manager-platforms.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/mpn" ./cmd/mpn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sqlite-manager-${{ matrix.runner }}
+          path: ${{ runner.temp }}/mpn
+  lifecycle:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        image: ['debian:12', 'debian:13', 'ubuntu:22.04', 'ubuntu:24.04', 'ubuntu:26.04', 'almalinux:9', 'almalinux:10', 'rockylinux:9', 'rockylinux/rockylinux:10', 'quay.io/centos/centos:stream9', 'quay.io/centos/centos:stream10', 'alpine:3.25']
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sqlite-manager-${{ matrix.runner }}
+          path: ${{ runner.temp }}/sqlite-manager
+      - name: Install SQLite through Panel and exercise advanced manager
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          chmod 755 "$RUNNER_TEMP/sqlite-manager/mpn"
+          docker run --rm --memory=768m --cpus=2 \
+            -v "$RUNNER_TEMP/sqlite-manager/mpn:/usr/local/bin/mpn:ro" \
+            -v "$PWD/scripts/ci/sqlite-manager-platforms.sh:/test.sh:ro" \
+            "$IMAGE" /bin/sh /test.sh

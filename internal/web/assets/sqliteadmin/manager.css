@@ -57,3 +57,12 @@
 #sq-status{color:var(--sq-muted);margin:8px 0}
 @media(max-width:820px){.sq-workspace{grid-template-columns:minmax(0,1fr)}.sq-desktop-tables{display:none}.sq-mobile-tables{display:block;width:100%}.sq-table-wrap{max-height:55vh}}
 @media(max-width:460px){.sq-filter-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sq-toolbar,.sq-footer{padding:10px}.sq-toolbar>.sq-actions{width:100%}.sq-cell{max-width:220px}.sq-page-heading{margin-bottom:14px}}
+
+/* Native schema/record controls: stack on mobile without widening the page. */
+#mpn-sqliteadmin .sq-advanced-field {display:flex;flex-direction:column;gap:.25rem;min-width:0;margin:.5rem 0}
+#mpn-sqliteadmin .sq-advanced-value,.mpn-sqliteadmin .sq-definition-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+#mpn-sqliteadmin .sq-definition {border:1px solid var(--sq-border);border-radius:.6rem;padding:.6rem;margin:.5rem 0}
+#mpn-sqliteadmin .sq-check {display:inline-flex;align-items:center;gap:.25rem}
+#mpn-sqliteadmin #sq-advanced {margin-bottom:.8rem}
+#mpn-sqliteadmin #sq-create-table {margin-bottom:.5rem}
+@media(max-width:600px){#mpn-sqliteadmin .sq-advanced-value,#mpn-sqliteadmin .sq-definition-row{grid-template-columns:minmax(0,1fr)}}

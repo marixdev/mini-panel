@@ -40,3 +40,33 @@ func TestSQLiteManagerDelegatedRoutes(t *testing.T){
  form.Set("site","shop");form.Set("csrf","bad");if w=do(h,"POST","/databases/sqlite/api",form,cookie(c));w.Code!=403||calls!=0{t.Fatal("bad CSRF")}
  form.Set("csrf",session.CSRF);w=do(h,"POST","/databases/sqlite/api",form,cookie(c));if w.Code!=200||calls!=1||strings.Contains(w.Body.String(),"1:digest"){t.Fatalf("scoped read failed: %d",w.Code)}
 }
+
+func TestSQLiteManagerAdvancedRoutes(t *testing.T) {
+ manage:=userWith(t,"manage",map[string]webauth.Role{"shop":webauth.RoleManage});manage.PMA=true
+ h,s,f:=delegatedPanel(t,[]webauth.User{manage},[]string{"shop","blog"})
+ writes:=0
+ s.Call=func(req ctl.Request)(ctl.Response,error){
+ switch req.Op{
+ case "services.status":return okAnswer(`[{"key":"sqlite","installed":true}]`)(req)
+ case "db.sqlite.list":return okAnswer(`[{"ID":"db","Path":"/private/db"}]`)(req)
+ case "db.sqlite.manager.read":return okAnswer(`{"tables":[],"schemaKey":"raw-db-schema-key"}`)(req)
+ case "db.sqlite.manager.write":
+  writes++
+  if req.Site!="shop"||req.Name!="db"||req.SQLiteManager.Command!="CreateTable"||req.SQLiteManager.Params.SchemaKey!="raw-db-schema-key"{t.Fatalf("bad scoped request: %#v",req)}
+  return okAnswer(`{"status":"ok"}`)(req)
+ default:return f.call(req)}
+ }
+ c:=signIn(t,h,"manage",delegatedPW)
+ w:=do(h,"GET","/databases/sqlite/session?site=shop&name=db",nil,cookie(c));var session struct{CSRF string}
+ if w.Code!=200||json.Unmarshal(w.Body.Bytes(),&session)!=nil||session.CSRF==""{t.Fatalf("session %d",w.Code)}
+ form:=url.Values{"site":{"shop"},"name":{"db"},"csrf":{session.CSRF},"command":{"ListTables"},"params":{`{}`}}
+ w=do(h,"POST","/databases/sqlite/api",form,cookie(c));var response struct{SchemaKey string}
+ if w.Code!=200||json.Unmarshal(w.Body.Bytes(),&response)!=nil||response.SchemaKey==""||strings.Contains(w.Body.String(),"raw-db-schema-key"){t.Fatalf("schema token: %d",w.Code)}
+ form.Set("command","CreateTable");params,_:=json.Marshal(map[string]any{"tableName":"items","schemaKey":response.SchemaKey,"definitions":[]map[string]string{{"name":"id","type":"INTEGER"}}});form.Set("params",string(params))
+ if w=do(h,"POST","/databases/sqlite/api",form,cookie(c));w.Code!=400||writes!=0{t.Fatal("write accepted on read route")}
+ do(h,"POST","/databases/sqlite/drop-schema",form,cookie(c));if writes!=0{t.Fatal("create via deletion route")}
+ form.Set("site","blog")
+ if w=do(h,"POST","/databases/sqlite/schema",form,cookie(c));w.Code!=403||writes!=0{t.Fatal("cross-site schema write")}
+ form.Set("site","shop");w=do(h,"POST","/databases/sqlite/schema",form,cookie(c))
+ if w.Code!=303||writes!=1{t.Fatalf("valid create: %d, %d",w.Code,writes)}
+}

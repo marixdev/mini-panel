@@ -852,7 +852,7 @@ func (r Request) Argv() ([]string, error) {
             b, err := json.Marshal(r.SQLiteManager)
             if err != nil || len(b)>65536 || r.SQLiteManager==nil { return nil, fmt.Errorf("invalid SQLite manager request") }
             cmd:=r.SQLiteManager.Command
-            if write && cmd!="UpdateRow" && cmd!="DeleteRows" || !write && cmd!="GetTable" && cmd!="ListTables" { return nil, fmt.Errorf("invalid SQLite manager operation") }
+            if write && !sqlmanager.IsWrite(cmd) || !write && !sqlmanager.IsRead(cmd) { return nil, fmt.Errorf("invalid SQLite manager operation") }
             op:="manager-read"; if write { op="manager-write" }
             args:=[]string{"sqlite",op,"-site",r.Site,"-id",r.Name}
             if write { args=append(args,"-apply") }; return args,nil
