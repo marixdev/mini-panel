@@ -11,14 +11,14 @@ import (
 // It does not imply that the installed PHP binary can toggle that module.
 func ValidPHPExtension(id string) bool {
 	switch id {
-	case "bcmath", "curl", "exif", "ftp", "gd", "intl", "soap", "sockets", "sqlite3", "pdo_sqlite", "zip", "ioncube":
+	case "bcmath", "curl", "exif", "ftp", "gd", "intl", "soap", "sockets", "sqlite3", "pdo_sqlite", "zip", "ioncube", "redis", "memcached":
 		return true
 	}
 	return false
 }
 
 func ValidatePHPExtensions(overrides map[string]bool) error {
-	if len(overrides) > 12 {
+	if len(overrides) > 14 {
 		return fmt.Errorf("too many PHP extension overrides")
 	}
 	for id := range overrides {
