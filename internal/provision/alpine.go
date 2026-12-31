@@ -32,7 +32,7 @@ func AlpineValidate(s site.Site) error {
 	}
 	if distro.AlpineSourcePHP(s.PHPVersion) {
 		for id := range s.PHPExtensions {
-			if id != "ioncube" {
+			if !distro.AlpineSourceExtension(id) {
 				return fmt.Errorf("source PHP module %q cannot be overridden", id)
 			}
 		}

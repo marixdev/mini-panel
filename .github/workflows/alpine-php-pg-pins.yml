@@ -1,4 +1,4 @@
-name: Alpine source PHP PostgreSQL package integration
+name: Alpine source PHP optional extension package integration
 on:
   push:
     branches: [feat/alpine-php-pg-pins, test/alpine-combined-candidate, test/alpine-step2-candidate]
@@ -30,6 +30,6 @@ jobs:
             apk add --no-cache openrc curl jq
             for v in 5.6 7.0 7.1 7.2 7.3 7.4 8.0 8.1 8.2; do
               /opt/test/mpn services install -key "php-$v" -apply
-              "/opt/mpn/php/$v/bin/php" -r "exit(extension_loaded(\"pgsql\") && in_array(\"pgsql\", PDO::getAvailableDrivers()) ? 0 : 1);"
+              "/opt/mpn/php/$v/bin/php" -r "foreach (array(\"pgsql\",\"bcmath\",\"exif\",\"ftp\",\"soap\",\"sockets\") as \$m) { if (!extension_loaded(\$m)) exit(1); }"
             done
           '

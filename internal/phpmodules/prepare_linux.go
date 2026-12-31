@@ -40,7 +40,7 @@ func Discover(ctx context.Context, f distro.Family, version string) ([]Item, err
 	rows := Catalog(files, loaded, ionCubeAvailable(f, version))
 	if f == distro.Alpine && distro.AlpineSourcePHP(version) {
 		for i := range rows {
-			if rows[i].ID != "ioncube" && rows[i].CanSet {
+			if !distro.AlpineSourceExtension(rows[i].ID) && rows[i].CanSet {
 				rows[i].CanSet = false
 				rows[i].Reason = "not_a_unique_dynamic_module"
 			}
@@ -61,7 +61,7 @@ func Prepare(ctx context.Context, f distro.Family, s site.Site) error {
 	}
 	if f == distro.Alpine && distro.AlpineSourcePHP(s.PHPVersion) {
 		for id := range s.PHPExtensions {
-			if id != "ioncube" {
+			if !distro.AlpineSourceExtension(id) {
 				return fmt.Errorf("source PHP module %q cannot be overridden", id)
 			}
 		}

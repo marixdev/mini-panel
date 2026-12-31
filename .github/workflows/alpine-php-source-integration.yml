@@ -1,7 +1,7 @@
 name: Alpine source PHP runtime web integration (candidate)
 on:
   push:
-    branches: [test/alpine-compatibility]
+    branches: [test/alpine-compatibility, test/alpine-step2-candidate]
     paths:
       - '.github/workflows/alpine-php-source-integration.yml'
       - 'internal/installer/alpine_php*.go'
@@ -108,6 +108,25 @@ jobs:
               tail -n 30 "/var/log/mpn/sites/php-$short/error.log" "/var/log/mpn/sites/php-$short/php-profile-error.log" 2>/dev/null || true
               return 1
             }
+            printf '%s\n' '<?php foreach (array("bcmath","exif","ftp","soap","sockets") as $m) {if(extension_loaded($m)) echo $m." ";}' > "/home/labphp$short/htdocs/modules.php"
+            chmod 0644 "/home/labphp$short/htdocs/modules.php"
+            chown "labphp$short:nginx" "/home/labphp$short/htdocs/modules.php"
+            mpn site info -name "php-$short" | jq -e '[.php_extensions[] | select(.id=="bcmath" or .id=="exif" or .id=="ftp" or .id=="soap" or .id=="sockets") | select(.can_set and .loaded)] | length==5'
+            mpn site extensions -name "php-$short" -php "$version" -extension bcmath=false -extension exif=false -extension ftp=false -extension soap=false -extension sockets=false -apply
+            for i in $(seq 1 20); do
+              got_mod=$(curl --noproxy "*" -fsS --max-time 5 -H "Host: php$short.example.test" http://127.0.0.1/modules.php) || { sleep 1; continue; }
+              test -z "$got_mod" && break
+              sleep 1
+            done
+            test -z "$got_mod"
+            "$php" -r 'exit(extension_loaded("bcmath") && extension_loaded("soap") ? 0 : 1);'
+            mpn site extensions -name "php-$short" -php "$version" -apply
+            for i in $(seq 1 20); do
+              got_mod=$(curl --noproxy "*" -fsS --max-time 5 -H "Host: php$short.example.test" http://127.0.0.1/modules.php) || { sleep 1; continue; }
+              test "$got_mod" = "bcmath exif ftp soap sockets " && break
+              sleep 1
+            done
+            test "$got_mod" = "bcmath exif ftp soap sockets "
             loader_state disabled
             if test -s "/opt/mpn/ioncube/$version/ioncube_loader.so"; then
               mpn site info -name "php-$short" | jq -e '.php_extensions[] | select(.id=="ioncube") | .can_set and (.loaded|not)'
