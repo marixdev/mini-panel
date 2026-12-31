@@ -2,6 +2,7 @@ package provision
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"mpn/internal/distro"
@@ -35,8 +36,8 @@ func AlpineValidate(s site.Site) error {
 			}
 		}
 	}
-	if (s.TLS && s.SSLMode != site.SSLCustom) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
-		return fmt.Errorf("automatic TLS, custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
+	if (s.TLS && s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
+		return fmt.Errorf("custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
 	}
 	return nil
 }
@@ -50,25 +51,62 @@ func AlpinePHPSocket(s site.Site) string {
 
 func AlpineVhostPath(s site.Site) string { return "/etc/nginx/http.d/mpn-site-" + s.Name + ".conf" }
 
-// AlpineVhost is loopback-only while the installation is experimental. No
-// nginx-owned worker may follow a site-controlled symlink into another site.
+// AlpinePublicDefault is the managed default server and explicit opt-in marker.
+const AlpinePublicDefault = "/etc/nginx/http.d/00-mpn-public-default.conf"
+const AlpinePublicDefaultText = `# Managed by Mini Panel; public website listeners only.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+    return 444;
+}
+`
+
+func AlpinePublicEnabled() bool {
+    b, err := os.ReadFile(AlpinePublicDefault)
+    return err == nil && string(b) == AlpinePublicDefaultText
+}
+
+// AlpineVhost preserves loopback mode until the administrator opts in.
 func AlpineVhost(s site.Site) (string, error) {
+    return AlpineVhostFor(s, AlpinePublicEnabled())
+}
+
+// AlpineVhostFor renders only website listeners, not panel, SSH or database ports.
+func AlpineVhostFor(s site.Site, public bool) (string, error) {
 	if err := AlpineValidate(s); err != nil {
 		return "", err
 	}
 	names := strings.Join(s.Hostnames, " ")
+	if s.TLS && s.SSLMode == site.SSLLetsEncrypt && !public { return "", fmt.Errorf("enable public Alpine websites before automatic TLS") }
+	httpListen, httpsListen := "    listen 127.0.0.1:80;\n", "    listen 127.0.0.1:443 ssl;\n"
+	challenge := ""
+	if public {
+		httpListen, httpsListen = "    listen 80;\n    listen [::]:80;\n", "    listen 443 ssl;\n    listen [::]:443 ssl;\n"
+		challenge = "    location ^~ /.well-known/acme-challenge/ { root /var/lib/mpn/acme; default_type text/plain; try_files $uri =404; }\n"
+	}
 	head := "server {\n"
 	if s.TLS {
 		if !s.AllowHTTP {
-			head = fmt.Sprintf("server {\n    listen 127.0.0.1:80;\n    server_name %s;\n    return 301 https://%s$request_uri;\n}\nserver {\n", names, s.Primary())
+			if public {
+				head = fmt.Sprintf("server {\n%s    server_name %s;\n%s    location / { return 301 https://%s$request_uri; }\n}\nserver {\n", httpListen, names, challenge, s.Primary())
+			} else { head = fmt.Sprintf("server {\n%s    server_name %s;\n    return 301 https://%s$request_uri;\n}\nserver {\n", httpListen, names, s.Primary()) }
 		} else {
-			head += "    listen 127.0.0.1:80;\n"
+			head += httpListen
 		}
-		head += fmt.Sprintf("    listen 127.0.0.1:443 ssl;\n    ssl_certificate %s/fullchain.pem;\n    ssl_certificate_key %s/privkey.pem;\n    ssl_protocols TLSv1.2 TLSv1.3;\n", CertDir(s.Name), CertDir(s.Name))
+		head += httpsListen + fmt.Sprintf("    ssl_certificate %s/fullchain.pem;\n    ssl_certificate_key %s/privkey.pem;\n    ssl_protocols TLSv1.2 TLSv1.3;\n", CertDir(s.Name), CertDir(s.Name))
 	} else {
-		head += "    listen 127.0.0.1:80;\n"
+		head += httpListen
 	}
 	head += fmt.Sprintf("    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", names, s.Root, LogDir(s.Name), LogDir(s.Name))
+	head += challenge
 	if s.Kind == site.Static {
 		return head + "    index index.html;\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
 	}
@@ -104,6 +142,7 @@ func AlpineVhost(s site.Site) (string, error) {
         fastcgi_pass unix:%s;
         fastcgi_read_timeout %ds;
     }
+    location ~* \.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }
 }
 `, s.BodyLimit(), AlpinePHPSocket(s), s.RequestSeconds()), nil
 }
@@ -216,9 +255,10 @@ func AlpineVhostPlan(s site.Site) (installer.Plan, error) {
 
 // AlpineTLSPlan installs an already checked custom certificate, then tests and reloads nginx.
 func AlpineTLSPlan(s site.Site, chain, key []byte) (installer.Plan, error) {
-	if !s.TLS || s.SSLMode != site.SSLCustom {
-		return nil, fmt.Errorf("Alpine supports custom certificates only")
+	if !s.TLS || (s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) {
+		return nil, fmt.Errorf("Alpine TLS requires a certificate mode")
 	}
+	if s.SSLMode == site.SSLLetsEncrypt && !AlpinePublicEnabled() { return nil, fmt.Errorf("publish Alpine websites first") }
 	p, err := AlpineVhostPlan(s)
 	if err != nil {
 		return nil, err

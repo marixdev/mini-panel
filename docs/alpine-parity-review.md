@@ -4,7 +4,7 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 
 | Feature | RC baseline | Work needed before parity |
 | --- | --- | --- |
-| nginx / static / reverse proxy | OpenRC, loopback HTTP | Public website listeners and firewall testing, same nginx version |
+| nginx / static / reverse proxy | OpenRC, loopback HTTP | Root-only opt-in `mpn site publish -apply` enables website IPv4/IPv6 listeners and rejects unknown hosts; provider firewall and live acceptance remain |
 | PHP 5.6, 7.0–8.5 | native and source runtime plans | Driver and extension coverage (including PostgreSQL), remove workflow, per-site isolation |
 | PostgreSQL 17/18 | missing from RC | Candidate passes native 17/18 OpenRC install, service controls, password change and DB removal on both architectures; combined test checks mixed DB recovery; Native PHP PostgreSQL packages added; PHP 8.4 CLI drivers verified on both architectures; all 18 source builds and fresh installs verified on AMD64/ARM64; existing installed source PHP slot upgrade and safe service removal remain |
 | MariaDB / SQLite | local management | Validate optional database install, permissions and all restore paths |
@@ -14,10 +14,10 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 | Python | system Python and per-site venv | Candidate provides native Python 3.14 and pip installer, package and lifecycle checks; combined regression still required |
 | Go | compiled executable website | Document deployment and runtime; do not start arbitrary privileged executables |
 | Redis / Memcached | OpenRC candidate (Redis protocol via Valkey) | Candidate tests passed on AMD64/ARM64: private socket, restart, TCP disabled, in-use removal guard, cleanup and 256 MiB rejection. Server data limits only; hard cgroup cap and PHP cache extensions remain |
-| Database web tools | Adminer/phpMyAdmin candidate | Loopback TLS, authenticated login, temporary role exchange and cleanup passed on both architectures; combined gate and removal remain |
+| Database web tools | Adminer/phpMyAdmin candidate | Loopback TLS, authenticated login, temporary role exchange and cleanup passed on both architectures; combined gate passed on both architectures; removal remains |
 | Security / fail2ban / antivirus | WAF partially ported | Port and test other service adapters; do not expose unimplemented operations |
 | Email / local DNS | unported service routes | Native packages, configuration, isolated state and OpenRC start/reload |
-| TLS | custom certificates, loopback | Automated ACME issue, renew, failure rollback and public validation |
+| TLS | custom certificates, loopback | Candidate ACME HTTP/DNS issuance and daily OpenRC cron renewal; real CA issuance and renewal on a public domain still require validation |
 | SSH/SFTP | panel-managed access uses loopback | Secure remote opt-in, firewall and isolation, password changes |
 | Website runtime tools | OpenRC app runner; PM2, deploy, cron and background tools not all ported | Test every action and ensure privileged helper and UI agree |
 | Backups / cloud | local and candidate cloud paths | Mixed databases, file/DB restore, failure recovery, scheduling |

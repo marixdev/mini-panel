@@ -14,6 +14,7 @@ import (
 // certInfo is the answer of "mpn site ssl-info".
 type certInfo struct {
 	Mode       string   `json:"mode"`
+	AlpinePublic bool `json:"alpine_public"`
 	Issuer     string   `json:"issuer"`
 	Names      []string `json:"names"`
 	NotBefore  int64    `json:"not_before"`

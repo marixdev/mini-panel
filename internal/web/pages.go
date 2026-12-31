@@ -13,6 +13,7 @@ import (
 	"mpn/internal/ctl"
 	"mpn/internal/dbadmin"
 	"mpn/internal/distro"
+ "mpn/internal/provision"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )
@@ -263,6 +264,7 @@ func (s *Server) newSitePage(w http.ResponseWriter, r *http.Request, ss webauth.
 	v := view{Page: "sitenew", Kinds: siteKinds, Reserved: reservedList(), PHPVersions: s.installedPHP(), NodeVersions: s.installedNode(), Apps: appOptions(), Locales: apps.Locales}
 	if distro.HostFamily() == distro.Alpine {
 		v.AlpineLab = true
+		v.AlpinePublic = provision.AlpinePublicEnabled()
 		v.Kinds = siteKinds
 	}
 	v.Kinds = s.Resource.Kinds(v.Kinds)

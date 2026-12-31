@@ -21,7 +21,7 @@
       <div{{if eq .Kind "static"}} class="sm:col-span-2"{{end}}>
         <label for="f-hosts" class="label">{{T "f.hosts"}}</label>
         <input id="f-hosts" name="hosts" class="field" required placeholder="example.com" data-hosts autofocus>
-        <p class="hint">{{if .AlpineLab}}{{T "alpine.site.local"}}{{else}}{{T "f.hosts.hint"}}{{end}}</p>
+        <p class="hint">{{if and .AlpineLab (not .AlpinePublic)}}{{T "alpine.site.local"}}{{else}}{{T "f.hosts.hint"}}{{end}}</p>
       </div>
       {{if eq .Kind "php"}}
       <div>

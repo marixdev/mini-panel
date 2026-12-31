@@ -10,6 +10,8 @@ import (
 	"mpn/internal/acme"
 	"mpn/internal/cfdns"
 	"mpn/internal/executor"
+ "mpn/internal/distro"
+ "mpn/internal/installer"
 	"mpn/internal/provision"
 	"mpn/internal/site"
 )
@@ -65,8 +67,10 @@ func siteRenew(args []string) {
 		}
 		fmt.Printf("%s: renewed\n", s.Name)
 	}
-	failed += renewPanelCert(st, *within, *apply, *email)
-	failed += renewMailCert(st, *within, *apply, *email)
+	if distro.HostFamily()!=distro.Alpine {
+		failed += renewPanelCert(st, *within, *apply, *email)
+		failed += renewMailCert(st, *within, *apply, *email)
+	}
 	if failed > 0 {
 		os.Exit(1)
 	}
@@ -84,7 +88,8 @@ func renewOne(cfg acme.Config, s site.Site) error {
 	if err != nil {
 		return err
 	}
-	plan, err := provision.TLSPlan(s, chain, key, true)
+	var plan installer.Plan
+	if distro.HostFamily()==distro.Alpine { plan,err=provision.AlpineTLSPlan(s,chain,key) } else { plan,err=provision.TLSPlan(s,chain,key,true) }
 	if err != nil {
 		return err
 	}

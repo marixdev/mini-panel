@@ -51,6 +51,12 @@ func siteSSL(args []string) {
 		return
 	}
 	requireLinuxRoot()
+	alpine := distro.HostFamily() == distro.Alpine
+	if alpine {
+		if !provision.AlpinePublicEnabled() { fail(fmt.Errorf("publish Alpine websites first: mpn site publish -apply")) }
+		fail(provision.AlpineValidate(s))
+		if !fileExists(provision.AlpineVhostPath(s.Name)) { fail(fmt.Errorf("apply the website before requesting a certificate")) }
+	}
 	// With -cf the names are proved through the DNS of Cloudflare (a TXT record), so a name behind its proxy, or one that does not lead
 	// here yet, can have a certificate. The token comes on standard input and is kept for the renewals, readable by root only.
 	tok := ""
@@ -78,7 +84,16 @@ func siteSSL(args []string) {
 	fail(err)
 	s.SSLMode = site.SSLLetsEncrypt
 	s.TLS = !*staging
-	plan, err := provision.TLSPlan(s, chain, key, !*staging)
+	var plan installer.Plan
+	if alpine {
+		if *staging {
+			// Never overwrite a serving certificate or renewal credentials with a staging certificate.
+			dir := provision.CertDir(s.Name)+"/staging"
+			runApply(installer.Plan{{Name:"Alpine staging certificate",Actions:[]installer.Action{installer.Run("install","-d","-m","0700","-o","root","-g","root",dir),installer.WriteFile(dir+"/fullchain.pem",string(chain),0644),installer.WriteFile(dir+"/privkey.pem",string(key),0600)}}})
+			return
+		}
+		plan, err = provision.AlpineTLSPlan(s,chain,key)
+	} else { plan, err = provision.TLSPlan(s, chain, key, !*staging) }
 	fail(err)
 	// The token stays for the renewals when it was used, and goes when the names are proved over HTTP again.
 	if *viaCF {
@@ -89,7 +104,7 @@ func siteSSL(args []string) {
 	runApply(plan)
 	if !*staging {
 		fail(st.SetSSL(s.Name, site.SSLLetsEncrypt))
-		fail(syncFront(st))
+		if !alpine { fail(syncFront(st)) }
 		fmt.Printf("site %q now serves SSL (Let's Encrypt%s)\n", s.Name, map[bool]string{true: ", proved through Cloudflare DNS", false: ""}[*viaCF])
 	}
 }
@@ -344,6 +359,7 @@ func siteWebmail(args []string) {
 // certInfo is the answer of "site ssl-info": what the SSL tab shows.
 type certInfo struct {
 	Mode       string   `json:"mode"`
+	AlpinePublic bool `json:"alpine_public,omitempty"`
 	Issuer     string   `json:"issuer,omitempty"`
 	Names      []string `json:"names,omitempty"`
 	NotBefore  int64    `json:"not_before,omitempty"`
@@ -363,7 +379,7 @@ func siteSSLInfo(args []string) {
 	defer st.Close()
 	s, err := st.GetSite(*name)
 	fail(err)
-	out := certInfo{Mode: s.SSLMode}
+	out := certInfo{Mode: s.SSLMode, AlpinePublic: distro.HostFamily()==distro.Alpine && provision.AlpinePublicEnabled()}
 	_, out.ViaCF = siteCFToken(s.Name)
 	if b, err := os.ReadFile(pendingCSR(s.Name)); err == nil {
 		out.PendingCSR = string(b)

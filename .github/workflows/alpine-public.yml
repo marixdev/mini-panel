@@ -1,0 +1,29 @@
+name: Alpine public website and TLS candidate
+on:
+  push:
+    branches: [test/alpine-combined-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Regression tests
+        run: go test ./internal/provision ./internal/installer ./internal/web ./internal/acme ./internal/ctl ./cmd/mpn
+      - name: Build test artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/panel-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/panel-lab/mpn" ./cmd/mpn
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/panel-lab/installer.test" ./internal/installer
+      - name: Public websites and TLS on IPv4 and IPv6
+        run: bash scripts/ci/alpine-public.sh

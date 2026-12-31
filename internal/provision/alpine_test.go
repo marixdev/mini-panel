@@ -147,3 +147,17 @@ func TestAlpineProxyLifecycle(t *testing.T) {
 	s.Upstream = "http://127.0.0.1; include /etc/passwd"
 	if _, err := AlpineVhost(s); err == nil { t.Fatal("unsafe upstream accepted") }
 }
+
+func TestAlpinePublicVhost(t *testing.T) {
+ s := site.Site{Name:"public",User:"public",Kind:site.Static,Root:"/home/public/htdocs",Hostnames:[]string{"public.example.test"}}
+ conf, err := AlpineVhostFor(s,true)
+ if err!=nil {t.Fatal(err)}
+ for _, want:=range []string{"listen 80;","listen [::]:80;","location ^~ /.well-known/acme-challenge/","root /var/lib/mpn/acme;","try_files $uri =404"} {
+  if !strings.Contains(conf,want) {t.Errorf("missing %s",want)}
+ }
+ s.TLS=true; s.SSLMode=site.SSLLetsEncrypt
+ conf,err=AlpineVhostFor(s,true); if err!=nil {t.Fatal(err)}
+ if !strings.Contains(conf,"listen [::]:443 ssl;") || !strings.Contains(conf,"location / { return 301 https://public.example.test$request_uri; }") {t.Fatal(conf)}
+ if _,err=AlpineVhostFor(s,false);err==nil {t.Fatal("automatic TLS accepted without public mode")}
+ if !strings.Contains(AlpinePublicDefaultText,"ssl_reject_handshake on;") || !strings.Contains(AlpinePublicDefaultText,"return 444;") {t.Fatal("unknown host not rejected")}
+}
