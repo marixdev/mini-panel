@@ -18,16 +18,16 @@ jobs:
       NEW_IP: '139.162.63.76'
       HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
       DOMAIN: rc2-lab.mpanel.org
-      RC_SHA: e61b476aa1e177ec12c73f2f1b79723d0644573c
+      RC_SHA: 90e0555a12db3ed679f6ca33013a13f22e1c2385
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: unsigned-mpn-candidate-e61b476aa1e177ec12c73f2f1b79723d0644573c
+          name: unsigned-mpn-candidate-90e0555a12db3ed679f6ca33013a13f22e1c2385
           path: ${{ runner.temp }}/rc-package
-          run-id: 52946364693
+          run-id: 52951849430
           github-token: ${{ github.token }}
       - name: Verify exact lab identity and artifact
         env:
@@ -51,19 +51,19 @@ jobs:
           D="$RUNNER_TEMP/rc2-cutover"
           opts=(-i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10)
           P="$RUNNER_TEMP/rc-package"
-          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/port-check-e61b476'
+          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/disk-check-90e0555'
           for b in mpn mpn-cloud mpn-dns-agent; do
             expected=$(sha256sum "$P/${b}_linux_amd64" | cut -d' ' -f1)
-            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/port-check-e61b476/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
-              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/port-check-e61b476/$b.new"
+            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/disk-check-90e0555/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
+              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/disk-check-90e0555/$b.new"
             fi
           done
           (cd "$P"; for b in mpn mpn-cloud mpn-dns-agent; do printf '%s  %s.new\n' "$(sha256sum "${b}_linux_amd64" | cut -d' ' -f1)" "$b"; done) > "$D/remote-sums"
-          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/port-check-e61b476/SHA256SUMS"
+          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/disk-check-90e0555/SHA256SUMS"
           ssh "${opts[@]}" "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
           umask 077
-          cd /root/mpn-rc2/port-check-e61b476
+          cd /root/mpn-rc2/disk-check-90e0555
           sha256sum -c SHA256SUMS
           test "$(cat /etc/mpn-alpine-preview)" = installed
           test "$(mpn version)" = 1.5.0-rc2
@@ -95,80 +95,21 @@ jobs:
           echo 'PASS: verified RC2 binaries installed, original executable/config retained.'
           REMOTE
           curl --noproxy '*' -fsS --retry 6 --retry-all-errors --retry-delay 3 --max-time 15 -o /dev/null "https://$DOMAIN:2610/"
-      - name: Configure lab service frontends without exposing backend sockets
+      - name: Verify website overview disk measurement on real Alpine VPS
         shell: bash
         run: |
           set -euo pipefail
           D="$RUNNER_TEMP/rc2-cutover"
-          ssh -i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" "root@$NEW_IP" 'sh -s' <<'REMOTE'
+          ssh -i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10 "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
-          umask 077
-          # Install system packages with their normal umask; backup directory is already root-only.
-          umask 022
-          B=/root/mpn-rc2/port-check-e61b476
-          command -v jq >/dev/null 2>&1 || apk add --no-cache jq
-          # Repair old RC listener configuration on this lab; preserve certificate, host guard and website files.
-          f=/etc/nginx/http.d/01-mpn-panel-lab.conf
-          grep -q 'listen 0.0.0.0:2610 ssl;' "$f"
-          if ! grep -Fq 'listen [::]:2610 ssl;' "$f"; then
-            sed -i '/listen 0.0.0.0:2610 ssl;/a\    listen [::]:2610 ssl;' "$f"
-          fi
-          # Tools are installed only when absent. The actual new installer creates public frontends.
-          rc-service mariadb status
-          if ! test -f /etc/nginx/http.d/02-mpn-pma.conf; then mpn services install -key phpmyadmin -apply; sleep 6; fi
-          if ! command -v psql >/dev/null 2>&1; then mpn services install -key postgresql -series 18 -apply; fi
-          if ! rc-service postgresql status; then
-            d=/var/lib/postgresql/18/data
-            if ! test -s "$d/PG_VERSION"; then
-              # Resume only the known failed fresh cluster; never overwrite existing data.
-              test -f /etc/init.d/postgresql
-              test -d "$B"
-              test ! -e "$d" || { test -d "$d"; test -z "$(ls -A "$d")"; }
-              for f in /var/lib/postgresql/*/data/PG_VERSION; do test ! -e "$f" || exit 1; done
-              /usr/sbin/pg_versions set-default 18
-              install -d -o postgres -g postgres -m 0700 /var/lib/postgresql /var/lib/postgresql/18 "$d"
-              printf "pg_version=18\nconf_dir=%s\nauto_setup=no\n" "$d" >/etc/conf.d/postgresql
-              rc-service postgresql setup
-              test "$(cat "$d/PG_VERSION")" = 18
-              printf "local all all peer\nhost all all 127.0.0.1/32 scram-sha-256\nhost all all ::1/128 scram-sha-256\n" >"$d/pg_hba.conf"
-              chown postgres:postgres "$d/pg_hba.conf"; chmod 0640 "$d/pg_hba.conf"
-              printf "listen_addresses = '127.0.0.1,::1'\nshared_buffers = 48MB\nmax_connections = 30\n" >"$d/99-mpn.conf"
-              chown postgres:postgres "$d/99-mpn.conf"
-              printf "\ninclude = '99-mpn.conf'\n" >>"$d/postgresql.conf"
-              rc-update add postgresql default
-            fi
-            rc-service postgresql start
-          fi
-          rc-service postgresql status
-          if ! test -f /etc/nginx/http.d/04-mpn-adminer.conf; then mpn services install -key adminer -apply; sleep 6; fi
-          # Only the explicitly requested lab gets converted from any old private RC frontend.
-          for spec in '02-mpn-pma.conf:2611' '04-mpn-adminer.conf:2613'; do
-            name=${spec%:*}; port=${spec#*:}; f=/etc/nginx/http.d/$name
-            if grep -Fq "listen 127.0.0.1:$port ssl;" "$f"; then
-              sed -i "s/listen 127.0.0.1:$port ssl;/listen $port ssl;/" "$f"
-              grep -Fq "listen [::]:$port ssl;" "$f" || sed -i "/listen $port ssl;/a\    listen [::]:$port ssl;" "$f"
-            fi
-          done
-          # No change to production DNS or existing mail domain configuration.
-          if ! mpn mail status -json | jq -e '.on' >/dev/null; then mpn mail enable -host rc2-lab.mpanel.org -apply; fi
-          if ! mpn mail status -json | jq -e '.webmail.on and .webmail.public' >/dev/null; then mpn mail webmail -public=true -apply; fi
-          # The lab panel already uses the site's valid CA-issued certificate. Make only its tool frontends share it.
-          test -r /etc/mpn/certs/rc2lab/fullchain.pem
-          for name in 02-mpn-pma.conf 03-mpn-webmail.conf 04-mpn-adminer.conf; do
-            f=/etc/nginx/http.d/$name
-            test -f "$f"
-            cp -n -p "$f" "$B/$name.before-tls"
-            sed -i 's@/etc/mpn/certs/_panel/@/etc/mpn/certs/rc2lab/@g' "$f"
-          done
-          nginx -t
-          rc-service nginx restart
-          # Local DNS is a separate service. Keep previously configured zones intact.
-          if ! mpn localdns status | jq -e '.Enabled and .Running' >/dev/null; then mpn localdns enable; fi
-          # Preserve existing firewall state, refresh managed rules only if it was on.
-          if mpn firewall status -json | jq -e '.on' >/dev/null; then mpn firewall load; fi
+          # Measure the existing lab website only; no site, user or file changes.
+          info="$(mpn site info -name rc2lab)"
+          printf '%s\n' "$info" | jq -e '(.disk_cut != true) and ((.disk_bytes | type) == "number") and (.disk_bytes > 0)' >/dev/null
+          bytes="$(printf '%s\n' "$info" | jq -r '.disk_bytes')"
+          printf 'PASS: existing website overview reports %s apparent bytes\n' "$bytes"
+          rc-service mpn-root status
           rc-service mpn-web status
           nginx -t
-          netstat -lnt | grep -E ':(25|53|80|443|465|587|993|2610|2611|2612|2613|143|3306|5432|8781)[[:space:]]' || true
           free -m
           REMOTE
       - name: Verify trusted HTTPS from independent runner and protected tools
