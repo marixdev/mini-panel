@@ -44,6 +44,11 @@ jobs:
           nginx -T 2>/dev/null | awk '/^# configuration file /{f=$0} /listen .*2610/{print f; print}'
           if ! nginx -t || ! rc-service nginx restart; then cp -p /root/mpn-rc2/panel-review-backup.conf "$f"; rc-service nginx restart || true; exit 1; fi
           sleep 2
+          # Preserve DNS rebinding guard: allow exactly the authorized review domain.
+          h=/etc/mpn/panel-hosts
+          if ! test -e "$h"; then touch "$h"; chmod 0644 "$h"; fi
+          grep -Fxq rc2-lab.mpanel.org "$h" || printf "\nrc2-lab.mpanel.org\n" >> "$h"
+          grep -E "proxy_set_header[[:space:]]+Host" "$f"
           test "$(netstat -lnt | grep -c '0.0.0.0:2610')" -ge 1
           netstat -lnt | grep -E '(:2610|:443|:80)[[:space:]]' || true
           if command -v nft >/dev/null; then nft list ruleset | grep -E 'hook input|policy |2610|dport' || true; fi
