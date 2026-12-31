@@ -28,7 +28,7 @@ func siteAlpinePublish(args []string) {
   conf, err := provision.AlpineVhostFor(s,true); fail(err)
   actions=append(actions,installer.WriteFile(path,conf,0644))
  }
- actions=append(actions,installer.Run("nginx","-t"),installer.Run("rc-service","nginx","restart"))
+ actions=append(actions,installer.Run("nginx","-t"),installer.Run("sh","-ec", alpineNginxRebind))
  plan:=installer.Plan{{Name:"Daily certificate renewal",Actions:[]installer.Action{
   installer.Run("apk","add","--no-cache","busybox-openrc"),
   installer.Run("sh","-ec", "grep -Eq '^[^#].*run-parts[[:space:]]+/etc/periodic/daily([[:space:]]|$)' /etc/crontabs/root"),
@@ -42,9 +42,21 @@ func siteAlpinePublish(args []string) {
  if err:=runPlanQuiet(plan);err!=nil {
   // The executor restores managed configuration files first. A failed restart
   // must not leave the previous panel/website listener stopped.
-  recovery:=runPlanQuiet(installer.Plan{{Name:"Restore previous nginx listeners",Actions:[]installer.Action{installer.Run("nginx","-t"),installer.Run("rc-service","nginx","restart")}}})
+  recovery:=runPlanQuiet(installer.Plan{{Name:"Restore previous nginx listeners",Actions:[]installer.Action{installer.Run("nginx","-t"),installer.Run("sh","-ec", alpineNginxRebind)}}})
   if recovery!=nil {fail(fmt.Errorf("publish failed: %v; nginx recovery also failed: %w",err,recovery))}
   fail(err)
  }
  fmt.Println("Alpine websites published; provider and host firewall must allow HTTP/HTTPS.")
 }
+
+// OpenRC may report nginx stopped while the old master or workers still hold
+// the loopback sockets. A wildcard bind cannot coexist with those sockets.
+const alpineNginxRebind = `set -e
+if rc-service nginx status >/dev/null 2>&1; then rc-service nginx stop; fi
+for i in $(seq 1 100); do
+  if ! pidof nginx >/dev/null; then break; fi
+  sleep 0.1
+done
+if pidof nginx >/dev/null; then echo "previous nginx processes did not exit" >&2; exit 1; fi
+rc-service nginx start
+rc-service nginx status`

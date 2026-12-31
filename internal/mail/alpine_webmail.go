@@ -16,6 +16,14 @@ command_user="mpn-mail:mpn-mail"
 command_background=true
 pidfile="/run/mpn-mail-listener.pid"
 depend() { need net; use dovecot postfix; }
+start_post() {
+ for i in $(seq 1 50); do
+  if [ -s "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null && netstat -lnt | grep -Eq '127[.]0[.]0[.]1:8781[[:space:]]'; then return 0; fi
+  sleep 0.1
+ done
+ eerror "webmail listener did not become ready"
+ return 1
+}
 `
 
 // Keep the inherited socket loopback-only and preserve the pinned, verified
