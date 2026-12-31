@@ -131,6 +131,7 @@ type Request struct {
 	WPSlug   string `json:"wp_slug,omitempty"`
 	WPTerm   string `json:"wp_term,omitempty"`
 	// The mail server. The password of a mailbox reaches mpn on standard input only; Purge (above) also deletes the stored mail.
+	MailPublic bool `json:"mail_public,omitempty"` // explicit Alpine webmail listener opt-in
 	MailHost     string   `json:"mail_host,omitempty"`     // mail.enable: the name of this machine as a mail server
 	MailDomain   string   `json:"mail_domain,omitempty"`   // the domain mail is received for
 	MailAddress  string   `json:"mail_address,omitempty"`  // a mailbox or an alias

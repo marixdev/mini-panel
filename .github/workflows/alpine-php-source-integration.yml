@@ -114,7 +114,7 @@ jobs:
             mpn site info -name "php-$short" | jq -e '[.php_extensions[] | select(.id=="bcmath" or .id=="exif" or .id=="ftp" or .id=="soap" or .id=="sockets") | select(.can_set and .loaded)] | length==5'
             mpn site extensions -name "php-$short" -php "$version" -extension bcmath=false -extension exif=false -extension ftp=false -extension soap=false -extension sockets=false -apply
             for i in $(seq 1 20); do
-              got_mod=$(curl --noproxy "*" -fsS --max-time 5 -H "Host: php$short.example.test" http://127.0.0.1/modules.php) || { sleep 1; continue; }
+              got_mod=$(curl --noproxy "*" -fsS --max-time 5 -H "Host: php$short.example.test" http://127.0.0.1/modules.php) || { got_mod=failed; sleep 1; continue; }
               test -z "$got_mod" && break
               sleep 1
             done
@@ -122,7 +122,7 @@ jobs:
             "$php" -r 'exit(extension_loaded("bcmath") && extension_loaded("soap") ? 0 : 1);'
             mpn site extensions -name "php-$short" -php "$version" -apply
             for i in $(seq 1 20); do
-              got_mod=$(curl --noproxy "*" -fsS --max-time 5 -H "Host: php$short.example.test" http://127.0.0.1/modules.php) || { sleep 1; continue; }
+              got_mod=$(curl --noproxy "*" -fsS --max-time 5 -H "Host: php$short.example.test" http://127.0.0.1/modules.php) || { got_mod=failed; sleep 1; continue; }
               test "$got_mod" = "bcmath exif ftp soap sockets " && break
               sleep 1
             done

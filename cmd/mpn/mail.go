@@ -34,6 +34,7 @@ const (
 
 // mailWebInfo is the part of the status that is about the web mail.
 type mailWebInfo struct {
+ Public bool `json:"public"`
 	On        bool   `json:"on"`        // a person turned it on
 	Installed bool   `json:"installed"` // the program is on the machine
 	Active    bool   `json:"active"`    // the socket that starts it is open
@@ -58,7 +59,7 @@ func currentWebmail(st *store.Store) mailWebInfo {
 	if in := frontInput(st); distro.HostFamily()!=distro.Alpine && in.Domain != "" && in.Webmail { // the panel's name serves it under /webmail/, with no port
 		w.URL = "https://" + in.Domain + "/webmail/"
 	}
-	if distro.HostFamily()==distro.Alpine {w.Active=exec.Command("rc-service","mpn-mail","status").Run()==nil;if w.Port>0 {w.URL=fmt.Sprintf("https://127.0.0.1:%d",w.Port)};return w}
+	if distro.HostFamily()==distro.Alpine {w.Active=exec.Command("rc-service","mpn-mail","status").Run()==nil;w.Public=mail.AlpineWebmailPublic(w.Port);if w.Port>0 && !w.Public {w.URL=fmt.Sprintf("https://127.0.0.1:%d",w.Port)};return w}
  w.Active = out(3*time.Second, "systemctl", "is-active", "mpn-mail.socket") == "active"
 	return w
 }
@@ -252,6 +253,7 @@ func runMail(args []string) {
 	domain := fs.String("domain", "", "the mail domain")
 	address := fs.String("address", "", "the mailbox or alias address")
 	targets := fs.String("targets", "", "alias-set: the addresses its mail goes to, separated by commas")
+	webPublic := fs.Bool("public",false,"Alpine webmail: explicitly bind the webmail HTTPS port to public interfaces")
 	webOn := fs.Bool("on", true, "webmail: turn the web mail on (false turns it off)")
 	binary := fs.String("binary", "", "webmail: install the program from this file on the machine instead of downloading it (the checksum is still checked)")
 	email := fs.String("email", "", "ssl: contact address for Let's Encrypt (optional)")
@@ -412,7 +414,7 @@ func runMail(args []string) {
 		}
 		wp := webmailPortOf(st)
 		plan, err := mail.WebmailPlanOn(wp, *binary)
- if distro.HostFamily()==distro.Alpine {plan,err=mail.AlpineWebmailPlan(wp,*binary)}
+ if distro.HostFamily()==distro.Alpine {plan,err=mail.AlpineWebmailPlan(wp,*binary,*webPublic)}
 		fail(err)
 		if !*apply {
 			printPlans(plan)
@@ -423,8 +425,11 @@ func runMail(args []string) {
 		if distro.IsEL() { // the port may not be the one the install labelled (2612 was fixed there before 1.2.3)
 			fail(runPlanQuiet(installer.Plan{{Name: "web mail port label", Actions: []installer.Action{installer.Run("sh", "-c", svcport.SELinuxPortScript("http_port_t", wp))}}}))
 		}
-		fail(runPlanQuiet(plan))
-		fail(st.SetSetting(settingWebmail, "on"))
+		if err:=runPlanQuiet(plan);err!=nil {
+  if distro.HostFamily()==distro.Alpine { _=runPlanQuiet(installer.Plan{{Name:"Recover nginx",Actions:[]installer.Action{installer.Run("sh","-ec",mail.AlpineWebmailRebind)}}}) }
+  fail(err)
+ }
+ fail(st.SetSetting(settingWebmail, "on"))
 		if distro.HostFamily()!=distro.Alpine {fail(syncFront(st));fail(webmailFirewall(st,true,wp))}
 		fmt.Printf("the web mail is on, at port %d of this server\n", wp)
 

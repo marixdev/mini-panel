@@ -31,6 +31,18 @@ for i in $(seq 1 30); do if ! pidof mpn-mail >/dev/null; then break; fi; sleep 1
 ! pidof mpn-mail >/dev/null
 rc-service mpn-mail status
 curl -kfsSL --max-time 15 https://127.0.0.1:2612/ | grep -Eiq 'login|password|đăng nhập'
+hostip="$(hostname -i | awk '{print $1}')"
+if curl -kfsSL --max-time 2 "https://$hostip:2612/"; then exit 1; fi
+mpn mail webmail -public -apply
+for i in $(seq 1 20); do
+ if curl -kfsSL --max-time 5 "https://$hostip:2612/" >/tmp/public-webmail.html; then break; fi
+ sleep 1
+done
+grep -Eiq 'login|password|đăng nhập' /tmp/public-webmail.html
+mpn mail status -json | jq -e '.webmail.public'
+mpn mail webmail -public=false -apply
+mpn mail status -json | jq -e '.webmail.public|not'
+if curl -kfsSL --max-time 2 "https://$hostip:2612/"; then exit 1; fi
 mpn mail webmail -on=false -apply
 if ss -ltn | grep -F '127.0.0.1:8781'; then exit 1; fi
 mpn mail disable -apply
