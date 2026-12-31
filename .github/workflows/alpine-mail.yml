@@ -23,5 +23,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/mail-lab"
           CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/mail-lab/mail.test" ./internal/mail
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/mail-lab/mpn" ./cmd/mpn
       - name: Native Postfix, Dovecot and OpenDKIM integration
         run: bash scripts/ci/alpine-mail.sh
+
+      - name: Native command lifecycle at 256 and 512 MiB
+        run: bash scripts/ci/alpine-mail-cli.sh
