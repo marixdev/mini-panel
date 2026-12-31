@@ -33,6 +33,9 @@ done`),
 if [ -e "$d" ]; then
   test -d "$d" && test -z "$(ls -A "$d")"
 fi`, "mpn-pg-fresh", data),
+		// APK/OpenRC may inherit a restrictive root umask. Initialize only the fresh,
+		// checked paths with explicit postgres ownership and traversal permissions.
+		Run("install", "-d", "-o", "postgres", "-g", "postgres", "-m", "0700", "/var/lib/postgresql", "/var/lib/postgresql/"+v, data),
 		Run("rc-service", "postgresql", "setup"),
 		Run("sh", "-ec", `test "$(cat "$1/PG_VERSION")" = "$2"; test -f "$1/postgresql.conf"`, "mpn-pg-check", data, v),
 		WriteFile(data+"/pg_hba.conf", pgHBA, 0640),

@@ -23,7 +23,7 @@ rc-service nginx restart
 mpn firewall enable -apply
 hostip="$(hostname -i | awk '{print $1}')"
 trap 'cat /var/log/mpn-web.log /var/log/mpn-root.log /var/log/nginx/error.log 2>/dev/null || true' EXIT
-mpn services install -key postgresql -series 18 -apply
+(umask 077; mpn services install -key postgresql -series 18 -apply)
 mpn site add -name browser -user browser -kind static -host browser.example.test
 mpn site apply -name browser -apply
 mpn db add -site browser -name browser_pg -engine postgresql -apply >/tmp/pg-fixture

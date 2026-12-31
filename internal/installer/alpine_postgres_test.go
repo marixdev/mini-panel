@@ -16,7 +16,7 @@ func TestAlpinePostgresPlan(t *testing.T) {
 		for _, step := range p {
 			for _, action := range step.Actions { s += "\n" + action.Content + "\n" + strings.Join(action.Args, " ") }
 		}
-		for _, want := range []string{"postgresql"+v, "rc-service", "rc-update", "scram-sha-256", "listen_addresses", "auto_setup=no"} {
+		for _, want := range []string{"postgresql"+v, "rc-service", "rc-update", "scram-sha-256", "listen_addresses", "auto_setup=no", "install -d -o postgres -g postgres -m 0700 /var/lib/postgresql"} {
 			if !strings.Contains(s,want) { t.Errorf("version %s: plan lacks %s",v,want) }
 		}
 		if strings.Contains(s,"systemctl") { t.Fatal("OpenRC plan uses systemd") }
