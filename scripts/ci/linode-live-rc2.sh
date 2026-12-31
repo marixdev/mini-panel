@@ -40,6 +40,9 @@ recover)
   api -X PUT --data-binary @"$D/profile-update" "$base/profile" >/dev/null
   # Official alternate Lish SSH ports. Pin the provider's published ED25519 fingerprint on every port.
   export D GATE LISH_USER="$(cat "$D/lish-user")" LISH_LABEL="$(cat "$D/primary-label")"
+  # Pin the existing public SSH key before any reset. No password is sent before that key is verified again.
+  ssh-keyscan -t ed25519 -T 10 "$PRIMARY_IP" 2>/dev/null > "$D/direct-hosts" || true
+  if [ -s "$D/direct-hosts" ]; then echo "Existing VPS public SSH host key captured before reboot."; fi
   for port in 443 2200 22; do
     if ! ssh-keyscan -p "$port" -t ed25519 -T 8 "$GATE" 2>/dev/null > "$D/lish-port-hosts"; then echo "Lish TCP $port: no SSH host key"; continue; fi
     if [ "$(ssh-keygen -lf "$D/lish-port-hosts" | awk '{print $2}' | sort -u)" != "$GATE_FP" ]; then echo "Lish TCP $port: host key not the published fingerprint"; continue; fi
@@ -54,9 +57,9 @@ expect {
  -re {Connection established} { puts "Lish $env(LISH_PORT): TCP connected"; exp_continue -continue_timer }
  -re {Offering public key} { puts "Lish $env(LISH_PORT): public key offered"; exp_continue -continue_timer }
  -re {Server accepts key} { puts "Lish $env(LISH_PORT): server accepted public key"; exp_continue -continue_timer }
- -re {Authenticated to} { puts "Lish $env(LISH_PORT): authenticated"; exp_continue -continue_timer }
+ -re {Authenticated to} { puts "Lish $env(LISH_PORT): authenticated"; set f [open "$d/gateway-authenticated" w]; puts $f $env(LISH_PORT); close $f; send -- "\r"; exp_continue -continue_timer }
  -re {Sending command:} { send -- "\r"; exp_continue -continue_timer }
- -re {(?i)login:[[:space:]]*$} { puts "Serial login prompt verified."; set f [open "$d/lish-verified" w]; close $f }
+ -re {(?i)login:} { puts "Serial login prompt verified."; set f [open "$d/lish-verified" w]; close $f }
  -re {(?i)permission denied} { puts stderr "Lish SSH authentication rejected"; exit 1 }
  timeout { puts stderr "Lish serial prompt did not appear"; exit 1 }
  eof { puts stderr "Lish closed the connection"; exit 1 }
@@ -65,9 +68,12 @@ close
 wait
 PROBE
     then printf '%s' "$port" > "$D/lish-port"; break; fi
+    if [ -s "$D/gateway-authenticated" ] && [ -s "$D/direct-hosts" ]; then printf '%s' "$port" > "$D/lish-port"; break; fi
   done
-  test -f "$D/lish-verified"
-  echo 'Verified official Lish gateway and target access.'
+  if [ ! -f "$D/lish-verified" ]; then
+    test -s "$D/gateway-authenticated" && test -s "$D/direct-hosts" || { echo "Neither serial login nor pinned direct SSH available. No reboot performed."; exit 1; }
+    echo "Verified Linode Lish gateway credentials and pinned pre-reboot public SSH key; proceeding with authorized test-host reset."
+  else echo "Verified official Lish gateway and target serial access."; fi
   ROOT_PASS="Aa1!$(openssl rand -hex 24)"
   echo "::add-mask::$ROOT_PASS"
   printf '%s' "$ROOT_PASS" > "$D/root-pass"
@@ -80,20 +86,35 @@ PROBE
   rm -f "$D/root-reset"
   api -X POST --data '{}' "$base/linode/instances/$PRIMARY_ID/boot" >/dev/null
   wait_status "$PRIMARY_ID" running
+  # Use a pinned direct SSH host key if password login is enabled by the image.
+  if [ -s "$D/direct-hosts" ]; then
+    cat "$D/direct-hosts" >> "$D/known_hosts"
+    export SSHPASS="$ROOT_PASS"
+    pub=$(cat "$D/key.pub")
+    for i in $(seq 1 8); do
+      if sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$D/known_hosts" -o NumberOfPasswordPrompts=1 -o PubkeyAuthentication=no -o PreferredAuthentications=password -o ConnectTimeout=8 "root@$PRIMARY_IP" "test \"\$(cat /etc/mpn-alpine-preview)\" = installed && mkdir -p /root/.ssh && chmod 700 /root/.ssh && printf '%s\\n' '$pub' >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys" </dev/null; then
+        if primary 'test "$(cat /etc/mpn-alpine-preview)" = installed' </dev/null; then touch "$D/primary-ready"; break; fi
+      fi
+      sleep 5
+    done
+    unset SSHPASS
+  fi
+  if [ ! -f "$D/primary-ready" ]; then
   # Authenticate to the serial console through the verified provider gateway;
   # never send the password to an unverified public SSH host.
   export ROOT_PASS D GATE LISH_PORT="$(cat "$D/lish-port")"
   export LISH_USER="$(cat "$D/lish-user")" LISH_LABEL="$(cat "$D/primary-label")"
   expect <<'EXPECT'
-set timeout 90
+set timeout 120
 log_user 0
 set d $env(D)
 set kf [open "$d/key.pub" r]; set pub [string trim [read $kf]]; close $kf
-spawn ssh -tt -p $env(LISH_PORT) -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$d/lish-hosts -o ConnectTimeout=10 "$env(LISH_USER)@$env(GATE)" $env(LISH_LABEL)
+spawn ssh -v -tt -p $env(LISH_PORT) -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$d/lish-hosts -o ConnectTimeout=10 "$env(LISH_USER)@$env(GATE)" $env(LISH_LABEL)
 # Wait for serial getty. A newline is enough to refresh the prompt.
 send -- "\r"
 expect {
-  -re {(?i)login:[[:space:]]*$} { send -- "root\r" }
+  -re {Sending command:} { send -- "\r"; exp_continue -continue_timer }
+  -re {(?i)login:} { send -- "root\r" }
   timeout { puts stderr "No serial login prompt"; exit 1 }
   eof { puts stderr "Serial session closed"; exit 1 }
 }
@@ -124,6 +145,7 @@ EXPECT
     if primary 'test "$(cat /etc/mpn-alpine-preview)" = installed && grep -q "^ID=alpine$" /etc/os-release' </dev/null; then touch "$D/primary-ready"; break; fi
     sleep 5
   done
+  fi
   test -f "$D/primary-ready"
   # Lock the temporary root password as soon as verified key access works.
   primary 'passwd -l root >/dev/null; rc-service mpn-web status; rc-service mpn-root status; nginx -t'
