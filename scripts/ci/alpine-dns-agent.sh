@@ -6,13 +6,14 @@ secondary="mpn-dns-secondary-$$"
 cleanup() {
  docker logs "$primary" 2>/dev/null | tail -30 || :
  docker logs "$secondary" 2>/dev/null | tail -30 || :
+ docker exec "$secondary" sh -c 'tail -60 /var/log/mpn-dns-agent.log 2>/dev/null || true' || :
  docker rm -f "$primary" "$secondary" >/dev/null 2>&1 || :
  docker network rm "$net" >/dev/null 2>&1 || :
 }
 trap cleanup EXIT
 docker network create "$net" >/dev/null
 for box in "$primary" "$secondary"; do
- docker run -d --init --name "$box" --network "$net" --memory=256m --memory-swap=256m -v "$RUNNER_TEMP/agent-lab:/opt/test:ro" alpine:3.25 sleep 10000 >/dev/null
+ docker run -d --init --name "$box" --network "$net" --memory=256m --memory-swap=256m --cpus=1 -v "$RUNNER_TEMP/agent-lab:/opt/test:ro" alpine:3.25 sleep 10000 >/dev/null
  docker exec -i "$box" sh -es <<'ALPINE'
 set -eu
 apk add --no-cache openrc jq

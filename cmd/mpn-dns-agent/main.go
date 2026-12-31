@@ -49,7 +49,7 @@ func dnsPlatform(el bool) platform {
 }
 
 func dnsHost() platform {
- if distro.HostFamily()==distro.Alpine {return platform{account:"named",dir:"/etc/bind/mpn-dns-agent",cache:"/var/cache/bind",install:[]string{"apk","add","--no-cache","bind","bind-tools","bind-openrc"},openRC:true}}
+ if distro.HostFamily()==distro.Alpine {return platform{account:"named",dir:"/etc/bind/mpn-dns-agent",cache:"/var/cache",install:[]string{"apk","add","--no-cache","bind","bind-tools","bind-openrc"},openRC:true}}
  return dnsPlatform(distro.IsEL())
 }
 
@@ -57,7 +57,9 @@ func (p platform) unit() string {
  if p.openRC {return `#!/sbin/openrc-run
 description="Mini Panel DNS secondary agent"
 command="/usr/sbin/named"
-command_args="-f -u named -c /etc/bind/mpn-dns-agent/named.conf"
+command_args="-g -n 1 -U 1 -u named -c /etc/bind/mpn-dns-agent/named.conf"
+output_log="/var/log/mpn-dns-agent.log"
+error_log="/var/log/mpn-dns-agent.log"
 command_background=true
 pidfile="/run/mpn-dns-agent.pid"
 depend() { need net; }
@@ -385,7 +387,7 @@ func (p platform) setOpenRC(enabled,running bool) error {
   action:="start";if p.running(){action="restart"}
   if err:=command("rc-service",name,action);err!=nil{return err}
   time.Sleep(time.Second)
-  if !p.running(){return fmt.Errorf("secondary named did not stay running")}
+  if !p.running(){return fmt.Errorf("secondary named did not stay running; see /var/log/mpn-dns-agent.log")}
  } else if p.running(){if err:=command("rc-service",name,"stop");err!=nil{return err}}
  if enabled && !p.enabled(){return command("rc-update","add",name,"default")}
  if !enabled && p.enabled(){return command("rc-update","del",name,"default")}
