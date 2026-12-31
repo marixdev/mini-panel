@@ -15,7 +15,7 @@ This is an engineering checklist, not a claim of complete support. Keep incomple
 | Go | compiled executable website | Document deployment and runtime; do not start arbitrary privileged executables |
 | Redis / Memcached | OpenRC candidate (Redis protocol via Valkey) | Candidate tests passed on AMD64/ARM64: private socket, restart, TCP disabled, in-use removal guard, cleanup and 256 MiB rejection. Server data limits only; hard cgroup cap and PHP cache extensions remain |
 | Database web tools | Adminer/phpMyAdmin candidate | Loopback TLS, authenticated login, temporary role exchange and cleanup passed on both architectures; combined gate passed on both architectures; removal remains |
-| Security / fail2ban / antivirus | WAF partially ported | Port and test other service adapters; do not expose unimplemented operations |
+| Security / fail2ban / antivirus | WAF and YARA candidate | YARA native scan and daily cron passed on both architectures; 256 MiB rejected; integrated UI regression pending; Fail2ban remains unported |
 | Email / local DNS | unported service routes | Native packages, configuration, isolated state and OpenRC start/reload |
 | TLS | custom certificates, loopback | Candidate ACME HTTP/DNS issuance and daily OpenRC cron renewal; real CA issuance and renewal on a public domain still require validation |
 | SSH/SFTP | panel-managed access uses loopback | Secure remote opt-in, firewall and isolation, password changes |

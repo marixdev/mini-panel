@@ -193,6 +193,7 @@
   </form>
   <p class="hint">{{T "sec.cf.hint"}}</p>
 </section>
+{{end}}
 
 {{with $s.Scan}}
 <section class="card mt-4 p-6" id="scan">
@@ -241,6 +242,7 @@
 </section>
 {{end}}
 
+{{if and (not .Resource.Limited) (not .AlpineLab)}}
 {{if $s.Jails}}
 <h2 class="h-section mt-8 mb-3">{{T "sec.jails"}}</h2>
 <div class="table-wrap">
