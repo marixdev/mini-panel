@@ -17,6 +17,7 @@ type Preview struct {
 	Table   string
 	Columns []string
 	Rows    [][]string
+	RowIDs  []string
 }
 
 func validTableName(name string) bool {
@@ -113,21 +114,28 @@ func (s *Store) Browse(ctx context.Context, id, table string) (Preview, error) {
 			return p, err
 		}
 		if len(fields) > 0 {
-			rs, err = tx.QueryContext(ctx, "SELECT "+strings.Join(fields, ",")+" FROM main."+quoteIdentifier(table)+" LIMIT 20")
+			alias, err := rowIDAlias(ctx, tx, table)
+			if err != nil { return p, err }
+			row := "''"
+			if alias != "" { row = "CAST("+quoteIdentifier(alias)+" AS TEXT)" }
+			rs, err = tx.QueryContext(ctx, "SELECT "+row+","+strings.Join(fields, ",")+" FROM main."+quoteIdentifier(table)+" LIMIT 20")
 			if err != nil {
 				return p, err
 			}
 			defer rs.Close()
 			for rs.Next() {
 				cells := make([]string, len(fields))
-				dest := make([]any, len(fields))
+				var rowID string
+				dest := make([]any, len(fields)+1)
+				dest[0] = &rowID
 				for i := range cells {
-					dest[i] = &cells[i]
+					dest[i+1] = &cells[i]
 				}
 				if err := rs.Scan(dest...); err != nil {
 					return p, err
 				}
 				p.Rows = append(p.Rows, cells)
+				p.RowIDs = append(p.RowIDs, rowID)
 			}
 			if err := rs.Err(); err != nil {
 				return p, err

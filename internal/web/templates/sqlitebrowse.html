@@ -1,15 +1,31 @@
 {{define "content"}}{{$v := .SQLiteBrowser}}
 <p class="text-sm"><a class="link" href="/sites/{{$v.Site}}/databases">&larr; {{$v.Site}}</a></p>
-<h1 class="h-page mt-2">SQLite · {{$v.ID}}</h1>
+<h1 class="h-page mt-2 break-all">SQLite · {{$v.ID}}</h1>
+{{if $v.Error}}<p class="alert-error mt-4">{{$v.Error}}</p>{{else if $v.Edit}}{{$c := $v.Edit}}
+<section class="card mt-4 p-5">
+  <h2 class="h-section break-all">{{$v.Table}} · {{$c.Column}}</h2>
+  {{if $c.Editable}}
+  <form method="post" action="/databases/sqlite/edit" class="mt-4 space-y-3">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="site" value="{{$v.Site}}"><input type="hidden" name="name" value="{{$v.ID}}">
+    <input type="hidden" name="table" value="{{$v.Table}}"><input type="hidden" name="row" value="{{$c.Row}}">
+    <input type="hidden" name="column" value="{{$c.Column}}"><input type="hidden" name="token" value="{{$c.Token}}">
+    <label class="label">SQLite <select name="kind" class="field"><option value="text"{{if eq $c.Kind "text"}} selected{{end}}>text</option><option value="integer"{{if eq $c.Kind "integer"}} selected{{end}}>integer</option><option value="real"{{if eq $c.Kind "real"}} selected{{end}}>real</option><option value="null"{{if eq $c.Kind "null"}} selected{{end}}>null</option></select></label>
+    <label class="label">{{T "sqlite.value"}}<textarea name="value" class="field w-full font-mono" rows="5" maxlength="4096">{{$c.Value}}</textarea></label>
+    <button class="btn-primary">{{T "sqlite.edit"}}</button>
+  </form>
+  {{else}}<p class="hint">{{T "sqlite.edit.unsupported"}}</p>{{end}}
+  <a class="link mt-3" href="/databases/sqlite?site={{$v.Site}}&amp;name={{$v.ID}}&amp;table={{$v.Table}}">{{T "c.cancel"}}</a>
+</section>
+{{else}}
 <p class="hint">{{T "sqlite.browser.note"}}</p>
-{{if $v.Error}}<p class="alert-error mt-4">{{$v.Error}}</p>{{else}}
 <section class="card mt-4 p-5">
   <h2 class="h-section">{{T "sqlite.browser.tables"}}</h2>
-  {{if $v.Tables}}<div class="mt-3 flex flex-wrap gap-2">{{range $v.Tables}}<a class="btn-sm" href="/databases/sqlite?site={{$v.Site}}&amp;name={{$v.ID}}&amp;table={{.}}">{{.}}</a>{{end}}</div>{{else}}<p class="hint">{{T "db.empty"}}</p>{{end}}
+  {{if $v.Tables}}<div class="mt-3 flex flex-wrap gap-2">{{range $v.Tables}}<a class="btn-sm break-all" href="/databases/sqlite?site={{$v.Site}}&amp;name={{$v.ID}}&amp;table={{.}}">{{.}}</a>{{end}}</div>{{else}}<p class="hint">{{T "db.empty"}}</p>{{end}}
 </section>
-{{if $v.Table}}<section class="card mt-4 p-5"><h2 class="h-section">{{$v.Table}}</h2>
+{{if $v.Table}}<section class="card mt-4 p-5"><h2 class="h-section break-all">{{$v.Table}}</h2>
   <div class="table-wrap mt-3"><table class="tbl"><thead><tr>{{range $v.Columns}}<th>{{.}}</th>{{end}}</tr></thead>
-  <tbody>{{range $v.Rows}}<tr>{{range .}}<td class="font-mono break-all text-sm">{{.}}</td>{{end}}</tr>{{end}}</tbody></table></div>
+  <tbody>{{range $i, $row := $v.Rows}}<tr>{{range $j, $val := $row}}<td class="font-mono break-all text-sm">{{if and $v.RowIDs (index $v.RowIDs $i)}}<a class="link" title="{{T "sqlite.edit"}}" href="/databases/sqlite/edit?site={{$v.Site}}&amp;name={{$v.ID}}&amp;table={{$v.Table}}&amp;row={{index $v.RowIDs $i}}&amp;column={{index $v.Columns $j}}">{{$val}}{{if not $val}}&nbsp;{{end}}</a>{{else}}{{$val}}{{end}}</td>{{end}}</tr>{{end}}</tbody></table></div>
   {{if not $v.Rows}}<p class="hint">{{T "db.empty"}}</p>{{end}}
 </section>{{end}}{{end}}
 {{end}}

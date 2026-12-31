@@ -182,6 +182,10 @@ var accessRules = map[string]rule{
 
 	// Databases: the database name must belong to the website that is checked (dbadmin.OwnedBy).
 	"GET /databases/sqlite":   {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
+	"GET /databases/sqlite/edit": {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
+	"POST /databases/sqlite/edit": {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
+	"GET /databases/sqlite/remove": onQuery(webauth.RoleManage, "site"),
+	"POST /databases/sqlite/remove": onPost(webauth.RoleManage, "site"),
 	"POST /databases/add":     onPost(webauth.RoleManage, "site"),
 	"GET /databases/passwd":   onDB(webauth.RoleManage, "query"),
 	"POST /databases/passwd":  onDB(webauth.RoleManage, "post"),

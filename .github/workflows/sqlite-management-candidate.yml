@@ -1,0 +1,31 @@
+name: SQLite management candidate
+on:
+  push:
+    branches: [test/alpine-step2-candidate]
+    paths:
+      - 'internal/sqlitefiles/**'
+      - 'internal/web/**'
+      - 'internal/ctl/**'
+      - 'cmd/mpn/sqlite.go'
+      - '.github/workflows/sqlite-management-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  management:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Non-root SQLite editing, deletion, and recovery
+        run: |
+          test "$(id -u)" != 0
+          go test -count=1 -v ./internal/sqlitefiles
+          go test -count=1 ./internal/ctl ./internal/web -run SQLite

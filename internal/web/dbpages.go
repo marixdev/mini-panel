@@ -4,6 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"net/url"
+
+	"mpn/internal/backup"
+	"mpn/internal/services"
 
 	"mpn/internal/ctl"
 	"mpn/internal/dbadmin"
@@ -40,6 +44,10 @@ func (s *Server) dbPages(mux routeMux) {
 	// The list of databases is the Databases tab of each website; only the actions have addresses of their own.
 	mux.HandleFunc("POST /databases/add", s.auth(s.addDB))
 	mux.HandleFunc("GET /databases/sqlite", s.auth(s.sqliteBrowse))
+	mux.HandleFunc("GET /databases/sqlite/remove", s.auth(s.sqliteRemoveConfirm))
+	mux.HandleFunc("POST /databases/sqlite/remove", s.auth(s.sqliteRemove))
+	mux.HandleFunc("GET /databases/sqlite/edit", s.auth(s.sqliteEditPage))
+	mux.HandleFunc("POST /databases/sqlite/edit", s.auth(s.sqliteEditSave))
 	mux.HandleFunc("GET /databases/passwd", s.auth(s.dbConfirm("passwd")))
 	mux.HandleFunc("POST /databases/passwd", s.auth(s.dbAct("passwd")))
 	mux.HandleFunc("GET /databases/remove", s.auth(s.dbConfirm("remove")))
@@ -118,6 +126,10 @@ func (s *Server) addDB(w http.ResponseWriter, r *http.Request, ss webauth.Sessio
 	site := r.PostFormValue("site")
 	back := safeBack(r.PostFormValue("back"), siteTab(site, "databases"))
 	if r.PostFormValue("engine") == "sqlite" {
+		if !s.sqliteOn() {
+			s.refuseTo(w, ss, back, "SQLite", T("sqlite.unavailable"))
+			return
+		}
 		res := s.runText(r, T, "SQLite: "+T("db.add"), ctl.Request{Op: "db.sqlite.create", Site: site, Name: r.PostFormValue("name")})
 		res.Back = back
 		s.finish(w, r, res)
@@ -217,6 +229,91 @@ type sqliteBrowser struct {
 	Site, ID, Error, Table string
 	Tables, Columns        []string
 	Rows                   [][]string
+	RowIDs                 []string
+	Edit                   *sqliteCell
+}
+
+type sqliteCell struct {
+	Row, Column, Kind, Value, Token string
+	Editable bool
+}
+
+func (s *Server) sqliteOn() bool {
+	if s.Resource.Limited() { return false }
+	var items []services.Item
+	if s.list(ctl.Request{Op: "services.status"}, &items) != "" { return false }
+	for _, it := range items {
+		if it.Key == services.SQLite && it.Installed { return true }
+	}
+	return false
+}
+
+func sqliteBrowseURL(site, id, table string) string {
+	return "/databases/sqlite?" + (url.Values{"site": {site}, "name": {id}, "table": {table}}).Encode()
+}
+
+func (s *Server) sqliteRemoveConfirm(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	T := translatorForWriter(w)
+	site, id := r.URL.Query().Get("site"), r.URL.Query().Get("name")
+	if !backup.ValidSQLiteID(id) || !s.sqliteOn() {
+		http.Error(w, T("sqlite.unavailable"), http.StatusBadRequest)
+		return
+	}
+	s.show(w, http.StatusOK, ss, view{Page: "confirm", Confirm: &confirm{
+		Title: T("act.db.remove", id), Warning: T("sqlite.remove.warn"), Button: T("db.rm.btn"),
+		Expect: id, Action: "/databases/sqlite/remove", Back: siteTab(site, "databases"),
+		Hidden: map[string]string{"site": site, "name": id},
+	}})
+}
+
+func (s *Server) sqliteRemove(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	T := translatorForWriter(w)
+	site, id := r.PostFormValue("site"), r.PostFormValue("name")
+	back := siteTab(site, "databases")
+	if !backup.ValidSQLiteID(id) || r.PostFormValue("confirm") != id {
+		s.refuseTo(w, ss, back, T("err.nothing"), T("err.confirm"))
+		return
+	}
+	if !s.sqliteOn() {
+		s.refuseTo(w, ss, back, "SQLite", T("sqlite.unavailable"))
+		return
+	}
+	res := s.runText(r, T, T("act.db.remove", id), ctl.Request{Op: "db.sqlite.remove", Site: site, Name: id})
+	res.Back = back
+	s.finish(w, r, res)
+}
+
+func (s *Server) sqliteEditPage(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	T := translatorForWriter(w)
+	q := r.URL.Query()
+	v := &sqliteBrowser{Site: q.Get("site"), ID: q.Get("name"), Table: q.Get("table")}
+	w.Header().Set("Cache-Control", "no-store")
+	var cell sqliteCell
+	if !s.sqliteOn() || s.listText(T, ctl.Request{Op: "db.sqlite.cell", Site: v.Site, Name: v.ID, SQLiteTable: v.Table, SQLiteRow: q.Get("row"), SQLiteColumn: q.Get("column")}, &cell) != "" {
+		v.Error = T("sqlite.browser.error")
+		s.show(w, http.StatusBadRequest, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
+		return
+	}
+	v.Edit = &cell
+	s.show(w, http.StatusOK, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
+}
+
+func (s *Server) sqliteEditSave(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
+	T := translatorForWriter(w)
+	site, id, table := r.PostFormValue("site"), r.PostFormValue("name"), r.PostFormValue("table")
+	back := sqliteBrowseURL(site, id, table)
+	if !s.sqliteOn() {
+		s.refuseTo(w, ss, back, "SQLite", T("sqlite.unavailable"))
+		return
+	}
+	req := ctl.Request{Op: "db.sqlite.edit", Site: site, Name: id, SQLiteTable: table, SQLiteRow: r.PostFormValue("row"), SQLiteColumn: r.PostFormValue("column"), SQLiteKind: r.PostFormValue("kind"), SQLiteValue: r.PostFormValue("value"), SQLiteToken: r.PostFormValue("token")}
+	res := s.runText(r, T, T("sqlite.edit"), req)
+	if !res.OK {
+		res.Error = T("sqlite.edit.error")
+		res.Output = ""
+	}
+	res.Back = back
+	s.finish(w, r, res)
 }
 
 func (s *Server) sqliteBrowse(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
@@ -224,17 +321,23 @@ func (s *Server) sqliteBrowse(w http.ResponseWriter, r *http.Request, ss webauth
 	q := r.URL.Query()
 	v := &sqliteBrowser{Site: q.Get("site"), ID: q.Get("name")}
 	w.Header().Set("Cache-Control", "no-store")
+	if !s.sqliteOn() {
+		v.Error = T("sqlite.unavailable")
+		s.show(w, http.StatusBadRequest, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
+		return
+	}
 	// Do not print raw database parser errors or contents in logs or error pages.
 	var preview struct {
 		Table           string
 		Tables, Columns []string
 		Rows            [][]string
+		RowIDs          []string
 	}
 	if e := s.listText(T, ctl.Request{Op: "db.sqlite.browse", Site: v.Site, Name: v.ID, SQLiteTable: q.Get("table")}, &preview); e != "" {
 		v.Error = T("sqlite.browser.error")
 		s.show(w, http.StatusBadRequest, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
 		return
 	}
-	v.Table, v.Tables, v.Columns, v.Rows = preview.Table, preview.Tables, preview.Columns, preview.Rows
+	v.Table, v.Tables, v.Columns, v.Rows, v.RowIDs = preview.Table, preview.Tables, preview.Columns, preview.Rows, preview.RowIDs
 	s.show(w, http.StatusOK, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
 }

@@ -65,6 +65,31 @@ test "$ready" = 1
 test "$(curl -ksS -o /dev/null -w '%{http_code}' -c /tmp/cookies -H "Origin: $base" --data-urlencode user=admin --data-urlencode "password=$pw" "$base/login")" = 303
 csrf="$(curl -kfsS -b /tmp/cookies "$base/sites/browser/databases" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n 1)"
 test -n "$csrf"
+# SQLite must not be creatable before the optional service is installed.
+if ! test -x /usr/bin/sqlite3; then
+  curl -kfsS -b /tmp/cookies "$base/sites/browser/databases" >/tmp/sqlite-off
+  if grep -Fq 'value="sqlite"' /tmp/sqlite-off; then exit 1; fi
+  if mpn sqlite create -site browser -id absent -apply; then exit 1; fi
+fi
+if ! test -x /usr/bin/sqlite3; then mpn services install -key sqlite -apply; fi
+mpn sqlite create -site browser -id managed -apply
+sqlite_path=/home/browser/.mpn-sqlite/managed.sqlite3
+sqlite3 "$sqlite_path" "CREATE TABLE items(value TEXT); INSERT INTO items VALUES('before');"
+curl -kfsS -b /tmp/cookies "$base/sites/browser/databases" >/tmp/sqlite-list
+grep -Fq 'data-copy="/home/browser/.mpn-sqlite/managed.sqlite3"' /tmp/sqlite-list
+grep -Fq '/databases/sqlite/remove?site=browser' /tmp/sqlite-list
+curl -kfsS -b /tmp/cookies "$base/databases/sqlite?site=browser&name=managed&table=items" >/tmp/sqlite-manage
+grep -Fq '/databases/sqlite/edit?' /tmp/sqlite-manage
+curl -kfsS -b /tmp/cookies "$base/databases/sqlite/edit?site=browser&name=managed&table=items&row=1&column=value" >/tmp/sqlite-edit
+token="$(sed -n 's/.*name="token" value="\([^"]*\)".*/\1/p' /tmp/sqlite-edit | head -n 1)"
+test -n "$token"
+test "$(curl -ksS -o /dev/null -w '%{http_code}' -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode site=browser --data-urlencode name=managed --data-urlencode table=items --data-urlencode row=1 --data-urlencode column=value --data-urlencode kind=text --data-urlencode value=after --data-urlencode "token=$token" "$base/databases/sqlite/edit")" = 303
+test "$(sqlite3 "$sqlite_path" 'SELECT value FROM items')" = after
+curl -kfsS -b /tmp/cookies "$base/databases/sqlite/remove?site=browser&name=managed" >/tmp/sqlite-remove
+grep -Fq 'name="confirm"' /tmp/sqlite-remove
+test "$(curl -ksS -o /dev/null -w '%{http_code}' -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode site=browser --data-urlencode name=managed --data-urlencode confirm=managed "$base/databases/sqlite/remove")" = 303
+test ! -e "$sqlite_path"
+echo 'PASS: installed-only SQLite list, management cell edit, confirmed database removal'
 curl -kfsS -b /tmp/cookies -H "Origin: $base" --data-urlencode "csrf=$csrf" --data-urlencode name=browser_pg "$base/databases/adminer" >/tmp/adminer-link
 link="$(grep -Eo 'https://[0-9.]+:2613/\?mpn_ticket=[A-Za-z0-9_-]+' /tmp/adminer-link | head -n 1)"
 test -n "$link"

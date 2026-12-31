@@ -1,6 +1,6 @@
 package ctl
 
-import "testing"
+import ("testing"; "strings")
 
 func TestSQLiteArgvBoundaries(t *testing.T) {
 	ok := Request{Op: "db.sqlite.restore", Site: "blog", Backup: "20261104-031500", Name: "db", SQLiteAs: "recovered"}
@@ -24,4 +24,13 @@ func TestSQLiteArgvBoundaries(t *testing.T) {
 			t.Errorf("accepted invalid request: %s", r.Op)
 		}
 	}
+}
+
+func TestSQLiteCellEditStdin(t *testing.T) {
+	r:=Request{Op:"db.sqlite.edit",Site:"blog",Name:"data",SQLiteTable:"items",SQLiteColumn:"text",SQLiteRow:"1",SQLiteKind:"text",SQLiteValue:"secret-value",SQLiteToken:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+	a,err:=r.Argv()
+	if err!=nil {t.Fatal(err)}
+	if strings.Contains(strings.Join(a," "),"secret-value") || strings.Contains(r.AuditDetail(),"secret-value") || !strings.Contains(r.Stdin(),"secret-value") {t.Fatal("SQLite value leaked or absent from stdin")}
+	r.SQLiteRow="1 OR 1=1"
+	if _,err:=r.Argv();err==nil {t.Fatal("invalid row accepted")}
 }

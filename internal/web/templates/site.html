@@ -83,10 +83,21 @@
 
 {{if .SQLiteOn}}<section class="card mt-6 p-6">
   <h2 class="h-section">SQLite</h2>
-  {{if .SQLiteDBs}}<div class="table-wrap mt-3"><table class="tbl"><thead><tr><th>{{T "db.col.name"}}</th><th>SQLite</th>{{if and .SQLiteBrowse (call .Can "manage")}}<th></th>{{end}}</tr></thead><tbody>
-  {{range .SQLiteDBs}}<tr><td class="font-mono">{{.ID}}</td><td class="break-all font-mono text-sm">{{.Path}}</td>{{if and $.SQLiteBrowse (call $.Can "manage")}}<td><a class="btn-sm" href="/databases/sqlite?site={{$.Site.Name}}&amp;name={{.ID}}">{{T "sqlite.browser.open"}}</a></td>{{end}}</tr>{{end}}
-  </tbody></table></div>{{else}}<p class="hint">{{T "db.empty"}}</p>{{end}}
-  {{if call .Can "manage"}}<form method="post" action="/databases/add" class="mt-4 flex flex-wrap gap-2">
+  {{if .SQLiteDBs}}<div class="mt-3 space-y-3">
+  {{range .SQLiteDBs}}<div class="min-w-0 rounded-lg border border-border p-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="min-w-0 break-all font-mono font-medium">{{.ID}}</span>
+      <div class="flex flex-wrap items-center gap-2">
+        {{if and $.SQLiteBrowse (call $.Can "manage")}}<a class="btn-sm" href="/databases/sqlite?site={{$.Site.Name}}&amp;name={{.ID}}">{{T "sqlite.browser.open"}}</a>{{end}}
+        {{if call $.Can "manage"}}<a class="link-danger text-sm" href="/databases/sqlite/remove?site={{$.Site.Name}}&amp;name={{.ID}}">{{T "db.remove"}}</a>{{end}}
+        <button type="button" class="btn-sm" data-copy="{{.Path}}" data-copied="{{T "ov.copied"}}">{{T "sqlite.path.copy"}}</button>
+      </div>
+    </div>
+    <details class="mt-2"><summary class="text-sm text-muted-foreground">{{T "sqlite.path"}}</summary>
+      <input class="field min-w-0 w-full font-mono text-sm" readonly value="{{.Path}}" aria-label="{{T "sqlite.path"}}">
+    </details>
+  </div>{{end}}</div>{{else}}<p class="hint">{{T "db.empty"}}</p>{{end}}
+  {{if call .Can "manage"}}<form method="post" action="/databases/add" class="mt-4 flex flex-wrap items-center gap-2">
     <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="site" value="{{.Site.Name}}"><input type="hidden" name="engine" value="sqlite">
     <input name="name" aria-label="{{T "db.name"}}" class="field min-w-0 flex-1 font-mono" required pattern="[a-z0-9][a-z0-9_]{0,31}" maxlength="32" placeholder="my_db">
     <button class="btn-primary">{{T "db.add"}}</button>

@@ -27,7 +27,7 @@ var actionGroups = []actionGroupDef{
 	{"site_delete", []string{"POST /sites/remove"}},
 	{"site_kind", []string{"POST /sites/{name}/kind"}},
 	{"site_extensions", []string{"POST /sites/{name}/extensions"}},
-	{"db_delete", []string{"POST /databases/remove"}},
+	{"db_delete", []string{"POST /databases/remove", "POST /databases/sqlite/remove"}},
 	{"db_password", []string{"POST /databases/passwd"}},
 	{"backup_restore", []string{"POST /backups/restore"}},
 	{"vhost", []string{"POST /sites/{name}/vhost", "POST /sites/{name}/vhost/reset", "POST /sites/apply"}},
@@ -219,7 +219,7 @@ func actionSelected(a webauth.Account, group string) bool {
 }
 
 func (s *Server) actionTarget(r *http.Request) string {
-	if actionGroup(r) == "db_delete" || actionGroup(r) == "db_password" {
+	if r.Pattern == "POST /databases/remove" || actionGroup(r) == "db_password" {
 		name, _ := s.dbOwner(r.PostFormValue("name"))
 		return name
 	}

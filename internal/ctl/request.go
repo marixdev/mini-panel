@@ -59,6 +59,11 @@ type Request struct {
 	Upstream     string           `json:"upstream,omitempty"`
 	Purge        bool             `json:"purge,omitempty"`
 	SQLiteTable  string           `json:"sqlite_table,omitempty"`
+	SQLiteRow string `json:"sqlite_row,omitempty"`
+	SQLiteColumn string `json:"sqlite_column,omitempty"`
+	SQLiteKind string `json:"sqlite_kind,omitempty"`
+	SQLiteValue string `json:"sqlite_value,omitempty"`
+	SQLiteToken string `json:"sqlite_token,omitempty"`
 	SQLiteAs     string           `json:"sqlite_as,omitempty"`
 	Backup       string           `json:"backup,omitempty"` // a backup name, or "latest"
 	Files        bool             `json:"files,omitempty"`
@@ -189,6 +194,9 @@ type Request struct {
 // site.sslcustom, and nothing otherwise. It never appears in the argument list, in the log, or in the answer.
 func (r Request) Stdin() string {
 	switch {
+	case r.Op == "db.sqlite.cell", r.Op == "db.sqlite.edit":
+		b, _ := json.Marshal(map[string]string{"Table":r.SQLiteTable,"Row":r.SQLiteRow,"Column":r.SQLiteColumn,"Kind":r.SQLiteKind,"Value":r.SQLiteValue,"Token":r.SQLiteToken})
+		return string(b)
 	case r.Op == "localdns.change":
 		b, _ := json.Marshal(r.DNSChange)
 		return string(b)
@@ -276,7 +284,7 @@ var writes = map[string]bool{
 	"mail.aliasset": true, "mail.aliasdel": true, // aliases
 	"app.install":      true, // download and set up WordPress or a framework in a PHP site
 	"wp.run":           true, // an action of the WordPress manager
-	"db.sqlite.create": true, "db.sqlite.restore": true,
+	"db.sqlite.create": true, "db.sqlite.restore": true, "db.sqlite.remove": true, "db.sqlite.edit": true,
 	"db.add": true, "db.passwd": true, "db.remove": true, "db.remote": true, "db.settings": true,
 	"db.pma": true, "db.pmadrop": true, "db.pmaclean": true, // the temporary users of the database browser
 	"db.adminer": true, "db.adminerdrop": true, // the temporary roles of Adminer
@@ -289,7 +297,7 @@ var writes = map[string]bool{
 	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"db.sqlite.list": true, "db.sqlite.browse": true, "localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"db.sqlite.list": true, "db.sqlite.browse": true, "db.sqlite.cell": true, "localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
 
 // hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
 var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
@@ -825,7 +833,7 @@ func (r Request) Argv() ([]string, error) {
 			return nil, fmt.Errorf("invalid password: 12 to 64 printable characters without space, quotes, backslash or backtick")
 		}
 		return []string{"site", "access", "-name", r.Site, "-enable", "-stdin", "-apply"}, nil
-	case "db.sqlite.list", "db.sqlite.create", "db.sqlite.restore", "db.sqlite.browse":
+	case "db.sqlite.list", "db.sqlite.create", "db.sqlite.restore", "db.sqlite.browse", "db.sqlite.remove", "db.sqlite.cell", "db.sqlite.edit":
 		if err := requireSite(r.Site); err != nil {
 			return nil, err
 		}
@@ -841,8 +849,21 @@ func (r Request) Argv() ([]string, error) {
 			}
 			return []string{"sqlite", "browse", "-site", r.Site, "-id", r.Name, "-table", r.SQLiteTable}, nil
 		}
-		if r.Op == "db.sqlite.create" {
-			return []string{"sqlite", "create", "-site", r.Site, "-id", r.Name, "-apply"}, nil
+		if r.Op == "db.sqlite.create" || r.Op == "db.sqlite.remove" {
+			return []string{"sqlite", strings.TrimPrefix(r.Op, "db.sqlite."), "-site", r.Site, "-id", r.Name, "-apply"}, nil
+		}
+		if r.Op == "db.sqlite.cell" || r.Op == "db.sqlite.edit" {
+			if len(r.SQLiteTable)==0 || len(r.SQLiteTable)>128 || strings.ContainsRune(r.SQLiteTable, 0) ||
+				len(r.SQLiteColumn)==0 || len(r.SQLiteColumn)>128 || strings.ContainsRune(r.SQLiteColumn, 0) ||
+				len(r.SQLiteRow)>20 || len(r.SQLiteValue)>4096 || len(r.SQLiteToken)>64 {
+				return nil, fmt.Errorf("invalid SQLite cell")
+			}
+			if _, err := strconv.ParseInt(r.SQLiteRow, 10, 64); err != nil { return nil, fmt.Errorf("invalid SQLite row") }
+			if r.Op == "db.sqlite.edit" {
+				if len(r.SQLiteToken)!=64 || (r.SQLiteKind!="text" && r.SQLiteKind!="integer" && r.SQLiteKind!="real" && r.SQLiteKind!="null") { return nil, fmt.Errorf("invalid SQLite edit") }
+				return []string{"sqlite", "edit", "-site", r.Site, "-id", r.Name, "-apply"}, nil
+			}
+			return []string{"sqlite", "cell", "-site", r.Site, "-id", r.Name}, nil
 		}
 		if !backup.ValidStamp(r.Backup) || !backup.ValidSQLiteID(r.SQLiteAs) || r.SQLiteAs == r.Name {
 			return nil, fmt.Errorf("invalid SQLite restore destination or backup")

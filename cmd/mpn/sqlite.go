@@ -22,6 +22,7 @@ import (
 	"mpn/internal/provision"
 	"mpn/internal/resourceprofile"
 	"mpn/internal/site"
+	"mpn/internal/services"
 	"mpn/internal/sqlitefiles"
 )
 
@@ -84,6 +85,19 @@ func runSQLiteWorker(args []string) {
 		printJSON(ids)
 	case "create":
 		fail(st.Create(ctx, id))
+	case "remove":
+		fail(st.Remove(id))
+	case "cell", "edit":
+		var input sqlitefiles.CellRequest
+		raw, err := io.ReadAll(io.LimitReader(os.Stdin, 32769))
+		if err != nil || len(raw)>32768 || json.Unmarshal(raw,&input)!=nil { fail(errors.New("invalid SQLite cell request")) }
+		if op == "cell" {
+			cell, err := st.Cell(ctx, id, input)
+			if err != nil { fail(errors.New("unable to read SQLite cell")) }
+			printJSON(cell)
+		} else {
+			if err := st.EditCell(ctx, id, input); err != nil { fail(errors.New("unable to edit SQLite cell; reload and retry")) }
+		}
 	case "browse":
 		input, err := io.ReadAll(io.LimitReader(os.Stdin, 129))
 		fail(err)
@@ -183,7 +197,7 @@ func archiveSQLiteOne(s site.Site, dir, id string) error {
 
 func runSQLite(args []string) {
 	if len(args) == 0 {
-		fail(errors.New("usage: mpn sqlite <list|create|restore|browse> -site NAME"))
+		fail(errors.New("usage: mpn sqlite <list|create|restore|browse|remove|cell|edit> -site NAME"))
 	}
 	fs := flag.NewFlagSet("sqlite "+args[0], flag.ExitOnError)
 	db := fs.String("db", defaultDB, "panel database path")
@@ -203,6 +217,29 @@ func runSQLite(args []string) {
 	s, err := st.GetSite(*name)
 	fail(err)
 	switch args[0] {
+	case "create", "browse", "remove", "cell", "edit":
+		if fi, err := os.Stat(services.SQLiteBinary); err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0111 == 0 {
+			fail(errors.New("install SQLite in Services first"))
+		}
+	}
+	switch args[0] {
+	case "cell", "edit", "remove":
+		if !sqlitefiles.ValidID(*id) { fail(errors.New("invalid SQLite database ID")) }
+		if args[0] != "cell" {
+			if !*apply { fmt.Println("would change SQLite database; add -apply"); return }
+			lock, err := lockBackupSite(s.Name)
+			fail(err)
+			defer lock.Close()
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		cmd, err := sqliteCommand(ctx, s, args[0], *id)
+		fail(err)
+		cmd.Env = append(cmd.Env, "GOMEMLIMIT=48MiB", "GOGC=50", "GOMAXPROCS=1")
+		if args[0] != "remove" { cmd.Stdin = os.Stdin }
+		cmd.Stdout = os.Stdout
+		fail(cmd.Run())
+		if args[0] != "cell" { fmt.Println("SQLite database updated") }
 	case "browse":
 		if !sqlitefiles.ValidID(*id) || len(*table) > 128 {
 			fail(errors.New("invalid SQLite database ID or table"))
