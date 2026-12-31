@@ -1,0 +1,42 @@
+name: RC2 replacement primary Linode
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-rc2-replacement.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: alpine-live-dns-rc2
+  cancel-in-progress: false
+jobs:
+  replacement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-mpn-candidate-242feefaaf67cf50d612ee70b32c7f3b899d9b58
+          path: ${{ runner.temp }}/rc-package
+          run-id: 52897349117
+          github-token: ${{ github.token }}
+      - name: Verify package and scoped key
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-cryptography jq dnsutils
+          bash -n scripts/ci/linode-rc2-replacement.sh
+          bash scripts/ci/linode-rc2-replacement.sh prepare
+      - name: Create or reuse exactly one replacement test VPS
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: bash scripts/ci/linode-rc2-replacement.sh provision
+      - name: Install RC2 and test public HTTP before changing DNS
+        run: bash scripts/ci/linode-rc2-replacement.sh install
+      - name: Remove runner-only key material, keep the replacement VPS
+        if: always()
+        run: bash scripts/ci/linode-rc2-replacement.sh cleanup
