@@ -342,11 +342,11 @@ func alpineFirewallConflict() string {
 }
 
 func alpineInputConflict(raw []byte) string {
- var data struct { NFT []struct { Chain *struct { Family,Table,Hook string } `json:"chain"` } `json:"nftables"` }
+ var data struct { NFT []struct { Chain *struct { Family,Table,Hook,Name string } `json:"chain"` } `json:"nftables"` }
  if err:=json.Unmarshal(raw,&data);err!=nil || data.NFT==nil{return "nftables ruleset unavailable"}
  for _, item:=range data.NFT {
   c:=item.Chain
-  if c!=nil && c.Hook=="input" && !(c.Family=="inet" && c.Table=="mpn") { return c.Family+" "+c.Table }
+  if c!=nil && c.Hook=="input" && !(c.Family=="inet" && (c.Table=="mpn" || (c.Table=="mpn-f2b" && c.Name=="mpn-f2b-chain"))) { return c.Family+" "+c.Table }
  }
  return ""
 }
