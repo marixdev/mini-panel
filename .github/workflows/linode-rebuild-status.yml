@@ -1,0 +1,29 @@
+name: RC2 rebuild read-only status
+on:
+  push:
+    branches: [test/alpine-live-dns-rc2]
+    paths: ['.github/workflows/linode-rebuild-status.yml']
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read exact lab status and test SSH TCP
+        env:
+          LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+        run: |
+          set -eu
+          b=https://api.linode.com/v4
+          api() { curl -fsS --connect-timeout 8 --max-time 20 -H "Authorization: Bearer $LINODE_TOKEN" "$@"; }
+          api "$b/linode/instances/115155158" | jq -e 'select(.id==115155158 and (.ipv4|index("139.162.33.181")!=null)) | {id,status,image,region,rebuild_marked:(.tags|index("mpn-rc2-authorized-rebuild-20261231")!=null)}'
+          if api "$b/linode/instances/115155158/firewalls" > /tmp/lab-firewalls; then
+            jq '{attached_firewalls:[.data[]|{id,status}]}' /tmp/lab-firewalls
+            for f in $(jq -r '.data[].id' /tmp/lab-firewalls); do
+              api "$b/networking/firewalls/$f/rules" | jq '{inbound_policy,ssh_rule_count:([.inbound[]|select(.protocol=="TCP")|select(.ports==null or .ports=="" or (.ports|test("(^|,)22(,|$)")))]|length)}'
+            done
+          fi
+          for port in 22 80 443 2610; do
+            if timeout 4 bash -c "echo >/dev/tcp/139.162.33.181/$port" 2>/dev/null; then echo "TCP $port reachable"; else echo "TCP $port unavailable"; fi
+          done
