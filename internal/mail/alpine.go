@@ -43,7 +43,7 @@ func AlpineMailSetupPlan(s State) (installer.Plan,error) {
   for _,a:=range p[i].Actions {
    if len(a.Args)>0 && a.Args[0]=="systemctl" {continue}
    if len(a.Args)==3 && a.Args[0]=="sh" && strings.Contains(a.Args[2],"useradd --system") {
-    a.Args[2]=strings.ReplaceAll(a.Args[2],"/usr/sbin/nologin","/sbin/nologin")
+    a.Args[2]="set -e; getent group vmail >/dev/null || groupadd --system vmail; getent passwd vmail >/dev/null || useradd --system --uid 5000 --gid vmail --home-dir /var/vmail --shell /sbin/nologin vmail; test \"$(id -u vmail)\" -ne 0; test \"$(getent group vmail | cut -d: -f3)\" -ne 0"
    }
    acts=append(acts,a)
   }
