@@ -26,10 +26,10 @@ jobs:
       - name: Install runner tools and verify immutable package
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq expect dnsutils jq
+          sudo apt-get install -y -qq expect dnsutils jq sshpass
           bash -n scripts/ci/linode-live-rc2.sh
           bash scripts/ci/linode-live-rc2.sh prepare
-      - name: Verify official Lish SSH routes and restore temporary SSH access
+      - name: Restore SSH via pinned host key or authenticated Lish
         id: recover
         env:
           LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
