@@ -15,7 +15,7 @@ func AlpineMailPackagesPlan(host string) (installer.Plan,error) {
  if err:=ValidDomain(host);err!=nil{return nil,err}
  return installer.Plan{{Name:"Native Alpine mail packages",Actions:[]installer.Action{
   installer.Run("apk","add","--no-cache","postfix","postfix-openrc","dovecot","dovecot-openrc","dovecot-lmtpd","opendkim","openssl","shadow","busybox-openrc"),
-  installer.Run("sh","-ec","postconf -m | grep -Fxq texthash; postconf -a | grep -Fxq dovecot; doveadm pw -l | grep -Fq ARGON2ID; dovecot --version | grep -q '^2[.]4'"),
+  installer.Run("sh","-ec","postconf -m | grep -Fxq texthash; postconf -a | grep -Fxq dovecot; dovecot --version | grep -q '^2[.]4'"),
  }}},nil
 }
 
@@ -50,6 +50,7 @@ func AlpineMailSetupPlan(s State) (installer.Plan,error) {
   p[i].Actions=acts
  }
  p[2].Actions=append(p[2].Actions,
+  installer.Run("sh","-ec","schemes=$(doveadm pw -l); echo \"$schemes\"; printf '%s\\n' \"$schemes\" | grep -Fq ARGON2ID"),
   installer.WriteFile("/etc/init.d/mpn-opendkim",alpineDKIMService,0755),
   installer.Run("rc-update","-u"),
   installer.Run("sh","-ec", "for service in mpn-opendkim dovecot postfix; do if rc-service \"$service\" status >/dev/null 2>&1; then rc-service \"$service\" restart; else rc-service \"$service\" start; fi; done"),
