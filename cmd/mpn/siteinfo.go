@@ -68,6 +68,24 @@ func sh(timeout time.Duration, name string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
+// siteDiskUsage measures apparent bytes with both GNU and BusyBox du. The
+// short -b option already implies apparent size; BusyBox rejects --apparent-size.
+func siteDiskUsage(home string) (int64, bool) {
+	out, err := sh(8*time.Second, "du", "-sb", home)
+	if err != nil {
+		return 0, true
+	}
+	fields := strings.Fields(out)
+	if len(fields) == 0 {
+		return 0, true
+	}
+	n, err := strconv.ParseInt(fields[0], 10, 64)
+	if err != nil || n < 0 {
+		return 0, true
+	}
+	return n, false
+}
+
 func certExpiry(name string) int64 {
 	b, err := os.ReadFile(provision.CertDir(name) + "/fullchain.pem")
 	if err != nil {
@@ -184,13 +202,7 @@ func buildInfo(s site.Site, ramMB int) siteInfo {
 	}
 	in.Running, in.RunDetail = running(s)
 	in.LastBackup = lastBackup(s.Name)
-	if out, err := sh(8*time.Second, "du", "-sb", "--apparent-size", "/home/"+s.User); err == nil {
-		if f := strings.Fields(out); len(f) > 0 {
-			in.DiskBytes, _ = strconv.ParseInt(f[0], 10, 64)
-		}
-	} else {
-		in.DiskCut = true // too large to measure quickly: the page says so rather than showing a wrong number
-	}
+	in.DiskBytes, in.DiskCut = siteDiskUsage("/home/" + s.User)
 	switch s.Kind {
 	case site.PHP:
 		in.PHPBackend = s.PHPBackend

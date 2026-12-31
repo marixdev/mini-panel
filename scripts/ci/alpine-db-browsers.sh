@@ -26,6 +26,13 @@ trap 'cat /var/log/mpn-web.log /var/log/mpn-root.log /var/log/nginx/error.log 2>
 (umask 077; mpn services install -key postgresql -series 18 -apply)
 mpn site add -name browser -user browser -kind static -host browser.example.test
 mpn site apply -name browser -apply
+# Check the exact site overview measurement using Alpine's native BusyBox du.
+# A sparse file verifies apparent bytes, not allocated filesystem blocks.
+before="$(mpn site info -name browser | jq -er 'select(.disk_cut != true) | .disk_bytes')"
+dd if=/dev/zero of=/home/browser/overview-size-fixture bs=1 count=1 seek=1048575
+mpn site info -name browser | jq -e --argjson before "$before" '(.disk_cut != true) and (.disk_bytes >= ($before + 1048576))'
+rm /home/browser/overview-size-fixture
+echo 'PASS: Alpine site overview disk usage in apparent bytes'
 mpn db add -site browser -name browser_pg -engine postgresql -apply >/tmp/pg-fixture
 mpn db add -site browser -name browser_db -engine mysql -apply >/tmp/my-fixture
 mpn services install -key adminer -apply
