@@ -87,6 +87,7 @@ jobs:
             rc-service mpn-root restart || true
             wait_ready || true
           }
+          if test "$(sha256sum /usr/local/bin/mpn | cut -d' ' -f1)" = "$(sha256sum mpn.new | cut -d' ' -f1)" && test "$(sha256sum /usr/local/bin/mpn-cloud | cut -d' ' -f1)" = "$(sha256sum mpn-cloud.new | cut -d' ' -f1)" && wait_ready; then echo "PASS: requested binary already active"; exit 0; fi
           for b in mpn mpn-cloud; do install -m 0755 "$b.new" "/usr/local/bin/$b.rc2-new"; mv -f "/usr/local/bin/$b.rc2-new" "/usr/local/bin/$b"; done
           if ! rc-service mpn-root restart || ! wait_ready; then rollback; exit 1; fi
           sha256sum /usr/local/bin/mpn /usr/local/bin/mpn-cloud
@@ -102,6 +103,8 @@ jobs:
           ssh -i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
           umask 077
+          # Install system packages with their normal umask; backup directory is already root-only.
+          umask 022
           B=/root/mpn-rc2/port-check-c85a586
           command -v jq >/dev/null 2>&1 || apk add --no-cache jq
           # Repair old RC listener configuration on this lab; preserve certificate, host guard and website files.
@@ -114,6 +117,28 @@ jobs:
           rc-service mariadb status
           if ! test -f /etc/nginx/http.d/02-mpn-pma.conf; then mpn services install -key phpmyadmin -apply; sleep 6; fi
           if ! command -v psql >/dev/null 2>&1; then mpn services install -key postgresql -series 18 -apply; fi
+          if ! rc-service postgresql status; then
+            d=/var/lib/postgresql/18/data
+            if ! test -s "$d/PG_VERSION"; then
+              # Resume only the known failed fresh cluster; never overwrite existing data.
+              test -f /etc/init.d/postgresql
+              test -d "$B"
+              test ! -e "$d" || { test -d "$d"; test -z "$(ls -A "$d")"; }
+              for f in /var/lib/postgresql/*/data/PG_VERSION; do test ! -e "$f" || exit 1; done
+              /usr/sbin/pg_versions set-default 18
+              install -d -o postgres -g postgres -m 0700 /var/lib/postgresql /var/lib/postgresql/18 "$d"
+              printf "pg_version=18\nconf_dir=%s\nauto_setup=no\n" "$d" >/etc/conf.d/postgresql
+              rc-service postgresql setup
+              test "$(cat "$d/PG_VERSION")" = 18
+              printf "local all all peer\nhost all all 127.0.0.1/32 scram-sha-256\nhost all all ::1/128 scram-sha-256\n" >"$d/pg_hba.conf"
+              chown postgres:postgres "$d/pg_hba.conf"; chmod 0640 "$d/pg_hba.conf"
+              printf "listen_addresses = '127.0.0.1,::1'\nshared_buffers = 48MB\nmax_connections = 30\n" >"$d/99-mpn.conf"
+              chown postgres:postgres "$d/99-mpn.conf"
+              printf "\ninclude = '99-mpn.conf'\n" >>"$d/postgresql.conf"
+              rc-update add postgresql default
+            fi
+            rc-service postgresql start
+          fi
           rc-service postgresql status
           if ! test -f /etc/nginx/http.d/04-mpn-adminer.conf; then mpn services install -key adminer -apply; sleep 6; fi
           # Only the explicitly requested lab gets converted from any old private RC frontend.
