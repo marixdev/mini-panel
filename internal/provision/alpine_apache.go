@@ -83,7 +83,9 @@ func alpineApacheStep(s site.Site, o Options) (installer.Step, error) {
 		installer.Run("rc-service", service, "restart"),
 		installer.Run("sh", "-ec", `for i in $(seq 1 20); do
   if rc-service "$1" status >/dev/null 2>&1 && code=$(curl --noproxy '*' --silent --max-time 2 --unix-socket "$2" -H "Host: $3" -o /dev/null -w '%{http_code}' http://localhost/__mpn_apache_health); then
-    if [ "$code" = 204 ]; then test "$(stat -c '%u:%G:%a' "$2")" = '0:nginx:660'; exit; fi
+    if [ "$code" = 204 ] && [ -S "$2" ] && [ "$(stat -c '%u:%G:%a' "$2" 2>/dev/null || true)" = '0:nginx:660' ]; then
+      exit 0
+    fi
   fi
   sleep 1
 done

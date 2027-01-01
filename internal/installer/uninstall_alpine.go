@@ -91,7 +91,7 @@ done
 rc-update -u`),
 			best(motdRestoreScript),
 			Run("rm", "-rf", "/etc/mpn", "/etc/mpn-apache", "/var/lib/mpn", "/var/lib/mpn-web", pmaState, adminerState, "/var/lib/mpn-mail", "/usr/share/mpn", "/usr/local/share/mpn", "/opt/mpn", "/opt/node", "/var/log/mpn", "/var/cache/ngx_pagespeed", "/var/vmail", "/var/backups/mpn",
-				"/etc/nginx", "/usr/lib/nginx", "/etc/php", "/etc/mysql", "/etc/my.cnf.d/99-mpn.cnf", "/var/lib/mysql", "/var/lib/postgresql", "/var/lib/redis", "/var/lib/valkey", "/etc/dovecot", "/etc/postfix", "/etc/opendkim", "/etc/opendkim.conf", "/etc/bind/mpn", "/var/cache/bind/mpn", "/etc/ssh/mpn-lab.conf", "/usr/local/libexec/mpn-app-launchers", "/usr/local/libexec/mpn-apache-launchers", "/usr/local/libexec/mpn-cache-launchers", "/run/mpn", "/run/mpn-web", "/run/mpn-app", "/run/mpn-redis", "/run/mpn-memcached", "/run/mpn-backup-locks"),
+				"/etc/nginx", "/usr/lib/nginx", "/etc/php", "/etc/mysql", "/etc/my.cnf.d/99-mpn.cnf", "/var/lib/mysql", "/var/lib/postgresql", "/var/lib/redis", "/var/lib/valkey", "/etc/dovecot", "/etc/postfix", "/etc/opendkim", "/etc/opendkim.conf", "/etc/bind/mpn", "/var/cache/bind/mpn", "/etc/ssh/mpn-lab.conf", "/usr/local/libexec/mpn-app-launchers", "/usr/local/libexec/mpn-apache-launchers", "/usr/local/libexec/mpn-cache-launchers", "/run/mpn", "/run/mpn-web", "/run/mpn-app", "/run/mpn-redis", "/run/mpn-memcached", "/run/mpn-backup-locks", "/run/mpn-apache-front", "/run/mpn-apache-php", "/run/mpn-phpbb"),
 		}},
 		Step{Name: "Remove the panel binaries and installation marker", Actions: []Action{
 			Run("rm", "-f", mpnBinary, "/usr/local/bin/mpn.prev", "/usr/local/bin/mpn-cloud", "/usr/local/bin/mpn-mail", "/usr/local/bin/mpn-sqliteadmin", "/etc/mpn-alpine-preview"),
