@@ -25,7 +25,9 @@ func bgLoadPercent(st *store.Store) int {
 	if n, err := strconv.Atoi(v); err == nil && background.ValidSlicePercent(n) == nil {
 		return n
 	}
-	if resourceprofile.EconomyRAM(memTotalMB()) { return 25 }
+	if resourceprofile.EconomyRAM(memTotalMB()) {
+		return 25
+	}
 	return background.DefaultPercent
 }
 

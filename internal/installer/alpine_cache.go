@@ -20,8 +20,10 @@ func AlpineCachePackage(kind string) (pkg, bin string, err error) {
 
 func AlpineCacheInstallPlan(kind string) (Plan, error) {
 	pkg, _, err := AlpineCachePackage(kind)
-	if err != nil { return nil, err }
-	return Plan{{Name: "Install "+pkg+" (per-site OpenRC)", Actions: []Action{
+	if err != nil {
+		return nil, err
+	}
+	return Plan{{Name: "Install " + pkg + " (per-site OpenRC)", Actions: []Action{
 		Run("apk", "add", "--no-cache", pkg, "setpriv", "runuser"),
 		Run("sh", "-ec", `service=$1
 if rc-service --exists "$service" >/dev/null 2>&1; then
@@ -31,18 +33,26 @@ fi`, "mpn-cache-package", pkg),
 	}}}, nil
 }
 
-func AlpineCacheService(kind, name string) string { return "mpn-"+kind+"-"+name }
+func AlpineCacheService(kind, name string) string { return "mpn-" + kind + "-" + name }
 
 func AlpineCacheOnPlan(kind string, s site.Site, mb int) (Plan, error) {
 	_, bin, err := AlpineCachePackage(kind)
-	if err != nil { return nil, err }
-	if err := s.Validate(); err != nil { return nil, err }
-	if !site.ValidName(s.User) || site.IsReservedUser(s.User) || strings.HasPrefix(s.User, "mpn-") { return nil, fmt.Errorf("invalid cache account") }
-	if err := ValidCacheMB(mb); err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Validate(); err != nil {
+		return nil, err
+	}
+	if !site.ValidName(s.User) || site.IsReservedUser(s.User) || strings.HasPrefix(s.User, "mpn-") {
+		return nil, fmt.Errorf("invalid cache account")
+	}
+	if err := ValidCacheMB(mb); err != nil {
+		return nil, err
+	}
 	service := AlpineCacheService(kind, s.Name)
-	dir := "/run/mpn-"+kind+"/"+s.Name
+	dir := "/run/mpn-" + kind + "/" + s.Name
 	sock := CacheSocket(kind, s.Name)
-	launcher := "/usr/local/libexec/mpn-cache-launchers/"+service
+	launcher := "/usr/local/libexec/mpn-cache-launchers/" + service
 	var args string
 	if kind == CacheRedis {
 		args = fmt.Sprintf("--port 0 --unixsocket %s --unixsocketperm 700 --maxmemory %dmb --maxmemory-policy allkeys-lru --save '' --appendonly no --daemonize no --dir %s --rename-command CONFIG '' --rename-command MODULE '' --rename-command DEBUG '' --rename-command REPLICAOF '' --rename-command SLAVEOF ''", sock, mb, dir)
@@ -64,7 +74,7 @@ start_pre() {
     install -d -o %[1]s -g %[1]s -m 0700 %[4]s || return 1
 }
 `, s.User, launcher, kind, dir)
-	return Plan{{Name: "OpenRC "+kind+" for "+s.Name, Actions: []Action{
+	return Plan{{Name: "OpenRC " + kind + " for " + s.Name, Actions: []Action{
 		Run("test", "-x", bin),
 		Run("install", "-d", "-o", "root", "-g", "root", "-m", "0755", "/usr/local/libexec/mpn-cache-launchers"),
 		WriteFile(launcher, script, 0755),
@@ -82,9 +92,11 @@ exit 1`, "mpn-cache-ready", service, s.User, sock),
 }
 
 func AlpineCacheOffPlan(kind, name string) (Plan, error) {
-	if !ValidCacheKind(kind) || !site.ValidName(name) { return nil, fmt.Errorf("invalid cache identity") }
-	service := AlpineCacheService(kind,name)
-	return Plan{{Name: "Stop "+service, Actions: []Action{
+	if !ValidCacheKind(kind) || !site.ValidName(name) {
+		return nil, fmt.Errorf("invalid cache identity")
+	}
+	service := AlpineCacheService(kind, name)
+	return Plan{{Name: "Stop " + service, Actions: []Action{
 		Run("sh", "-ec", `service=$1
 if [ -f "/etc/init.d/$service" ]; then
   if rc-service "$service" status >/dev/null 2>&1; then rc-service "$service" stop; fi
@@ -98,9 +110,13 @@ fi`, "mpn-cache-off", service),
 
 func AlpineCacheRemovePlan(kind string, users []string) (Plan, error) {
 	pkg, _, err := AlpineCachePackage(kind)
-	if err != nil { return nil, err }
-	if len(users) != 0 { return nil, fmt.Errorf("%s still used by %s", kind, strings.Join(users,", ")) }
-	return Plan{{Name:"Remove "+pkg, Actions: []Action{Run("sh","-ec",`for f in /etc/init.d/mpn-"$1"-*; do
+	if err != nil {
+		return nil, err
+	}
+	if len(users) != 0 {
+		return nil, fmt.Errorf("%s still used by %s", kind, strings.Join(users, ", "))
+	}
+	return Plan{{Name: "Remove " + pkg, Actions: []Action{Run("sh", "-ec", `for f in /etc/init.d/mpn-"$1"-*; do
   [ ! -e "$f" ] || { echo "Existing per-site cache service" >&2; exit 1; }
-done`,"mpn-cache-remove",kind),Run("apk","del",pkg)}}}, nil
+done`, "mpn-cache-remove", kind), Run("apk", "del", pkg)}}}, nil
 }

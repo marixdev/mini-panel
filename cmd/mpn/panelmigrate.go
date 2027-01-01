@@ -25,7 +25,9 @@ func panelMigrate(st *store.Store, apply bool) {
 		}
 	}
 	if distro.HostFamily() == distro.Alpine {
-		if apply { requireLinuxRoot() }
+		if apply {
+			requireLinuxRoot()
+		}
 		fail(syncAlpineBrowserFiles(apply))
 		// Existing production Alpine installs from the withdrawn release used a
 		// private default. Convert their managed website listeners on upgrade.

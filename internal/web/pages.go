@@ -13,7 +13,7 @@ import (
 	"mpn/internal/ctl"
 	"mpn/internal/dbadmin"
 	"mpn/internal/distro"
- "mpn/internal/provision"
+	"mpn/internal/provision"
 	"mpn/internal/site"
 	"mpn/internal/webauth"
 )

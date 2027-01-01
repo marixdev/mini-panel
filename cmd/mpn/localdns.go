@@ -17,9 +17,9 @@ import (
 
 	"mpn/internal/distro"
 	"mpn/internal/firewall"
-	"mpn/internal/store"
 	"mpn/internal/localdns"
- "mpn/internal/resourceprofile"
+	"mpn/internal/resourceprofile"
+	"mpn/internal/store"
 )
 
 const dnsUnit = "mpn-local-dns.service"
@@ -29,7 +29,7 @@ type primaryDNSPlatform struct {
 	account, dir, cache, pidFile string
 	install                      []string
 	restoreLabels                bool
- openRC bool
+	openRC                       bool
 }
 
 func primaryDNSFor(el bool) primaryDNSPlatform {
@@ -47,12 +47,15 @@ func primaryDNSFor(el bool) primaryDNSPlatform {
 }
 
 func primaryDNSHost() primaryDNSPlatform {
- if distro.HostFamily()==distro.Alpine { return primaryDNSPlatform{account:"named",dir:"/etc/bind/mpn",cache:"/var/cache/bind/mpn",install:[]string{"apk","add","--no-cache","bind","bind-tools","bind-openrc"},openRC:true} }
- return primaryDNSFor(distro.IsEL())
+	if distro.HostFamily() == distro.Alpine {
+		return primaryDNSPlatform{account: "named", dir: "/etc/bind/mpn", cache: "/var/cache/bind/mpn", install: []string{"apk", "add", "--no-cache", "bind", "bind-tools", "bind-openrc"}, openRC: true}
+	}
+	return primaryDNSFor(distro.IsEL())
 }
 
 func (p primaryDNSPlatform) unit() string {
- if p.openRC { return `#!/sbin/openrc-run
+	if p.openRC {
+		return `#!/sbin/openrc-run
 description="Mini Panel authoritative DNS"
 command="/usr/sbin/named"
 command_args="-f -u named -c /etc/bind/mpn/current/named.conf"
@@ -60,7 +63,8 @@ command_background=true
 pidfile="/run/mpn-local-dns.pid"
 depend() { need net; }
 start_pre() { named-checkconf -z /etc/bind/mpn/current/named.conf; }
-` }
+`
+	}
 	serviceType := "Type=notify"
 	command := "/usr/sbin/named -f -u " + p.account
 	if p.pidFile != "" {
@@ -102,7 +106,9 @@ func dnsCommand(name string, args ...string) error {
 var distroDNSUnits = []string{"named.service", "bind9.service", "named-chroot.service"}
 
 func (p primaryDNSPlatform) prepare() (retErr error) {
- if p.openRC {return p.prepareOpenRC()}
+	if p.openRC {
+		return p.prepareOpenRC()
+	}
 	for _, unit := range append(append([]string{}, distroDNSUnits...), "mpn-dns-agent.service") {
 		if exec.Command("systemctl", "is-active", "--quiet", unit).Run() == nil ||
 			exec.Command("systemctl", "is-enabled", "--quiet", unit).Run() == nil {
@@ -196,8 +202,13 @@ func runLocalDNS(args []string) {
 		printJSON(state)
 		return
 	}
-	if p.openRC {requireLinuxRoot(); if resourceprofile.Detect().Limited() && args[0]!="disable" {fail(fmt.Errorf("Local DNS requires the full memory profile"))}}
- fail(os.MkdirAll(p.dir, 0755))
+	if p.openRC {
+		requireLinuxRoot()
+		if resourceprofile.Detect().Limited() && args[0] != "disable" {
+			fail(fmt.Errorf("Local DNS requires the full memory profile"))
+		}
+	}
+	fail(os.MkdirAll(p.dir, 0755))
 	lock, err := os.OpenFile(filepath.Join(p.dir, ".lock"), os.O_CREATE|os.O_RDWR, 0600)
 	fail(err)
 	defer lock.Close()
@@ -208,8 +219,12 @@ func runLocalDNS(args []string) {
 	case "enable":
 		fail(p.prepare())
 		if p.openRC {
-  fail(writeDNSFile("/etc/init.d/mpn-local-dns",[]byte(p.unit()),0755)); fail(dnsCommand("rc-update","-u"))
- } else {fail(os.WriteFile(dnsUnitPath, []byte(p.unit()), 0644)); fail(dnsCommand("systemctl", "daemon-reload"))}
+			fail(writeDNSFile("/etc/init.d/mpn-local-dns", []byte(p.unit()), 0755))
+			fail(dnsCommand("rc-update", "-u"))
+		} else {
+			fail(os.WriteFile(dnsUnitPath, []byte(p.unit()), 0644))
+			fail(dnsCommand("systemctl", "daemon-reload"))
+		}
 		state.Enabled = true
 	case "disable":
 		if !state.Enabled {
@@ -258,14 +273,20 @@ func alpineLocalDNSFirewall(st *store.Store, enabled bool) error {
 	const tag = "Mini Panel Local DNS"
 	if enabled {
 		for _, proto := range []string{"tcp", "udp"} {
-			if _, err := st.AddFirewallRule(firewall.Rule{Action: firewall.Allow, Proto: proto, Port: "53", Comment: tag}); err != nil && !errors.Is(err, store.ErrExists) { return err }
+			if _, err := st.AddFirewallRule(firewall.Rule{Action: firewall.Allow, Proto: proto, Port: "53", Comment: tag}); err != nil && !errors.Is(err, store.ErrExists) {
+				return err
+			}
 		}
 	} else {
 		rules, err := st.FirewallRules()
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		for _, r := range rules {
 			if r.Comment == tag {
-				if err := st.DeleteFirewallRule(r.ID); err != nil { return err }
+				if err := st.DeleteFirewallRule(r.ID); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -428,7 +449,9 @@ func (p primaryDNSPlatform) apply(state localdns.State) error {
 	var serviceErr error
 	wasEnabled := p.enabled()
 	wasRunning := p.running()
-	if p.openRC { serviceErr=p.setOpenRC(state.Enabled,state.Enabled) } else if state.Enabled {
+	if p.openRC {
+		serviceErr = p.setOpenRC(state.Enabled, state.Enabled)
+	} else if state.Enabled {
 		serviceErr = dnsCommand("systemctl", "restart", dnsUnit)
 		if serviceErr == nil {
 			serviceErr = dnsCommand("systemctl", "enable", dnsUnit)
@@ -441,7 +464,9 @@ func (p primaryDNSPlatform) apply(state localdns.State) error {
 			keep = true
 			return errors.Join(serviceErr, err)
 		}
-		if p.openRC {return errors.Join(serviceErr,p.setOpenRC(wasEnabled,wasRunning))}
+		if p.openRC {
+			return errors.Join(serviceErr, p.setOpenRC(wasEnabled, wasRunning))
+		}
 		enable, run := "disable", "stop"
 		if wasEnabled {
 			enable = "enable"
@@ -459,41 +484,74 @@ func (p primaryDNSPlatform) apply(state localdns.State) error {
 }
 
 func openRCEnabled(name string) bool {
- out,err:=exec.Command("rc-update","show","-v").Output()
- if err!=nil {return false}
- for _,line:=range strings.Split(string(out),"\n"){
-  parts:=strings.SplitN(line,"|",2)
-  if len(parts)==2 && strings.TrimSpace(parts[0])==name && strings.TrimSpace(parts[1])!="" {return true}
- }
- return false
+	out, err := exec.Command("rc-update", "show", "-v").Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		parts := strings.SplitN(line, "|", 2)
+		if len(parts) == 2 && strings.TrimSpace(parts[0]) == name && strings.TrimSpace(parts[1]) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (p primaryDNSPlatform) running() bool {
- if p.openRC {return exec.Command("rc-service","mpn-local-dns","status").Run()==nil}
- return exec.Command("systemctl","is-active","--quiet",dnsUnit).Run()==nil
+	if p.openRC {
+		return exec.Command("rc-service", "mpn-local-dns", "status").Run() == nil
+	}
+	return exec.Command("systemctl", "is-active", "--quiet", dnsUnit).Run() == nil
 }
 func (p primaryDNSPlatform) enabled() bool {
- if p.openRC {return openRCEnabled("mpn-local-dns")}
- return exec.Command("systemctl","is-enabled","--quiet",dnsUnit).Run()==nil
+	if p.openRC {
+		return openRCEnabled("mpn-local-dns")
+	}
+	return exec.Command("systemctl", "is-enabled", "--quiet", dnsUnit).Run() == nil
 }
 func (p primaryDNSPlatform) prepareOpenRC() error {
- for _,name:=range []string{"named","bind","bind9","mpn-dns-agent"} {
-  if exec.Command("rc-service",name,"status").Run()==nil || openRCEnabled(name){return fmt.Errorf("%s active or enabled; free port 53 before installing Local DNS",name)}
- }
- if err:=dnsCommand(p.install[0],p.install[1:]...);err!=nil{return err}
- if _,err:=exec.LookPath("named-checkconf");err!=nil{return err}
- if _,err:=os.Stat("/usr/sbin/named");err!=nil{return err}
- if err:=os.Chmod(p.dir,0755);err!=nil{return err}
- return dnsCommand("install","-d","-m","0750","-o",p.account,"-g",p.account,p.cache)
+	for _, name := range []string{"named", "bind", "bind9", "mpn-dns-agent"} {
+		if exec.Command("rc-service", name, "status").Run() == nil || openRCEnabled(name) {
+			return fmt.Errorf("%s active or enabled; free port 53 before installing Local DNS", name)
+		}
+	}
+	if err := dnsCommand(p.install[0], p.install[1:]...); err != nil {
+		return err
+	}
+	if _, err := exec.LookPath("named-checkconf"); err != nil {
+		return err
+	}
+	if _, err := os.Stat("/usr/sbin/named"); err != nil {
+		return err
+	}
+	if err := os.Chmod(p.dir, 0755); err != nil {
+		return err
+	}
+	return dnsCommand("install", "-d", "-m", "0750", "-o", p.account, "-g", p.account, p.cache)
 }
-func (p primaryDNSPlatform) setOpenRC(enabled,running bool) error {
- if running {
-  action:="start";if p.running(){action="restart"}
-  if err:=dnsCommand("rc-service","mpn-local-dns",action);err!=nil{return err}
-  time.Sleep(time.Second)
-  if !p.running(){return fmt.Errorf("authoritative named did not stay running")}
- } else if p.running(){if err:=dnsCommand("rc-service","mpn-local-dns","stop");err!=nil{return err}}
- if enabled && !p.enabled(){return dnsCommand("rc-update","add","mpn-local-dns","default")}
- if !enabled && p.enabled(){return dnsCommand("rc-update","del","mpn-local-dns","default")}
- return nil
+func (p primaryDNSPlatform) setOpenRC(enabled, running bool) error {
+	if running {
+		action := "start"
+		if p.running() {
+			action = "restart"
+		}
+		if err := dnsCommand("rc-service", "mpn-local-dns", action); err != nil {
+			return err
+		}
+		time.Sleep(time.Second)
+		if !p.running() {
+			return fmt.Errorf("authoritative named did not stay running")
+		}
+	} else if p.running() {
+		if err := dnsCommand("rc-service", "mpn-local-dns", "stop"); err != nil {
+			return err
+		}
+	}
+	if enabled && !p.enabled() {
+		return dnsCommand("rc-update", "add", "mpn-local-dns", "default")
+	}
+	if !enabled && p.enabled() {
+		return dnsCommand("rc-update", "del", "mpn-local-dns", "default")
+	}
+	return nil
 }

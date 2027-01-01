@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"mpn/internal/ctl"
- "mpn/internal/distro"
+	"mpn/internal/distro"
 	"mpn/internal/firewall"
 	"mpn/internal/svcport"
 	"mpn/internal/webauth"
@@ -54,12 +54,16 @@ func (s *Server) firewallPage(w http.ResponseWriter, r *http.Request, ss webauth
 	T := translatorForWriter(w)
 	v := &fwView{Client: s.clientAddr(r), Max: firewall.MaxRules, Host: hostOnly(r.Host), OnPort: requestPort(r)}
 	v.Error = s.listText(T, ctl.Request{Op: "firewall.status"}, v)
-	alpine:=distro.HostFamily()==distro.Alpine
+	alpine := distro.HostFamily() == distro.Alpine
 	if !alpine {
-	 var p svcport.Status
-	 if e := s.listText(T, ctl.Request{Op: "port.status"}, &p); e != "" { v.PortErr=e } else { v.Ports=&p }
+		var p svcport.Status
+		if e := s.listText(T, ctl.Request{Op: "port.status"}, &p); e != "" {
+			v.PortErr = e
+		} else {
+			v.Ports = &p
+		}
 	}
-	s.show(w, 200, ss, view{Page: "firewall", FW: v, AlpineLab:alpine})
+	s.show(w, 200, ss, view{Page: "firewall", FW: v, AlpineLab: alpine})
 }
 
 // requestPort is the port the browser used for this request: the one in the Host header, or 443.

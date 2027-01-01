@@ -11,7 +11,7 @@ import (
 func TestTinyInstallerRuntimeAndCron(t *testing.T) {
 	for _, ram := range []int{128, 256, 512} {
 		p, err := Build(Options{
-			Target: osinfo.Target{ID: "debian", Version: "13", Codename: "trixie"},
+			Target:  osinfo.Target{ID: "debian", Version: "13", Codename: "trixie"},
 			Profile: tune.New(tune.Input{RAMMB: ram, CPUs: 1}),
 		})
 		if err != nil {

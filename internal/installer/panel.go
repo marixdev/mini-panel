@@ -304,7 +304,7 @@ func panelStep(o Options) (Step, error) {
 		ReloadNginx(),
 	}
 	if !o.Profile.Resource.Limited() {
-		acts=append(acts, WriteFile(NotifyUnitFile,NotifyService,0o644),Run("systemctl","daemon-reload"),Run("systemctl","enable","--now","mpn-notify"))
+		acts = append(acts, WriteFile(NotifyUnitFile, NotifyService, 0o644), Run("systemctl", "daemon-reload"), Run("systemctl", "enable", "--now", "mpn-notify"))
 	}
 	acts = append(acts, motdActions()...)
 	if o.PMA { // the group and the key must exist before the panel starts with the browser switched on

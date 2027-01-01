@@ -81,10 +81,14 @@ func runUpdate(args []string) {
 		// OpenRC has no systemd-run. A new session survives the root/web restart.
 		if distro.HostFamily() == distro.Alpine {
 			a := []string{"update", "-apply", "-version", target.String()}
-			if *allowOlder { a = append(a, "-allow-older") }
+			if *allowOlder {
+				a = append(a, "-allow-older")
+			}
 			cmd := exec.Command(mpnPath, a...)
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-			if err := cmd.Start(); err != nil { fail(fmt.Errorf("could not start the update: %w", err)) }
+			if err := cmd.Start(); err != nil {
+				fail(fmt.Errorf("could not start the update: %w", err))
+			}
 			_ = cmd.Process.Release()
 			fmt.Println("the update has started in the background")
 			return
@@ -107,12 +111,21 @@ func runUpdate(args []string) {
 	lock, err := os.OpenFile("/run/mpn-update.lock", os.O_CREATE|os.O_RDWR, 0600)
 	fail(err)
 	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil { fail(errors.New("update-busy: an update is already running")) }
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		fail(errors.New("update-busy: an update is already running"))
+	}
 	// The web service can read the log but cannot redirect a privileged open.
 	logf, _ := os.CreateTemp("/var/lib/mpn-web", ".update-log-*")
 	if logf != nil {
-		if err := logf.Chmod(0640); err != nil { logf.Close(); os.Remove(logf.Name()); logf = nil
-		} else if err := os.Rename(logf.Name(), updateLogPath); err != nil { logf.Close(); os.Remove(logf.Name()); logf = nil }
+		if err := logf.Chmod(0640); err != nil {
+			logf.Close()
+			os.Remove(logf.Name())
+			logf = nil
+		} else if err := os.Rename(logf.Name(), updateLogPath); err != nil {
+			logf.Close()
+			os.Remove(logf.Name())
+			logf = nil
+		}
 	}
 	say := func(format string, a ...any) {
 		line := fmt.Sprintf(format, a...)
@@ -186,27 +199,43 @@ func installRelease(ctx context.Context, target, current update.Version, allowOl
 	cloudExisted := false
 	if hasCloud {
 		if _, err := os.Stat(mpnCloudFile); err == nil {
-			if err := copyFile(mpnCloudFile, mpnCloudFile+".prev"); err != nil { return fmt.Errorf("could not keep the old cloud helper: %w", err) }
+			if err := copyFile(mpnCloudFile, mpnCloudFile+".prev"); err != nil {
+				return fmt.Errorf("could not keep the old cloud helper: %w", err)
+			}
 			cloudExisted = true
-		} else if !os.IsNotExist(err) { return err }
+		} else if !os.IsNotExist(err) {
+			return err
+		}
 	}
-	if err := os.Rename(tmp, mpnPath); err != nil { return err }
+	if err := os.Rename(tmp, mpnPath); err != nil {
+		return err
+	}
 	if hasCloud {
 		if err := os.Rename(cloudTmp, mpnCloudFile); err != nil {
-			if restoreErr := copyFile(mpnPrev, mpnPath); restoreErr != nil { return fmt.Errorf("cloud update failed: %v; binary recovery failed: %w", err, restoreErr) }
+			if restoreErr := copyFile(mpnPrev, mpnPath); restoreErr != nil {
+				return fmt.Errorf("cloud update failed: %v; binary recovery failed: %w", err, restoreErr)
+			}
 			return err
 		}
 	}
 	restoreCloud := func() error {
-		if !hasCloud { return nil }
-		if cloudExisted { return copyFile(mpnCloudFile+".prev", mpnCloudFile) }
-		if err := os.Remove(mpnCloudFile); err != nil && !os.IsNotExist(err) { return err }
+		if !hasCloud {
+			return nil
+		}
+		if cloudExisted {
+			return copyFile(mpnCloudFile+".prev", mpnCloudFile)
+		}
+		if err := os.Remove(mpnCloudFile); err != nil && !os.IsNotExist(err) {
+			return err
+		}
 		return nil
 	}
 	say("the program is %s; the old one is kept as %s", v, mpnPrev)
 
 	restart := func() error { return restartForUpdate(distro.HostFamily()) }
-	if err := restart(); err != nil { return rollBack(restart, restoreCloud, say, err) }
+	if err := restart(); err != nil {
+		return rollBack(restart, restoreCloud, say, err)
+	}
 	if out, err := exec.Command(mpnPath, "panel", "migrate", "-apply").CombinedOutput(); err != nil {
 		say("mpn panel migrate: %s", strings.TrimSpace(string(out)))
 		return rollBack(restart, restoreCloud, say, fmt.Errorf("mpn panel migrate failed: %w", err))
@@ -239,11 +268,21 @@ func restartForUpdate(family distro.Family) error {
 // rollBack puts the previous program back after a failed update and restarts the panel with it.
 func rollBack(restart, restoreCloud func() error, say func(string, ...any), cause error) error {
 	say("putting the previous program back")
-	if err := copyFile(mpnPrev, mpnPath+".new"); err != nil { return fmt.Errorf("%w; binary rollback failed: %v", cause, err) }
-	if err := os.Rename(mpnPath+".new", mpnPath); err != nil { return fmt.Errorf("%w; binary rollback failed: %v", cause, err) }
-	if err := restoreCloud(); err != nil { return fmt.Errorf("%w; previous binary restored but cloud recovery failed: %v", cause, err) }
-	if err := restart(); err != nil { return fmt.Errorf("%w; previous binary restored but restart failed: %v", cause, err) }
-	if err := panelAnswers(); err != nil { return fmt.Errorf("%w; previous binary restored but panel health failed: %v", cause, err) }
+	if err := copyFile(mpnPrev, mpnPath+".new"); err != nil {
+		return fmt.Errorf("%w; binary rollback failed: %v", cause, err)
+	}
+	if err := os.Rename(mpnPath+".new", mpnPath); err != nil {
+		return fmt.Errorf("%w; binary rollback failed: %v", cause, err)
+	}
+	if err := restoreCloud(); err != nil {
+		return fmt.Errorf("%w; previous binary restored but cloud recovery failed: %v", cause, err)
+	}
+	if err := restart(); err != nil {
+		return fmt.Errorf("%w; previous binary restored but restart failed: %v", cause, err)
+	}
+	if err := panelAnswers(); err != nil {
+		return fmt.Errorf("%w; previous binary restored but panel health failed: %v", cause, err)
+	}
 	return fmt.Errorf("%w; the previous program responds again", cause)
 }
 
@@ -383,14 +422,25 @@ func fetch(ctx context.Context, url string, max int64) ([]byte, error) {
 
 func copyFile(from, to string) error {
 	src, err := os.Open(from)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer src.Close()
 	dst, err := os.CreateTemp(filepath.Dir(to), ".mpn-copy-*")
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer os.Remove(dst.Name())
-	if err := dst.Chmod(0755); err != nil { dst.Close(); return err }
+	if err := dst.Chmod(0755); err != nil {
+		dst.Close()
+		return err
+	}
 	_, err = io.Copy(dst, src)
-	if closeErr := dst.Close(); err == nil { err = closeErr }
-	if err != nil { return err }
+	if closeErr := dst.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
 	return os.Rename(dst.Name(), to)
 }

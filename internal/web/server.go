@@ -470,7 +470,7 @@ type view struct {
 	SQLiteOn                                   bool
 	SQLiteBrowse                               bool
 	SQLiteBrowser                              *sqliteBrowser
- SQLiteManager *sqliteManagerView
+	SQLiteManager                              *sqliteManagerView
 	SQLiteError                                string
 	DBRemote                                   *dbRemote
 	DBSet                                      *dbSetView
@@ -512,4 +512,3 @@ func bodyLimit(p string) int64 {
 	}
 	return maxBody
 }
-

@@ -10,4 +10,4 @@ const mailAutoconfigLocation = `    location = /.well-known/autoconfig/mail/conf
     }`
 
 // MailAutoconfigLocation returns the same read-only exact-match location for native Alpine vhosts.
-func MailAutoconfigLocation() string {return mailAutoconfigLocation}
+func MailAutoconfigLocation() string { return mailAutoconfigLocation }

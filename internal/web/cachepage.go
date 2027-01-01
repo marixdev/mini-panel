@@ -15,11 +15,11 @@ import (
 // cacheRow is one line of `mpn site cache -name X -json`.
 type cacheRow struct {
 	Kind      string `json:"kind"`
-	Backend string `json:"backend,omitempty"`
+	Backend   string `json:"backend,omitempty"`
 	Installed bool   `json:"installed"`
 	On        bool   `json:"on"`
 	MemoryMB  int    `json:"memory_mb"`
-	DefaultMB int `json:"default_mb"`
+	DefaultMB int    `json:"default_mb"`
 	State     string `json:"state"`
 	Socket    string `json:"socket"`
 }
@@ -27,7 +27,9 @@ type cacheRow struct {
 // Label is the name of the program.
 func (c cacheRow) Label() string {
 	if c.Kind == "redis" {
-		if c.Backend == "Valkey" { return "Redis (Valkey)" }
+		if c.Backend == "Valkey" {
+			return "Redis (Valkey)"
+		}
 		return "Redis"
 	}
 	return "Memcached"
@@ -38,7 +40,9 @@ func (c cacheRow) Memory() int {
 	if c.MemoryMB > 0 {
 		return c.MemoryMB
 	}
-	if c.DefaultMB > 0 { return c.DefaultMB }
+	if c.DefaultMB > 0 {
+		return c.DefaultMB
+	}
 	return 64
 }
 

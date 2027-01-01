@@ -13,16 +13,16 @@ import (
 
 // certInfo is the answer of "mpn site ssl-info".
 type certInfo struct {
-	Mode       string   `json:"mode"`
-	AlpinePublic bool `json:"alpine_public"`
-	Issuer     string   `json:"issuer"`
-	Names      []string `json:"names"`
-	NotBefore  int64    `json:"not_before"`
-	NotAfter   int64    `json:"not_after"`
-	Covers     bool     `json:"covers"`
-	PendingCSR string   `json:"pending_csr"`
-	Trusted    bool     `json:"trusted"`
-	ViaCF      bool     `json:"via_cf"` // the names are proved through the DNS of Cloudflare, renewals too
+	Mode         string   `json:"mode"`
+	AlpinePublic bool     `json:"alpine_public"`
+	Issuer       string   `json:"issuer"`
+	Names        []string `json:"names"`
+	NotBefore    int64    `json:"not_before"`
+	NotAfter     int64    `json:"not_after"`
+	Covers       bool     `json:"covers"`
+	PendingCSR   string   `json:"pending_csr"`
+	Trusted      bool     `json:"trusted"`
+	ViaCF        bool     `json:"via_cf"` // the names are proved through the DNS of Cloudflare, renewals too
 }
 
 // sslView is what the SSL tab draws.

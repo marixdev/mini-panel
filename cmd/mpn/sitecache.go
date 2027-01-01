@@ -2,15 +2,15 @@ package main
 
 import (
 	"flag"
-	"os"
 	"fmt"
+	"os"
 	"strings"
 
-	"mpn/internal/installer"
-	"mpn/internal/distro"
 	"mpn/internal/background"
-	"mpn/internal/resourceprofile"
+	"mpn/internal/distro"
+	"mpn/internal/installer"
 	"mpn/internal/monitor"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/site"
 	"mpn/internal/store"
 )
@@ -21,17 +21,20 @@ import (
 // website runs it.
 type siteCacheRow struct {
 	Kind      string `json:"kind"`
-	Backend string `json:"backend,omitempty"`
+	Backend   string `json:"backend,omitempty"`
 	Installed bool   `json:"installed"` // the program is on the machine (Services page)
 	On        bool   `json:"on"`
 	MemoryMB  int    `json:"memory_mb,omitempty"`
-	DefaultMB int `json:"default_mb,omitempty"`
+	DefaultMB int    `json:"default_mb,omitempty"`
 	State     string `json:"state,omitempty"` // what systemd says of the website's unit
 	Socket    string `json:"socket,omitempty"`
 }
 
 func cacheMemoryDefault(ram int) int {
-	if resourceprofile.EconomyRAM(ram) { return 32 }; return installer.CacheDefaultMB
+	if resourceprofile.EconomyRAM(ram) {
+		return 32
+	}
+	return installer.CacheDefaultMB
 }
 
 func siteCache(args []string) {
@@ -64,9 +67,14 @@ func siteCache(args []string) {
 		fail(fmt.Errorf("-kind must be redis or memcached"))
 	}
 	alpine := distro.HostFamily() == distro.Alpine
-	if *apply && !*off && resourceprofile.Detect().Limited() { fail(fmt.Errorf("cache unavailable on this memory profile")) }
+	if *apply && !*off && resourceprofile.Detect().Limited() {
+		fail(fmt.Errorf("cache unavailable on this memory profile"))
+	}
 	if *off {
-		offPlan := installer.CacheOffPlan; if alpine { offPlan = installer.AlpineCacheOffPlan }
+		offPlan := installer.CacheOffPlan
+		if alpine {
+			offPlan = installer.AlpineCacheOffPlan
+		}
 		plan, err := offPlan(*kind, s.Name)
 		fail(err)
 		if !*apply {
@@ -84,7 +92,10 @@ func siteCache(args []string) {
 	if alpine {
 		plan, err = installer.AlpineCacheOnPlan(*kind, s, *mem)
 	} else {
-		t, e := thisTarget(); if e != nil && *apply { fail(e) }
+		t, e := thisTarget()
+		if e != nil && *apply {
+			fail(e)
+		}
 		plan, err = installer.CacheOnPlan(*kind, s, *mem, t)
 	}
 	fail(err)
@@ -93,7 +104,9 @@ func siteCache(args []string) {
 	if !alpine && resourceprofile.EconomyRAM(memTotalMB()) {
 		if _, err := os.Stat(background.SliceFile); os.IsNotExist(err) {
 			bgPercent = bgLoadPercent(st)
-			if a, ok := bgSliceAction(); ok { plan = append(installer.Plan{{Name:"background memory budget",Actions:[]installer.Action{a}}},plan...) }
+			if a, ok := bgSliceAction(); ok {
+				plan = append(installer.Plan{{Name: "background memory budget", Actions: []installer.Action{a}}}, plan...)
+			}
 		}
 	}
 	if !*apply {
@@ -119,12 +132,16 @@ func siteCacheRows(st *store.Store, s site.Site) ([]siteCacheRow, error) {
 	rows := []siteCacheRow{}
 	for _, k := range []string{installer.CacheRedis, installer.CacheMemcached} {
 		r := siteCacheRow{Kind: k, Installed: alreadyInstalled(k), DefaultMB: cacheMemoryDefault(memTotalMB())}
-		if distro.HostFamily() == distro.Alpine && k == installer.CacheRedis { r.Backend = "Valkey" }
+		if distro.HostFamily() == distro.Alpine && k == installer.CacheRedis {
+			r.Backend = "Valkey"
+		}
 		for _, c := range list {
 			if c.Kind == k {
 				r.On, r.MemoryMB, r.Socket = true, c.MemoryMB, installer.CacheSocket(k, s.Name)
-				probe, unit := monitor.SystemdState, installer.CacheUnitName(k,s.Name)
-				if distro.HostFamily() == distro.Alpine { probe, unit = monitor.OpenRCState, installer.AlpineCacheService(k,s.Name) }
+				probe, unit := monitor.SystemdState, installer.CacheUnitName(k, s.Name)
+				if distro.HostFamily() == distro.Alpine {
+					probe, unit = monitor.OpenRCState, installer.AlpineCacheService(k, s.Name)
+				}
 				if _, state := probe(unit); state != "" {
 					r.State = strings.TrimSpace(state)
 				}
@@ -140,7 +157,10 @@ func siteCachesOffActions(st *store.Store, siteName string) installer.Plan {
 	var plan installer.Plan
 	list, _ := st.ListSiteCaches(siteName)
 	for _, c := range list {
-		offPlan := installer.CacheOffPlan; if distro.HostFamily() == distro.Alpine { offPlan = installer.AlpineCacheOffPlan }
+		offPlan := installer.CacheOffPlan
+		if distro.HostFamily() == distro.Alpine {
+			offPlan = installer.AlpineCacheOffPlan
+		}
 		if p, err := offPlan(c.Kind, siteName); err == nil {
 			plan = append(plan, p...)
 		}

@@ -35,7 +35,7 @@ type mailAliasRow struct {
 
 // mailWebRow is the web mail: the program that reads the mailboxes in a browser.
 type mailWebRow struct {
- Public bool `json:"public"`
+	Public    bool   `json:"public"`
 	On        bool   `json:"on"`
 	Installed bool   `json:"installed"`
 	Active    bool   `json:"active"`
@@ -172,7 +172,7 @@ func (s *Server) mailEnable(w http.ResponseWriter, r *http.Request, ss webauth.S
 }
 
 func (s *Server) mailWebmail(w http.ResponseWriter, r *http.Request, ss webauth.Session) {
-	s.mailAction(w, r, "act.mail.webmail", ctl.Request{Op: "mail.webmail", Enable: r.PostFormValue("on") == "1", MailPublic:r.PostFormValue("public")=="1"})
+	s.mailAction(w, r, "act.mail.webmail", ctl.Request{Op: "mail.webmail", Enable: r.PostFormValue("on") == "1", MailPublic: r.PostFormValue("public") == "1"})
 }
 
 func (s *Server) mailSSL(w http.ResponseWriter, r *http.Request, ss webauth.Session) {

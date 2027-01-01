@@ -16,7 +16,7 @@ type backupRow struct {
 	Files               bool
 	Databases           []string
 	SQLiteIDs           []string `json:"sqlite_ids"`
-	SizeMB              float64 `json:"size_mb"`
+	SizeMB              float64  `json:"size_mb"`
 }
 
 func (s *Server) backupPages(mux routeMux) {

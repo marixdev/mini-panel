@@ -1,9 +1,9 @@
 package main
 
 import (
-	"mpn/internal/resourceprofile"
 	"flag"
 	"fmt"
+	"mpn/internal/resourceprofile"
 	"os"
 	"os/exec"
 	"regexp"
@@ -64,8 +64,10 @@ func unitOf(key string) string {
 		name := key
 		switch key {
 		case services.Postgres:
-		case "database": name = "mariadb"
-		default: return ""
+		case "database":
+			name = "mariadb"
+		default:
+			return ""
 		}
 		id, _ := monitor.OpenRCState(name)
 		return id
@@ -124,7 +126,10 @@ func alreadyInstalled(key string) bool {
 	case key == services.SQLite:
 		return fileExists(services.SQLiteBinary)
 	case key == services.Redis || key == services.Memcached:
-		if distro.HostFamily() == distro.Alpine { _, bin, _ := installer.AlpineCachePackage(key); return fileExists(bin) }
+		if distro.HostFamily() == distro.Alpine {
+			_, bin, _ := installer.AlpineCachePackage(key)
+			return fileExists(bin)
+		}
 		return slices.ContainsFunc(installer.CacheBinaries(key), fileExists)
 	}
 	return false
@@ -302,7 +307,9 @@ func runServices(args []string) {
 	action := fs.String("action", "", "control: start, stop, restart or reload")
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
-	if *apply && (sub == "install" || (sub == "control" && *action != "stop")) && !resourceprofile.Detect().Service(*key) { fail(fmt.Errorf("service unavailable on this memory profile")) }
+	if *apply && (sub == "install" || (sub == "control" && *action != "stop")) && !resourceprofile.Detect().Service(*key) {
+		fail(fmt.Errorf("service unavailable on this memory profile"))
+	}
 
 	if distro.HostFamily() == distro.Alpine {
 		raw, err := os.ReadFile("/etc/os-release")

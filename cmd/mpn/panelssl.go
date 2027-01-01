@@ -16,8 +16,8 @@ import (
 	"mpn/internal/acme"
 	"mpn/internal/certs"
 	"mpn/internal/cfdns"
-	"mpn/internal/dnscheck"
 	"mpn/internal/distro"
+	"mpn/internal/dnscheck"
 	"mpn/internal/front"
 	"mpn/internal/installer"
 	"mpn/internal/panelssl"
@@ -323,7 +323,9 @@ func runPanel(args []string) {
 		panelMigrate(st, *apply)
 	case "sync":
 		if distro.HostFamily() == distro.Alpine {
-			if *apply { requireLinuxRoot() }
+			if *apply {
+				requireLinuxRoot()
+			}
 			fail(syncAlpineBrowserFiles(*apply))
 			return
 		}

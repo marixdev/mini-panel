@@ -62,21 +62,29 @@ func SystemPython() string {
 // InstalledNode returns the Node.js major versions installed under root (/opt/node), oldest first.
 func InstalledNode(root string) []string {
 	managed := ManagedNodeVersions(root)
-	if distro.HostFamily() != distro.Alpine { return managed }
+	if distro.HostFamily() != distro.Alpine {
+		return managed
+	}
 	// Preserve the existing system Node runtime, if its exact major is known.
 	native := AlpineSystemNodeVersion()
 	var out []string
 	for _, v := range NodeVersions {
-		if slices.Contains(managed, v) || native == v { out = append(out, v) }
+		if slices.Contains(managed, v) || native == v {
+			out = append(out, v)
+		}
 	}
 	return out
 }
 
 func AlpineSystemNodeVersion() string {
 	out, err := exec.Command("/usr/bin/node", "--version").Output()
-	if err != nil { return "" }
+	if err != nil {
+		return ""
+	}
 	major, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(string(out)), "v"), ".")
-	if ValidNodeVersion(major) { return major }
+	if ValidNodeVersion(major) {
+		return major
+	}
 	return ""
 }
 

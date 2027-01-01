@@ -46,5 +46,5 @@ fi`, "mpn-pg-fresh", data),
 		Run("runuser", "-u", "postgres", "--", "/usr/bin/psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-d", "postgres", "-c", "SELECT 1"),
 		Run("rc-update", "add", "postgresql", "default"),
 	}
-	return Plan{{Name: "PostgreSQL "+v+" (Alpine OpenRC)", Actions: acts}}, nil
+	return Plan{{Name: "PostgreSQL " + v + " (Alpine OpenRC)", Actions: acts}}, nil
 }

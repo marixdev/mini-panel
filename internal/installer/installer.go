@@ -112,7 +112,9 @@ type Options struct {
 func Build(o Options) (Plan, error) {
 	if o.Profile.Resource.Limited() {
 		o.Engine, o.DBSeries, o.PMA, o.NodeVersions = "", "", false, nil
-		if !o.Profile.Resource.Kind("php") { o.PHPVersions = nil }
+		if !o.Profile.Resource.Kind("php") {
+			o.PHPVersions = nil
+		}
 	}
 	// Cron is hidden/blocked on limited profiles. Do not install or enable it
 	// (Debian's recommended cron packages also pull in a mail daemon).
@@ -153,7 +155,7 @@ func Build(o Options) (Plan, error) {
 	if need := o.Profile.SwapMB - o.CurrentSwapMB; need >= 64 {
 		plan = append(plan, Step{"swap", []Action{Run("sh", "-c", swapScript(need))}})
 	}
-	
+
 	plan = append(plan,
 		Step{"journald limit", []Action{
 			WriteFile("/etc/systemd/journald.conf.d/mpn.conf", fmt.Sprintf("[Journal]\nSystemMaxUse=%dM\n", o.Profile.JournalMaxMB), 0o644),
@@ -178,7 +180,10 @@ func Build(o Options) (Plan, error) {
 	)
 	if !o.Profile.Resource.Limited() {
 		psStep, err := pageSpeedStep(o.Target)
-		if err != nil { return nil, err }; plan=append(plan,psStep)
+		if err != nil {
+			return nil, err
+		}
+		plan = append(plan, psStep)
 	}
 	if o.Target.EL() {
 		plan = append(plan, SELinuxStep(elPanelPorts(o)))

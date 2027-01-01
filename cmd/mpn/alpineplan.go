@@ -1,9 +1,9 @@
 package main
 
 import (
-	"mpn/internal/resourceprofile"
 	"flag"
 	"fmt"
+	"mpn/internal/resourceprofile"
 	"os"
 
 	"mpn/internal/installer"
@@ -26,7 +26,12 @@ func runAlpinePlan(args []string) {
 	raw, err := os.ReadFile(*osr)
 	fail(err)
 	mode := resourceprofile.ForRAM(*ram)
-	if mode.Limited() { *engine = "none"; if mode == resourceprofile.Tiny { *php = "none" } }
+	if mode.Limited() {
+		*engine = "none"
+		if mode == resourceprofile.Tiny {
+			*php = "none"
+		}
+	}
 	plan, err := installer.BuildAlpineBase(string(raw), *php, *engine, tune.New(tune.Input{RAMMB: *ram, CPUs: *cpus}))
 	fail(err)
 	if *panel {

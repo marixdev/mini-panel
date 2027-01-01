@@ -21,7 +21,7 @@ func init() {
 		"sec.waf.crs":         "OWASP CRS %s",
 		"sec.waf.where":       "被检测到的请求记录在 /var/log/mpn/modsec_audit.log 中（保留 7 天）。实际被拦截的请求还会写入 /var/log/mpn/sites/<website>/error.log。",
 		"sec.f2b.title":       "fail2ban",
-		"sec.f2b.alpine": "在 Alpine 上，Fail2ban 仅保护面板登录（封禁一小时）。SSH 和 OWASP jail 未启用。",
+		"sec.f2b.alpine":      "在 Alpine 上，Fail2ban 仅保护面板登录（封禁一小时）。SSH 和 OWASP jail 未启用。",
 		"sec.f2b.sub":         "在多次 SSH 或面板登录失败、或多次被 OWASP 规则拦截后，自动封禁 IP 地址。封禁时间为 1 小时。",
 		"sec.f2b.on":          "已启用",
 		"sec.f2b.off":         "已禁用",

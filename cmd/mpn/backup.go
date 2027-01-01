@@ -18,10 +18,10 @@ import (
 	"mpn/internal/backup"
 	"mpn/internal/dbadmin"
 	"mpn/internal/distro"
-	"mpn/internal/provision"
-	"mpn/internal/resourceprofile"
 	"mpn/internal/executor"
 	"mpn/internal/installer"
+	"mpn/internal/provision"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/site"
 	"mpn/internal/store"
 )
@@ -170,11 +170,17 @@ func dirSizeMB(dir string) float64 {
 
 // lockBackupSite serializes local and cloud mutations for one website.
 func lockBackupSite(name string) (*os.File, error) {
-	if !site.ValidName(name) { return nil, errors.New("invalid backup site") }
+	if !site.ValidName(name) {
+		return nil, errors.New("invalid backup site")
+	}
 	dir := "/run/mpn-backup-locks"
-	if err := os.MkdirAll(dir, 0700); err != nil { return nil, err }
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
 	f, err := os.OpenFile(filepath.Join(dir, name+".lock"), os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		f.Close()
 		return nil, fmt.Errorf("backup operation already running for %q: %w", name, err)
@@ -209,7 +215,10 @@ func backupCreate(args []string) {
 			if *apply {
 				requireLinuxRoot()
 				lock, err := lockBackupSite(s.Name)
-				if err != nil { report(s, err); return }
+				if err != nil {
+					report(s, err)
+					return
+				}
 				defer lock.Close()
 			}
 			dbs, err := st.ListDatabases(s.Name)
@@ -219,7 +228,10 @@ func backupCreate(args []string) {
 			}
 			names, pgNames := splitByEngine(dbs)
 			if distro.HostFamily() == distro.Alpine {
-				if err := provision.AlpineValidate(s); err != nil { report(s, err); return }
+				if err := provision.AlpineValidate(s); err != nil {
+					report(s, err)
+					return
+				}
 			}
 			dump := "/usr/bin/mysqldump" // only shown in a dry run
 			pg := backup.PG{Dump: "/usr/lib/postgresql/18/bin/pg_dump", DBs: pgNames}
@@ -252,7 +264,10 @@ func backupCreate(args []string) {
 				report(s, fmt.Errorf("a backup named %s already exists (another backup ran in the same second); wait a moment and run it again", stamp))
 				return
 			}
-			if !os.IsNotExist(statErr) { report(s, statErr); return }
+			if !os.IsNotExist(statErr) {
+				report(s, statErr)
+				return
+			}
 			fmt.Printf("backing up %s\n", s.Name)
 			if err := applyPlan(plan); err != nil {
 				// Retain an incomplete directory for diagnosis rather than deleting
@@ -396,7 +411,9 @@ func backupRestore(args []string) {
 	}
 	m, err := readManifest(s.Name, *stamp)
 	fail(err)
-	if m.Site != s.Name || m.Stamp != *stamp { fail(errors.New("backup identity mismatch")) }
+	if m.Site != s.Name || m.Stamp != *stamp {
+		fail(errors.New("backup identity mismatch"))
+	}
 	if *all {
 		if len(m.SQLiteIDs) > 0 {
 			fail(errors.New("backup contains SQLite; restore it to a new ID with mpn sqlite restore, and explicitly select the other files/databases"))
@@ -409,7 +426,9 @@ func backupRestore(args []string) {
 	for _, d := range dbs {
 		rec, err := st.GetDatabase(d)
 		fail(err)
-		if (rec.Engine == dbadmin.EnginePostgres) != slices.Contains(m.PGDBs, d) { fail(fmt.Errorf("database %q engine differs from the backup", d)) }
+		if (rec.Engine == dbadmin.EnginePostgres) != slices.Contains(m.PGDBs, d) {
+			fail(fmt.Errorf("database %q engine differs from the backup", d))
+		}
 		if rec.Site != s.Name {
 			fail(fmt.Errorf("database %q belongs to site %q, not %q", d, rec.Site, s.Name))
 		}
@@ -524,10 +543,14 @@ func pruneSite(siteName string, keep int) error {
 	// Do not sacrifice older recovery points for a damaged newer one, or
 	// silently create a replacement signing key when the existing key is lost.
 	key, err := backup.ReadKey(backup.KeyFile)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	for _, stamp := range complete[len(complete)-keep:] {
 		m, err := readManifest(siteName, stamp)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		if _, err := backup.VerifyLocal(backup.Dir(siteName, stamp), siteName, stamp, m.Files, m.DBs, key, false); err != nil {
 			return fmt.Errorf("retention skipped: backup %s is not verified: %w", stamp, err)
 		}
@@ -571,4 +594,3 @@ func backupPrune(args []string) {
 		fmt.Println("# dry run: nothing was deleted. Add -apply to delete.")
 	}
 }
-

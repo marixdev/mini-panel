@@ -34,9 +34,9 @@ func browserNotices(next http.Handler) http.Handler {
 // existing HTML error pages are sent unchanged. No normal response body is buffered.
 type noticeWriter struct {
 	http.ResponseWriter
-	language string
-	status int
-	pending bool
+	language    string
+	status      int
+	pending     bool
 	wroteNotice bool
 	wroteHeader bool
 }

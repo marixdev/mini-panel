@@ -203,11 +203,21 @@ func TestChangeSiteKindPreservesSiteAndItsCronJobs(t *testing.T) {
 func TestSiteGenerationChangesAfterDeleteAndRecreate(t *testing.T) {
 	s, _ := open(t)
 	st := phpSite("blog", "blog.example.com")
-	if err := s.AddSite(st); err != nil { t.Fatal(err) }
+	if err := s.AddSite(st); err != nil {
+		t.Fatal(err)
+	}
 	first, err := s.GetSite(st.Name)
-	if err != nil || len(first.Generation) != 32 { t.Fatalf("first: %+v %v", first, err) }
-	if err := s.DeleteSite(st.Name); err != nil { t.Fatal(err) }
-	if err := s.AddSite(first); err != nil { t.Fatal(err) }
+	if err != nil || len(first.Generation) != 32 {
+		t.Fatalf("first: %+v %v", first, err)
+	}
+	if err := s.DeleteSite(st.Name); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddSite(first); err != nil {
+		t.Fatal(err)
+	}
 	second, err := s.GetSite(st.Name)
-	if err != nil || len(second.Generation) != 32 || second.Generation == first.Generation { t.Fatalf("second: %+v %v", second, err) }
+	if err != nil || len(second.Generation) != 32 || second.Generation == first.Generation {
+		t.Fatalf("second: %+v %v", second, err)
+	}
 }

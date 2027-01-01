@@ -16,9 +16,13 @@ func TestAlpineLabPanelApply(t *testing.T) {
 		t.Fatal("refusing to apply outside a root Docker test container")
 	}
 	raw, err := os.ReadFile("/etc/os-release")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	p, err := installer.BuildAlpinePanel(string(raw), "/opt/test/mpn")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := executor.Apply(p, &executor.OS{Out: os.Stdout}, os.Stdout); err != nil {
 		t.Fatal(err)
 	}

@@ -56,7 +56,9 @@ func (s *Server) securityPage(w http.ResponseWriter, r *http.Request, ss webauth
 	if !alpine {
 		v.PSSL = s.loadPanelSSL(r)
 	}
-	if !s.Resource.Limited() { v.Scan=s.loadScan(T) }
+	if !s.Resource.Limited() {
+		v.Scan = s.loadScan(T)
+	}
 	s.show(w, 200, ss, view{Page: "security", Sec: v, AlpineLab: alpine})
 }
 

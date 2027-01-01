@@ -21,10 +21,10 @@ import (
 	"mpn/internal/backup"
 	"mpn/internal/provision"
 	"mpn/internal/resourceprofile"
-	"mpn/internal/site"
 	"mpn/internal/services"
+	"mpn/internal/site"
 	"mpn/internal/sqlitefiles"
- "mpn/internal/sqlmanager"
+	"mpn/internal/sqlmanager"
 )
 
 const sqliteMaxImage = int64(64 << 30)
@@ -91,23 +91,33 @@ func runSQLiteWorker(args []string) {
 	case "cell", "edit":
 		var input sqlitefiles.CellRequest
 		raw, err := io.ReadAll(io.LimitReader(os.Stdin, 32769))
-		if err != nil || len(raw)>32768 || json.Unmarshal(raw,&input)!=nil { fail(errors.New("invalid SQLite cell request")) }
+		if err != nil || len(raw) > 32768 || json.Unmarshal(raw, &input) != nil {
+			fail(errors.New("invalid SQLite cell request"))
+		}
 		if op == "cell" {
 			cell, err := st.Cell(ctx, id, input)
-			if err != nil { fail(errors.New("unable to read SQLite cell")) }
+			if err != nil {
+				fail(errors.New("unable to read SQLite cell"))
+			}
 			printJSON(cell)
 		} else {
-			if err := st.EditCell(ctx, id, input); err != nil { fail(errors.New("unable to edit SQLite cell; reload and retry")) }
+			if err := st.EditCell(ctx, id, input); err != nil {
+				fail(errors.New("unable to edit SQLite cell; reload and retry"))
+			}
 		}
 	case "manager-read", "manager-write":
-        var input sqlmanager.Request
-        raw, err := io.ReadAll(io.LimitReader(os.Stdin,65537))
-        if err!=nil || len(raw)>65536 || json.Unmarshal(raw,&input)!=nil { fail(errors.New("invalid SQLite manager request")) }
-        out, err:=st.Manager(ctx,id,input,op=="manager-write")
-        if err!=nil { fail(errors.New("SQLite manager operation failed")) }
-        printJSON(out)
-    case "browse":
-        input, err := io.ReadAll(io.LimitReader(os.Stdin, 129))
+		var input sqlmanager.Request
+		raw, err := io.ReadAll(io.LimitReader(os.Stdin, 65537))
+		if err != nil || len(raw) > 65536 || json.Unmarshal(raw, &input) != nil {
+			fail(errors.New("invalid SQLite manager request"))
+		}
+		out, err := st.Manager(ctx, id, input, op == "manager-write")
+		if err != nil {
+			fail(errors.New("SQLite manager operation failed"))
+		}
+		printJSON(out)
+	case "browse":
+		input, err := io.ReadAll(io.LimitReader(os.Stdin, 129))
 		fail(err)
 		result, err := st.Browse(ctx, id, string(input))
 		fail(err)
@@ -232,9 +242,14 @@ func runSQLite(args []string) {
 	}
 	switch args[0] {
 	case "cell", "edit", "remove", "manager-read", "manager-write":
-		if !sqlitefiles.ValidID(*id) { fail(errors.New("invalid SQLite database ID")) }
+		if !sqlitefiles.ValidID(*id) {
+			fail(errors.New("invalid SQLite database ID"))
+		}
 		if args[0] != "cell" && args[0] != "manager-read" {
-			if !*apply { fmt.Println("would change SQLite database; add -apply"); return }
+			if !*apply {
+				fmt.Println("would change SQLite database; add -apply")
+				return
+			}
 			lock, err := lockBackupSite(s.Name)
 			fail(err)
 			defer lock.Close()
@@ -244,10 +259,14 @@ func runSQLite(args []string) {
 		cmd, err := sqliteCommand(ctx, s, args[0], *id)
 		fail(err)
 		cmd.Env = append(cmd.Env, "GOMEMLIMIT=48MiB", "GOGC=50", "GOMAXPROCS=1")
-		if args[0] != "remove" { cmd.Stdin = os.Stdin }
+		if args[0] != "remove" {
+			cmd.Stdin = os.Stdin
+		}
 		cmd.Stdout = os.Stdout
 		fail(cmd.Run())
-		if args[0] != "cell" && args[0] != "manager-read" && args[0] != "manager-write" { fmt.Println("SQLite database updated") }
+		if args[0] != "cell" && args[0] != "manager-read" && args[0] != "manager-write" {
+			fmt.Println("SQLite database updated")
+		}
 	case "browse":
 		if !sqlitefiles.ValidID(*id) || len(*table) > 128 {
 			fail(errors.New("invalid SQLite database ID or table"))
@@ -344,4 +363,3 @@ func restoreSQLiteOne(s site.Site, dir, id, as string) error {
 	cmd.Stdin = z
 	return cmd.Run()
 }
-

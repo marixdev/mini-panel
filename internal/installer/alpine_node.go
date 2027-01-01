@@ -12,7 +12,7 @@ import (
 // an untrusted checksum list, no glibc compatibility shim, no obsolete APK repo.
 const alpineNodeRelease = "https://github.com/marixdev/mpn-packages/releases/download/alpine-node-3.25-rc1/"
 
-type alpineNodePin struct { version, archive, license string }
+type alpineNodePin struct{ version, archive, license string }
 
 var alpineNodePins = map[string]alpineNodePin{
 	"18/amd64": {"v18.20.8", "7f2dae2c88064c10df24a076cd923dd5dafa315e7847e26084b1976aef041af3", "66233b87054d6bca9b0c2f23b027bb2caf1ebd961a6f981616d098dade33af34"},
@@ -37,8 +37,8 @@ func AlpineNodePlan(major string) (Plan, error) {
 	if !ok {
 		return nil, fmt.Errorf("no verified Alpine Node.js %s package for %s", major, runtime.GOARCH)
 	}
-	name := "node-"+major+"-alpine3.25-"+runtime.GOARCH
-	return Plan{{Name: "Node.js "+major+" (native Alpine musl)", Actions: []Action{
+	name := "node-" + major + "-alpine3.25-" + runtime.GOARCH
+	return Plan{{Name: "Node.js " + major + " (native Alpine musl)", Actions: []Action{
 		Run(distro.Alpine.InstallCommand("ca-certificates", "curl", "libstdc++", "libgcc", "libatomic")...),
 		Run("sh", "-ec", alpineNodeInstall, "mpn-node-install", major, alpineNodeRelease+name, pin.archive, pin.license, pin.version),
 	}}}, nil

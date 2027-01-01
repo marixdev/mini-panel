@@ -181,28 +181,28 @@ var accessRules = map[string]rule{
 	"POST /sites/{name}/ssl/redirect":       onPath(webauth.RoleFull),
 
 	// Databases: the database name must belong to the website that is checked (dbadmin.OwnedBy).
-	"GET /databases/sqlite/manage": {min:webauth.RoleManage,src:"query",field:"site",needPMA:true},
- "GET /databases/sqlite/session": {min:webauth.RoleManage,src:"query",field:"site",needPMA:true},
- "POST /databases/sqlite/api": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
- "POST /databases/sqlite/update-row": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
- "POST /databases/sqlite/schema": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
- "POST /databases/sqlite/drop-schema": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
- "POST /databases/sqlite/insert-rows": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
- "POST /databases/sqlite/delete-rows": {min:webauth.RoleManage,src:"post",field:"site",needPMA:true},
- "GET /databases/sqlite":   {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
-	"GET /databases/sqlite/edit": {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
-	"POST /databases/sqlite/edit": {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
-	"GET /databases/sqlite/remove": onQuery(webauth.RoleManage, "site"),
-	"POST /databases/sqlite/remove": onPost(webauth.RoleManage, "site"),
-	"POST /databases/add":     onPost(webauth.RoleManage, "site"),
-	"GET /databases/passwd":   onDB(webauth.RoleManage, "query"),
-	"POST /databases/passwd":  onDB(webauth.RoleManage, "post"),
-	"GET /databases/remove":   onDB(webauth.RoleManage, "query"),
-	"POST /databases/remove":  onDB(webauth.RoleManage, "post"),
-	"GET /databases/remote":   onDB(webauth.RoleFull, "query"),
-	"POST /databases/remote":  onDB(webauth.RoleFull, "post"),
-	"POST /databases/pma":     pmaRule, // the administrator, or a delegated user with the browser flag and manage on the owning website
-	"POST /databases/adminer": pmaRule, // the same for Adminer
+	"GET /databases/sqlite/manage":       {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
+	"GET /databases/sqlite/session":      {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
+	"POST /databases/sqlite/api":         {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
+	"POST /databases/sqlite/update-row":  {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
+	"POST /databases/sqlite/schema":      {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
+	"POST /databases/sqlite/drop-schema": {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
+	"POST /databases/sqlite/insert-rows": {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
+	"POST /databases/sqlite/delete-rows": {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
+	"GET /databases/sqlite":              {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
+	"GET /databases/sqlite/edit":         {min: webauth.RoleManage, src: "query", field: "site", needPMA: true},
+	"POST /databases/sqlite/edit":        {min: webauth.RoleManage, src: "post", field: "site", needPMA: true},
+	"GET /databases/sqlite/remove":       onQuery(webauth.RoleManage, "site"),
+	"POST /databases/sqlite/remove":      onPost(webauth.RoleManage, "site"),
+	"POST /databases/add":                onPost(webauth.RoleManage, "site"),
+	"GET /databases/passwd":              onDB(webauth.RoleManage, "query"),
+	"POST /databases/passwd":             onDB(webauth.RoleManage, "post"),
+	"GET /databases/remove":              onDB(webauth.RoleManage, "query"),
+	"POST /databases/remove":             onDB(webauth.RoleManage, "post"),
+	"GET /databases/remote":              onDB(webauth.RoleFull, "query"),
+	"POST /databases/remote":             onDB(webauth.RoleFull, "post"),
+	"POST /databases/pma":                pmaRule, // the administrator, or a delegated user with the browser flag and manage on the owning website
+	"POST /databases/adminer":            pmaRule, // the same for Adminer
 
 	// Backups: create and keep are manage, restore is full, prune is server-wide.
 	"POST /backups/create":  onPost(webauth.RoleManage, "site"),
@@ -584,4 +584,3 @@ func (s *Server) canFunc(ss webauth.Session, siteName string) func(string) bool 
 		return u.RoleOn(siteName).AtLeast(webauth.Role(role))
 	}
 }
-

@@ -51,20 +51,20 @@ a:focus-visible{outline:3px solid var(--primary);outline-offset:4px}a:hover{filt
 `
 
 var labels = map[string][2]string{
-	"en": {"Request could not be completed", "Back to the panel"},
-	"vi": {"Không thể hoàn tất yêu cầu", "Về bảng điều khiển"},
-	"zh": {"无法完成请求", "返回控制面板"},
-	"de": {"Anfrage konnte nicht abgeschlossen werden", "Zurück zum Kontrollpanel"},
-	"es": {"No se pudo completar la solicitud", "Volver al panel"},
+	"en":  {"Request could not be completed", "Back to the panel"},
+	"vi":  {"Không thể hoàn tất yêu cầu", "Về bảng điều khiển"},
+	"zh":  {"无法完成请求", "返回控制面板"},
+	"de":  {"Anfrage konnte nicht abgeschlossen werden", "Zurück zum Kontrollpanel"},
+	"es":  {"No se pudo completar la solicitud", "Volver al panel"},
 	"fil": {"Hindi makumpleto ang kahilingan", "Bumalik sa panel"},
-	"fr": {"La demande n’a pas pu aboutir", "Retour au panneau"},
-	"id": {"Permintaan tidak dapat diselesaikan", "Kembali ke panel"},
-	"ja": {"リクエストを完了できませんでした", "パネルに戻る"},
-	"ko": {"요청을 완료할 수 없습니다", "패널로 돌아가기"},
-	"pt": {"Não foi possível concluir a solicitação", "Voltar ao painel"},
-	"ru": {"Не удалось выполнить запрос", "Вернуться в панель"},
-	"th": {"ไม่สามารถดำเนินการตามคำขอได้", "กลับไปที่แผงควบคุม"},
-	"tr": {"İstek tamamlanamadı", "Panele dön"},
+	"fr":  {"La demande n’a pas pu aboutir", "Retour au panneau"},
+	"id":  {"Permintaan tidak dapat diselesaikan", "Kembali ke panel"},
+	"ja":  {"リクエストを完了できませんでした", "パネルに戻る"},
+	"ko":  {"요청을 완료할 수 없습니다", "패널로 돌아가기"},
+	"pt":  {"Não foi possível concluir a solicitação", "Voltar ao painel"},
+	"ru":  {"Не удалось выполнить запрос", "Вернуться в панель"},
+	"th":  {"ไม่สามารถดำเนินการตามคำขอได้", "กลับไปที่แผงควบคุม"},
+	"tr":  {"İstek tamamlanamadı", "Panele dön"},
 }
 
 func Labels(language string) (title, back string) {

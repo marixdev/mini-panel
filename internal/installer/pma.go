@@ -343,7 +343,7 @@ func pmaStep(o Options) (Step, error) {
 		acts = append(acts, aptInstall(pkgs...))
 	}
 	if o.Profile.Economy && newPHP {
-		acts = append(acts, WriteFile(distro.PHPConfDir(pmaPHP)+"99-mpn.ini",o.Profile.OpcacheINIFor(pmaPHP),0o644),Run("sh","-c",fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled",distro.PHPPoolDir(pmaPHP))))
+		acts = append(acts, WriteFile(distro.PHPConfDir(pmaPHP)+"99-mpn.ini", o.Profile.OpcacheINIFor(pmaPHP), 0o644), Run("sh", "-c", fmt.Sprintf("[ ! -e %[1]swww.conf ] || mv %[1]swww.conf %[1]swww.conf.disabled", distro.PHPPoolDir(pmaPHP))))
 	}
 	repl := strings.NewReplacer("@BACKEND@", backend, "@PANELPORT@", fmt.Sprint(port))
 	acts = append(acts,

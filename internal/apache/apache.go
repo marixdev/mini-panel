@@ -50,7 +50,9 @@ func config(s site.Site, family distro.Family, phpSocket string) (string, error)
 	}
 	var b strings.Builder
 	listen := "127.0.0.1:8081"
-	if family == distro.EL { listen = "127.0.0.1:8443" }
+	if family == distro.EL {
+		listen = "127.0.0.1:8443"
+	}
 	fmt.Fprintf(&b, "ServerRoot /etc/mpn-apache\nServerName %s\nListen %s\nPidFile /run/mpn-apache-%s/httpd.pid\nDefaultRuntimeDir /run/mpn-apache-%s\n", s.Primary(), listen, s.Name, s.Name)
 	moduleDir := "/usr/lib/apache2/modules"
 	if family == distro.EL {

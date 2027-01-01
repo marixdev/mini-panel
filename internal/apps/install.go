@@ -19,7 +19,7 @@ type Params struct {
 	// The database of the application: empty for an application that does not get one.
 	DBName, DBUser, DBPass string
 	// Alpine uses the native MariaDB socket and its own installation staging directory.
-	Alpine bool
+	Alpine   bool
 	DBSocket string
 	// WordPress only.
 	Title, AdminUser, AdminPass, AdminEmail, Locale string
@@ -133,17 +133,23 @@ runuser -u %[4]s -- sh -c 'set -e; [ -d .unpack/%[5]s ] || { echo "the package h
 }
 
 func phpBin(p Params) string {
-	if p.Alpine { return distro.Alpine.PHPCLIBinary(p.Site.PHPVersion) }
+	if p.Alpine {
+		return distro.Alpine.PHPCLIBinary(p.Site.PHPVersion)
+	}
 	return distro.PHPCLIBinary(p.Site.PHPVersion)
 }
 
 func wpMemory(p Params) string {
-	if p.Alpine { return "256M" }
+	if p.Alpine {
+		return "256M"
+	}
 	return wpMemoryLimit
 }
 
 func stageDir(p Params) string {
-	if p.Alpine { return path.Join(StageDir, "alpine-"+p.Site.Name) }
+	if p.Alpine {
+		return path.Join(StageDir, "alpine-"+p.Site.Name)
+	}
 	return StageDir
 }
 
@@ -246,7 +252,9 @@ func dropStage(names ...string) installer.Action {
 }
 
 func cleanupStage(p Params) installer.Action {
-	if p.Alpine { return installer.Run("rm", "-rf", stageDir(p)) }
+	if p.Alpine {
+		return installer.Run("rm", "-rf", stageDir(p))
+	}
 	return dropStage(StageFiles...)
 }
 
@@ -266,7 +274,9 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 		return nil, nil, err
 	}
 	if p.Alpine {
-		if err := provision.AlpineValidate(p.Site); err != nil { return nil, nil, err }
+		if err := provision.AlpineValidate(p.Site); err != nil {
+			return nil, nil, err
+		}
 	}
 	if p.Alpine && (p.Recipe.ID != WordPressID || !distro.AlpineNativePHP(p.Site.PHPVersion) || !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(p.DBSocket)) {
 		return nil, nil, fmt.Errorf("Alpine requires WordPress, native PHP 8.3–8.5 and a local MariaDB socket")
@@ -322,11 +332,15 @@ tar xzf "$1" --strip-components=1 --no-same-owner --no-same-permissions -C %[5]s
 		download = []installer.Action{installer.Run("runuser", "-u", p.Site.User, "--", "env", "--chdir="+root, "HOME=/home/"+p.Site.User, "sh", "-ec", script)}
 	}
 	secret := func(name, content string) installer.Action {
-		if !p.Alpine { return secretFile(name, content) }
+		if !p.Alpine {
+			return secretFile(name, content)
+		}
 		return installer.WriteFile(path.Join(stageDir(p), name), content, 0600)
 	}
 	drop := func(name string) installer.Action {
-		if !p.Alpine { return dropStage(name) }
+		if !p.Alpine {
+			return dropStage(name)
+		}
 		return installer.Run("rm", "-f", path.Join(stageDir(p), name))
 	}
 	return installer.Plan{

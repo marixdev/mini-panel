@@ -28,7 +28,9 @@ type dbOps interface {
 func pgPsql() (string, error) {
 	if distro.HostFamily() == distro.Alpine {
 		p := "/usr/bin/psql"
-		if _, err := os.Stat(p); err != nil { return "", err }
+		if _, err := os.Stat(p); err != nil {
+			return "", err
+		}
 		return p, nil
 	}
 	var found []string
