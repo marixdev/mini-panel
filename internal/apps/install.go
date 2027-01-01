@@ -108,7 +108,7 @@ func PHPBBFounderSQL(db, prefix string) string {
 // PHPBBFinishPlan removes the installer of phpBB once it is no longer needed; the vhost without its location is written before.
 func PHPBBFinishPlan(s site.Site) installer.Plan {
 	return installer.Plan{{Name: "remove the phpBB installer", Actions: []installer.Action{
-		installer.Run("sh", "-c", fmt.Sprintf(`cd %s && [ -d install ] && runuser -u %s -- rm -rf install || true`, shq(site.HtdocsOf(s.User)), s.User)),
+		installer.Run("runuser", "-u", s.User, "--", "rm", "-rf", "--", path.Join(site.HtdocsOf(s.User), "install")),
 	}}}
 }
 

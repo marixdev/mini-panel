@@ -13,10 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, target: {app: codeigniter, php: '8.1', backend: apache}}
-          - {runner: ubuntu-24.04-arm, target: {app: codeigniter, php: '8.2', backend: nginx}}
-          - {runner: ubuntu-24.04, target: {app: cakephp, php: '8.2', backend: nginx}}
-          - {runner: ubuntu-24.04-arm, target: {app: cakephp, php: '8.1', backend: apache}}
+          - {runner: ubuntu-24.04, target: {app: codeigniter, php: '8.2', backend: apache}}
+          - {runner: ubuntu-24.04-arm, target: {app: cakephp, php: '8.2', backend: apache}}
           - {runner: ubuntu-24.04, target: {app: phpbb, php: '7.2', backend: apache}}
           - {runner: ubuntu-24.04-arm, target: {app: phpbb, php: '8.4', backend: apache}}
     steps:

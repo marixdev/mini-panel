@@ -38,10 +38,10 @@ jobs:
           - {runner: ubuntu-24.04-arm, app: laravel, php: '8.2', backend: nginx}
           - {runner: ubuntu-24.04, app: wordpress, php: '8.3', backend: nginx}
           - {runner: ubuntu-24.04-arm, app: wordpress, php: '8.5', backend: nginx}
-          - {runner: ubuntu-24.04, app: codeigniter, php: '8.1', backend: apache}
+          - {runner: ubuntu-24.04, app: codeigniter, php: '8.2', backend: apache}
           - {runner: ubuntu-24.04-arm, app: codeigniter, php: '8.2', backend: nginx}
           - {runner: ubuntu-24.04, app: cakephp, php: '8.2', backend: nginx}
-          - {runner: ubuntu-24.04-arm, app: cakephp, php: '8.1', backend: apache}
+          - {runner: ubuntu-24.04-arm, app: cakephp, php: '8.2', backend: apache}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

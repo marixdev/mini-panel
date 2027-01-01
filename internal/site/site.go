@@ -107,7 +107,7 @@ func AppDocumentRoot(id string) string {
 // AppPHPCompatible enforces the installer minimum when changing a managed
 // site runtime, without importing the application installer into site.
 func AppPHPCompatible(id, version string) bool {
-    min := map[string]string{"wordpress":"7.4", "laravel":"8.2", "codeigniter":"8.1", "cakephp":"8.1", "yii":"8.2", "phpbb":"7.2"}[id]
+    min := map[string]string{"wordpress":"7.4", "laravel":"8.2", "codeigniter":"8.2", "cakephp":"8.2", "yii":"8.2", "phpbb":"7.2"}[id]
     return min != "" && version >= min
 }
 

@@ -19,7 +19,7 @@ Mini Panel의 모든 주요 변경 사항은 여기에 기록합니다. 버전 �
 
 - Alpine 3.25: curl이 없으면 `apk add curl`을 실행하세요. 웹사이트는 기본적으로 IPv4 및 IPv6(80/443)에 공개됩니다. 공급자 방화벽에서 해당 포트를 허용하세요. 패널 포트는 2610으로 고정됩니다. 업데이트 전 백업하세요. 바이너리 롤백은 전체 데이터 복원이 아닙니다. Alpine에서도 업데이트 페이지 또는 `mpn uninstall`로 Mini Panel을 제거할 수 있으며, 웹사이트를 먼저 백업할 수 있습니다. 제거 전에 이메일과 DNS는 별도로 내보내세요.
 - systemd 백그라운드 서비스, 원시 vHost 및 systemd 로그 안내는 Debian/Ubuntu 및 EL용이며 Alpine에는 적용되지 않습니다. Alpine에서 제공되는 웹사이트 로그를 사용하세요. 원시 vHost 편집은 전역 관리자만 가능합니다.
-- Alpine 전체 메모리 프로필(정격 512 MiB 이상)은 Nginx 또는 Apache 하이브리드 및 네이티브 또는 소스 빌드 PHP로 WordPress 관리자와 원클릭 PHP 앱을 지원합니다(최소 요구 사항: WordPress ≥7.4; Laravel/Yii ≥8.2; CodeIgniter/CakePHP ≥8.1; phpBB ≥7.2). PHP 8.1/8.2는 필요 시 검증된 intl 모듈을 사용합니다. Composer에는 1 GiB를 권장합니다. 구형 PHP는 호환성용이며 종속성 보안 검사를 건너뛰지 않습니다. SSH/SFTP는 사이트별로 활성화합니다.
+- Alpine 전체 메모리 프로필(정격 512 MiB 이상)은 Nginx 또는 Apache 하이브리드 및 네이티브 또는 소스 빌드 PHP로 WordPress 관리자와 원클릭 PHP 앱을 지원합니다(최소 요구 사항: WordPress ≥7.4; Laravel/Yii ≥8.2; CodeIgniter/CakePHP ≥8.2; phpBB ≥7.2). PHP 8.1/8.2는 필요 시 검증된 intl 모듈을 사용합니다. Composer에는 1 GiB를 권장합니다. 구형 PHP는 호환성용이며 종속성 보안 검사를 건너뛰지 않습니다. SSH/SFTP는 사이트별로 활성화합니다.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

@@ -19,7 +19,7 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 
 - Alpine 3.25：若没有 curl，请运行 `apk add curl`。网站默认通过 IPv4 和 IPv6 公开（80/443）；请在服务商防火墙中放行这些端口。面板固定使用 2610 端口。升级前请备份；回滚二进制文件不等于恢复全部数据。Alpine 支持通过更新页面或 `mpn uninstall` 卸载 Mini Panel，可先备份网站。卸载前请单独导出邮件和 DNS 数据。
 - systemd 后台服务、原始 vHost 配置和 systemd 日志说明适用于 Debian/Ubuntu 和 EL，不适用于 Alpine。在 Alpine 上使用可用的网站日志。仅全局管理员可编辑原始 vHost。
-- Alpine 完整内存配置（标称 512 MiB 或以上）支持在 Nginx 或 Apache 混合模式下使用原生或源码构建的 PHP 运行 WordPress 管理器及一键 PHP 应用，须满足各应用最低要求（WordPress ≥7.4; Laravel/Yii ≥8.2; CodeIgniter/CakePHP ≥8.1; phpBB ≥7.2）。PHP 8.1/8.2 必要时安装经过验证的 intl 模块。Composer 应用建议 1 GiB。旧版 PHP 仅用于兼容，不跳过依赖安全检查。SSH/SFTP 按网站单独启用。
+- Alpine 完整内存配置（标称 512 MiB 或以上）支持在 Nginx 或 Apache 混合模式下使用原生或源码构建的 PHP 运行 WordPress 管理器及一键 PHP 应用，须满足各应用最低要求（WordPress ≥7.4; Laravel/Yii ≥8.2; CodeIgniter/CakePHP ≥8.2; phpBB ≥7.2）。PHP 8.1/8.2 必要时安装经过验证的 intl 模块。Composer 应用建议 1 GiB。旧版 PHP 仅用于兼容，不跳过依赖安全检查。SSH/SFTP 按网站单独启用。
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

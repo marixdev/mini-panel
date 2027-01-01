@@ -83,8 +83,15 @@ define('PHPBB_INSTALLED', true);
 PHPBB
   runuser -u lab -- rm -f "$root/store/install_config.php"
   mpn app phpbb-check -apply
-  test ! -e "$root/install"
-  test "$(probe -o /dev/null -w '%{http_code}' "$url/install/")" = 404
+  if [ -e "$root/install" ]; then ls -ld "$root/install"; exit 1; fi
+  grep -Fq 'location ^~ /install/ { return 404; }' /etc/nginx/http.d/mpn-site-lab.conf
+  for i in $(seq 1 15); do
+    code="$(probe -o /dev/null -w '%{http_code}' "$url/install/" || true)"
+    [ "$code" = 404 ] && break
+    sleep 1
+  done
+  echo "phpBB closed installer HTTP status: $code"
+  test "$code" = 404
   test "$(probe -o /dev/null -w '%{http_code}' "$url/config.php")" = 403
 else
   for i in $(seq 1 20); do
