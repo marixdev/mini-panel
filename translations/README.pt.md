@@ -3,7 +3,7 @@
 <h1 align="center">Mini Panel</h1>
 
 <p align="center">
-Painel de controle de hospedagem leve para VPS pequenas, escrito em Go. Um único binário, que roda bem em uma máquina com 1 vCPU / 1 GB de RAM.<br>
+Painel de controle de hospedagem leve para VPS pequenas, escrito em Go. Um único binário, que roda bem em uma máquina com 1 vCPU / 256 MiB de RAM.<br>
 <a href="https://mpanel.biz">mpanel.biz</a> · <a href="https://mpanel.biz/install/">Instalação</a> · <a href="https://github.com/marixdev/mini-panel/releases">Versões</a> · <a href="https://demo.mpanel.biz">Demo</a> · <a href="https://t.me/minipanelbiz">Telegram</a>
 </p>
 
@@ -19,13 +19,29 @@ Entre na VPS como root e execute:
 curl -fsSL https://mpanel.biz/install.sh | sh
 ```
 
-O instalador verifica o sistema operacional, baixa o `mpn` da última versão publicada no GitHub e compara o seu SHA-256 com o `SHA256SUMS`. Em seguida instala o nginx 1.30.7 com o módulo PageSpeed e o painel na porta 2610, com certificado autoassinado. O módulo ModSecurity só é instalado se você ativar o firewall de aplicação web na aba Segurança. O instalador **não** instala PHP, Node.js nem banco de dados: você escolhe esses itens depois, na página Serviços do painel.
+O instalador verifica a assinatura minisign de SHA256SUMS e o checksum do programa. PHP, Node.js e bancos são opcionais.
+
+Nginx 1.30.9 em todas as famílias. PageSpeed no Debian/Ubuntu e EL; ModSecurity opcional. Mantenha SELinux enforcing.
 
 Ao terminar, abra o link de configuração que ele mostra (`https://<IP>:2610/setup?t=…`) para criar a conta de administrador. O link tem uma chave de uso único e funciona até que a conta exista. O comando `mpn web setup-link` mostra o link novamente.
 
 Opções: `MPN_VERSION=1.0.2` instala uma versão fixa, `MPN_PANEL_PORT=2610` altera a porta do painel.
 
 **Sistemas operacionais:** Ubuntu 22.04, 24.04, 26.04, Debian 12, 13, e AlmaLinux, Rocky Linux, CentOS Stream 9, 10, em x86_64 ou arm64 (aarch64). Na família RHEL, o SELinux continua ativado e o firewalld é desativado (o painel gerencia o firewall com nftables).
+
+
+## Suporte e limites de 1.5.0
+
+- RAM mínima de 256 MiB; 512 MiB recomendados. Em 256 MiB: sites estáticos, proxy reverso, PHP e CLI SQLite; gerenciamento de bancos, serviços pesados e apps em segundo plano ficam ocultos. 128 MiB sem suporte oficial.
+- Alpine Linux 3.25 (amd64/arm64) usa OpenRC e pacotes musl nativos. HTTPS do painel fixo em 2610; publicação web (80/443) opcional, SSH/SFTP separado. MySQL e PageSpeed indisponíveis no Alpine; MariaDB, PostgreSQL e Valkey (protocolo Redis) no perfil completo.
+- Nginx 1.30.9 em todas as famílias. PageSpeed no Debian/Ubuntu e EL; ModSecurity opcional. Mantenha SELinux enforcing.
+- PHP 5.6, 7.0–7.4, 8.0–8.5 e Node.js 18/20/22/24/26; versões antigas só por compatibilidade. Visão geral do site → extensões PHP: alternância por site; ionCube preparado se compatível e desligado até ativação. Módulos embutidos ou indisponíveis não podem ser alternados.
+- SQLite opcional, sem daemon. Instale em Serviços; no perfil completo, Site → Bancos de dados cria, exclui e gerencia arquivos privados fora da raiz web. Editar linhas/tabelas, importar/exportar JSON, CSV e SQL INSERT literal (100 linhas / 64 KiB por importação, exportação paginada). Sem SQL arbitrário ou dump completo; use backups assinados para recuperação integral.
+- Configurações de conta: TOTP só no login ou nas ações sensíveis escolhidas, alteráveis depois. Papéis delegados não são reutilizados após recriação. Configuração nginx bruta só para administrador global. Tickets do navegador de BD têm escopo e expiração.
+- Backups incluem snapshots SQLite consistentes com WAL; restauração não sobrescreve ID existente. No Alpine, DNS Agent usa OpenRC separado; DNS autoritativo requer TCP e UDP 53.
+
+[ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
+
 
 ## Recursos
 
@@ -49,7 +65,7 @@ Opções: `MPN_VERSION=1.0.2` instala uma versão fixa, `MPN_PANEL_PORT=2610` al
 - O `mpn root` é um auxiliar que roda como root. Ele escuta em um socket Unix e aceita apenas uma lista fixa de operações. Cada valor é validado de novo antes de virar argumento de linha de comando, e nenhum shell é usado.
 - Senhas, chaves privadas e certificados trafegam pela entrada padrão, nunca em argumentos, logs ou no banco de dados.
 - Cada alteração na máquina é um plano de etapas. Por padrão ele só é exibido, e é executado com `-apply`. Se o `nginx -t` ou uma etapa falhar, os arquivos antigos são restaurados.
-- O nginx é fixado na versão 1.30.7 em todos os sistemas operacionais (vindo do nginx.org, travado com `apt-mark hold` ou `dnf versionlock`), então `apt upgrade` ou `dnf upgrade` não quebram os módulos compilados para essa versão ([mpn-packages](https://github.com/marixdev/mpn-packages)). Cada download é comparado com um SHA-256 escrito no código-fonte, e as versões do Node.js também precisam trazer uma assinatura válida de um responsável por lançamentos do Node.js.
+- O nginx é fixado na versão 1.30.9 em todos os sistemas operacionais (vindo do nginx.org, travado com `apt-mark hold` ou `dnf versionlock`), então `apt upgrade` ou `dnf upgrade` não quebram os módulos compilados para essa versão ([mpn-packages](https://github.com/marixdev/mpn-packages)). Cada download é comparado com um SHA-256 escrito no código-fonte, e as versões do Node.js também precisam trazer uma assinatura válida de um responsável por lançamentos do Node.js.
 - Os dados do painel ficam em SQLite, `/var/lib/mpn/mpn.db`, modo 0600.
 
 ## Repositórios complementares
@@ -59,7 +75,7 @@ O painel baixa estes componentes das suas versões publicadas e confere o SHA-25
 | Repositório | Usado pelo painel para | Fixado em |
 |---|---|---|
 | [marixdev/mpn-mail](https://github.com/marixdev/mpn-mail) | Webmail em `/webmail/` (um lilmail personalizado) | `internal/mail/webmail.go` |
-| [marixdev/mpn-packages](https://github.com/marixdev/mpn-packages) | Módulos PageSpeed e ModSecurity compilados para o nginx 1.30.7; PHP 5.6 e de 7.0 a 7.3, e o OWASP CRS para AlmaLinux, Rocky Linux, CentOS Stream | `internal/installer/nginx.go`, `internal/installer/el.go` |
+| [marixdev/mpn-packages](https://github.com/marixdev/mpn-packages) | Módulos PageSpeed e ModSecurity compilados para o nginx 1.30.9; PHP 5.6 e de 7.0 a 7.3, e o OWASP CRS para AlmaLinux, Rocky Linux, CentOS Stream | `internal/installer/nginx.go`, `internal/installer/el.go` |
 
 ## Linha de comando
 

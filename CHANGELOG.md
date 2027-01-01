@@ -6,11 +6,15 @@ Translations: **English** · [Tiếng Việt](translations/CHANGELOG.vi.md) · [
 
 ## [Unreleased]
 
-- **ionCube compatibility (1.5.0):** Mini Panel 1.5.0 shows ionCube availability when selecting PHP and in Website Overview → PHP Extensions. A loader is staged where available and can be enabled only after compatibility checks; this is not a guarantee for all systems or patched PHP builds. The table is the release-candidate verification matrix, not an upstream vendor support promise. Keep SELinux enforcing. Alpine support remains experimental. No compatible PHP 8.0 loader is bundled. No compatible Alpine ARM64 (musl) loader is bundled. No compatible Alpine loader for PHP 5.6 or 7.0 is bundled. The legacy ARM64 loader is incompatible with enforcing SELinux on EL9/10. [ionCube compatibility (1.5.0)](docs/ioncube-compatibility.md).
+- Minimum 256 MiB RAM; 512 MiB recommended. At 256 MiB, static/reverse proxy/PHP and the SQLite CLI are available; database management, heavy services and background applications are hidden. 128 MiB is best effort, unsupported.
+- Alpine Linux 3.25 (amd64/arm64) uses OpenRC and native musl packages. HTTPS Panel port 2610 is fixed; public website access (80/443) is opt-in, and SSH/SFTP is separate. MySQL and PageSpeed are not available on Alpine; MariaDB, PostgreSQL and Valkey (Redis protocol) are available on the full profile.
+- Nginx 1.30.9 on all families. PageSpeed is available on Debian/Ubuntu and EL; ModSecurity is optional. Keep SELinux enforcing.
+- PHP 5.6, 7.0–7.4, 8.0–8.5 and Node.js 18/20/22/24/26; old versions are for compatibility only. Website Overview → PHP Extensions offers site-specific switches; ionCube is staged where compatible and is off until enabled. Unavailable and compiled-in modules cannot be toggled.
+- SQLite is optional and has no daemon. Install SQLite in Services; on the full profile, Websites → Databases can create, delete and manage site-owned files outside the public web root. The native manager edits rows and tables, imports/exports JSON, CSV and literal INSERT SQL (100 rows / 64 KiB per import; paginated export). SQL cannot run arbitrary commands or restore a complete dump. Use signed backups for full database recovery.
+- Account settings allows login-only TOTP or protection of selected sensitive actions; users can change the selection later. Delegated roles do not carry over to recreated websites. Raw custom nginx configuration is global-admin-only. Database browser tickets are scoped and expiring.
+- Backups include consistent WAL-aware SQLite snapshots; restore is verified and does not replace an existing SQLite ID. On Alpine, the DNS Agent is a separate OpenRC service; authoritative DNS requires TCP and UDP 53.
 
-- Candidate memory profiles: 256 MiB minimum target, 512 MiB recommended with economy defaults; 128 MiB is best effort and no longer a release gate.
-- Add the SQLite CLI service and configurable TOTP protection for selected account actions, and strengthen delegated authorization.
-- Experimental Alpine 3.25: PHP 5.6, 7.0–7.4 and 8.0–8.5 on x86_64 and arm64; the PHP-FPM/SQLite lifecycle tests passed. Alpine production support, unified nginx and per-site extension controls are not yet finalized.
+[ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 ## [1.4.1] - 2026-12-27
 

@@ -6,11 +6,15 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 
 ## [Unreleased]
 
-- **Khả năng tương thích ionCube (1.5.0):** Mini Panel 1.5.0 hiển thị khả năng sử dụng ionCube khi chọn PHP và tại Tổng quan website → PHP Extensions. Loader được cài sẵn nếu có và chỉ có thể bật khi vượt qua kiểm tra tương thích; không bảo đảm mọi bản PHP đã vá hoặc mọi hệ thống. Bảng dưới đây ghi nhận kết quả kiểm thử ứng viên phát hành, không phải cam kết hỗ trợ của nhà cung cấp. Giữ SELinux ở chế độ enforcing. Alpine vẫn là thử nghiệm. Bộ cài không có loader tương thích PHP 8.0. Bộ cài không có loader tương thích Alpine ARM64 (musl). Bộ cài không có loader Alpine tương thích PHP 5.6 hoặc 7.0. Loader ARM64 cũ không tương thích SELinux enforcing trên EL9/10. [Khả năng tương thích ionCube (1.5.0)](../docs/ioncube-compatibility.md).
+- RAM tối thiểu 256 MiB; khuyến nghị 512 MiB. Ở 256 MiB có website tĩnh, reverse proxy, PHP và CLI SQLite; quản lý cơ sở dữ liệu, dịch vụ nặng và ứng dụng nền bị ẩn. 128 MiB chỉ cố gắng hoạt động, không hỗ trợ chính thức.
+- Alpine Linux 3.25 (amd64/arm64) dùng OpenRC và gói musl gốc. Panel HTTPS cố định cổng 2610; công khai website (80/443) là tùy chọn riêng, SSH/SFTP độc lập. Alpine chưa có MySQL và PageSpeed; MariaDB, PostgreSQL và Valkey (giao thức Redis) có trên cấu hình đầy đủ.
+- Nginx 1.30.9 trên mọi họ hệ điều hành. PageSpeed có trên Debian/Ubuntu và EL; ModSecurity là tùy chọn. Giữ SELinux ở chế độ enforcing.
+- PHP 5.6, 7.0–7.4, 8.0–8.5 và Node.js 18/20/22/24/26; bản cũ chỉ để tương thích. Tổng quan website → Tiện ích PHP cho bật/tắt theo website; ionCube được chuẩn bị khi tương thích, mặc định không tải cho tới khi bật. Module tích hợp sẵn hoặc không khả dụng không thể bật/tắt.
+- SQLite là tùy chọn và không cần daemon. Cài SQLite tại Dịch vụ; trên cấu hình đầy đủ, Website → Cơ sở dữ liệu cho tạo, xóa và quản lý tệp riêng ngoài web root. Trình quản lý HTML sửa bản ghi/bảng, nhập/xuất JSON, CSV và SQL INSERT giá trị trực tiếp (100 bản ghi / 64 KiB mỗi lần nhập; xuất theo trang). Không chạy SQL tùy ý hoặc khôi phục dump toàn bộ. Dùng sao lưu có chữ ký để phục hồi đầy đủ.
+- Cài đặt tài khoản cho phép dùng TOTP chỉ đăng nhập hoặc bảo vệ các thao tác nhạy cảm được chọn, có thể thay đổi về sau. Quyền được cấp không áp dụng lại khi tạo lại website. Cấu hình nginx thô chỉ dành cho quản trị viên toàn cục. Vé trình quản lý DB giới hạn phạm vi và thời hạn.
+- Sao lưu bao gồm snapshot SQLite nhất quán với WAL; khôi phục được kiểm tra và không ghi đè ID SQLite đã có. Trên Alpine, DNS Agent chạy OpenRC riêng; DNS có thẩm quyền cần TCP và UDP 53.
 
-- Hồ sơ RAM của bản thử nghiệm: mục tiêu tối thiểu 256 MiB, khuyến nghị 512 MiB với thiết lập tiết kiệm; 128 MiB chỉ hỗ trợ cố gắng tối đa và không còn là điều kiện phát hành.
-- Thêm dịch vụ dòng lệnh SQLite, tùy chọn bảo vệ thao tác tài khoản bằng TOTP và tăng cường phân quyền được ủy quyền.
-- Alpine 3.25 thử nghiệm: PHP 5.6, 7.0–7.4 và 8.0–8.5 trên x86_64 và arm64; đã đạt kiểm thử vòng đời PHP-FPM/SQLite. Hỗ trợ Alpine chính thức, đồng nhất nginx và điều khiển extension theo website chưa hoàn tất.
+[ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 ## [1.4.1] - 2026-12-27
 

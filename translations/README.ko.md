@@ -3,7 +3,7 @@
 <h1 align="center">Mini Panel</h1>
 
 <p align="center">
-Go로 작성된 작은 VPS용 경량 호스팅 제어판입니다. 바이너리 하나로 동작하며 1 vCPU / 1 GB RAM 환경에서도 잘 돌아갑니다.<br>
+Go로 작성된 작은 VPS용 경량 호스팅 제어판입니다. 바이너리 하나로 동작하며 1 vCPU / 256 MiB RAM 환경에서도 잘 돌아갑니다.<br>
 <a href="https://mpanel.biz">mpanel.biz</a> · <a href="https://mpanel.biz/install/">설치</a> · <a href="https://github.com/marixdev/mini-panel/releases">릴리스</a> · <a href="https://demo.mpanel.biz">데모</a> · <a href="https://t.me/minipanelbiz">Telegram</a>
 </p>
 
@@ -19,13 +19,29 @@ root 계정으로 VPS에 로그인한 뒤 다음 명령을 실행합니다.
 curl -fsSL https://mpanel.biz/install.sh | sh
 ```
 
-설치 프로그램은 운영체제를 확인하고, 최신 GitHub 릴리스에서 `mpn`을 내려받은 뒤 그 SHA-256을 `SHA256SUMS`와 비교합니다. 이후 PageSpeed 모듈이 포함된 nginx 1.30.7과, 자체 서명 인증서를 사용하여 포트 2610에서 동작하는 패널을 설치합니다. ModSecurity 모듈은 Security 탭에서 웹 애플리케이션 방화벽을 켠 경우에만 설치됩니다. 설치 프로그램은 PHP, Node.js, 데이터베이스를 **설치하지 않습니다**. 이들은 나중에 패널의 Services 페이지에서 선택합니다.
+설치 프로그램은 SHA256SUMS의 minisign 서명 및 체크섬을 확인합니다. PHP, Node.js 및 DB는 선택 사항입니다.
+
+모든 계열에서 Nginx 1.30.9. PageSpeed는 Debian/Ubuntu 및 EL에서 제공, ModSecurity는 선택. SELinux enforcing 유지.
 
 설치가 끝나면 출력되는 설정 링크 (`https://<IP>:2610/setup?t=…`)를 열어 관리자 계정을 만듭니다. 이 링크에는 일회용 키가 포함되어 있으며, 계정이 만들어질 때까지 유효합니다. `mpn web setup-link`를 실행하면 다시 확인할 수 있습니다.
 
 옵션: `MPN_VERSION=1.0.2`를 지정하면 특정 버전을 설치하고, `MPN_PANEL_PORT=2610`을 지정하면 패널 포트를 변경합니다.
 
 **지원 운영체제:** Ubuntu 22.04, 24.04, 26.04, Debian 12, 13, AlmaLinux, Rocky Linux, CentOS Stream 9, 10 (x86_64 또는 arm64(aarch64)). RHEL 계열에서는 SELinux를 계속 켜 두고 firewalld는 끕니다 (방화벽은 패널이 nftables로 관리합니다).
+
+
+## 1.5.0 지원 및 제한
+
+- 최소 RAM 256 MiB, 512 MiB 권장. 256 MiB에서는 정적 사이트, 리버스 프록시, PHP, SQLite CLI를 제공하며 DB 관리, 무거운 서비스와 백그라운드 앱은 숨깁니다. 128 MiB는 공식 지원하지 않습니다.
+- Alpine Linux 3.25(amd64/arm64)는 OpenRC 및 musl 네이티브 패키지를 사용합니다. 패널 HTTPS 2610 고정, 웹 공개(80/443)는 선택, SSH/SFTP는 별도입니다. Alpine에는 MySQL과 PageSpeed가 없으며 전체 프로필에서 MariaDB, PostgreSQL, Valkey(Redis 프로토콜)를 제공합니다.
+- 모든 계열에서 Nginx 1.30.9. PageSpeed는 Debian/Ubuntu 및 EL에서 제공, ModSecurity는 선택. SELinux enforcing 유지.
+- PHP 5.6, 7.0–7.4, 8.0–8.5 및 Node.js 18/20/22/24/26. 구버전은 호환성 전용. 사이트 개요 → PHP 확장에서 사이트별 전환. 호환되는 ionCube는 준비되며 활성화 전까지 꺼져 있습니다. 내장 또는 미지원 모듈은 전환할 수 없습니다.
+- SQLite는 선택 사항이며 데몬이 없습니다. 서비스에서 설치한 뒤 전체 프로필의 사이트 → 데이터베이스에서 웹 루트 외부의 전용 파일 생성·삭제·관리. 행/테이블 편집 및 JSON, CSV, 리터럴 SQL INSERT 가져오기/내보내기(가져오기당 100행 / 64 KiB, 페이지별 내보내기). 임의 SQL·전체 덤프 복원 불가; 전체 복구에는 서명 백업 사용.
+- 계정 설정에서 로그인만 TOTP 또는 선택한 민감 작업 보호를 설정·변경합니다. 사이트 재생성 시 위임 권한은 승계되지 않습니다. raw nginx 설정은 전역 관리자 전용이며 DB 브라우저 티켓에는 범위와 만료 시간이 있습니다.
+- 백업에 WAL 일관성 SQLite 스냅샷이 포함되며 기존 ID를 덮어쓰지 않고 복원합니다. Alpine DNS Agent는 별도 OpenRC 서비스로 실행; 권한 DNS는 TCP/UDP 53 필요.
+
+[ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
+
 
 ## 기능
 
@@ -49,7 +65,7 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 - `mpn root`는 root로 실행되는 보조 프로세스입니다. Unix 소켓에서 대기하며 고정된 작업 목록만 허용합니다. 모든 값은 명령줄 인수가 되기 전에 다시 검사하며, 셸은 사용하지 않습니다.
 - 비밀번호, 개인 키, 인증서는 인수, 로그, 데이터베이스가 아니라 표준 입력으로 전달됩니다.
 - 서버에 대한 모든 변경은 단계별 계획으로 처리됩니다. 기본적으로는 계획만 보여 주며, `-apply`를 붙여야 실행됩니다. `nginx -t`나 어떤 단계가 실패하면 이전 파일을 복원합니다.
-- nginx는 모든 운영체제에서 1.30.7로 고정됩니다 (nginx.org에서 받고, `apt-mark hold` 또는 `dnf versionlock`으로 고정합니다). 따라서 `apt upgrade`나 `dnf upgrade`를 실행해도 해당 버전용으로 빌드된 모듈이 깨지지 않습니다 ([mpn-packages](https://github.com/marixdev/mpn-packages)). 모든 다운로드는 소스에 기록된 SHA-256과 비교하며, Node.js 릴리스에는 Node.js 릴리스 서명자의 유효한 서명도 있어야 합니다.
+- nginx는 모든 운영체제에서 1.30.9로 고정됩니다 (nginx.org에서 받고, `apt-mark hold` 또는 `dnf versionlock`으로 고정합니다). 따라서 `apt upgrade`나 `dnf upgrade`를 실행해도 해당 버전용으로 빌드된 모듈이 깨지지 않습니다 ([mpn-packages](https://github.com/marixdev/mpn-packages)). 모든 다운로드는 소스에 기록된 SHA-256과 비교하며, Node.js 릴리스에는 Node.js 릴리스 서명자의 유효한 서명도 있어야 합니다.
 - 패널 데이터는 SQLite의 `/var/lib/mpn/mpn.db`(모드 0600)에 저장됩니다.
 
 ## 연관 저장소
@@ -59,7 +75,7 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 | 저장소 | 패널이 사용하는 용도 | 고정 위치 |
 |---|---|---|
 | [marixdev/mpn-mail](https://github.com/marixdev/mpn-mail) | `/webmail/`의 웹메일 (수정된 lilmail) | `internal/mail/webmail.go` |
-| [marixdev/mpn-packages](https://github.com/marixdev/mpn-packages) | nginx 1.30.7용으로 빌드된 PageSpeed 및 ModSecurity 모듈. AlmaLinux, Rocky Linux, CentOS Stream용 PHP 5.6 및 7.0~7.3, 그리고 OWASP CRS | `internal/installer/nginx.go`, `internal/installer/el.go` |
+| [marixdev/mpn-packages](https://github.com/marixdev/mpn-packages) | nginx 1.30.9용으로 빌드된 PageSpeed 및 ModSecurity 모듈. AlmaLinux, Rocky Linux, CentOS Stream용 PHP 5.6 및 7.0~7.3, 그리고 OWASP CRS | `internal/installer/nginx.go`, `internal/installer/el.go` |
 
 ## 명령줄
 

@@ -3,7 +3,7 @@
 <h1 align="center">Mini Panel</h1>
 
 <p align="center">
-Bảng điều khiển hosting nhẹ cho VPS nhỏ, viết bằng Go. Một tệp chạy duy nhất, chạy tốt trên máy 1 vCPU / 1 GB RAM.<br>
+Bảng điều khiển hosting nhẹ cho VPS nhỏ, viết bằng Go. Một tệp chạy duy nhất, chạy tốt trên máy 1 vCPU / 256 MiB RAM.<br>
 <a href="https://mpanel.biz">mpanel.biz</a> · <a href="https://mpanel.biz/install/">Cài đặt</a> · <a href="https://github.com/marixdev/mini-panel/releases">Bản phát hành</a> · <a href="https://demo.mpanel.biz">Demo</a> · <a href="https://t.me/minipanelbiz">Telegram</a>
 </p>
 
@@ -19,13 +19,29 @@ Bảng điều khiển hosting nhẹ cho VPS nhỏ, viết bằng Go. Một tệ
 curl -fsSL https://mpanel.biz/install.sh | sh
 ```
 
-Bộ cài kiểm tra hệ điều hành, tải `mpn` từ bản phát hành mới nhất trên GitHub và so mã SHA-256 với `SHA256SUMS`. Sau đó nó cài nginx 1.30.7 cùng mô-đun pagespeed, rồi cài panel ở cổng 2610 với chứng chỉ tự ký. Mô-đun ModSecurity chỉ được cài khi bạn bật tường lửa ứng dụng web trong tab Bảo mật. Bộ cài **không** cài PHP, Node.js hay cơ sở dữ liệu: bạn chọn những thứ đó sau, trong trang Dịch vụ của panel.
+Bộ cài kiểm chữ ký minisign của SHA256SUMS và checksum chương trình. PHP, Node.js và cơ sở dữ liệu là tùy chọn.
+
+Nginx 1.30.9 trên mọi họ hệ điều hành. PageSpeed có trên Debian/Ubuntu và EL; ModSecurity là tùy chọn. Giữ SELinux ở chế độ enforcing.
 
 Cài xong, mở liên kết thiết lập được in ra (`https://<IP>:2610/setup?t=…`) để tạo tài khoản quản trị. Liên kết có khoá dùng một lần và chỉ dùng được cho tới khi có tài khoản; `mpn web setup-link` in lại liên kết.
 
 Tùy chọn: `MPN_VERSION=1.0.2` để cài một bản cố định, `MPN_PANEL_PORT=2610` để đổi cổng panel.
 
 **Hệ điều hành:** Ubuntu 22.04, 24.04, 26.04, Debian 12, 13, và AlmaLinux, Rocky Linux, CentOS Stream 9, 10; kiến trúc x86_64 hoặc arm64 (aarch64). Trên họ RHEL, SELinux vẫn bật và firewalld bị tắt (panel quản lý tường lửa bằng nftables).
+
+
+## Hỗ trợ và giới hạn của 1.5.0
+
+- RAM tối thiểu 256 MiB; khuyến nghị 512 MiB. Ở 256 MiB có website tĩnh, reverse proxy, PHP và CLI SQLite; quản lý cơ sở dữ liệu, dịch vụ nặng và ứng dụng nền bị ẩn. 128 MiB chỉ cố gắng hoạt động, không hỗ trợ chính thức.
+- Alpine Linux 3.25 (amd64/arm64) dùng OpenRC và gói musl gốc. Panel HTTPS cố định cổng 2610; công khai website (80/443) là tùy chọn riêng, SSH/SFTP độc lập. Alpine chưa có MySQL và PageSpeed; MariaDB, PostgreSQL và Valkey (giao thức Redis) có trên cấu hình đầy đủ.
+- Nginx 1.30.9 trên mọi họ hệ điều hành. PageSpeed có trên Debian/Ubuntu và EL; ModSecurity là tùy chọn. Giữ SELinux ở chế độ enforcing.
+- PHP 5.6, 7.0–7.4, 8.0–8.5 và Node.js 18/20/22/24/26; bản cũ chỉ để tương thích. Tổng quan website → Tiện ích PHP cho bật/tắt theo website; ionCube được chuẩn bị khi tương thích, mặc định không tải cho tới khi bật. Module tích hợp sẵn hoặc không khả dụng không thể bật/tắt.
+- SQLite là tùy chọn và không cần daemon. Cài SQLite tại Dịch vụ; trên cấu hình đầy đủ, Website → Cơ sở dữ liệu cho tạo, xóa và quản lý tệp riêng ngoài web root. Trình quản lý HTML sửa bản ghi/bảng, nhập/xuất JSON, CSV và SQL INSERT giá trị trực tiếp (100 bản ghi / 64 KiB mỗi lần nhập; xuất theo trang). Không chạy SQL tùy ý hoặc khôi phục dump toàn bộ. Dùng sao lưu có chữ ký để phục hồi đầy đủ.
+- Cài đặt tài khoản cho phép dùng TOTP chỉ đăng nhập hoặc bảo vệ các thao tác nhạy cảm được chọn, có thể thay đổi về sau. Quyền được cấp không áp dụng lại khi tạo lại website. Cấu hình nginx thô chỉ dành cho quản trị viên toàn cục. Vé trình quản lý DB giới hạn phạm vi và thời hạn.
+- Sao lưu bao gồm snapshot SQLite nhất quán với WAL; khôi phục được kiểm tra và không ghi đè ID SQLite đã có. Trên Alpine, DNS Agent chạy OpenRC riêng; DNS có thẩm quyền cần TCP và UDP 53.
+
+[ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
+
 
 ## Tính năng
 
@@ -49,7 +65,7 @@ Tùy chọn: `MPN_VERSION=1.0.2` để cài một bản cố định, `MPN_PANEL
 - `mpn root` là trình hỗ trợ chạy bằng root, nghe trên socket Unix và chỉ nhận một danh sách thao tác cố định. Mỗi giá trị được kiểm tra lại trước khi thành đối số dòng lệnh, không qua shell.
 - Mật khẩu, khóa riêng và chứng chỉ đi qua đầu vào chuẩn, không nằm trong đối số, log hay cơ sở dữ liệu.
 - Mọi thay đổi trên máy là một kế hoạch gồm nhiều bước, mặc định chỉ xem thử và chạy thật khi có `-apply`. Nếu `nginx -t` hoặc một bước lỗi, tệp cũ được khôi phục.
-- nginx được ghim ở 1.30.7 trên mọi hệ điều hành (từ nginx.org, khoá bằng `apt-mark hold` hoặc `dnf versionlock`), nên `apt upgrade` hay `dnf upgrade` không làm hỏng các mô-đun đã build cho bản đó ([mpn-packages](https://github.com/marixdev/mpn-packages)). Mọi tệp tải về đều được so với mã SHA-256 ghi sẵn trong mã nguồn, và bản phát hành Node.js còn phải có chữ ký hợp lệ của người phát hành Node.js.
+- nginx được ghim ở 1.30.9 trên mọi hệ điều hành (từ nginx.org, khoá bằng `apt-mark hold` hoặc `dnf versionlock`), nên `apt upgrade` hay `dnf upgrade` không làm hỏng các mô-đun đã build cho bản đó ([mpn-packages](https://github.com/marixdev/mpn-packages)). Mọi tệp tải về đều được so với mã SHA-256 ghi sẵn trong mã nguồn, và bản phát hành Node.js còn phải có chữ ký hợp lệ của người phát hành Node.js.
 - Dữ liệu của panel nằm trong SQLite, `/var/lib/mpn/mpn.db` quyền 0600.
 
 ## Các repo đi kèm
@@ -59,7 +75,7 @@ Panel tải các thành phần sau từ bản phát hành của chúng và so m�
 | Repo | Panel dùng để | Ghim ở |
 |---|---|---|
 | [marixdev/mpn-mail](https://github.com/marixdev/mpn-mail) | Web mail ở `/webmail/` (bản tùy biến của lilmail) | `internal/mail/webmail.go` |
-| [marixdev/mpn-packages](https://github.com/marixdev/mpn-packages) | Mô-đun PageSpeed và ModSecurity build cho nginx 1.30.7; PHP 5.6, 7.0 đến 7.3 và OWASP CRS cho AlmaLinux, Rocky Linux, CentOS Stream | `internal/installer/nginx.go`, `internal/installer/el.go` |
+| [marixdev/mpn-packages](https://github.com/marixdev/mpn-packages) | Mô-đun PageSpeed và ModSecurity build cho nginx 1.30.9; PHP 5.6, 7.0 đến 7.3 và OWASP CRS cho AlmaLinux, Rocky Linux, CentOS Stream | `internal/installer/nginx.go`, `internal/installer/el.go` |
 
 ## Dòng lệnh
 

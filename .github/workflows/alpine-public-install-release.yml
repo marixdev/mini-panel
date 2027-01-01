@@ -40,7 +40,8 @@ jobs:
           go-version-file: go.mod
       - name: Build preview binary
         run: |
-          go test ./internal/installer -run '^TestAlpinePreviewPlan
+          go test ./internal/installer -run '^TestAlpinePreviewPlan$' -v
+          go test ./cmd/mpn -run '^TestUpdate(RestartCommands|StreamCopy)$' -v
           mkdir -p "$RUNNER_TEMP/preview"
           CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/preview/mpn" ./cmd/mpn
       - name: Install on clean Alpine and reject accidental reinstallation

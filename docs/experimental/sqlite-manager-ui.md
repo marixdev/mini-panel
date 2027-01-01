@@ -1,6 +1,6 @@
-# Native SQLite manager candidate
+# Native SQLite manager (1.5.0)
 
-The UI assets are derived from marixdev/mpn-sqliteadmin (commit 6de8320e3d2b5999f5ce271a2e2d7a9062e268a4, MIT; retain the upstream license in assets/sqliteadmin/LICENSE). The RC embeds the template, CSS and JavaScript into the existing Mini Panel binary. No node process, extra port or PHP runtime is required.
+The UI assets are derived from marixdev/mpn-sqliteadmin (commit 3fe0333d86dc1628180414c728fca90a99a64b25, MIT; retain the upstream license in assets/sqliteadmin/LICENSE). Mini Panel embeds the template, CSS and JavaScript into the existing Mini Panel binary. No node process, extra port or PHP runtime is required.
 
 The site database tab opens the new manager. The prior bounded preview/edit routes remain available for compatibility. The manager checks the installed SQLite service, resource profile, current website generation, existing Manage role and database browser flag. The root helper only starts a bounded operation as the marked, unprivileged site UID. SQL identifiers are verified against ordinary main-schema tables and quoted; values are parameters. No arbitrary SQL, paths, extension loading, or virtual tables.
 
@@ -9,3 +9,5 @@ Reads use the session CSRF token and POST /databases/sqlite/api. Writes submit o
 ## Platform matrix
 
 The optional CLI uses the OS-maintained sqlite3 package: sqlite3 on Debian/Ubuntu and sqlite on EL/Alpine. The manager uses the embedded modernc SQLite driver in the same architecture-specific Go binary, no daemon. Candidate CI covers Debian 12/13, Ubuntu 22.04/24.04/26.04, AlmaLinux 9/10, Rocky Linux 9/10, CentOS Stream 9/10 and Alpine 3.25 on amd64/arm64. The current full web manager is enabled on the Full RAM profile (guest-visible RAM >=448 MiB); Compact can install the CLI but database management routes are intentionally disabled by the current resource policy.
+
+Verification: [24 OS/architecture checks](https://github.com/marixdev/mini-panel/actions/runs/53024202074), [native browser](https://github.com/marixdev/mpn-sqliteadmin/actions/runs/53067420207), [real Alpine VPS](https://github.com/marixdev/mini-panel/actions/runs/53067538930).

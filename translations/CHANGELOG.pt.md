@@ -6,11 +6,15 @@ Traduzido de [CHANGELOG.md](../CHANGELOG.md) (inglês). Outros idiomas: [English
 
 ## [Unreleased]
 
-- **Compatibilidade do ionCube (1.5.0):** Mini Panel 1.5.0 mostra a disponibilidade na seleção do PHP e nas extensões PHP da visão geral do site. A ativação exige verificação de compatibilidade. A tabela descreve a validação da versão candidata, não uma garantia do fornecedor. Mantenha SELinux enforcing; Alpine continua experimental. Não há carregador compatível com PHP 8.0 no pacote. Não há carregador compatível com Alpine ARM64 (musl) no pacote. Não há carregador Alpine compatível com PHP 5.6 ou 7.0 no pacote. O carregador ARM64 antigo é incompatível com SELinux enforcing no EL9/10. [Compatibilidade do ionCube (1.5.0)](../docs/ioncube-compatibility.md).
+- RAM mínima de 256 MiB; 512 MiB recomendados. Em 256 MiB: sites estáticos, proxy reverso, PHP e CLI SQLite; gerenciamento de bancos, serviços pesados e apps em segundo plano ficam ocultos. 128 MiB sem suporte oficial.
+- Alpine Linux 3.25 (amd64/arm64) usa OpenRC e pacotes musl nativos. HTTPS do painel fixo em 2610; publicação web (80/443) opcional, SSH/SFTP separado. MySQL e PageSpeed indisponíveis no Alpine; MariaDB, PostgreSQL e Valkey (protocolo Redis) no perfil completo.
+- Nginx 1.30.9 em todas as famílias. PageSpeed no Debian/Ubuntu e EL; ModSecurity opcional. Mantenha SELinux enforcing.
+- PHP 5.6, 7.0–7.4, 8.0–8.5 e Node.js 18/20/22/24/26; versões antigas só por compatibilidade. Visão geral do site → extensões PHP: alternância por site; ionCube preparado se compatível e desligado até ativação. Módulos embutidos ou indisponíveis não podem ser alternados.
+- SQLite opcional, sem daemon. Instale em Serviços; no perfil completo, Site → Bancos de dados cria, exclui e gerencia arquivos privados fora da raiz web. Editar linhas/tabelas, importar/exportar JSON, CSV e SQL INSERT literal (100 linhas / 64 KiB por importação, exportação paginada). Sem SQL arbitrário ou dump completo; use backups assinados para recuperação integral.
+- Configurações de conta: TOTP só no login ou nas ações sensíveis escolhidas, alteráveis depois. Papéis delegados não são reutilizados após recriação. Configuração nginx bruta só para administrador global. Tickets do navegador de BD têm escopo e expiração.
+- Backups incluem snapshots SQLite consistentes com WAL; restauração não sobrescreve ID existente. No Alpine, DNS Agent usa OpenRC separado; DNS autoritativo requer TCP e UDP 53.
 
-- Perfis de memória do candidato: meta mínima de 256 MiB, recomendação de 512 MiB com ajustes econômicos; 128 MiB é experimental e não é mais um requisito de lançamento.
-- Serviço SQLite de linha de comando, proteção TOTP configurável para ações da conta e autorização delegada reforçada.
-- Alpine 3.25 experimental: PHP 5.6, 7.0–7.4 e 8.0–8.5 em x86_64 e arm64; testes do ciclo PHP-FPM/SQLite aprovados. Suporte em produção, nginx unificado e controle de extensões por site ainda não estão concluídos.
+[ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 ## [1.4.1] - 2026-12-27
 

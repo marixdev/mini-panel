@@ -6,11 +6,15 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 
 ## [Unreleased]
 
-- **ionCube uyumluluğu (1.5.0):** Mini Panel 1.5.0, PHP seçiminde ve site genel bakışındaki PHP uzantılarında kullanılabilirliği gösterir. Etkinleştirme uyumluluk denetiminden sonra mümkündür. Tablo sürüm adayının doğrulamasıdır, üretici garantisi değildir. SELinux enforcing açık kalmalıdır; Alpine deneyseldir. Uyumlu PHP 8.0 yükleyicisi pakete dahil değil. Uyumlu Alpine ARM64 (musl) yükleyicisi pakete dahil değil. PHP 5.6 veya 7.0 için uyumlu Alpine yükleyicisi dahil değil. Eski ARM64 yükleyicisi EL9/10 üzerinde SELinux enforcing ile uyumsuz. [ionCube uyumluluğu (1.5.0)](../docs/ioncube-compatibility.md).
+- En az 256 MiB RAM; 512 MiB önerilir. 256 MiB'de statik site, ters proxy, PHP ve SQLite CLI vardır; veritabanı yönetimi, ağır hizmetler ve arka plan uygulamaları gizlenir. 128 MiB resmen desteklenmez.
+- Alpine Linux 3.25 (amd64/arm64) OpenRC ve yerel musl paketlerini kullanır. HTTPS paneli 2610'a sabit; web yayını (80/443) isteğe bağlı, SSH/SFTP ayrı. Alpine'da MySQL ve PageSpeed yok; tam profilde MariaDB, PostgreSQL ve Valkey (Redis protokolü) var.
+- Tüm ailelerde Nginx 1.30.9. Debian/Ubuntu ve EL'de PageSpeed; ModSecurity isteğe bağlı. SELinux enforcing bırakılmalı.
+- PHP 5.6, 7.0–7.4, 8.0–8.5 ve Node.js 18/20/22/24/26; eski sürümler yalnız uyumluluk için. Site Genel Bakış → PHP uzantıları: site bazında aç/kapat; uyumlu ionCube hazırlanır ve etkinleştirilene kadar kapalıdır. Yerleşik veya kullanılamayan modüller değiştirilemez.
+- SQLite isteğe bağlı, daemon yok. Hizmetler'den kurun; tam profilde Site → Veritabanları, web kökü dışındaki özel dosyaları oluşturur, siler ve yönetir. Satır/tablo düzenleme, JSON, CSV ve SQL literal INSERT içe/dışa aktarma (100 satır / 64 KiB, sayfalı dışa aktarma). Serbest SQL veya tam dump yok; tam kurtarma için imzalı yedek kullanın.
+- Hesap ayarları: yalnız girişte TOTP veya seçilen hassas işlemleri koruma, sonradan değişebilir. Devredilen roller site yeniden oluşturulunca geçerli olmaz. Ham nginx yapılandırması yalnız global yöneticiye açık; DB tarayıcı biletleri kapsamlı ve süreli.
+- Yedekler WAL ile tutarlı SQLite anlık görüntüleri içerir; mevcut ID üzerine yazılmaz. Alpine DNS Agent ayrı OpenRC hizmetidir; yetkili DNS TCP ve UDP 53 gerektirir.
 
-- Sürüm adayı bellek profilleri: en az 256 MiB hedefi, ekonomik ayarlarla 512 MiB önerilir; 128 MiB deneysel olup artık yayın koşulu değildir.
-- SQLite komut satırı hizmeti, hesap işlemleri için yapılandırılabilir TOTP koruması ve güçlendirilmiş yetki devri.
-- Deneysel Alpine 3.25: x86_64 ve arm64 üzerinde PHP 5.6, 7.0–7.4 ve 8.0–8.5; PHP-FPM/SQLite yaşam döngüsü testleri geçti. Üretim desteği, ortak nginx ve site başına eklenti kontrolü henüz tamamlanmadı.
+[ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 ## [1.4.1] - 2026-12-27
 

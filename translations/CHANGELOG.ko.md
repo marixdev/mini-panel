@@ -6,11 +6,15 @@ Mini Panel의 모든 주요 변경 사항은 여기에 기록합니다. 버전 �
 
 ## [Unreleased]
 
-- **ionCube 호환성 (1.5.0):** Mini Panel 1.5.0은 PHP 선택 및 웹사이트 개요의 PHP 확장에서 ionCube 사용 가능 여부를 표시합니다. 호환성 검사 후에만 활성화할 수 있습니다. 아래 표는 릴리스 후보 검증 결과이며 공급업체 보증이 아닙니다. SELinux enforcing을 유지하세요. Alpine은 실험적입니다. PHP 8.0 호환 로더가 포함되어 있지 않습니다. Alpine ARM64 (musl) 호환 로더가 포함되어 있지 않습니다. Alpine PHP 5.6 또는 7.0 호환 로더가 포함되어 있지 않습니다. 구형 ARM64 로더는 EL9/10의 SELinux enforcing과 호환되지 않습니다. [ionCube 호환성 (1.5.0)](../docs/ioncube-compatibility.md).
+- 최소 RAM 256 MiB, 512 MiB 권장. 256 MiB에서는 정적 사이트, 리버스 프록시, PHP, SQLite CLI를 제공하며 DB 관리, 무거운 서비스와 백그라운드 앱은 숨깁니다. 128 MiB는 공식 지원하지 않습니다.
+- Alpine Linux 3.25(amd64/arm64)는 OpenRC 및 musl 네이티브 패키지를 사용합니다. 패널 HTTPS 2610 고정, 웹 공개(80/443)는 선택, SSH/SFTP는 별도입니다. Alpine에는 MySQL과 PageSpeed가 없으며 전체 프로필에서 MariaDB, PostgreSQL, Valkey(Redis 프로토콜)를 제공합니다.
+- 모든 계열에서 Nginx 1.30.9. PageSpeed는 Debian/Ubuntu 및 EL에서 제공, ModSecurity는 선택. SELinux enforcing 유지.
+- PHP 5.6, 7.0–7.4, 8.0–8.5 및 Node.js 18/20/22/24/26. 구버전은 호환성 전용. 사이트 개요 → PHP 확장에서 사이트별 전환. 호환되는 ionCube는 준비되며 활성화 전까지 꺼져 있습니다. 내장 또는 미지원 모듈은 전환할 수 없습니다.
+- SQLite는 선택 사항이며 데몬이 없습니다. 서비스에서 설치한 뒤 전체 프로필의 사이트 → 데이터베이스에서 웹 루트 외부의 전용 파일 생성·삭제·관리. 행/테이블 편집 및 JSON, CSV, 리터럴 SQL INSERT 가져오기/내보내기(가져오기당 100행 / 64 KiB, 페이지별 내보내기). 임의 SQL·전체 덤프 복원 불가; 전체 복구에는 서명 백업 사용.
+- 계정 설정에서 로그인만 TOTP 또는 선택한 민감 작업 보호를 설정·변경합니다. 사이트 재생성 시 위임 권한은 승계되지 않습니다. raw nginx 설정은 전역 관리자 전용이며 DB 브라우저 티켓에는 범위와 만료 시간이 있습니다.
+- 백업에 WAL 일관성 SQLite 스냅샷이 포함되며 기존 ID를 덮어쓰지 않고 복원합니다. Alpine DNS Agent는 별도 OpenRC 서비스로 실행; 권한 DNS는 TCP/UDP 53 필요.
 
-- 릴리스 후보 메모리 프로필: 최소 목표 256 MiB, 절약 설정의 512 MiB 권장. 128 MiB는 실험적이며 릴리스 필수 조건에서 제외.
-- SQLite CLI 서비스, 계정 작업별 TOTP 보호 설정, 위임 권한 강화.
-- 실험적 Alpine 3.25: x86_64 및 arm64의 PHP 5.6, 7.0–7.4, 8.0–8.5에서 PHP-FPM/SQLite 수명 주기 테스트 통과. 프로덕션 지원, nginx 통합, 사이트별 확장 제어는 아직 완료되지 않음.
+[ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 ## [1.4.1] - 2026-12-27
 
