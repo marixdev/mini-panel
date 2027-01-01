@@ -1,0 +1,36 @@
+name: Alpine PHP app targeted retry
+on:
+  push:
+    branches: [fix/alpine-app-source-hybrid]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apps:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        target:
+          - {app: codeigniter, php: '8.4', backend: apache}
+          - {app: yii, php: '8.2', backend: nginx}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and unit tests
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go test ./internal/apps ./internal/provision ./internal/web ./cmd/mpn -run 'TestAlpine(WordPress|PHPApplication|ApplicationRoots|Root)|TestApp'
+          mkdir -p "$RUNNER_TEMP/panel-lab"
+          go build -trimpath -o "$RUNNER_TEMP/panel-lab/mpn" ./cmd/mpn
+      - name: Application install
+        env:
+          TEST_APP: ${{ matrix.target.app }}
+          TEST_PHP: ${{ matrix.target.php }}
+          TEST_BACKEND: ${{ matrix.target.backend }}
+        run: bash scripts/ci/alpine-php-apps.sh

@@ -1,7 +1,7 @@
 name: Alpine PHP app lifecycle
 on:
   push:
-    branches: [main, fix/alpine-php-apps, fix/alpine-app-source-hybrid]
+    branches: [main, fix/alpine-php-apps]
     paths:
       - 'internal/apps/**'
       - 'internal/apache/**'
@@ -33,7 +33,7 @@ jobs:
           - {runner: ubuntu-24.04, app: wordpress, php: '7.4', backend: nginx}
           - {runner: ubuntu-24.04-arm, app: wordpress, php: '7.4', backend: apache}
           - {runner: ubuntu-24.04, app: phpbb, php: '7.2', backend: apache}
-          - {runner: ubuntu-24.04-arm, app: yii, php: '7.4', backend: nginx}
+          - {runner: ubuntu-24.04-arm, app: yii, php: '8.2', backend: nginx}
           - {runner: ubuntu-24.04, app: laravel, php: '8.2', backend: apache}
           - {runner: ubuntu-24.04-arm, app: laravel, php: '8.2', backend: nginx}
           - {runner: ubuntu-24.04, app: wordpress, php: '8.3', backend: nginx}

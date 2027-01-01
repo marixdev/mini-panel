@@ -322,7 +322,7 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
         // Use SymLinksIfOwnerMatch from the isolated Apache configuration,
         // not the bundled unrestricted FollowSymLinks option.
         install = append(install, installer.Step{Name: "Safe bundled Apache rewrite options", Actions: []installer.Action{
-            inRoot(p, "if [ -f public/.htaccess ]; then sed -i -E '/^[[:space:]]*Options[[:space:]]+\\+FollowSymLinks[[:space:]]*$/Id' public/.htaccess; fi"),
+            inRoot(p, "if [ -f public/.htaccess ]; then sed -i -E '/^[[:space:]]*Options[[:space:]]+\\+[Ff]ollow[Ss]ym[Ll]inks[[:space:]]*$/d' public/.htaccess; fi"),
         }})
     }
     return prep, install, nil

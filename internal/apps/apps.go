@@ -53,7 +53,7 @@ var recipes = []Recipe{
 	{ID: "laravel", Label: "Laravel", MinPHP: "8.2", Package: "laravel/laravel", DocRoot: "public", PHPIni: map[string]string{"memory_limit": "256M"}},
 	{ID: "codeigniter", Label: "CodeIgniter 4", MinPHP: "8.1", Package: "codeigniter4/appstarter", DocRoot: "public", Needs: []string{"intl"}},
 	{ID: "cakephp", Label: "CakePHP", MinPHP: "8.1", Package: "cakephp/app", DocRoot: "webroot", Needs: []string{"intl"}},
-	{ID: "yii", Label: "Yii 2", MinPHP: "7.4", Package: "yiisoft/yii2-app-basic", DocRoot: "web"},
+	{ID: "yii", Label: "Yii 2", MinPHP: "8.2", Package: "yiisoft/yii2-app-basic", DocRoot: "web"},
 	// phpBB has its own installer in the browser: mpn puts the files and the database in place, and the person finishes in /install/.
 	{ID: PHPBBID, Label: "phpBB", MinPHP: "7.2", ZipURL: PHPBBURL, ZipSHA256: PHPBBSHA256, PHPIni: map[string]string{"memory_limit": "256M"}},
 }
