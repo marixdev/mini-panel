@@ -23,7 +23,8 @@ printf '<html><head></head><body>\n <p>hello</p>\n<!-- a comment -->\n</body></h
 module=/usr/lib/nginx/modules/mpn-ngx_pagespeed_module.so
 test ! -e "$module"
 if [ "$TEST_RAM" = 256 ]; then
-  if mpn site speed -name speed -on=true -apply; then exit 1; fi
+  if mpn site speed -name speed -on=true -apply >/tmp/refusal 2>&1; then exit 1; fi
+  grep -q "minimum resource profile" /tmp/refusal
   test ! -e "$module"
   exit 0
 fi
