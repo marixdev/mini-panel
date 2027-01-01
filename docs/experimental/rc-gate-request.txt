@@ -1,1 +1,1 @@
-Final 1.5.0 release validation: Alpine uninstall, Apache restart readiness, PHP apps, security, resource profiles and upgrade compatibility.
+Final 1.5.0 republication gate: native Alpine ModSecurity with OWASP CRS on demand; fresh full and minimum profiles, existing security, installer, upgrade, app and uninstall regression checks.

@@ -28,7 +28,7 @@ query='?q=%3Cscript%3Ealert(1)%3C/script%3E'
 code() { curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -H 'Host: preview.example.test' "$site$1"; }
 expect() {
   for i in $(seq 1 20); do
-    got="$(code "$1")"
+    got="$(code "$1")" || got=000
     if [ "$got" = "$2" ]; then return 0; fi
     sleep 1
   done
