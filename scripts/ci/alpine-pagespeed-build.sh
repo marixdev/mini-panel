@@ -53,6 +53,29 @@ bash -ec 'mapfile -t args < /tmp/nginx-args; ./configure "${args[@]}"'
 test -f objs/ngx_auto_config.h
 cp -a /source/. /work/pagespeed/
 cd /work/pagespeed
+# Alpine's nginx is built with HTTP/3. The upstream Bazel header-only
+# target lists HTTP/3 headers but omits their include directory and the
+# QUIC headers entirely. Declare both as sandbox inputs; do not disable
+# QUIC or alter nginx's generated ABI configuration.
+test -f /work/nginx/src/event/quic/ngx_event_quic.h
+test -f /work/nginx/src/http/v3/ngx_http_v3.h
+python3 - <<'PY'
+from pathlib import Path
+p = Path("bazel/nginx.BUILD")
+s = p.read_text()
+# Patch only the full nginx target used by the PageSpeed module.
+changes = [
+    ('        "src/event/modules/*.h",', '        "src/event/modules/*.h",\n        "src/event/quic/*.h",'),
+    ('        "src/http/v2",', '        "src/http/v2",\n        "src/http/v3",'),
+    ('        "src/event/modules",', '        "src/event/modules",\n        "src/event/quic",'),
+]
+for old, new in changes:
+    if s.count(old) != 1:
+        raise SystemExit("unexpected pinned nginx BUILD: " + old)
+    s = s.replace(old, new, 1)
+p.write_text(s)
+PY
+echo ALPINE_PAGESPEED_QUIC_HEADERS_PATCHED
 # NASM 3 supports -Ox but no longer lists it in -hf. The pinned upstream
 # libaom still checks the help text. Prove the actual assembler operation
 # first, then apply the same narrow workaround upstream uses for resolute.
