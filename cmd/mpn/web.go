@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"mpn/internal/community"
 	"mpn/internal/ctl"
 	"mpn/internal/dbadmin"
 	"mpn/internal/distro"
@@ -162,9 +163,10 @@ func webServe(args []string) {
 	updates := &web.UpdateChecker{File: filepath.Join(filepath.Dir(*account), "update-check.json")}
 	updates.Load()
 	srv := &web.Server{
-		Resource: resourceprofile.Detect(),
-		Mon:      collector,
-		Account:  func() (webauth.Account, error) { return webauth.LoadAccount(*account) },
+		Activation: community.New(filepath.Join(filepath.Dir(*account), "activation.json")),
+		Resource:   resourceprofile.Detect(),
+		Mon:        collector,
+		Account:    func() (webauth.Account, error) { return webauth.LoadAccount(*account) },
 		// The account file is in the one folder the panel may write to and belongs to the panel's own account, so a new password or
 		// the secret of the two-step sign-in is saved by the panel itself.
 		SaveAccount:   func(a webauth.Account) error { return webauth.SaveAccount(*account, a, -1, -1) },

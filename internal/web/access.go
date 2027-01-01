@@ -52,6 +52,9 @@ func onDB(min webauth.Role, dbSrc string) rule {
 
 // accessRules is the whole policy for signed-in requests. Routes that need no sign-in are in publicRoutes.
 var accessRules = map[string]rule{
+	"GET /activation":        adminOnly,
+	"POST /activation/begin": adminOnly,
+	"POST /activation/poll":  adminOnly,
 	// Own pages of any signed-in user.
 	"POST /logout": anyUser,
 	"GET /result":  anyUser,

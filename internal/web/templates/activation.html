@@ -1,0 +1,16 @@
+{{define "content"}}
+<div class="mb-6"><h1 class="h-page">{{T "page.activation"}}</h1><p class="mt-1 text-sm text-muted-foreground">{{T "activation.description"}}</p></div>
+<section class="card p-5 space-y-4" style="max-width:42rem">
+  {{if .Error}}<div role="alert" class="alert-error">{{.Error}}</div>{{end}}
+  {{if .Activation.Active}}
+    <p class="badge-teal">{{T "activation.active"}}</p><p class="font-mono break-all">{{.Activation.CDKey}}</p>
+    <a class="btn btn-primary" target="_blank" rel="noreferrer noopener" href="https://mpanel.biz/my-servers">{{T "activation.servers"}}</a>
+  {{else if .Activation.Code}}
+    <p class="hint">{{T "activation.instructions"}}</p><p class="font-mono break-all">{{.Activation.Code}}</p><p>{{.Activation.Masked}}</p>
+    <a class="btn btn-primary" href="https://mpanel.biz/activate" target="_blank" rel="noreferrer noopener">{{T "activation.link"}}</a>
+    <form method="post" action="/activation/poll"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn btn-primary">{{T "activation.poll"}}</button></form>
+  {{else}}
+    <p>{{T "activation.privacy"}}</p><form method="post" action="/activation/begin"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn btn-primary">{{T "activation.begin"}}</button></form>
+  {{end}}
+</section>
+{{end}}

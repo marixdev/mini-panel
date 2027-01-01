@@ -16,17 +16,19 @@ import (
 	"github.com/pkg/sftp"
 	"time"
 
+	"mpn/internal/community"
 	"mpn/internal/ctl"
 	"mpn/internal/monitor"
 	"mpn/internal/webauth"
 )
 
 type Server struct {
-	Resource resourceprofile.Mode
-	Account  func() (webauth.Account, error) // read on every login, so a new password applies at once
-	Sessions *webauth.Sessions
-	Throttle *webauth.Throttle
-	Hosts    []string // names the panel answers to, besides localhost; any other Host header is refused
+	Activation *community.Client
+	Resource   resourceprofile.Mode
+	Account    func() (webauth.Account, error) // read on every login, so a new password applies at once
+	Sessions   *webauth.Sessions
+	Throttle   *webauth.Throttle
+	Hosts      []string // names the panel answers to, besides localhost; any other Host header is refused
 	// HostsFile lists more such names, one per line. It is read while the panel runs, so a name added by the SSL page is
 	// accepted at once.
 	HostsFile      string
@@ -121,6 +123,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) routes(mux routeMux) {
 	mux.HandleFunc("GET /language/{language}", s.changeLanguage)
 	s.setupPages(mux)
+	s.activationPages(mux)
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
 		if s.firstRun() {
 			http.Redirect(w, r, "/setup", http.StatusSeeOther)
@@ -295,6 +298,9 @@ func (s *Server) auth(h func(http.ResponseWriter, *http.Request, webauth.Session
 			http.Error(w, "invalid form token; go back, reload the page and try again", http.StatusForbidden)
 			return
 		}
+		if !s.activationGate(w, r, ss) {
+			return
+		}
 		if !s.authorizeAction(w, r, ss) {
 			return
 		}
@@ -449,6 +455,8 @@ type view struct {
 	Svc                                        *svcView
 	CF                                         *cfView
 	SM                                         *siteMailView
+	CommunityEnabled                           bool
+	Activation                                 *community.Status
 	Settings                                   *settingsView
 	Action2FA                                  *actionChallengeView
 	Users                                      *usersView

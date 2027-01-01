@@ -156,6 +156,12 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
+	if s.Activation != nil {
+		if err := s.Activation.Require(); err != nil {
+			refuse(T("activation.unavailable"))
+			return
+		}
+	}
 	if err := create(webauth.Account{User: user, Hash: hash}); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
