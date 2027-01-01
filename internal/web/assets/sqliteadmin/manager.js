@@ -1,6 +1,142 @@
 /* Mini Panel SQLite manager. No framework, dynamic HTML, arbitrary URL, or external dependency. */
 (() => {
   "use strict";
+  // Data-only interchange. SQL is parsed into typed values, never executed.
+  const transfer = (() => {
+    const fail=()=>{throw Error("invalid transfer");};
+    const size=s=>new TextEncoder().encode(s).length;
+    const integer=/^[+-]?\d+$/, real=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+    function numeric(s) {
+      if(integer.test(s)){
+        if(s.length>21)fail();
+        const n=BigInt(s);if(n<(-9223372036854775808n)||n>9223372036854775807n)fail();
+        return {kind:"integer",text:s};
+      }
+      if(!real.test(s)||!Number.isFinite(Number(s)))fail();
+      return {kind:"real",text:s};
+    }
+    function checked(c,allowed) {
+      if(!c||!allowed.has(c.column)||typeof c.text!=="string"||c.text.includes("\0"))fail();
+      const s=c.text;
+      switch(c.kind){
+        case "null":if(s!=="")fail();break;
+        case "text":if(size(s)>4096)fail();break;
+        case "integer":if(numeric(s).kind!=="integer")fail();break;
+        case "real":if(!real.test(s)||!Number.isFinite(Number(s))||s.length>4096)fail();break;
+        case "blob":if(s.length>8192||! /^(?:[0-9a-f]{2})*$/i.test(s))fail();break;
+        default:fail();
+      }
+      return {column:c.column,kind:c.kind,text:s};
+    }
+    function validate(rows,columns,empty=false) {
+      if(!Array.isArray(rows)||(!empty&&!rows.length)||rows.length>100||!columns.length||columns.length>32)fail();
+      const allowed=new Set(columns);
+      return rows.map(row=>{
+        if(!Array.isArray(row)||row.length>columns.length)fail();
+        const seen=new Set();return row.map(c=>{const v=checked(c,allowed);if(seen.has(v.column))fail();seen.add(v.column);return v;});
+      });
+    }
+    // RFC 4180 quoting, LF or CRLF, including quoted line breaks.
+    // Unquoted empty = NULL; quoted empty = empty TEXT. X'hex' = BLOB.
+    function csvRows(source) {
+      const rows=[];let row=[],i=0;
+      while(i<source.length){
+        let value="",quoted=false;
+        if(source[i]==='"'){
+          quoted=true;i++;let closed=false;
+          while(i<source.length){const c=source[i++];if(c!=='"'){value+=c;continue;}
+            if(source[i]==='"'){value+='"';i++;}else{closed=true;break;}}
+          if(!closed)fail();
+        }else{
+          const start=i;while(i<source.length&&!/[\r\n,]/.test(source[i])){if(source[i]==='"')fail();i++;}value=source.slice(start,i);
+        }
+        row.push({value,quoted});if(row.length>32)fail();
+        if(i===source.length){rows.push(row);break;}
+        if(source[i]===","){i++;if(i===source.length){row.push({value:"",quoted:false});if(row.length>32)fail();rows.push(row);}continue;}
+        if(source[i]!=="\r"&&source[i]!=="\n")fail();
+        if(source[i++]==="\r"&&source[i]==="\n")i++;
+        rows.push(row);row=[];if(rows.length>101)fail();
+      }
+      if(rows.length>101)fail();return rows;
+    }
+    function csvImport(source,columns) {
+      const rows=csvRows(source),header=rows.shift()?.map(c=>c.value)||[];
+      if(!header.length||new Set(header).size!==header.length||header.some(c=>!columns.includes(c)))fail();
+      return rows.map(row=>{
+        if(row.length!==header.length)fail();
+        return row.map(({value,quoted},i)=>{
+          let cell={kind:"text",text:value};
+          if(!quoted){
+            if(value==="")cell={kind:"null",text:""};
+            else if(/^X'(?:[0-9a-f]{2})*'$/i.test(value))cell={kind:"blob",text:value.slice(2,-1)};
+            else if(real.test(value))cell=numeric(value);
+          }
+          return {column:header[i],...cell};
+        });
+      });
+    }
+    function sqlImport(source,table,columns) {
+      let i=0;const rows=[];
+      function skip(){while(i<source.length){if(/\s/.test(source[i])){i++;continue;}
+        if(source.startsWith("--",i)){const n=source.indexOf("\n",i+2);i=n<0?source.length:n+1;continue;}
+        if(source.startsWith("/*",i)){const n=source.indexOf("*/",i+2);if(n<0)fail();i=n+2;continue;}break;}}
+      function match(re){skip();re.lastIndex=i;const m=re.exec(source);if(!m)return null;i=re.lastIndex;return m[0];}
+      function need(re){const m=match(re);if(m===null)fail();return m;}
+      function quoted(end){let value="";while(i<source.length){const c=source[i++];if(c!==end){value+=c;continue;}if(end!=="]"&&source[i]===end){value+=end;i++;continue;}return value;}fail();}
+      function ident(){skip();const c=source[i];if(c==='"'||c==='`'||c==="["){i++;return quoted(c==="["?"]":c);}return need(/[a-z_][a-z0-9_$]*/iy);}
+      function literal(){skip();
+        if(source[i]==="'"){i++;return {kind:"text",text:quoted("'")};}
+        if(/^[xX]'/.test(source.slice(i,i+2))){i+=2;const start=i;while(i<source.length&&/[0-9a-f]/i.test(source[i]))i++;const hex=source.slice(start,i);if(source[i++]!=="'")fail();return {kind:"blob",text:hex};}
+        if(match(/NULL\b/iy)!==null)return {kind:"null",text:""};
+        return numeric(need(/[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/y));
+      }
+      skip();while(i<source.length){
+        need(/INSERT\b/iy);need(/INTO\b/iy);if(ident()!==table)fail();
+        let fields=columns;
+        if(match(/\(/y)!==null){fields=[ident()];while(match(/,/y)!==null){if(fields.length>=32)fail();fields.push(ident());}need(/\)/y);}
+        if(!fields.length||new Set(fields).size!==fields.length||fields.some(c=>!columns.includes(c)))fail();
+        need(/VALUES\b/iy);
+        do{need(/\(/y);const row=fields.map((column,n)=>{if(n)need(/,/y);return {column,...literal()};});need(/\)/y);
+          rows.push(row);if(rows.length>100)fail();
+        }while(match(/,/y)!==null);
+        skip();if(i<source.length)need(/;/y);skip();
+      }
+      return rows;
+    }
+    function parse(format,source,table,columns) {
+      if(size(source)>65536||source.includes("\0"))fail();
+      source=source.replace(/^\uFEFF/,"");
+      let rows;
+      if(format==="json"){const data=JSON.parse(source);if(data?.format!=="mpn-sqlite-v1")fail();rows=data.rows;}
+      else if(format==="csv")rows=csvImport(source,columns);
+      else if(format==="sql")rows=sqlImport(source,table,columns);
+      else fail();
+      return validate(rows,columns);
+    }
+    const csvQuote=s=>'"'+s.replaceAll('"','""')+'"';
+    const sqlIdent=s=>'"'+s.replaceAll('"','""')+'"';
+    function scalar(c,format){
+      switch(c.kind){
+        case "null":return format==="csv"?"":"NULL";
+        case "text":return format==="csv"?csvQuote(c.text):"'"+c.text.replaceAll("'","''")+"'";
+        case "blob":return "X'"+c.text+"'";
+        case "real":return integer.test(c.text)?c.text+".0":c.text;
+        default:return c.text;
+      }
+    }
+    function serialize(format,data,table){
+      if(data?.format!=="mpn-sqlite-v1"||data.table!==table||!Array.isArray(data.columns)||!Number.isInteger(data.nextOffset))fail();
+      const names=data.columns.map(c=>c.name);
+      if(new Set(names).size!==names.length||names.some(c=>typeof c!=="string"||c.includes("\0")))fail();
+      const rows=validate(data.rows,names,true);
+      if(rows.some(row=>row.length!==names.length))fail();
+      if(format==="json")return JSON.stringify(data,null,2);
+      if(format==="csv")return names.map(csvQuote).join(",")+"\r\n"+rows.map(row=>{const by=new Map(row.map(c=>[c.column,c]));return names.map(n=>scalar(by.get(n),"csv")).join(",");}).join("\r\n")+(rows.length?"\r\n":"");
+      if(format==="sql")return rows.map(row=>"INSERT INTO "+sqlIdent(table)+" ("+row.map(c=>sqlIdent(c.column)).join(", ")+") VALUES ("+row.map(c=>scalar(c,"sql")).join(", ")+");\n").join("");
+      fail();
+    }
+    return {parse,serialize};
+  })();
   const root = document.getElementById("mpn-sqliteadmin");
   if (!root) return;
   const id = (name) => root.querySelector("#sq-" + name);
@@ -314,50 +450,56 @@
     const host=showAdvanced(t("insertRow"),t("save"),()=>submitWrite("InsertRows",{tableName:table,schemaKey:key,records:[readers.map(read=>read()).filter(Boolean)]},"/databases/sqlite/insert-rows"));
     for(const c of state.data.tableInfo.columns){const read=kindValue(host,c.name+" · "+c.dataType);readers.push(()=>{const value=read();return value?{column:c.name,...value}:null;});}
   }
-  function importJSON(){
+  const transferFormats=[["json","JSON"],["csv","CSV"],["sql","SQL"]];
+  function importData(){
     if(!canWrite()||!state.data?.tableInfo.schemaKey)return;
-    const table=state.table,key=state.data.tableInfo.schemaKey;let records=null;
-    const host=showAdvanced(t("importJSON"),t("importJSON"),()=>{if(!records){setError(t("invalidChange"));return;}submitWrite("InsertRows",{tableName:table,schemaKey:key,records},"/databases/sqlite/insert-rows");});
-    const file=element("input",undefined,"sq-field");file.type="file";file.accept=".json,application/json";field(host,t("chooseFile"),file);
-    id("advanced-note").textContent=t("importHint");const action=state.advanced;
+    const table=state.table,key=state.data.tableInfo.schemaKey,columns=state.data.tableInfo.columns.map(c=>c.name);
+    let records=null,generation=0;
+    const host=showAdvanced(t("importData"),t("importData"),()=>{if(!records){setError(t("invalidChange"));return;}submitWrite("InsertRows",{tableName:table,schemaKey:key,records},"/databases/sqlite/insert-rows");});
+    const format=field(host,t("format"),pick(transferFormats));
+    const file=element("input",undefined,"sq-field");file.type="file";field(host,t("chooseDataFile"),file);
+    const action=state.advanced;
+    function reset(){generation++;records=null;file.value="";file.accept="."+format.value;id("advanced-submit").textContent=t("importData")+" "+format.value.toUpperCase();id("advanced-note").textContent=t(format.value==="json"?"importHint":format.value+"Hint");setError("");}
+    format.addEventListener("change",reset);reset();
     file.addEventListener("change",async()=>{
-      records=null;const picked=file.files?.[0];if(!picked)return;
+      records=null;const stamp=++generation,picked=file.files?.[0],kind=format.value;if(!picked)return;
       try{
-        if(picked.size>65536)throw Error(t("oversize"));
-        const data=JSON.parse(await picked.text());if(state.advanced!==action)return;
-        if(data.format!=="mpn-sqlite-v1"||!Array.isArray(data.rows)||data.rows.length<1||data.rows.length>100)throw Error(t("invalidChange"));
-        const allowed=new Set(state.data.tableInfo.columns.map(c=>c.name));
-        records=data.rows.map(row=>{if(!Array.isArray(row)||row.length>32)throw Error(t("invalidChange"));return row.map(c=>{
-          if(!c||!allowed.has(c.column)||!kinds.includes(c.kind)||typeof c.text!=="string")throw Error(t("invalidChange"));return {column:c.column,kind:c.kind,text:c.text};
-        });});
+        if(picked.size>65536){setError(t("oversize"));return;}
+        const source=new TextDecoder("utf-8",{fatal:true}).decode(await picked.arrayBuffer());
+        if(state.advanced!==action||stamp!==generation)return;
+        records=transfer.parse(kind,source,table,columns);
+        const params={tableName:table,schemaKey:key,records};
+        if(bytes(new URLSearchParams({...scope,csrf:state.session.csrf,command:"InsertRows",params:JSON.stringify(params)}).toString())>65536){records=null;setError(t("oversize"));return;}
         id("advanced-note").textContent=t("rows")+": "+records.length;setError("");
-      }catch(e){if(state.advanced===action){records=null;setError(message(e));}}
+      }catch(e){if(state.advanced===action&&stamp===generation){records=null;setError(t("transferInvalid"));}}
     });
   }
-  function exportJSON(){
+  function exportData(){
     if(!state.data?.tableInfo.schemaKey||state.busy)return;
     const table=state.table,filter=state.applied.map(f=>({...f}));
-    const host=showAdvanced(t("exportJSON"),t("exportJSON"),async()=>{
-      const start=Number(offset.value);if(!Number.isInteger(start)||start<0||start>MAX_OFFSET){setError(t("invalidPage"));return;}
-      const action=state.advanced;state.working=true;updateControls();setError("");
+    const host=showAdvanced(t("exportData"),t("exportData"),async()=>{
+      const start=Number(offset.value),kind=format.value;if(!Number.isInteger(start)||start<0||start>MAX_OFFSET){setError(t("invalidPage"));return;}
+      const action=state.advanced;state.working=true;format.disabled=true;updateControls();setError("");
       try{
         const data=await command("ExportRows",{tableName:table,condition:{cases:filter,logicalOperator:"and"},limit:state.limit,offset:start});
         if(state.advanced!==action)return;
-        if(data.format!=="mpn-sqlite-v1"||!Array.isArray(data.rows)||!Number.isInteger(data.nextOffset))throw Error(t("requestFailed"));
-        const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
-        const a=element("a");a.href=url;a.download=table.replace(/[^a-zA-Z0-9_-]/g,"_")+"-"+start+".json";a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-        offset.value=String(data.nextOffset);id("advanced-note").textContent=t("rows")+": "+data.rows.length+" · "+t(data.hasMore?"exportMore":"exportDone");
-      }catch(e){setError(message(e));}finally{state.working=false;updateControls();}
+        let content;try{content=transfer.serialize(kind,data,table);}catch{throw Error(t("transferInvalid"));}
+        const url=URL.createObjectURL(new Blob([content],{type:{"json":"application/json","csv":"text/csv;charset=utf-8","sql":"application/sql"}[kind]}));
+        const a=element("a");a.href=url;a.download=table.replace(/[^a-zA-Z0-9_-]/g,"_")+"-"+start+"."+kind;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        offset.value=String(data.nextOffset);id("advanced-note").textContent=t("rows")+": "+data.rows.length+" · "+t(data.hasMore?"exportMore":"exportDone")+(kind==="csv"?" · "+t("csvExportHint"):"");
+      }catch(e){setError(message(e));}finally{state.working=false;format.disabled=false;updateControls();}
     });
-    const offset=element("input",undefined,"sq-field");offset.type="number";offset.min="0";offset.max=String(MAX_OFFSET);offset.value=String(state.offset);field(host,t("offset"),offset);id("advanced-note").textContent=t("exportHint");
+    const format=field(host,t("format"),pick(transferFormats));
+    const offset=element("input",undefined,"sq-field");offset.type="number";offset.min="0";offset.max=String(MAX_OFFSET);offset.value=String(state.offset);field(host,t("offset"),offset);
+    const sync=()=>{id("advanced-submit").textContent=t("exportData")+" "+format.value.toUpperCase();id("advanced-note").textContent=t("exportHint")+(format.value==="csv"?" · "+t("csvExportHint"):"");};format.addEventListener("change",sync);sync();
   }
   id("advanced").addEventListener("submit",event=>{event.preventDefault();if(!state.busy&&!state.working)state.advanced?.();});
   id("advanced-cancel").addEventListener("click",closeActions);
   id("create-table").addEventListener("click",createTable);
   id("schema").addEventListener("click",schemaAction);
   id("insert").addEventListener("click",insertRow);
-  id("import").addEventListener("click",importJSON);
-  id("export").addEventListener("click",exportJSON);
+  id("import").addEventListener("click",importData);
+  id("export").addEventListener("click",exportData);
   async function boot() {
     setError("");status(t("loading"));id("workspace").hidden=true;
     if(!/^[a-zA-Z0-9_-]{1,64}$/.test(scope.site||"")||!/^[a-z0-9][a-z0-9_]{0,31}$/.test(scope.name||"")){

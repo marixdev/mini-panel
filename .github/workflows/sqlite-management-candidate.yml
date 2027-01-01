@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/alpine-step2-candidate]
     paths:
+      - 'scripts/ci/sqlite-transfer-test.mjs'
       - 'internal/sqlitefiles/**'
       - 'internal/sqlmanager/**'
       - 'internal/web/**'
@@ -25,6 +26,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Test embedded CSV/SQL parser (test-only Node.js)
+        run: node scripts/ci/sqlite-transfer-test.mjs
       - name: Non-root SQLite editing, deletion, and recovery
         run: |
           test "$(id -u)" != 0
