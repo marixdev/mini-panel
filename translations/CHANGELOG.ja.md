@@ -6,6 +6,8 @@ Mini Panel のすべての重要な変更はここに記録します。バージ
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-01
+
 - RAM 最小 256 MiB、512 MiB 推奨。256 MiB では静的サイト、リバースプロキシ、PHP、SQLite CLI を利用でき、DB 管理や重いサービス、バックグラウンドアプリは非表示。128 MiB は正式サポート外。
 - Alpine Linux 3.25（amd64/arm64）は OpenRC と musl ネイティブパッケージを使用。パネル HTTPS は 2610 固定、Web 公開（80/443）は任意、SSH/SFTP は別設定。Alpine では MySQL と PageSpeed は非対応。完全プロファイルで MariaDB、PostgreSQL、Valkey（Redis プロトコル）を利用可能。
 - 全 OS 系統で Nginx 1.30.9。PageSpeed は Debian/Ubuntu と EL、ModSecurity は任意。SELinux enforcing を維持。
@@ -13,6 +15,10 @@ Mini Panel のすべての重要な変更はここに記録します。バージ
 - SQLite は任意でデーモン不要。サービスから導入し、完全プロファイルではサイト → データベースで Web ルート外の専用ファイルを作成・削除・管理。行・表の編集、JSON/CSV/リテラル INSERT SQL の入出力（1 回 100 行 / 64 KiB、ページ単位出力）。任意 SQL や完全ダンプ復元は不可。完全復元は署名付きバックアップを使用。
 - アカウント設定でログインのみの TOTP または選択した重要操作の保護を設定・変更可能。サイト再作成時に委任権限は引き継がれない。生の nginx 設定は全体管理者のみ。DB ブラウザのチケットは範囲・期限付き。
 - バックアップは WAL に対応した一貫性のある SQLite スナップショットを含み、既存 ID を上書きせず復元。Alpine の DNS Agent は独立した OpenRC サービス。権威 DNS は TCP/UDP 53 が必要。
+
+- Alpine 3.25：curl がなければ `apk add curl` を実行します。root で `mpn site publish -apply` を実行し、プロバイダーのファイアウォールで 80/443 を許可するとサイトを公開できます。パネルは 2610 固定です。更新前にバックアップしてください。バイナリの巻き戻しはデータ全体の復元ではありません。Alpine の自動アンインストールは未対応です。
+- systemd バックグラウンドサービス、nginx の生 vHost 設定、systemd ログ手順は Debian/Ubuntu と EL 向けで、Alpine には適用されません。Alpine では利用可能なサイトログを使います。生 vHost の編集は全体管理者専用です。
+- Alpine の WordPress インストーラーはネイティブ PHP 8.3–8.5 に対応します。その他のアプリインストーラーと WordPress マネージャーは Alpine 1.5.0 では未対応です。SSH/SFTP はサイト単位で別途有効化します。
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

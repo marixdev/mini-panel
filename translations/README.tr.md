@@ -40,6 +40,10 @@ Seçenekler: `MPN_VERSION=1.0.2` belirli bir sürümü kurar, `MPN_PANEL_PORT=26
 - Hesap ayarları: yalnız girişte TOTP veya seçilen hassas işlemleri koruma, sonradan değişebilir. Devredilen roller site yeniden oluşturulunca geçerli olmaz. Ham nginx yapılandırması yalnız global yöneticiye açık; DB tarayıcı biletleri kapsamlı ve süreli.
 - Yedekler WAL ile tutarlı SQLite anlık görüntüleri içerir; mevcut ID üzerine yazılmaz. Alpine DNS Agent ayrı OpenRC hizmetidir; yetkili DNS TCP ve UDP 53 gerektirir.
 
+- Alpine 3.25: curl yoksa `apk add curl` çalıştırın. Siteleri 80/443 üzerinde yayınlamak için root olarak `mpn site publish -apply` çalıştırın ve sağlayıcı güvenlik duvarında portları açın. Panel portu 2610 sabittir. Güncellemeden önce yedek alın; ikili dosya geri dönüşü tüm verileri geri yüklemez. Alpine otomatik kaldırmayı desteklemez.
+- Systemd arka plan hizmetleri, ham vHost ve systemd günlük talimatları Debian/Ubuntu ve EL içindir, Alpine için değildir. Alpine'da mevcut site günlüklerini kullanın. Ham vHost'u yalnızca genel yöneticiler düzenleyebilir.
+- Alpine WordPress yükleyicisi yerel PHP 8.3–8.5 destekler. Diğer uygulama yükleyicileri ve WordPress yöneticisi Alpine 1.5.0'da desteklenmez. SSH/SFTP site bazında ayrı açılır.
+
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 

@@ -40,6 +40,10 @@ Tùy chọn: `MPN_VERSION=1.0.2` để cài một bản cố định, `MPN_PANEL
 - Cài đặt tài khoản cho phép dùng TOTP chỉ đăng nhập hoặc bảo vệ các thao tác nhạy cảm được chọn, có thể thay đổi về sau. Quyền được cấp không áp dụng lại khi tạo lại website. Cấu hình nginx thô chỉ dành cho quản trị viên toàn cục. Vé trình quản lý DB giới hạn phạm vi và thời hạn.
 - Sao lưu bao gồm snapshot SQLite nhất quán với WAL; khôi phục được kiểm tra và không ghi đè ID SQLite đã có. Trên Alpine, DNS Agent chạy OpenRC riêng; DNS có thẩm quyền cần TCP và UDP 53.
 
+- Alpine 3.25: nếu thiếu curl, chạy `apk add curl`. Để công khai website trên 80/443, chạy `mpn site publish -apply` với quyền root và mở cổng tương ứng trên tường lửa nhà cung cấp. Panel cố định cổng 2610. Sao lưu trước khi nâng cấp; phục hồi chương trình không phải phục hồi toàn bộ dữ liệu. Chưa hỗ trợ gỡ cài đặt tự động trên Alpine.
+- Dịch vụ nền systemd, vhost tùy chỉnh thô và hướng dẫn log systemd áp dụng cho Debian/Ubuntu và EL, không áp dụng cho Alpine. Trên Alpine dùng log website hiện có. Chỉnh sửa vhost thô trên hệ hỗ trợ chỉ dành cho quản trị viên toàn cục.
+- Trên Alpine, trình cài WordPress tích hợp hỗ trợ PHP gốc 8.3–8.5. Các trình cài ứng dụng khác và trình quản lý WordPress chưa được hỗ trợ trên Alpine 1.5.0. SSH/SFTP được bật riêng theo website.
+
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 

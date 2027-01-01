@@ -6,6 +6,8 @@ Diterjemahkan dari [CHANGELOG.md](../CHANGELOG.md) (bahasa Inggris). Bahasa lain
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-01
+
 - RAM minimal 256 MiB; 512 MiB disarankan. Pada 256 MiB: situs statis, reverse proxy, PHP dan CLI SQLite; pengelolaan basis data, layanan berat serta aplikasi latar disembunyikan. 128 MiB tidak didukung resmi.
 - Alpine Linux 3.25 (amd64/arm64) memakai OpenRC dan paket musl asli. HTTPS panel tetap di 2610; publikasi web (80/443) opsional, SSH/SFTP terpisah. MySQL dan PageSpeed tidak tersedia di Alpine; MariaDB, PostgreSQL dan Valkey (protokol Redis) tersedia pada profil lengkap.
 - Nginx 1.30.9 di semua keluarga. PageSpeed pada Debian/Ubuntu dan EL; ModSecurity opsional. Pertahankan SELinux enforcing.
@@ -13,6 +15,10 @@ Diterjemahkan dari [CHANGELOG.md](../CHANGELOG.md) (bahasa Inggris). Bahasa lain
 - SQLite opsional tanpa daemon. Pasang di Services; pada profil lengkap, Situs → Database membuat, menghapus dan mengelola berkas privat di luar web root. Edit baris/tabel dan impor/ekspor JSON, CSV, SQL INSERT literal (100 baris / 64 KiB per impor, ekspor per halaman). Tanpa SQL bebas atau dump penuh; gunakan cadangan bertanda tangan untuk pemulihan penuh.
 - Pengaturan akun: TOTP hanya login atau tindakan sensitif yang dipilih, dapat diubah. Peran delegasi tidak berlaku kembali saat situs dibuat ulang. Konfigurasi nginx mentah hanya untuk admin global; tiket browser basis data terbatas dan kedaluwarsa.
 - Cadangan mencakup snapshot SQLite konsisten dengan WAL; pemulihan tidak menimpa ID yang ada. Di Alpine, DNS Agent memakai OpenRC terpisah; DNS otoritatif perlu TCP dan UDP 53.
+
+- Alpine 3.25: jalankan `apk add curl` jika belum ada curl. Publikasikan situs di 80/443 dengan `mpn site publish -apply` sebagai root dan izinkan port tersebut di firewall penyedia. Port panel tetap 2610. Cadangkan sebelum memperbarui; rollback biner bukan pemulihan semua data. Uninstall otomatis belum didukung pada Alpine.
+- Layanan latar belakang systemd, vHost mentah, dan petunjuk log systemd berlaku untuk Debian/Ubuntu dan EL, bukan Alpine. Gunakan log situs yang tersedia di Alpine. Hanya administrator global yang boleh mengedit vHost mentah.
+- Pada Alpine, penginstal WordPress mendukung PHP native 8.3–8.5. Penginstal aplikasi lain dan pengelola WordPress belum didukung pada Alpine 1.5.0. SSH/SFTP diaktifkan terpisah per situs.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

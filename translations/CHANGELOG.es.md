@@ -6,6 +6,8 @@ Traducido de [CHANGELOG.md](../CHANGELOG.md) (inglés). Otros idiomas: [English]
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-01
+
 - RAM mínima 256 MiB; 512 MiB recomendados. Con 256 MiB: sitios estáticos, proxy inverso, PHP y CLI SQLite; se ocultan la gestión de bases, servicios pesados y aplicaciones en segundo plano. 128 MiB sin soporte oficial.
 - Alpine Linux 3.25 (amd64/arm64) usa OpenRC y paquetes musl nativos. Panel HTTPS fijo en 2610; publicación web (80/443) opcional y SSH/SFTP independiente. MySQL y PageSpeed no están disponibles en Alpine; MariaDB, PostgreSQL y Valkey (protocolo Redis) sí en el perfil completo.
 - Nginx 1.30.9 en todas las familias. PageSpeed en Debian/Ubuntu y EL; ModSecurity opcional. Mantener SELinux enforcing.
@@ -13,6 +15,10 @@ Traducido de [CHANGELOG.md](../CHANGELOG.md) (inglés). Otros idiomas: [English]
 - SQLite opcional sin daemon. Instalar en Servicios; en perfil completo, Sitio → Bases de datos crea, elimina y gestiona archivos privados fuera de la raíz web. Editar filas/tablas e importar/exportar JSON, CSV y SQL INSERT literal (100 filas / 64 KiB por importación, exportación paginada). Sin SQL arbitrario ni dump completo; usar copias firmadas para restauración completa.
 - Ajustes de cuenta: TOTP solo para acceso o acciones sensibles elegidas, modificables. Los roles delegados no se reutilizan tras recrear un sitio. Configuración nginx sin procesar solo para administradores globales. Los tickets del navegador de BD son limitados y caducan.
 - Copias con instantáneas SQLite coherentes con WAL; restauración sin sobrescribir un ID existente. En Alpine, el agente DNS usa OpenRC por separado; DNS autoritativo necesita TCP y UDP 53.
+
+- Alpine 3.25: instale curl con `apk add curl` si falta. Publique sitios en 80/443 con `mpn site publish -apply` como root y permita esos puertos en el cortafuegos del proveedor. El panel usa el puerto fijo 2610. Haga copias antes de actualizar; restaurar el binario no restaura todos los datos. La desinstalación automática no está disponible en Alpine.
+- Los servicios en segundo plano de systemd, vHosts sin procesar e instrucciones de registros systemd se aplican a Debian/Ubuntu y EL, no Alpine. Use los registros disponibles del sitio en Alpine. Solo administradores globales pueden editar vHosts sin procesar.
+- En Alpine el instalador WordPress admite PHP nativo 8.3–8.5. Los demás instaladores y el gestor WordPress no están soportados en Alpine 1.5.0. SSH/SFTP se habilita por sitio.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

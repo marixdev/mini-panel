@@ -6,6 +6,8 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-01
+
 - En az 256 MiB RAM; 512 MiB önerilir. 256 MiB'de statik site, ters proxy, PHP ve SQLite CLI vardır; veritabanı yönetimi, ağır hizmetler ve arka plan uygulamaları gizlenir. 128 MiB resmen desteklenmez.
 - Alpine Linux 3.25 (amd64/arm64) OpenRC ve yerel musl paketlerini kullanır. HTTPS paneli 2610'a sabit; web yayını (80/443) isteğe bağlı, SSH/SFTP ayrı. Alpine'da MySQL ve PageSpeed yok; tam profilde MariaDB, PostgreSQL ve Valkey (Redis protokolü) var.
 - Tüm ailelerde Nginx 1.30.9. Debian/Ubuntu ve EL'de PageSpeed; ModSecurity isteğe bağlı. SELinux enforcing bırakılmalı.
@@ -13,6 +15,10 @@ Mini Panel'deki tüm önemli değişiklikler burada kaydedilir. Sürüm numarala
 - SQLite isteğe bağlı, daemon yok. Hizmetler'den kurun; tam profilde Site → Veritabanları, web kökü dışındaki özel dosyaları oluşturur, siler ve yönetir. Satır/tablo düzenleme, JSON, CSV ve SQL literal INSERT içe/dışa aktarma (100 satır / 64 KiB, sayfalı dışa aktarma). Serbest SQL veya tam dump yok; tam kurtarma için imzalı yedek kullanın.
 - Hesap ayarları: yalnız girişte TOTP veya seçilen hassas işlemleri koruma, sonradan değişebilir. Devredilen roller site yeniden oluşturulunca geçerli olmaz. Ham nginx yapılandırması yalnız global yöneticiye açık; DB tarayıcı biletleri kapsamlı ve süreli.
 - Yedekler WAL ile tutarlı SQLite anlık görüntüleri içerir; mevcut ID üzerine yazılmaz. Alpine DNS Agent ayrı OpenRC hizmetidir; yetkili DNS TCP ve UDP 53 gerektirir.
+
+- Alpine 3.25: curl yoksa `apk add curl` çalıştırın. Siteleri 80/443 üzerinde yayınlamak için root olarak `mpn site publish -apply` çalıştırın ve sağlayıcı güvenlik duvarında portları açın. Panel portu 2610 sabittir. Güncellemeden önce yedek alın; ikili dosya geri dönüşü tüm verileri geri yüklemez. Alpine otomatik kaldırmayı desteklemez.
+- Systemd arka plan hizmetleri, ham vHost ve systemd günlük talimatları Debian/Ubuntu ve EL içindir, Alpine için değildir. Alpine'da mevcut site günlüklerini kullanın. Ham vHost'u yalnızca genel yöneticiler düzenleyebilir.
+- Alpine WordPress yükleyicisi yerel PHP 8.3–8.5 destekler. Diğer uygulama yükleyicileri ve WordPress yöneticisi Alpine 1.5.0'da desteklenmez. SSH/SFTP site bazında ayrı açılır.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

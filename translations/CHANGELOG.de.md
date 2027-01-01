@@ -6,6 +6,8 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-01
+
 - Mindestens 256 MiB RAM; 512 MiB empfohlen. Bei 256 MiB: statische Websites, Reverse-Proxy, PHP und SQLite-CLI; Datenbankverwaltung, schwere Dienste und Hintergrund-Apps sind ausgeblendet. 128 MiB werden nicht offiziell unterstützt.
 - Alpine Linux 3.25 (amd64/arm64) nutzt OpenRC und musl-Pakete. HTTPS-Panel fest auf 2610; öffentliche Websites (80/443) optional, SSH/SFTP separat. MySQL und PageSpeed fehlen auf Alpine; MariaDB, PostgreSQL und Valkey (Redis-Protokoll) stehen im vollständigen Profil bereit.
 - Nginx 1.30.9 auf allen Familien. PageSpeed auf Debian/Ubuntu und EL; ModSecurity optional. SELinux enforcing beibehalten.
@@ -13,6 +15,10 @@ Alle wichtigen Änderungen an Mini Panel werden hier festgehalten. Versionsnumme
 - SQLite optional, ohne Daemon. Unter Dienste installieren; im vollständigen Profil unter Website → Datenbanken private Dateien außerhalb des Webroots erstellen, löschen und verwalten. Zeilen/Tabellen bearbeiten und JSON, CSV sowie SQL-Literal-INSERT importieren/exportieren (100 Zeilen / 64 KiB pro Import, seitenweise Export). Kein beliebiges SQL oder vollständiger Dump; signierte Backups für vollständige Wiederherstellung.
 - Kontoeinstellungen: TOTP nur für Anmeldung oder ausgewählte sensible Aktionen, später änderbar. Delegierte Rechte gelten nicht für neu erstellte Websites. Rohe nginx-Konfiguration nur für globale Administratoren. DB-Browser-Tickets sind begrenzt und laufen ab.
 - Backups enthalten konsistente WAL-fähige SQLite-Snapshots; Wiederherstellung überschreibt keine bestehende ID. Auf Alpine läuft der DNS-Agent separat mit OpenRC; autoritatives DNS benötigt TCP und UDP 53.
+
+- Alpine 3.25: bei Bedarf `apk add curl` ausführen. Websites mit `mpn site publish -apply` als root auf 80/443 veröffentlichen und die Provider-Firewall freigeben. Panel-Port 2610 ist fest. Vor Updates sichern; ein Binär-Rollback stellt nicht alle Daten wieder her. Automatische Deinstallation wird unter Alpine nicht unterstützt.
+- Systemd-Hintergrunddienste, rohe vHosts und systemd-Protokollanweisungen gelten für Debian/Ubuntu und EL, nicht Alpine. Unter Alpine verfügbare Website-Protokolle nutzen. Rohe vHosts dürfen nur globale Administratoren bearbeiten.
+- Der WordPress-Installer unterstützt unter Alpine natives PHP 8.3–8.5. Andere App-Installer und der WordPress-Manager sind in Alpine 1.5.0 nicht unterstützt. SSH/SFTP wird pro Website separat aktiviert.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

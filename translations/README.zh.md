@@ -40,6 +40,10 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 - 账户设置可选择仅登录 TOTP 或保护指定敏感操作，之后可修改。网站删除重建后不继承委派权限。原始 nginx 配置仅全局管理员可用。数据库浏览器票据有范围和有效期。
 - 备份包含 WAL 一致的 SQLite 快照；恢复不覆盖现有 ID。Alpine 的 DNS Agent 独立运行于 OpenRC；权威 DNS 需要 TCP/UDP 53。
 
+- Alpine 3.25：若没有 curl，请运行 `apk add curl`。以 root 身份运行 `mpn site publish -apply` 并在服务商防火墙中放行 80/443 后即可公开网站。面板固定使用 2610 端口。升级前请备份；回滚二进制文件不等于恢复全部数据。Alpine 暂不支持自动卸载。
+- systemd 后台服务、原始 vHost 配置和 systemd 日志说明适用于 Debian/Ubuntu 和 EL，不适用于 Alpine。在 Alpine 上使用可用的网站日志。仅全局管理员可编辑原始 vHost。
+- Alpine 的 WordPress 安装器支持原生 PHP 8.3–8.5；其他应用安装器和 WordPress 管理器在 Alpine 1.5.0 中暂不支持。SSH/SFTP 按网站单独启用。
+
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 

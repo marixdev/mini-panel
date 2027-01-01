@@ -33,6 +33,33 @@ jobs:
           fi
           printf 'tag=%s\nversion=%s\n' "$tag" "${tag#v}" >> "$GITHUB_OUTPUT"
 
+      - name: Verify final 1.5.0 candidate and documentation gates
+        if: steps.version.outputs.version == '1.5.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          candidate='1bcd485b6c37fccdf98951aade78f352db90a70a'
+          docs='a72034b5de991abb2aa443bc28ecbea77209329e'
+          expected='[53071052793,53071052648,53071052631,53071052675,53071052622,53071052708,53071052656,53071052677,53071052645,53071052650,53071052837,53071052659,53071052627,53071052798,53071052838]'
+          # The only differences from the tested candidate are docs and this gate.
+          git fetch origin "$candidate"
+          if git diff --name-only "$candidate" "$GITHUB_SHA" | grep -Ev '(^README\.md$|^CHANGELOG\.md$|^translations/(README|CHANGELOG)\.[a-z]+\.md$|^docs/release-1\.5\.0\.md$|^\.github/workflows/release\.yml$)'; then
+            echo "::error::Release source differs from tested candidate"; exit 1
+          fi
+          for attempt in $(seq 1 30); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$candidate&event=push&per_page=100")
+            web=$(curl -fsSL 'https://api.github.com/repos/marixdev/mpn-web/actions/runs/53071245137')
+            if jq -e --argjson ids "$expected" '.workflow_runs | any(.id as $id | ($ids | index($id)) != null and .status=="completed" and .conclusion!="success")' <<<"$runs" >/dev/null || jq -e '.status=="completed" and .conclusion!="success"' <<<"$web" >/dev/null; then
+              echo "::error::Candidate or website documentation checks failed"; exit 1
+            fi
+            if jq -e --argjson ids "$expected" '.workflow_runs | [.[] | select(.id as $id | ($ids | index($id)) != null) | select(.status=="completed" and .conclusion=="success")] | length==($ids|length)' <<<"$runs" >/dev/null && jq -e --arg sha "$docs" '.head_sha==$sha and .status=="completed" and .conclusion=="success"' <<<"$web" >/dev/null; then
+              echo "All 15 candidate workflows and website documentation checks passed"; exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::Final verification timed out"; exit 1
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:

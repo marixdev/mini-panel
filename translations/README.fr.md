@@ -40,6 +40,10 @@ Options : `MPN_VERSION=1.0.2` installe une version fixe, `MPN_PANEL_PORT=2610` m
 - Paramètres du compte : TOTP à la connexion uniquement ou pour les actions sensibles choisies, modifiable. Les droits délégués ne sont pas réutilisés après recréation. Configuration nginx brute réservée aux administrateurs globaux ; tickets de navigateur de BD limités et expirants.
 - Sauvegardes avec instantanés SQLite cohérents via WAL ; restauration sans écraser un ID existant. Sur Alpine, agent DNS séparé sous OpenRC ; DNS autoritatif exige TCP et UDP 53.
 
+- Alpine 3.25 : installer curl avec `apk add curl` si nécessaire. Publier les sites sur 80/443 avec `mpn site publish -apply` en root et autoriser ces ports dans le pare-feu du fournisseur. Le port du panneau reste 2610. Sauvegarder avant la mise à jour ; le retour au binaire précédent ne restaure pas toutes les données. La désinstallation automatique est indisponible sur Alpine.
+- Les services systemd en arrière-plan, les vHosts bruts et les instructions de journaux systemd concernent Debian/Ubuntu et EL, pas Alpine. Sur Alpine, utiliser les journaux disponibles du site. Seuls les administrateurs globaux peuvent modifier les vHosts bruts.
+- Sur Alpine, l'installateur WordPress prend en charge PHP natif 8.3–8.5. Les autres installateurs et le gestionnaire WordPress ne sont pas pris en charge sur Alpine 1.5.0. SSH/SFTP s'active séparément par site.
+
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 

@@ -6,6 +6,8 @@ Mini Panel의 모든 주요 변경 사항은 여기에 기록합니다. 버전 �
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-01
+
 - 최소 RAM 256 MiB, 512 MiB 권장. 256 MiB에서는 정적 사이트, 리버스 프록시, PHP, SQLite CLI를 제공하며 DB 관리, 무거운 서비스와 백그라운드 앱은 숨깁니다. 128 MiB는 공식 지원하지 않습니다.
 - Alpine Linux 3.25(amd64/arm64)는 OpenRC 및 musl 네이티브 패키지를 사용합니다. 패널 HTTPS 2610 고정, 웹 공개(80/443)는 선택, SSH/SFTP는 별도입니다. Alpine에는 MySQL과 PageSpeed가 없으며 전체 프로필에서 MariaDB, PostgreSQL, Valkey(Redis 프로토콜)를 제공합니다.
 - 모든 계열에서 Nginx 1.30.9. PageSpeed는 Debian/Ubuntu 및 EL에서 제공, ModSecurity는 선택. SELinux enforcing 유지.
@@ -13,6 +15,10 @@ Mini Panel의 모든 주요 변경 사항은 여기에 기록합니다. 버전 �
 - SQLite는 선택 사항이며 데몬이 없습니다. 서비스에서 설치한 뒤 전체 프로필의 사이트 → 데이터베이스에서 웹 루트 외부의 전용 파일 생성·삭제·관리. 행/테이블 편집 및 JSON, CSV, 리터럴 SQL INSERT 가져오기/내보내기(가져오기당 100행 / 64 KiB, 페이지별 내보내기). 임의 SQL·전체 덤프 복원 불가; 전체 복구에는 서명 백업 사용.
 - 계정 설정에서 로그인만 TOTP 또는 선택한 민감 작업 보호를 설정·변경합니다. 사이트 재생성 시 위임 권한은 승계되지 않습니다. raw nginx 설정은 전역 관리자 전용이며 DB 브라우저 티켓에는 범위와 만료 시간이 있습니다.
 - 백업에 WAL 일관성 SQLite 스냅샷이 포함되며 기존 ID를 덮어쓰지 않고 복원합니다. Alpine DNS Agent는 별도 OpenRC 서비스로 실행; 권한 DNS는 TCP/UDP 53 필요.
+
+- Alpine 3.25: curl이 없으면 `apk add curl`을 실행하세요. root로 `mpn site publish -apply`를 실행하고 공급자 방화벽에서 80/443을 허용하면 웹사이트가 공개됩니다. 패널 포트는 2610으로 고정됩니다. 업데이트 전 백업하세요. 바이너리 롤백은 전체 데이터 복원이 아닙니다. Alpine 자동 제거는 지원되지 않습니다.
+- systemd 백그라운드 서비스, 원시 vHost 및 systemd 로그 안내는 Debian/Ubuntu 및 EL용이며 Alpine에는 적용되지 않습니다. Alpine에서 제공되는 웹사이트 로그를 사용하세요. 원시 vHost 편집은 전역 관리자만 가능합니다.
+- Alpine WordPress 설치기는 네이티브 PHP 8.3–8.5를 지원합니다. 다른 앱 설치기 및 WordPress 관리자는 Alpine 1.5.0에서 지원되지 않습니다. SSH/SFTP는 사이트별로 별도 활성화합니다.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

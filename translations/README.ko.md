@@ -40,6 +40,10 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 - 계정 설정에서 로그인만 TOTP 또는 선택한 민감 작업 보호를 설정·변경합니다. 사이트 재생성 시 위임 권한은 승계되지 않습니다. raw nginx 설정은 전역 관리자 전용이며 DB 브라우저 티켓에는 범위와 만료 시간이 있습니다.
 - 백업에 WAL 일관성 SQLite 스냅샷이 포함되며 기존 ID를 덮어쓰지 않고 복원합니다. Alpine DNS Agent는 별도 OpenRC 서비스로 실행; 권한 DNS는 TCP/UDP 53 필요.
 
+- Alpine 3.25: curl이 없으면 `apk add curl`을 실행하세요. root로 `mpn site publish -apply`를 실행하고 공급자 방화벽에서 80/443을 허용하면 웹사이트가 공개됩니다. 패널 포트는 2610으로 고정됩니다. 업데이트 전 백업하세요. 바이너리 롤백은 전체 데이터 복원이 아닙니다. Alpine 자동 제거는 지원되지 않습니다.
+- systemd 백그라운드 서비스, 원시 vHost 및 systemd 로그 안내는 Debian/Ubuntu 및 EL용이며 Alpine에는 적용되지 않습니다. Alpine에서 제공되는 웹사이트 로그를 사용하세요. 원시 vHost 편집은 전역 관리자만 가능합니다.
+- Alpine WordPress 설치기는 네이티브 PHP 8.3–8.5를 지원합니다. 다른 앱 설치기 및 WordPress 관리자는 Alpine 1.5.0에서 지원되지 않습니다. SSH/SFTP는 사이트별로 별도 활성화합니다.
+
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 

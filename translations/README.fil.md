@@ -40,6 +40,10 @@ Mga opsyon: `MPN_VERSION=1.0.2` para mag-install ng nakapirming bersyon, `MPN_PA
 - Account settings: TOTP sa login lamang o piling sensitibong aksyon, mababago sa kalaunan. Hindi muling nalalapat ang delegated role sa recreated site. Raw nginx config para lamang sa global admin. Limitado at nag-e-expire ang DB browser ticket.
 - May consistent WAL-aware SQLite snapshot ang backup; hindi ino-overwrite ang umiiral na ID sa restore. Sa Alpine, hiwalay na OpenRC service ang DNS Agent; kailangan ng TCP at UDP 53 ang authoritative DNS.
 
+- Alpine 3.25: patakbuhin ang `apk add curl` kung wala ang curl. I-publish ang mga website sa 80/443 gamit ang `mpn site publish -apply` bilang root at payagan ang mga port sa firewall ng provider. Fixed ang panel port 2610. Mag-backup bago mag-update; hindi buong data rollback ang binary rollback. Hindi suportado ang awtomatikong uninstall sa Alpine.
+- Ang systemd background services, raw vHost at mga gabay sa systemd logs ay para sa Debian/Ubuntu at EL, hindi Alpine. Gamitin ang available website logs sa Alpine. Global administrator lang ang maaaring mag-edit ng raw vHost.
+- Sa Alpine, native PHP 8.3–8.5 ang suportado ng WordPress installer. Hindi suportado ang ibang app installer at WordPress manager sa Alpine 1.5.0. Hiwalay na i-enable ang SSH/SFTP kada website.
+
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 

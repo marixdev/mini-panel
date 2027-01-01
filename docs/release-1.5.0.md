@@ -14,6 +14,10 @@ Use the signed one-command installer from https://mpanel.biz/install/ on a fresh
 
 ## Known limitations
 
+- Alpine 3.25: install `curl` with `apk add curl` if needed. To publish websites on 80/443, run `mpn site publish -apply` as root and allow those ports in the provider firewall. The panel port is fixed at 2610. Back up before upgrading; binary rollback is not a full data rollback. Automated uninstall is not supported on Alpine.
+- Systemd background services, raw custom vhosts and the systemd log instructions apply to Debian/Ubuntu and EL, not Alpine. On Alpine, use the available website logs. Raw custom vhost editing on supported systems is restricted to global administrators.
+- On Alpine, the built-in WordPress installer supports native PHP 8.3–8.5. Other app installers and the WordPress manager are not part of Alpine support in 1.5.0. SSH/SFTP is enabled separately per site.
+
 - No Alpine PageSpeed or upstream MySQL package. Legacy PHP and Node versions are compatibility-only. Do not bypass unavailable features or disable SELinux.
 - Resource tiers are not aggregate memory caps. Enable only required services.
 - Provider firewalls are separate. Open only the public website, DNS, SSH and mail ports needed for the selected services.

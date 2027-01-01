@@ -40,6 +40,10 @@ Opsi: `MPN_VERSION=1.0.2` memasang versi tertentu, `MPN_PANEL_PORT=2610` menguba
 - Pengaturan akun: TOTP hanya login atau tindakan sensitif yang dipilih, dapat diubah. Peran delegasi tidak berlaku kembali saat situs dibuat ulang. Konfigurasi nginx mentah hanya untuk admin global; tiket browser basis data terbatas dan kedaluwarsa.
 - Cadangan mencakup snapshot SQLite konsisten dengan WAL; pemulihan tidak menimpa ID yang ada. Di Alpine, DNS Agent memakai OpenRC terpisah; DNS otoritatif perlu TCP dan UDP 53.
 
+- Alpine 3.25: jalankan `apk add curl` jika belum ada curl. Publikasikan situs di 80/443 dengan `mpn site publish -apply` sebagai root dan izinkan port tersebut di firewall penyedia. Port panel tetap 2610. Cadangkan sebelum memperbarui; rollback biner bukan pemulihan semua data. Uninstall otomatis belum didukung pada Alpine.
+- Layanan latar belakang systemd, vHost mentah, dan petunjuk log systemd berlaku untuk Debian/Ubuntu dan EL, bukan Alpine. Gunakan log situs yang tersedia di Alpine. Hanya administrator global yang boleh mengedit vHost mentah.
+- Pada Alpine, penginstal WordPress mendukung PHP native 8.3–8.5. Penginstal aplikasi lain dan pengelola WordPress belum didukung pada Alpine 1.5.0. SSH/SFTP diaktifkan terpisah per situs.
+
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 

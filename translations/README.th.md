@@ -40,6 +40,10 @@ Nginx 1.30.9 ทุกตระกูล PageSpeed บน Debian/Ubuntu แล�
 - การตั้งค่าบัญชี: TOTP เฉพาะล็อกอินหรือการกระทำสำคัญที่เลือก แก้ไขภายหลังได้ สิทธิ์ที่มอบหมายไม่คงอยู่เมื่อสร้างเว็บใหม่ การตั้งค่า nginx แบบดิบสำหรับแอดมินส่วนกลางเท่านั้น ตั๋ว DB browser จำกัดขอบเขตและหมดอายุ
 - สำรองข้อมูลรวม snapshot SQLite ที่สอดคล้องกับ WAL การกู้คืนไม่เขียนทับ ID เดิม DNS Agent บน Alpine เป็นบริการ OpenRC แยกต่างหาก DNS authoritative ต้องใช้ TCP และ UDP 53
 
+- Alpine 3.25: หากไม่มี curl ให้รัน `apk add curl` เผยแพร่เว็บไซต์ที่ 80/443 ด้วย `mpn site publish -apply` ในฐานะ root และอนุญาตพอร์ตในไฟร์วอลล์ผู้ให้บริการ พอร์ตแผงควบคุมคงที่ 2610 สำรองข้อมูลก่อนอัปเดต การย้อนกลับไบนารีไม่ใช่การกู้ข้อมูลทั้งหมด Alpine ยังไม่รองรับการถอนการติดตั้งอัตโนมัติ
+- บริการเบื้องหลัง systemd, vHost ดิบ และคำแนะนำ log systemd ใช้กับ Debian/Ubuntu และ EL ไม่ใช่ Alpine ให้ใช้ log เว็บไซต์ที่มีอยู่บน Alpine เฉพาะผู้ดูแลระบบส่วนกลางแก้ไข vHost ดิบได้
+- ตัวติดตั้ง WordPress บน Alpine รองรับ PHP แบบ native 8.3–8.5 ตัวติดตั้งแอปอื่นและตัวจัดการ WordPress ยังไม่รองรับใน Alpine 1.5.0 เปิด SSH/SFTP แยกตามเว็บไซต์
+
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
 
