@@ -28,7 +28,7 @@ jobs:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         app: [wordpress, laravel, codeigniter, cakephp, yii, phpbb]
         php: ['8.4']
-        backend: [apache]
+        backend: [nginx, apache]
         include:
           - {runner: ubuntu-24.04, app: wordpress, php: '7.4', backend: nginx}
           - {runner: ubuntu-24.04-arm, app: wordpress, php: '7.4', backend: apache}
