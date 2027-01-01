@@ -1,0 +1,110 @@
+name: Alpine public installer release gate
+on:
+  push:
+    branches: [test/alpine-step2-candidate]
+    paths:
+      - 'docs/experimental/rc-gate-request.txt'
+      - '.github/workflows/alpine-public-install-release.yml'
+      - 'cmd/mpn/alpinepreview.go'
+      - 'cmd/mpn/update.go'
+      - 'cmd/mpn/main.go'
+      - 'cmd/mpn/update_openrc_test.go'
+      - 'internal/installer/alpine_preview*.go'
+      - 'internal/installer/alpine.go'
+      - 'internal/installer/alpine_panel.go'
+      - 'scripts/ci/alpine-review-refresh.sh'
+      - 'internal/store/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/test/alpine-step2-candidate'
+    name: Fresh preview / ${{ matrix.arch }} / ${{ matrix.ram }} MiB
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64, ram: 256, php: none }
+          - { runner: ubuntu-24.04, arch: amd64, ram: 512, php: '8.2' }
+          - { runner: ubuntu-24.04-arm, arch: arm64, ram: 256, php: none }
+          - { runner: ubuntu-24.04-arm, arch: arm64, ram: 512, php: '8.2' }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build preview binary
+        run: |
+          go test ./internal/installer -run '^TestAlpinePreviewPlan
+          mkdir -p "$RUNNER_TEMP/preview"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/preview/mpn" ./cmd/mpn
+      - name: Install on clean Alpine and reject accidental reinstallation
+        env:
+          RAM: ${{ matrix.ram }}
+          PHP: ${{ matrix.php }}
+        run: |
+          set -euo pipefail
+          docker run --rm --init -i --memory="${RAM}m" --memory-swap="${RAM}m" --cpus=1 -e PHP \
+            -v "$RUNNER_TEMP/preview:/opt/test:ro" \
+            -v "$PWD/scripts/ci:/opt/ci:ro" alpine:3.25 sh -es <<'ALPINE'
+          set -eu
+          apk add --no-cache openrc
+          printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+          mkdir -p /run/openrc
+          printf 'default\n' > /run/openrc/softlevel
+          cat >/etc/init.d/container-net <<'SERVICE'
+          #!/sbin/openrc-run
+          depend() { provide net; }
+          start() { ip route >/dev/null; }
+          SERVICE
+          chmod +x /etc/init.d/container-net
+          rc-update add container-net default
+          rc-service container-net start
+          /opt/test/mpn alpine-install -php "$PHP" -apply
+          test "$(cat /etc/mpn-alpine-preview)" = installed
+          test ! -e /etc/nginx/http.d/default.conf
+          test -S /run/mpn/root.sock
+          test -S /run/mpn-web/web.sock
+          curl --noproxy '*' -kfsS --max-time 15 -o /dev/null https://127.0.0.1:2610/
+          # The stable entry point exposes the HTTPS panel only.
+          nginx -T 2>&1 | grep -F 'listen 0.0.0.0:2610 ssl'
+          # The real Linode root session used a restrictive umask.
+          umask 077
+          mpn site add -name preview -kind static -host preview.example.test -user preview
+          mpn site apply -name preview -apply
+          test -s /home/preview/htdocs/index.html
+          test "$(stat -c %U /home/preview/htdocs/index.html)" = preview
+          printf 'preview-ok\n' >/home/preview/htdocs/probe.txt
+          chown preview:preview /home/preview/htdocs/probe.txt
+          chmod 0644 /home/preview/htdocs/probe.txt
+          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+          if test "$PHP" = 8.2; then
+            test -x /etc/periodic/daily/mpn-backup
+            rc-service crond status
+            test -L /etc/runlevels/default/crond
+            /etc/periodic/daily/mpn-backup
+            mpn backup list -site preview | grep -F 'ok'
+          else
+            test ! -e /etc/periodic/daily/mpn-backup
+          fi
+          if /opt/test/mpn alpine-install -apply; then echo "non-fresh installation was not rejected"; exit 1; fi
+          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+          if test "$PHP" = 8.2; then
+            test "$(/opt/mpn/php/8.2/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')" = 8.2
+            if rc-service mpn-php82-fpm status; then echo "unused PHP started"; exit 1; fi
+          fi
+          # OpenRC services survive a real restart; the signed downloader is tested separately.
+          rc-service mpn-root restart
+          rc-service mpn-web restart
+          for i in $(seq 1 15); do
+            if curl --noproxy '*' -kfsS --max-time 5 -o /dev/null https://127.0.0.1:2610/; then break; fi
+            sleep 1
+          done
+          curl --noproxy '*' -kfsS --max-time 5 -o /dev/null https://127.0.0.1:2610/
+          echo ALPINE_INSTALL_PASS
+          ALPINE

@@ -15,7 +15,7 @@ import (
 var version = "1.2.0"
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: mpn <version|update|uninstall|tune|plan|alpine-plan|alpine-preview|site|db|sqlite|backup|cron|bg|firewall|localdns|port|security|panel|cloud|app|wp|mail|services|audit|notify|root|web|rescue> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: mpn <version|update|uninstall|tune|plan|alpine-plan|alpine-install|alpine-preview|site|db|sqlite|backup|cron|bg|firewall|localdns|port|security|panel|cloud|app|wp|mail|services|audit|notify|root|web|rescue> [flags]")
 	fmt.Fprintln(os.Stderr, "Run \"sudo mpn\" at a terminal for the rescue menu (reset the admin password, turn off 2FA, unban an address...).")
 	os.Exit(2)
 }
@@ -54,7 +54,7 @@ func main() {
 		runPlan(os.Args[2:])
 	case "alpine-plan":
 		runAlpinePlan(os.Args[2:])
-	case "alpine-preview":
+	case "alpine-install", "alpine-preview":
 		runAlpinePreview(os.Args[2:])
 	case "site":
 		runSite(os.Args[2:])

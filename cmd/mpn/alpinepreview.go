@@ -30,12 +30,12 @@ func runAlpinePreview(args []string) {
 	apply := fs.Bool("apply", false, "install Mini Panel on this fresh Alpine machine")
 	_ = fs.Parse(args)
 	if fs.NArg() != 0 || (*php != "none" && !distro.AlpinePHP(*php)) || (*engine != "none" && *engine != "mariadb") {
-		fail(fmt.Errorf("invalid Alpine preview arguments"))
+		fail(fmt.Errorf("invalid Alpine installation arguments"))
 	}
 	raw, err := os.ReadFile("/etc/os-release")
 	fail(err)
 	if !distro.ExperimentalAlpine(string(raw)) {
-		fail(fmt.Errorf("Alpine preview requires Alpine 3.25"))
+		fail(fmt.Errorf("Alpine installation requires Alpine 3.25"))
 	}
 	ram := resourceprofile.RAMMiB()
 	if ram <= 0 {
@@ -44,9 +44,9 @@ func runAlpinePreview(args []string) {
 	profile := tune.New(tune.Input{RAMMB: ram, CPUs: runtime.NumCPU()})
 	plan, err := installer.BuildAlpinePreviewWithPanelAccess(string(raw), selfPath(), *php, *engine, profile, *loopbackPanel)
 	fail(err)
-	if *cloudBinary != "" {
-		if profile.Resource.Limited() || !filepath.IsAbs(*cloudBinary) {
-			fail(fmt.Errorf("cloud helper needs an absolute path and at least the 512 MiB profile"))
+	if *cloudBinary != "" && !profile.Resource.Limited() {
+		if !filepath.IsAbs(*cloudBinary) {
+			fail(fmt.Errorf("cloud helper needs an absolute path"))
 		}
 		fi, err := os.Lstat(*cloudBinary)
 		if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0111 == 0 {
@@ -57,7 +57,7 @@ func runAlpinePreview(args []string) {
 		}})
 	}
 	if !*apply {
-		fmt.Println("# Alpine release candidate installation (dry run)")
+		fmt.Println("# Alpine installation (dry run)")
 		fmt.Print(plan)
 		return
 	}
@@ -79,7 +79,7 @@ func runAlpinePreview(args []string) {
 	fail(err)
 	fail(closeErr)
 	if err := executor.Apply(plan, &executor.OS{Out: os.Stdout}, os.Stdout); err != nil {
-		fail(fmt.Errorf("preview installation failed; partial state may remain (use a fresh image before retrying): %w", err))
+		fail(fmt.Errorf("Alpine installation failed; partial state may remain (use a fresh image before retrying): %w", err))
 	}
 	fail(os.WriteFile(alpinePreviewMarker, []byte("installed\n"), 0600))
 	if *loopbackPanel {

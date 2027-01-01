@@ -12,11 +12,15 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
+	"mpn/internal/distro"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/update"
 )
 
@@ -43,7 +47,7 @@ func runUpdate(args []string) {
 	check := fs.Bool("check", false, "only say whether a newer release exists")
 	allowOlder := fs.Bool("allow-older", false, "allow a release older than the one that runs")
 	apply := fs.Bool("apply", false, "replace the program (Linux, root)")
-	detach := fs.Bool("detach", false, "run in the background as the systemd unit "+updateUnit+" (the web panel uses it)")
+	detach := fs.Bool("detach", false, "run in the background (the web panel uses it)")
 	_ = fs.Parse(args)
 
 	current, err := update.ParseVersion(version)
@@ -74,6 +78,17 @@ func runUpdate(args []string) {
 	}
 	requireLinuxRoot()
 	if *detach {
+		// OpenRC has no systemd-run. A new session survives the root/web restart.
+		if distro.HostFamily() == distro.Alpine {
+			a := []string{"update", "-apply", "-version", target.String()}
+			if *allowOlder { a = append(a, "-allow-older") }
+			cmd := exec.Command(mpnPath, a...)
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+			if err := cmd.Start(); err != nil { fail(fmt.Errorf("could not start the update: %w", err)) }
+			_ = cmd.Process.Release()
+			fmt.Println("the update has started in the background")
+			return
+		}
 		// The web panel is restarted by the update, so the work must not run inside its request.
 		a := []string{"--collect", "--quiet", "--unit=" + updateUnit, "--description=mpn: update", mpnPath, "update", "-apply", "-version", target.String()}
 		if *allowOlder {
@@ -88,7 +103,17 @@ func runUpdate(args []string) {
 		fmt.Println("the update has started in the background")
 		return
 	}
-	logf, _ := os.OpenFile(updateLogPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	// Serialize CLI and detached operations. /run is root-owned.
+	lock, err := os.OpenFile("/run/mpn-update.lock", os.O_CREATE|os.O_RDWR, 0600)
+	fail(err)
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil { fail(errors.New("update-busy: an update is already running")) }
+	// The web service can read the log but cannot redirect a privileged open.
+	logf, _ := os.CreateTemp("/var/lib/mpn-web", ".update-log-*")
+	if logf != nil {
+		if err := logf.Chmod(0640); err != nil { logf.Close(); os.Remove(logf.Name()); logf = nil
+		} else if err := os.Rename(logf.Name(), updateLogPath); err != nil { logf.Close(); os.Remove(logf.Name()); logf = nil }
+	}
 	say := func(format string, a ...any) {
 		line := fmt.Sprintf(format, a...)
 		fmt.Println(line)
@@ -101,7 +126,7 @@ func runUpdate(args []string) {
 		if u, err := user.Lookup("mpn-web"); err == nil {
 			uid, _ := strconv.Atoi(u.Uid)
 			gid, _ := strconv.Atoi(u.Gid)
-			_ = os.Chown(updateLogPath, uid, gid)
+			_ = logf.Chown(uid, gid)
 		}
 	}
 	if err := installRelease(ctx, target, current, *allowOlder, say); err != nil {
@@ -139,7 +164,7 @@ func installRelease(ctx context.Context, target, current update.Version, allowOl
 	// is signed before 1.2.0) leaves the one in place alone.
 	cloudAsset := "mpn-cloud_linux_" + runtime.GOARCH
 	cloudTmp := mpnCloudFile + ".new"
-	hasCloud := strings.Contains(string(sums), " "+cloudAsset+"\n") || strings.Contains(string(sums), "*"+cloudAsset+"\n")
+	hasCloud := !resourceprofile.Detect().Limited() && (strings.Contains(string(sums), " "+cloudAsset+"\n") || strings.Contains(string(sums), "*"+cloudAsset+"\n"))
 	if hasCloud {
 		say("downloading %s", cloudAsset)
 		if _, err := fetchChecked(ctx, base, cloudAsset, cloudTmp, sums, sig, current, allowOlder); err != nil {
@@ -158,40 +183,67 @@ func installRelease(ctx context.Context, target, current update.Version, allowOl
 		_ = os.Remove(cloudTmp)
 		return fmt.Errorf("could not keep the old program: %w", err)
 	}
-	if err := os.Rename(tmp, mpnPath); err != nil {
-		return err
+	cloudExisted := false
+	if hasCloud {
+		if _, err := os.Stat(mpnCloudFile); err == nil {
+			if err := copyFile(mpnCloudFile, mpnCloudFile+".prev"); err != nil { return fmt.Errorf("could not keep the old cloud helper: %w", err) }
+			cloudExisted = true
+		} else if !os.IsNotExist(err) { return err }
 	}
+	if err := os.Rename(tmp, mpnPath); err != nil { return err }
 	if hasCloud {
 		if err := os.Rename(cloudTmp, mpnCloudFile); err != nil {
+			if restoreErr := copyFile(mpnPrev, mpnPath); restoreErr != nil { return fmt.Errorf("cloud update failed: %v; binary recovery failed: %w", err, restoreErr) }
 			return err
 		}
 	}
+	restoreCloud := func() error {
+		if !hasCloud { return nil }
+		if cloudExisted { return copyFile(mpnCloudFile+".prev", mpnCloudFile) }
+		if err := os.Remove(mpnCloudFile); err != nil && !os.IsNotExist(err) { return err }
+		return nil
+	}
 	say("the program is %s; the old one is kept as %s", v, mpnPrev)
 
-	restart := func() error {
-		return exec.Command("systemctl", "restart", "mpn-root", "mpn-web").Run()
-	}
-	_ = restart()
+	restart := func() error { return restartForUpdate(distro.HostFamily()) }
+	if err := restart(); err != nil { return rollBack(restart, restoreCloud, say, err) }
 	if out, err := exec.Command(mpnPath, "panel", "migrate", "-apply").CombinedOutput(); err != nil {
 		say("mpn panel migrate: %s", strings.TrimSpace(string(out)))
-		return rollBack(restart, say, fmt.Errorf("mpn panel migrate failed: %w", err))
+		return rollBack(restart, restoreCloud, say, fmt.Errorf("mpn panel migrate failed: %w", err))
 	}
 	if err := panelAnswers(); err != nil {
-		return rollBack(restart, say, err)
+		return rollBack(restart, restoreCloud, say, err)
 	}
 	say("done: the panel runs %s", v)
 	return nil
 }
 
-// rollBack puts the previous program back after a failed update and restarts the panel with it.
-func rollBack(restart func() error, say func(string, ...any), cause error) error {
-	say("putting the previous program back")
-	if err := copyFile(mpnPrev, mpnPath+".new"); err == nil {
-		_ = os.Chmod(mpnPath+".new", 0o755)
-		_ = os.Rename(mpnPath+".new", mpnPath)
+// updateRestartCommands keeps OpenRC and systemd service lifecycle separate.
+func updateRestartCommands(family distro.Family) [][]string {
+	if family == distro.Alpine {
+		return [][]string{{"rc-service", "mpn-root", "restart"}, {"rc-service", "mpn-web", "restart"}}
 	}
-	_ = restart()
-	return fmt.Errorf("%w; the previous program runs again", cause)
+	return [][]string{{"systemctl", "restart", "mpn-root", "mpn-web"}}
+}
+
+func restartForUpdate(family distro.Family) error {
+	for _, args := range updateRestartCommands(family) {
+		if out, err := exec.Command(args[0], args[1:]...).CombinedOutput(); err != nil {
+			return fmt.Errorf("restart %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))
+		}
+	}
+	return nil
+}
+
+// rollBack puts the previous program back after a failed update and restarts the panel with it.
+func rollBack(restart, restoreCloud func() error, say func(string, ...any), cause error) error {
+	say("putting the previous program back")
+	if err := copyFile(mpnPrev, mpnPath+".new"); err != nil { return fmt.Errorf("%w; binary rollback failed: %v", cause, err) }
+	if err := os.Rename(mpnPath+".new", mpnPath); err != nil { return fmt.Errorf("%w; binary rollback failed: %v", cause, err) }
+	if err := restoreCloud(); err != nil { return fmt.Errorf("%w; previous binary restored but cloud recovery failed: %v", cause, err) }
+	if err := restart(); err != nil { return fmt.Errorf("%w; previous binary restored but restart failed: %v", cause, err) }
+	if err := panelAnswers(); err != nil { return fmt.Errorf("%w; previous binary restored but panel health failed: %v", cause, err) }
+	return fmt.Errorf("%w; the previous program responds again", cause)
 }
 
 // panelAnswers waits up to 30 seconds for the panel to answer through nginx.
@@ -231,7 +283,7 @@ func latestTag(ctx context.Context) (string, error) {
 // ensureMpnCloud downloads mpn-cloud of this very release when it is missing or of another version. An mpn update of 1.2.0 or older
 // knows only one program, then runs "mpn panel migrate" with the new one, which calls this; so does install.sh on an old release.
 func ensureMpnCloud() error {
-	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
+	if runtime.GOOS != "linux" || os.Geteuid() != 0 || resourceprofile.Detect().Limited() {
 		return nil
 	}
 	if out, err := exec.Command(mpnCloudFile, "version").Output(); err == nil && strings.TrimSpace(string(out)) == version {
@@ -329,13 +381,15 @@ func fetch(ctx context.Context, url string, max int64) ([]byte, error) {
 }
 
 func copyFile(from, to string) error {
-	b, err := os.ReadFile(from)
-	if err != nil {
-		return err
-	}
-	tmp := to + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o755); err != nil {
-		return err
-	}
-	return os.Rename(tmp, to)
+	src, err := os.Open(from)
+	if err != nil { return err }
+	defer src.Close()
+	dst, err := os.CreateTemp(filepath.Dir(to), ".mpn-copy-*")
+	if err != nil { return err }
+	defer os.Remove(dst.Name())
+	if err := dst.Chmod(0755); err != nil { dst.Close(); return err }
+	_, err = io.Copy(dst, src)
+	if closeErr := dst.Close(); err == nil { err = closeErr }
+	if err != nil { return err }
+	return os.Rename(dst.Name(), to)
 }
