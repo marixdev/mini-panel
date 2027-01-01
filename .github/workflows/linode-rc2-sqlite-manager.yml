@@ -18,7 +18,7 @@ jobs:
       NEW_IP: '139.162.63.76'
       HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
       DOMAIN: rc2-lab.mpanel.org
-      RC_SHA: ba5bd0d4fe185a167cf0e0284b0c52c0ac042205
+      RC_SHA: db0a5ca291a51f470ac5a24de3870274049c326e
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 90); do
-            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53065636177 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53067417905 --jq '[.head_sha,.status,.conclusion] | @tsv')"
             read -r sha status conclusion <<< "$state"
             test "$sha" = "$RC_SHA"
             if [ "$status" = completed ]; then test "$conclusion" = success; exit 0; fi
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 150); do
-            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53065636252 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53067417963 --jq '[.head_sha,.status,.conclusion] | @tsv')"
             read -r sha status conclusion <<< "$state"
             test "$sha" = "$RC_SHA"
             if [ "$status" = completed ]; then test "$conclusion" = success; exit 0; fi
@@ -51,9 +51,9 @@ jobs:
           exit 1
       - uses: actions/download-artifact@v4
         with:
-          name: unsigned-mpn-candidate-ba5bd0d4fe185a167cf0e0284b0c52c0ac042205
+          name: unsigned-mpn-candidate-db0a5ca291a51f470ac5a24de3870274049c326e
           path: ${{ runner.temp }}/rc-package
-          run-id: 53065636177
+          run-id: 53067417905
           github-token: ${{ github.token }}
       - name: Wait for Alpine database browser compatibility
         env:
@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 120); do
-            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53065636225 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53067417896 --jq '[.head_sha,.status,.conclusion] | @tsv')"
             read -r sha status conclusion <<< "$state"
             test "$sha" = "$RC_SHA"
             if [ "$status" = completed ]; then test "$conclusion" = success; exit 0; fi
@@ -100,19 +100,19 @@ jobs:
           D="$RUNNER_TEMP/rc2-cutover"
           opts=(-i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10)
           P="$RUNNER_TEMP/rc-package"
-          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/sqlite-check-ba5bd0d'
+          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/sqlite-check-db0a5ca'
           for b in mpn mpn-cloud mpn-dns-agent; do
             expected=$(sha256sum "$P/${b}_linux_amd64" | cut -d' ' -f1)
-            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/sqlite-check-ba5bd0d/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
-              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-ba5bd0d/$b.new"
+            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/sqlite-check-db0a5ca/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
+              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-db0a5ca/$b.new"
             fi
           done
           (cd "$P"; for b in mpn mpn-cloud mpn-dns-agent; do printf '%s  %s.new\n' "$(sha256sum "${b}_linux_amd64" | cut -d' ' -f1)" "$b"; done) > "$D/remote-sums"
-          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-ba5bd0d/SHA256SUMS"
+          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-db0a5ca/SHA256SUMS"
           ssh "${opts[@]}" "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
           umask 077
-          cd /root/mpn-rc2/sqlite-check-ba5bd0d
+          cd /root/mpn-rc2/sqlite-check-db0a5ca
           sha256sum -c SHA256SUMS
           test "$(cat /etc/mpn-alpine-preview)" = installed
           test "$(mpn version)" = 1.5.0-rc2
@@ -229,6 +229,16 @@ jobs:
           code="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' "https://$DOMAIN:2610/databases/sqlite/manage?site=rc2lab&name=unauthed")"
           test "$code" = 303
           echo 'PASS new embedded assets reachable; manager requires login'
+      - name: Run transfer tests against the exact served browser asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/rc2-cutover"
+          mkdir -p "$D/transfer-test/internal/web/assets/sqliteadmin" "$D/transfer-test/scripts/ci"
+          cp "$D/manager.js" "$D/transfer-test/internal/web/assets/sqliteadmin/manager.js"
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/ci/sqlite-transfer-test.mjs?ref=$RC_SHA" --jq .content | base64 -d > "$D/transfer-test/scripts/ci/sqlite-transfer-test.mjs"
+          node "$D/transfer-test/scripts/ci/sqlite-transfer-test.mjs"
       - name: Roll back only this candidate if acceptance fails
         if: failure() && !cancelled()
         shell: bash
@@ -238,7 +248,7 @@ jobs:
           if ! test -f "$D/key" || ! test -f "$D/known_hosts"; then exit 0; fi
           ssh -i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10 "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
-          cd /root/mpn-rc2/sqlite-check-ba5bd0d 2>/dev/null || exit 0
+          cd /root/mpn-rc2/sqlite-check-db0a5ca 2>/dev/null || exit 0
           test -f mpn.before || exit 0
           for b in mpn mpn-cloud; do
             if test -f "$b.before"; then install -m 0755 "$b.before" "/usr/local/bin/$b.rollback"; mv -f "/usr/local/bin/$b.rollback" "/usr/local/bin/$b"; fi
