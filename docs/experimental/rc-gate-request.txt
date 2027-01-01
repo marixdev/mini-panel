@@ -1,1 +1,1 @@
-RC review request 2026-12-30: integrate verified legacy PHP support, EL10 SELinux runtime fix, and localized ionCube notices. Package exact final candidate for Linode Alpine manual review; no stable publication.
+Final 1.5.0 release validation: Alpine uninstall, Apache restart readiness, PHP apps, security, resource profiles and upgrade compatibility.
