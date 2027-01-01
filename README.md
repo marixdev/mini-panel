@@ -43,7 +43,7 @@ Options: `MPN_VERSION=1.0.2` installs a fixed version, `MPN_PANEL_PORT=2610` cha
 
 - Alpine 3.25: install `curl` with `apk add curl` if needed. Websites are public by default on IPv4 and IPv6 (80/443); allow those ports in the provider firewall. The panel port is fixed at 2610. Back up before upgrading; binary rollback is not a full data rollback. Alpine supports uninstalling Mini Panel from the Update page or with `mpn uninstall`, with a website-backup option. Export mail and DNS separately before uninstalling.
 - Systemd background services, raw custom vhosts and the systemd log instructions apply to Debian/Ubuntu and EL, not Alpine. On Alpine, use the available website logs. Raw custom vhost editing on supported systems is restricted to global administrators.
-- On Alpine, the built-in WordPress installer supports native PHP 8.3–8.5. Other app installers and the WordPress manager are not part of Alpine support in 1.5.0. SSH/SFTP is enabled separately per site.
+- On Alpine, the full memory profile (nominal 512 MiB or more) supports the WordPress manager and one-click PHP application installers for WordPress, Laravel, CodeIgniter, CakePHP, Yii and phpBB with native PHP 8.3–8.5 and Nginx. For Composer-based applications, 1 GiB is recommended. Source-built legacy PHP and Apache hybrid are not supported by these installers on Alpine. SSH/SFTP is enabled separately per site.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
