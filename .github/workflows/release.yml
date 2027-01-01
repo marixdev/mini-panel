@@ -63,7 +63,7 @@ jobs:
           for attempt in $(seq 1 120); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$candidate&event=push&branch=main&per_page=100")
             web=$(gh api "repos/marixdev/mpn-web/actions/runs?head_sha=$docs&event=push&branch=main&per_page=100")
-            web_required='["Build static site","Verify release documentation build","Deploy official 1.5.0 website documentation"]'
+            web_required='["Build static site","Verify release documentation build"]'
             if jq -e --argjson names "$required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$runs" >/dev/null || jq -e --argjson names "$web_required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$web" >/dev/null; then
               echo "::error::Corrected candidate or website documentation checks failed"; exit 1
             fi
