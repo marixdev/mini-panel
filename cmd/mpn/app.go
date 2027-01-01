@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -174,7 +175,9 @@ func appInstall(args []string) {
 		cleanup()
 		fail(err)
 	}
-	opts := provision.Options{Profile: tune.New(tune.Input{RAMMB: *ramFlag, CPUs: 1}), NodeMemMB: 256}
+	ram := *ramFlag
+	if alpine { ram = resourceprofile.RAMMiB() }
+	opts := provision.Options{Profile: tune.New(tune.Input{RAMMB: ram, CPUs: 1}), NodeMemMB: 256}
 	var plan installer.Plan
 	if alpine {
 		plan, err = provision.AlpinePlan(cur, opts)
@@ -248,6 +251,7 @@ func phpbbCheck(args []string) {
 	db := fs.String("db", defaultDB, "database path")
 	apply := fs.Bool("apply", false, "close the installers that are done (Linux, root); otherwise only report")
 	_ = fs.Parse(args)
+	if *apply { requireLinuxRoot() }
 	st := openStore(*db)
 	defer st.Close()
 	sites, err := st.ListSites()
@@ -292,7 +296,10 @@ func phpbbCheck(args []string) {
 
 // phpbbDone reads config.php of the site and asks the database for a founder. Without apply the database is not asked.
 func phpbbDone(s site.Site, apply bool) (bool, string) {
-	b, err := os.ReadFile(filepath.Join(site.HtdocsOf(s.User), "config.php"))
+	var b []byte
+	var err error
+	file := filepath.Join(site.HtdocsOf(s.User), "config.php")
+	if apply { b, err = exec.Command("runuser", "-u", s.User, "--", "head", "-c", "65536", file).Output() } else { b, err = os.ReadFile(file) }
 	if err != nil {
 		return false, "no config.php"
 	}

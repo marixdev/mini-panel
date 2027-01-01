@@ -22,9 +22,11 @@ trap 'cat /var/log/nginx/error.log /var/log/mpn/sites/lab/error.log 2>/dev/null 
 mpn site add -name lab -user lab -kind php -php 8.4 -host lab.example.test
 mpn site apply -name lab -apply
 umask 077
-if ! mpn app install -site lab -app "$TEST_APP" -title Lab -admin labadmin -email lab@example.test -locale en_US -apply > /tmp/app.log 2>&1; then
-  # Redact secrets typed into the result page (test credentials are disposable).
-  sed -E '/password:|DB_PASSWORD|DBPass/d' /tmp/app.log >&2
+rpc() { printf '%s\n' "$1" | su -s /bin/sh -c 'socat -t 900 - UNIX-CONNECT:/run/mpn/root.sock' mpn-web; }
+req="$(jq -nc --arg app "$TEST_APP" '{op:"app.install",site:"lab",app:$app,app_title:"Lab",app_admin:"labadmin",app_email:"lab@example.test",app_locale:"en_US"}')"
+rpc "$req" >/tmp/app.log
+if ! jq -e '.ok' /tmp/app.log >/dev/null; then
+  jq -r '.output // .error // "unknown error"' /tmp/app.log | sed -E '/password:|DB_PASSWORD|DBPass/d' >&2
   exit 1
 fi
 echo "Installed $TEST_APP"
@@ -40,13 +42,16 @@ root=/home/lab/htdocs
 test -f "$root/index.php"
 grep -Fq "root $root;" /etc/nginx/http.d/mpn-site-lab.conf
 test "$(stat -c %U "$root/index.php")" = lab
-rpc() { printf '%s\n' "$1" | su -s /bin/sh -c 'socat -t 180 - UNIX-CONNECT:/run/mpn/root.sock' mpn-web; }
 url=http://lab.example.test
 probe() { curl --noproxy '*' --resolve lab.example.test:80:127.0.0.1 -sS --max-time 25 "$@"; }
 if [ "$TEST_APP" = wordpress ]; then
   rpc '{"op":"wp.status","site":"lab"}' | jq -e '.ok and (.output|fromjson|.version != "")'
   rpc '{"op":"wp.search","site":"lab","wp_kind":"plugin","wp_term":"classic editor"}' >/tmp/wp-search
   jq -e '.ok' /tmp/wp-search
+  for action in install activate deactivate delete; do
+    req="$(jq -nc --arg action "$action" '{op:"wp.run",site:"lab",wp_kind:"plugin",wp_action:$action,wp_slug:"classic-editor"}')"
+    rpc "$req" | jq -e '.ok'
+  done
   test "$(probe -o /dev/null -w '%{http_code}' "$url/wp-config.php")" = 403
 fi
 if [ "$TEST_APP" = phpbb ]; then
