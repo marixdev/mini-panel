@@ -29,7 +29,13 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" = branch ]]; then
             git fetch --tags origin
             if git rev-parse --verify --quiet "refs/tags/${tag}^{commit}" >/dev/null; then
-              test "$(git rev-parse "refs/tags/${tag}^{commit}")" = "$GITHUB_SHA"
+              current="$(git rev-parse "refs/tags/${tag}^{commit}")"
+              if [[ "$tag" == v1.5.0 && "$current" == 6377c8be11926f54170ab715039099afa6fe5ab0 ]]; then
+                # Requested republication: only the known current tag may be replaced after signing.
+                echo "Existing 1.5.0 tag and release will be checked again before republication."
+              else
+                test "$current" = "$GITHUB_SHA"
+              fi
             fi
           fi
           printf 'tag=%s\nversion=%s\n' "$tag" "${tag#v}" >> "$GITHUB_OUTPUT"
@@ -41,10 +47,10 @@ jobs:
         run: |
           set -euo pipefail
           baseline='1bcd485b6c37fccdf98951aade78f352db90a70a'
-          docs='990de0be5e387272dcb16ddec80825046ed1407a'
+          docs='f597b7060e67d1f2f16871644e856d19468bd540'
           expected='[53071052793,53071052648,53071052631,53071052675,53071052622,53071052708,53071052656,53071052677,53071052645,53071052650,53071052837,53071052659,53071052798,53071052838]'
-          candidate='5136acb78199872de69e29045db9cb0518e275f6'
-          required='["CI","Action protection security tests","Low memory resource profiles","Alpine public website and TLS candidate","Alpine public installer release gate","Upgrade v1.4.x and backup restore compatibility"]'
+          candidate='89125771d9ecfd755401c2d9bb0f241998154a72'
+          required='["CI","Action protection security tests","Low memory resource profiles","Alpine public website and TLS candidate","Alpine public installer release gate","Upgrade v1.4.x and backup restore compatibility","Alpine uninstall lifecycle","Alpine PHP app lifecycle","Alpine ModSecurity automatic lifecycle"]'
           # Keep the original candidate evidence and require corrected-source checks
           # on the exact tested source, from main (not a release-branch run).
           # Only this release-gate workflow may differ from that source.
@@ -54,13 +60,14 @@ jobs:
           fi
           original=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$baseline&event=push&per_page=100")
           jq -e --argjson ids "$expected" '.workflow_runs | [.[] | select(.id as $id | ($ids | index($id)) != null) | select(.status=="completed" and .conclusion=="success")] | length==($ids|length)' <<<"$original" >/dev/null
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 120); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$candidate&event=push&branch=main&per_page=100")
-            web=$(curl -fsSL 'https://api.github.com/repos/marixdev/mpn-web/actions/runs/53100296058')
-            if jq -e --argjson names "$required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$runs" >/dev/null || jq -e '.status=="completed" and .conclusion!="success"' <<<"$web" >/dev/null; then
+            web=$(gh api "repos/marixdev/mpn-web/actions/runs?head_sha=$docs&event=push&branch=main&per_page=100")
+            web_required='["Build static site","Verify release documentation build"]'
+            if jq -e --argjson names "$required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$runs" >/dev/null || jq -e --argjson names "$web_required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$web" >/dev/null; then
               echo "::error::Corrected candidate or website documentation checks failed"; exit 1
             fi
-            if jq -e --argjson names "$required" '.workflow_runs | [.[] | select(.status=="completed" and .conclusion=="success") | .name] as $passed | ($names - $passed | length)==0' <<<"$runs" >/dev/null && jq -e --arg sha "$docs" '.head_sha==$sha and .status=="completed" and .conclusion=="success"' <<<"$web" >/dev/null; then
+            if jq -e --argjson names "$required" '.workflow_runs | [.[] | select(.status=="completed" and .conclusion=="success") | .name] as $passed | ($names - $passed | length)==0' <<<"$runs" >/dev/null && jq -e --argjson names "$web_required" '.workflow_runs | [.[] | select(.status=="completed" and .conclusion=="success") | .name] as $passed | ($names - $passed | length)==0' <<<"$web" >/dev/null; then
               echo "Original candidate and corrected-source workflows and documentation checks passed"; exit 0
             fi
             sleep 20
@@ -148,7 +155,76 @@ jobs:
           [ -s release-notes.md ] || { echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1; }
           cat release-notes.md
 
+      - name: Archive previously published signed 1.5.0
+        if: steps.version.outputs.tag == 'v1.5.0' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v1.5.0
+          old=6377c8be11926f54170ab715039099afa6fe5ab0
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$old" ]]
+          mkdir prior-release
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > prior-release/metadata.json
+          jq -e '.id==506458950 and .draft==false and .prerelease==false' prior-release/metadata.json
+          gh release download "$tag" --dir prior-release
+          (cd prior-release && sha256sum --strict -c SHA256SUMS)
+          pub=$(sed -n 's/^const ReleaseKey = "\(.*\)"/\1/p' internal/update/update.go)
+          /tmp/minisign-linux/x86_64/minisign -V -P "$pub" -m prior-release/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.tag == 'v1.5.0' && github.ref_type == 'branch'
+        with:
+          name: previous-signed-1.5.0
+          path: prior-release/
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.tag == 'v1.5.0' && github.ref_type == 'branch'
+        with:
+          name: replacement-signed-1.5.0
+          path: release/
+          retention-days: 30
+
+      - name: Republish signed v1.5.0 after all gates
+        if: steps.version.outputs.tag == 'v1.5.0' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v1.5.0
+          old=6377c8be11926f54170ab715039099afa6fe5ab0
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$old" ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | jq -e '.id==506458950 and .draft==false and .prerelease==false'
+          jq -r .body prior-release/metadata.json > prior-notes.md
+          jq -r .name prior-release/metadata.json > prior-title.txt
+          deleted=0
+          published=0
+          restore() {
+            if [[ "$deleted" == 1 && "$published" == 0 ]]; then
+              echo "::warning::Republication failed; restoring the previous signed release"
+              gh release delete "$tag" --yes >/dev/null 2>&1 || true
+              current=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+              if [[ "$current" == "$GITHUB_SHA" ]]; then
+                git push --force-with-lease="refs/tags/$tag:$GITHUB_SHA" origin "$old:refs/tags/$tag"
+              else
+                [[ "$current" == "$old" ]]
+              fi
+              gh release create "$tag" prior-release/mpn* prior-release/SHA256SUMS prior-release/SHA256SUMS.minisig --verify-tag --title "$(cat prior-title.txt)" --notes-file prior-notes.md --draft
+              gh release edit "$tag" --draft=false --latest
+            fi
+          }
+          trap restore EXIT
+          gh release delete "$tag" --yes
+          deleted=1
+          git push --force-with-lease="refs/tags/$tag:$old" origin "$GITHUB_SHA:refs/tags/$tag"
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
+          gh release create "$tag" release/* --verify-tag --draft --title "Mini Panel $tag" --notes-file release-notes.md
+          gh release view "$tag" --json assets | jq -e '[.assets[].name] | sort == (["mpn_linux_amd64","mpn_linux_arm64","mpn-cloud_linux_amd64","mpn-cloud_linux_arm64","mpn-dns-agent_linux_amd64","mpn-dns-agent_linux_arm64","SHA256SUMS","SHA256SUMS.minisig"]|sort)'
+          gh release edit "$tag" --draft=false --latest
+          published=1
+          trap - EXIT
+
       - name: Create GitHub Release
+        if: steps.version.outputs.tag != 'v1.5.0' || github.ref_type != 'branch'
         uses: softprops/action-gh-release@v2
         with:
           name: Mini Panel ${{ steps.version.outputs.tag }}
