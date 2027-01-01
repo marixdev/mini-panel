@@ -14,7 +14,7 @@ func TestUpdateRestartCommands(t *testing.T) {
 		family distro.Family
 		want [][]string
 	}{
-		{distro.Alpine, [][]string{{"rc-service", "mpn-root", "restart"}, {"rc-service", "mpn-web", "restart"}}},
+		{distro.Alpine, [][]string{{"rc-service", "mpn-root", "restart"}}},
 		{distro.EL, [][]string{{"systemctl", "restart", "mpn-root", "mpn-web"}}},
 	} {
 		if got := updateRestartCommands(tc.family); !reflect.DeepEqual(got, tc.want) {

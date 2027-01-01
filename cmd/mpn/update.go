@@ -221,7 +221,8 @@ func installRelease(ctx context.Context, target, current update.Version, allowOl
 // updateRestartCommands keeps OpenRC and systemd service lifecycle separate.
 func updateRestartCommands(family distro.Family) [][]string {
 	if family == distro.Alpine {
-		return [][]string{{"rc-service", "mpn-root", "restart"}, {"rc-service", "mpn-web", "restart"}}
+		// OpenRC restarts the dependent mpn-web service when mpn-root restarts.
+		return [][]string{{"rc-service", "mpn-root", "restart"}}
 	}
 	return [][]string{{"systemctl", "restart", "mpn-root", "mpn-web"}}
 }

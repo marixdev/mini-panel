@@ -101,11 +101,12 @@ jobs:
           fi
           # OpenRC services survive a real restart; the signed downloader is tested separately.
           rc-service mpn-root restart
-          rc-service mpn-web restart
           for i in $(seq 1 15); do
-            if curl --noproxy '*' -kfsS --max-time 5 -o /dev/null https://127.0.0.1:2610/; then break; fi
+            if rc-service mpn-root status >/dev/null 2>&1 && rc-service mpn-web status >/dev/null 2>&1 && curl --noproxy '*' -kfsS --max-time 5 -o /dev/null https://127.0.0.1:2610/; then break; fi
             sleep 1
           done
           curl --noproxy '*' -kfsS --max-time 5 -o /dev/null https://127.0.0.1:2610/
+          rc-service mpn-root status
+          rc-service mpn-web status
           echo ALPINE_INSTALL_PASS
           ALPINE
