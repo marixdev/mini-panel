@@ -29,7 +29,13 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" = branch ]]; then
             git fetch --tags origin
             if git rev-parse --verify --quiet "refs/tags/${tag}^{commit}" >/dev/null; then
-              test "$(git rev-parse "refs/tags/${tag}^{commit}")" = "$GITHUB_SHA"
+              current="$(git rev-parse "refs/tags/${tag}^{commit}")"
+              if [[ "$tag" == v1.5.0 && "$current" == ff283ed4eb1ca70f65efd086741e31586b213731 ]]; then
+                # Withdrawn release: only the known old tag may be replaced, after signing.
+                echo "Withdrawn 1.5.0 tag will be checked again before publication."
+              else
+                test "$current" = "$GITHUB_SHA"
+              fi
             fi
           fi
           printf 'tag=%s\nversion=%s\n' "$tag" "${tag#v}" >> "$GITHUB_OUTPUT"
@@ -41,10 +47,10 @@ jobs:
         run: |
           set -euo pipefail
           baseline='1bcd485b6c37fccdf98951aade78f352db90a70a'
-          docs='990de0be5e387272dcb16ddec80825046ed1407a'
+          docs='ad38f9348595bcd37fb2325f7a2f8c1b8b505f75'
           expected='[53071052793,53071052648,53071052631,53071052675,53071052622,53071052708,53071052656,53071052677,53071052645,53071052650,53071052837,53071052659,53071052798,53071052838]'
-          candidate='5136acb78199872de69e29045db9cb0518e275f6'
-          required='["CI","Action protection security tests","Low memory resource profiles","Alpine public website and TLS candidate","Alpine public installer release gate","Upgrade v1.4.x and backup restore compatibility"]'
+          candidate='6990579401b9e2c0495dd6d62a4729836484786c'
+          required='["CI","Action protection security tests","Low memory resource profiles","Alpine public website and TLS candidate","Alpine public installer release gate","Upgrade v1.4.x and backup restore compatibility","Alpine uninstall lifecycle","Alpine PHP app lifecycle"]'
           # Keep the original candidate evidence and require corrected-source checks
           # on the exact tested source, from main (not a release-branch run).
           # Only this release-gate workflow may differ from that source.
@@ -54,13 +60,14 @@ jobs:
           fi
           original=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$baseline&event=push&per_page=100")
           jq -e --argjson ids "$expected" '.workflow_runs | [.[] | select(.id as $id | ($ids | index($id)) != null) | select(.status=="completed" and .conclusion=="success")] | length==($ids|length)' <<<"$original" >/dev/null
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 120); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$candidate&event=push&branch=main&per_page=100")
-            web=$(curl -fsSL 'https://api.github.com/repos/marixdev/mpn-web/actions/runs/53100296058')
-            if jq -e --argjson names "$required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$runs" >/dev/null || jq -e '.status=="completed" and .conclusion!="success"' <<<"$web" >/dev/null; then
+            web=$(gh api "repos/marixdev/mpn-web/actions/runs?head_sha=$docs&event=push&branch=main&per_page=100")
+            web_required='["Build static site","Verify release documentation build","Deploy official 1.5.0 website documentation"]'
+            if jq -e --argjson names "$required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$runs" >/dev/null || jq -e --argjson names "$web_required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$web" >/dev/null; then
               echo "::error::Corrected candidate or website documentation checks failed"; exit 1
             fi
-            if jq -e --argjson names "$required" '.workflow_runs | [.[] | select(.status=="completed" and .conclusion=="success") | .name] as $passed | ($names - $passed | length)==0' <<<"$runs" >/dev/null && jq -e --arg sha "$docs" '.head_sha==$sha and .status=="completed" and .conclusion=="success"' <<<"$web" >/dev/null; then
+            if jq -e --argjson names "$required" '.workflow_runs | [.[] | select(.status=="completed" and .conclusion=="success") | .name] as $passed | ($names - $passed | length)==0' <<<"$runs" >/dev/null && jq -e --argjson names "$web_required" '.workflow_runs | [.[] | select(.status=="completed" and .conclusion=="success") | .name] as $passed | ($names - $passed | length)==0' <<<"$web" >/dev/null; then
               echo "Original candidate and corrected-source workflows and documentation checks passed"; exit 0
             fi
             sleep 20
@@ -147,6 +154,25 @@ jobs:
           awk -v v="$VERSION" '/^## \[/{p = index($0, "## [" v "]") == 1; next} p' CHANGELOG.md > release-notes.md
           [ -s release-notes.md ] || { echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1; }
           cat release-notes.md
+
+      - name: Replace the withdrawn 1.5.0 tag after verification
+        if: steps.version.outputs.tag == 'v1.5.0' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v1.5.0
+          old=ff283ed4eb1ca70f65efd086741e31586b213731
+          current=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+          if [[ "$current" == "$GITHUB_SHA" ]]; then exit 0; fi
+          [[ "$current" == "$old" ]]
+          # Never replace a tag if a release has been republished in the meantime.
+          if gh api --include "repos/$GITHUB_REPOSITORY/releases/tags/$tag" >/tmp/mpn-release-status 2>&1; then
+            echo "::error::A release already exists; refusing to replace its tag"; exit 1
+          fi
+          grep -Eq 'HTTP/[0-9.]+ 404|HTTP 404' /tmp/mpn-release-status
+          git push --force-with-lease="refs/tags/$tag:$old" origin "$GITHUB_SHA:refs/tags/$tag"
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
