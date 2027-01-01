@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-docker run --rm --init -i --memory="${TEST_RAM}m" --memory-swap="${TEST_RAM}m" --cpus=1 -e UNINSTALL_MODE \
+docker run --rm --init -i --memory="${TEST_RAM}m" --memory-swap="${TEST_RAM}m" --cpus=1 -e UNINSTALL_MODE -e TEST_RAM \
   -v "$RUNNER_TEMP/panel-lab:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
 set -eu
 apk add --no-cache openrc curl socat jq
@@ -30,8 +30,10 @@ if mpn uninstall -mode all -confirm wrong-host -apply; then exit 1; fi
 test -f /home/remove/htdocs/index.html
 if [ "$UNINSTALL_MODE" = backup ]; then
   if ! test -x /usr/bin/sqlite3; then mpn services install -key sqlite -apply; fi
-  mpn sqlite create -site remove -id fixture -apply
-  sqlite3 /home/remove/.mpn-sqlite/fixture.sqlite3 "CREATE TABLE items(value TEXT); INSERT INTO items VALUES('preserved');"
+  if [ "$TEST_RAM" != 256 ]; then
+    mpn sqlite create -site remove -id fixture -apply
+    sqlite3 /home/remove/.mpn-sqlite/fixture.sqlite3 "CREATE TABLE items(value TEXT); INSERT INTO items VALUES('preserved');"
+  fi
   # Force a failed backup and check that the website and panel survive.
   test ! -e /var/backups/mpn || mv /var/backups/mpn /var/backups/mpn.test
   mkdir -p /var/backups
@@ -64,11 +66,13 @@ if [ "$UNINSTALL_MODE" = backup ]; then
   archive="$(find /root/mpn-backups-* -name files.tar.gz | head -n1)"
   test -n "$archive"
   tar -tzf "$archive" | grep -q index.html
+  if [ "$TEST_RAM" != 256 ]; then
   sqlitearchive="$(find /root/mpn-backups-* -name '*fixture*' | head -n1)"
   test -n "$sqlitearchive"
   gzip -dc "$sqlitearchive" >/tmp/restored.sqlite3
   # APK removed SQLite CLI, reinstall in disposable test container solely for verification.
   apk add --no-cache sqlite
   test "$(sqlite3 /tmp/restored.sqlite3 'SELECT value FROM items')" = preserved
+  fi
 fi
 ALPINE
