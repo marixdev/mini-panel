@@ -29,51 +29,51 @@ import (
 	"mpn/internal/security"
 	"mpn/internal/services"
 	"mpn/internal/site"
- "mpn/internal/sqlmanager"
 	"mpn/internal/sitelog"
+	"mpn/internal/sqlmanager"
 	"mpn/internal/svcport"
 	"mpn/internal/tune"
 	"mpn/internal/vhost"
 )
 
 type Request struct {
-	DNSPrimary   string           `json:"dns_primary,omitempty"`
-	DNSSecondary string           `json:"dns_secondary,omitempty"`
-	DNSChange    *localdns.Change `json:"dns_change,omitempty"`
-	PM2Bin       string           `json:"pm2_bin,omitempty"`
-	PM2Home      string           `json:"pm2_home,omitempty"`
-	PM2Action    string           `json:"pm2_action,omitempty"`
-	PM2ID        int              `json:"pm2_id,omitempty"`
-	Op           string           `json:"op"`
-	Site         string           `json:"site,omitempty"`
-	Name         string           `json:"name,omitempty"` // a database name
-	Kind         string           `json:"kind,omitempty"`
-	FromKind     string           `json:"from_kind,omitempty"`
-	KeepRoot     bool             `json:"keep_root,omitempty"`
-	User         string           `json:"user,omitempty"`
-	Hosts        []string         `json:"hosts,omitempty"`
-	PHP          string           `json:"php,omitempty"`
-	PHPBackend   string           `json:"php_backend,omitempty"`
-	Node         string           `json:"node,omitempty"`
-	Python       string           `json:"python,omitempty"` // a python site's interpreter, such as 3.12
-	Entry        string           `json:"entry,omitempty"`
-	Upstream     string           `json:"upstream,omitempty"`
-	Purge        bool             `json:"purge,omitempty"`
+	DNSPrimary    string              `json:"dns_primary,omitempty"`
+	DNSSecondary  string              `json:"dns_secondary,omitempty"`
+	DNSChange     *localdns.Change    `json:"dns_change,omitempty"`
+	PM2Bin        string              `json:"pm2_bin,omitempty"`
+	PM2Home       string              `json:"pm2_home,omitempty"`
+	PM2Action     string              `json:"pm2_action,omitempty"`
+	PM2ID         int                 `json:"pm2_id,omitempty"`
+	Op            string              `json:"op"`
+	Site          string              `json:"site,omitempty"`
+	Name          string              `json:"name,omitempty"` // a database name
+	Kind          string              `json:"kind,omitempty"`
+	FromKind      string              `json:"from_kind,omitempty"`
+	KeepRoot      bool                `json:"keep_root,omitempty"`
+	User          string              `json:"user,omitempty"`
+	Hosts         []string            `json:"hosts,omitempty"`
+	PHP           string              `json:"php,omitempty"`
+	PHPBackend    string              `json:"php_backend,omitempty"`
+	Node          string              `json:"node,omitempty"`
+	Python        string              `json:"python,omitempty"` // a python site's interpreter, such as 3.12
+	Entry         string              `json:"entry,omitempty"`
+	Upstream      string              `json:"upstream,omitempty"`
+	Purge         bool                `json:"purge,omitempty"`
 	SQLiteManager *sqlmanager.Request `json:"sqlite_manager,omitempty"`
- SQLiteTable  string           `json:"sqlite_table,omitempty"`
-	SQLiteRow string `json:"sqlite_row,omitempty"`
-	SQLiteColumn string `json:"sqlite_column,omitempty"`
-	SQLiteKind string `json:"sqlite_kind,omitempty"`
-	SQLiteValue string `json:"sqlite_value,omitempty"`
-	SQLiteToken string `json:"sqlite_token,omitempty"`
-	SQLiteAs     string           `json:"sqlite_as,omitempty"`
-	Backup       string           `json:"backup,omitempty"` // a backup name, or "latest"
-	Files        bool             `json:"files,omitempty"`
-	All          bool             `json:"all,omitempty"`
-	Databases    []string         `json:"databases,omitempty"`
-	Keep         int              `json:"keep,omitempty"`
-	Enable       bool             `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
-	Password     string           `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
+	SQLiteTable   string              `json:"sqlite_table,omitempty"`
+	SQLiteRow     string              `json:"sqlite_row,omitempty"`
+	SQLiteColumn  string              `json:"sqlite_column,omitempty"`
+	SQLiteKind    string              `json:"sqlite_kind,omitempty"`
+	SQLiteValue   string              `json:"sqlite_value,omitempty"`
+	SQLiteToken   string              `json:"sqlite_token,omitempty"`
+	SQLiteAs      string              `json:"sqlite_as,omitempty"`
+	Backup        string              `json:"backup,omitempty"` // a backup name, or "latest"
+	Files         bool                `json:"files,omitempty"`
+	All           bool                `json:"all,omitempty"`
+	Databases     []string            `json:"databases,omitempty"`
+	Keep          int                 `json:"keep,omitempty"`
+	Enable        bool                `json:"enable,omitempty"`   // site.access: allow (true) or forbid (false) logging in as the site's user
+	Password      string              `json:"password,omitempty"` // site.access with Enable: the password; reaches mpn on stdin only
 	// site.set: the settings of a site. All of those that belong to its kind are sent every time, so what a form shows is what is stored.
 	RootSub       string            `json:"root_sub,omitempty"` // web root below htdocs; empty is htdocs itself
 	Port          int               `json:"port,omitempty"`     // port of a node app
@@ -138,7 +138,7 @@ type Request struct {
 	WPSlug   string `json:"wp_slug,omitempty"`
 	WPTerm   string `json:"wp_term,omitempty"`
 	// The mail server. The password of a mailbox reaches mpn on standard input only; Purge (above) also deletes the stored mail.
-	MailPublic bool `json:"mail_public,omitempty"` // explicit Alpine webmail listener opt-in
+	MailPublic   bool     `json:"mail_public,omitempty"`   // explicit Alpine webmail listener opt-in
 	MailHost     string   `json:"mail_host,omitempty"`     // mail.enable: the name of this machine as a mail server
 	MailDomain   string   `json:"mail_domain,omitempty"`   // the domain mail is received for
 	MailAddress  string   `json:"mail_address,omitempty"`  // a mailbox or an alias
@@ -197,9 +197,10 @@ type Request struct {
 func (r Request) Stdin() string {
 	switch {
 	case r.Op == "db.sqlite.manager.read", r.Op == "db.sqlite.manager.write":
- b, _ := json.Marshal(r.SQLiteManager); return string(b)
- case r.Op == "db.sqlite.cell", r.Op == "db.sqlite.edit":
-		b, _ := json.Marshal(map[string]string{"Table":r.SQLiteTable,"Row":r.SQLiteRow,"Column":r.SQLiteColumn,"Kind":r.SQLiteKind,"Value":r.SQLiteValue,"Token":r.SQLiteToken})
+		b, _ := json.Marshal(r.SQLiteManager)
+		return string(b)
+	case r.Op == "db.sqlite.cell", r.Op == "db.sqlite.edit":
+		b, _ := json.Marshal(map[string]string{"Table": r.SQLiteTable, "Row": r.SQLiteRow, "Column": r.SQLiteColumn, "Kind": r.SQLiteKind, "Value": r.SQLiteValue, "Token": r.SQLiteToken})
 		return string(b)
 	case r.Op == "localdns.change":
 		b, _ := json.Marshal(r.DNSChange)
@@ -301,7 +302,7 @@ var writes = map[string]bool{
 	"panel.uninstall": true, // removes the panel and everything it installed (mpn uninstall), in the background
 }
 
-var reads = map[string]bool{"db.sqlite.manager.read": true,"db.sqlite.list": true, "db.sqlite.browse": true, "db.sqlite.cell": true, "localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
+var reads = map[string]bool{"db.sqlite.manager.read": true, "db.sqlite.list": true, "db.sqlite.browse": true, "db.sqlite.cell": true, "localdns.status": true, "port.status": true, "port.sshaddr": true, "notify.status": true, "audit.list": true, "audit.note": true, "mail.cfdetect": true, "site.list": true, "site.info": true, "site.log": true, "services.status": true, "site.sslinfo": true, "site.vhost": true, "site.cronlist": true, "site.pm2list": true, "site.deployinfo": true, "site.bglist": true, "firewall.status": true, "security.status": true, "scan.status": true, "mail.status": true, "mail.records": true, "panel.sslinfo": true, "cloud.status": true, "cloud.list": true, "wp.status": true, "wp.search": true, "db.list": true, "site.cacheinfo": true, "db.remoteinfo": true, "db.settingsinfo": true, "backup.list": true, "backup.keepinfo": true, "backup.localinfo": true, "panel.updatecheck": true}
 
 // hostnameRe is the shape of the name of a machine (one label or several, as hostname prints it).
 var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$`)
@@ -847,16 +848,26 @@ func (r Request) Argv() ([]string, error) {
 		if !backup.ValidSQLiteID(r.Name) {
 			return nil, fmt.Errorf("invalid SQLite database ID")
 		}
-        if r.Op == "db.sqlite.manager.read" || r.Op == "db.sqlite.manager.write" {
-            write := r.Op == "db.sqlite.manager.write"
-            b, err := json.Marshal(r.SQLiteManager)
-            if err != nil || len(b)>65536 || r.SQLiteManager==nil { return nil, fmt.Errorf("invalid SQLite manager request") }
-            cmd:=r.SQLiteManager.Command
-            if write && !sqlmanager.IsWrite(cmd) || !write && !sqlmanager.IsRead(cmd) { return nil, fmt.Errorf("invalid SQLite manager operation") }
-            op:="manager-read"; if write { op="manager-write" }
-            args:=[]string{"sqlite",op,"-site",r.Site,"-id",r.Name}
-            if write { args=append(args,"-apply") }; return args,nil
-        }
+		if r.Op == "db.sqlite.manager.read" || r.Op == "db.sqlite.manager.write" {
+			write := r.Op == "db.sqlite.manager.write"
+			b, err := json.Marshal(r.SQLiteManager)
+			if err != nil || len(b) > 65536 || r.SQLiteManager == nil {
+				return nil, fmt.Errorf("invalid SQLite manager request")
+			}
+			cmd := r.SQLiteManager.Command
+			if write && !sqlmanager.IsWrite(cmd) || !write && !sqlmanager.IsRead(cmd) {
+				return nil, fmt.Errorf("invalid SQLite manager operation")
+			}
+			op := "manager-read"
+			if write {
+				op = "manager-write"
+			}
+			args := []string{"sqlite", op, "-site", r.Site, "-id", r.Name}
+			if write {
+				args = append(args, "-apply")
+			}
+			return args, nil
+		}
 		if r.Op == "db.sqlite.browse" {
 			if len(r.SQLiteTable) > 128 || strings.ContainsRune(r.SQLiteTable, 0) {
 				return nil, fmt.Errorf("invalid SQLite table")
@@ -867,14 +878,18 @@ func (r Request) Argv() ([]string, error) {
 			return []string{"sqlite", strings.TrimPrefix(r.Op, "db.sqlite."), "-site", r.Site, "-id", r.Name, "-apply"}, nil
 		}
 		if r.Op == "db.sqlite.cell" || r.Op == "db.sqlite.edit" {
-			if len(r.SQLiteTable)==0 || len(r.SQLiteTable)>128 || strings.ContainsRune(r.SQLiteTable, 0) ||
-				len(r.SQLiteColumn)==0 || len(r.SQLiteColumn)>128 || strings.ContainsRune(r.SQLiteColumn, 0) ||
-				len(r.SQLiteRow)>20 || len(r.SQLiteValue)>4096 || len(r.SQLiteToken)>64 {
+			if len(r.SQLiteTable) == 0 || len(r.SQLiteTable) > 128 || strings.ContainsRune(r.SQLiteTable, 0) ||
+				len(r.SQLiteColumn) == 0 || len(r.SQLiteColumn) > 128 || strings.ContainsRune(r.SQLiteColumn, 0) ||
+				len(r.SQLiteRow) > 20 || len(r.SQLiteValue) > 4096 || len(r.SQLiteToken) > 64 {
 				return nil, fmt.Errorf("invalid SQLite cell")
 			}
-			if _, err := strconv.ParseInt(r.SQLiteRow, 10, 64); err != nil { return nil, fmt.Errorf("invalid SQLite row") }
+			if _, err := strconv.ParseInt(r.SQLiteRow, 10, 64); err != nil {
+				return nil, fmt.Errorf("invalid SQLite row")
+			}
 			if r.Op == "db.sqlite.edit" {
-				if len(r.SQLiteToken)!=64 || (r.SQLiteKind!="text" && r.SQLiteKind!="integer" && r.SQLiteKind!="real" && r.SQLiteKind!="null") { return nil, fmt.Errorf("invalid SQLite edit") }
+				if len(r.SQLiteToken) != 64 || (r.SQLiteKind != "text" && r.SQLiteKind != "integer" && r.SQLiteKind != "real" && r.SQLiteKind != "null") {
+					return nil, fmt.Errorf("invalid SQLite edit")
+				}
 				return []string{"sqlite", "edit", "-site", r.Site, "-id", r.Name, "-apply"}, nil
 			}
 			return []string{"sqlite", "cell", "-site", r.Site, "-id", r.Name}, nil
@@ -1254,4 +1269,3 @@ func (r Request) setSite() ([]string, error) {
 	}
 	return append(a, "-apply"), nil
 }
-

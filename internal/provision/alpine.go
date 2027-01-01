@@ -23,7 +23,9 @@ func AlpineValidate(s site.Site) error {
 	if s.Kind == site.PHP && !distro.AlpinePHP(s.PHPVersion) {
 		return fmt.Errorf("Alpine PHP requires a listed PHP version")
 	}
-	if s.Apache() && s.App != "" { return fmt.Errorf("Alpine Apache candidate requires an ordinary PHP site") }
+	if s.Apache() && s.App != "" {
+		return fmt.Errorf("Alpine Apache candidate requires an ordinary PHP site")
+	}
 	if appKind(s.Kind) && s.MemMB != 0 {
 		return fmt.Errorf("custom hard application memory limits are not yet supported on Alpine")
 	}
@@ -57,14 +59,14 @@ const AlpinePublicDefault = installer.AlpinePublicDefault
 const AlpinePublicDefaultText = installer.AlpinePublicDefaultText
 
 func AlpinePublicEnabled() bool {
-    b, err := os.ReadFile(AlpinePublicDefault)
-    return err == nil && string(b) == AlpinePublicDefaultText
+	b, err := os.ReadFile(AlpinePublicDefault)
+	return err == nil && string(b) == AlpinePublicDefaultText
 }
 
 // AlpineVhost uses the public defaults installed by the production installer.
 // Isolated laboratory plans retain their private listeners.
 func AlpineVhost(s site.Site) (string, error) {
-    return AlpineVhostFor(s, AlpinePublicEnabled())
+	return AlpineVhostFor(s, AlpinePublicEnabled())
 }
 
 // AlpineVhostFor renders only website listeners, not panel, SSH or database ports.
@@ -73,7 +75,9 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 		return "", err
 	}
 	names := strings.Join(s.Hostnames, " ")
-	if s.TLS && s.SSLMode == site.SSLLetsEncrypt && !public { return "", fmt.Errorf("enable public Alpine websites before automatic TLS") }
+	if s.TLS && s.SSLMode == site.SSLLetsEncrypt && !public {
+		return "", fmt.Errorf("enable public Alpine websites before automatic TLS")
+	}
 	httpListen, httpsListen := "    listen 127.0.0.1:80;\n", "    listen 127.0.0.1:443 ssl;\n"
 	challenge := ""
 	if public {
@@ -85,7 +89,9 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 		if !s.AllowHTTP {
 			if public {
 				head = fmt.Sprintf("server {\n%s    server_name %s;\n%s    location / { return 301 https://%s$request_uri; }\n}\nserver {\n", httpListen, names, challenge, s.Primary())
-			} else { head = fmt.Sprintf("server {\n%s    server_name %s;\n    return 301 https://%s$request_uri;\n}\nserver {\n", httpListen, names, s.Primary()) }
+			} else {
+				head = fmt.Sprintf("server {\n%s    server_name %s;\n    return 301 https://%s$request_uri;\n}\nserver {\n", httpListen, names, s.Primary())
+			}
 		} else {
 			head += httpListen
 		}
@@ -95,7 +101,7 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 	}
 	head += fmt.Sprintf("    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", names, s.Root, LogDir(s.Name), LogDir(s.Name))
 	head += challenge
- head += vhost.MailAutoconfigLocation()+"\n"
+	head += vhost.MailAutoconfigLocation() + "\n"
 	if s.Kind == site.Static {
 		return head + "    index index.html;\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ =404; }\n}\n", nil
 	}
@@ -176,7 +182,13 @@ func AlpinePlan(s site.Site, o Options) (installer.Plan, error) {
 	}
 	if s.Kind == site.PHP {
 		plan = append(plan, alpinePoolStep(s, o))
-		if s.Apache() { step, err := alpineApacheStep(s,o); if err != nil { return nil,err }; plan = append(plan, step) }
+		if s.Apache() {
+			step, err := alpineApacheStep(s, o)
+			if err != nil {
+				return nil, err
+			}
+			plan = append(plan, step)
+		}
 	}
 	if appKind(s.Kind) {
 		plan = append(plan, alpineAppStep(s, o, false))
@@ -210,7 +222,9 @@ func AlpineRemovePlan(s site.Site, purge bool) (installer.Plan, error) {
 		installer.Run("nginx", "-t"),
 		installer.Run("rc-service", "nginx", "reload"),
 	}}}
-	if s.Apache() { plan = append(plan, alpineDropApacheStep(s)) }
+	if s.Apache() {
+		plan = append(plan, alpineDropApacheStep(s))
+	}
 	if s.Kind == site.PHP {
 		plan = append(plan, alpineDropPoolStep(s))
 	}
@@ -247,7 +261,9 @@ func AlpineTLSPlan(s site.Site, chain, key []byte) (installer.Plan, error) {
 	if !s.TLS || (s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) {
 		return nil, fmt.Errorf("Alpine TLS requires a certificate mode")
 	}
-	if s.SSLMode == site.SSLLetsEncrypt && !AlpinePublicEnabled() { return nil, fmt.Errorf("publish Alpine websites first") }
+	if s.SSLMode == site.SSLLetsEncrypt && !AlpinePublicEnabled() {
+		return nil, fmt.Errorf("publish Alpine websites first")
+	}
 	p, err := AlpineVhostPlan(s)
 	if err != nil {
 		return nil, err
@@ -322,7 +338,13 @@ func AlpineChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 	var plan installer.Plan
 	if cur.Kind == site.PHP {
 		plan = append(plan, alpinePoolStep(cur, o))
-		if cur.Apache() { step, err := alpineApacheStep(cur,o); if err != nil { return nil,err }; plan = append(plan,step) }
+		if cur.Apache() {
+			step, err := alpineApacheStep(cur, o)
+			if err != nil {
+				return nil, err
+			}
+			plan = append(plan, step)
+		}
 	}
 	if appKind(cur.Kind) {
 		plan = append(plan, alpineAppStep(cur, o, true))
@@ -332,7 +354,9 @@ func AlpineChangePlan(old, cur site.Site, o Options) (installer.Plan, error) {
 		return nil, err
 	}
 	plan = append(plan, vhost...)
-	if old.Apache() && !cur.Apache() { plan = append(plan, alpineDropApacheStep(old)) }
+	if old.Apache() && !cur.Apache() {
+		plan = append(plan, alpineDropApacheStep(old))
+	}
 	if old.Kind == site.PHP && (cur.Kind != site.PHP || alpinePHPIdentity(old) != alpinePHPIdentity(cur)) {
 		plan = append(plan, alpineDropPoolStep(old))
 	}

@@ -182,4 +182,4 @@ func AdoptLock(path string, f *os.File) (*Lock, error) {
 var ErrBusy = errors.New("another sync is running")
 
 func (l *Lock) File() *os.File { return l.file }
-func (l *Lock) Release() { _ = l.file.Close() }
+func (l *Lock) Release()       { _ = l.file.Close() }

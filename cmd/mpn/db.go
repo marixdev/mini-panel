@@ -250,7 +250,11 @@ func dbRemove(args []string) {
 // alpineLocalDB refuses to modify a database with remote accounts in the lab.
 func alpineLocalDB(adm dbadmin.Admin, name string) error {
 	hosts, err := adm.Hosts(name)
-	if err != nil { return err }
-	if len(hosts) != 0 { return fmt.Errorf("database %q has remote accounts; unsupported on Alpine", name) }
+	if err != nil {
+		return err
+	}
+	if len(hosts) != 0 {
+		return fmt.Errorf("database %q has remote accounts; unsupported on Alpine", name)
+	}
 	return nil
 }

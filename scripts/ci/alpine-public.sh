@@ -23,8 +23,13 @@ rm -f /etc/nginx/http.d/default.conf
 mpn site add -name public -user public -kind static -host public.example.test
 mpn site apply -name public -apply
 printf 'public-fixture\n' >/home/public/htdocs/index.html
-# No public mode before explicit opt-in.
+# Simulate the withdrawn production install marker and upgrade automatically.
 test ! -e /etc/nginx/http.d/00-mpn-public-default.conf
+printf 'installed\n' >/etc/mpn-alpine-preview
+mpn panel migrate -apply
+test -f /etc/nginx/http.d/00-mpn-public-default.conf
+mpn panel migrate -apply
+# The legacy command remains safe and idempotent for repair.
 mpn site publish -apply
 test -x /etc/periodic/daily/mpn-ssl-renew
 rc-service crond status

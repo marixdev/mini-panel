@@ -20,7 +20,9 @@ type appOption struct {
 func appOptions() []appOption {
 	var out []appOption
 	for _, r := range apps.All() {
-		if distro.HostFamily() == distro.Alpine && r.ID != apps.WordPressID { continue }
+		if distro.HostFamily() == distro.Alpine && r.ID != apps.WordPressID {
+			continue
+		}
 		out = append(out, appOption{ID: r.ID, Label: r.Label, MinPHP: r.MinPHP, DB: r.NeedsDB()})
 	}
 	return out

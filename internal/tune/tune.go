@@ -5,8 +5,8 @@
 package tune
 
 import (
-	"mpn/internal/resourceprofile"
 	"fmt"
+	"mpn/internal/resourceprofile"
 	"strings"
 
 	"mpn/internal/distro"
@@ -18,8 +18,8 @@ const phpWorkerMB = 40
 type Input struct{ RAMMB, CPUs int }
 
 type Profile struct {
-	Resource resourceprofile.Mode
-	Economy bool // nominal 512 MiB: all supported features, smaller defaults
+	Resource     resourceprofile.Mode
+	Economy      bool // nominal 512 MiB: all supported features, smaller defaults
 	Tier         string
 	SwapMB       int
 	JournalMaxMB int
@@ -44,8 +44,8 @@ func clamp(v, lo, hi int) int { return min(max(v, lo), hi) }
 func New(in Input) Profile {
 	ram, cpus := max(in.RAMMB, 512), max(in.CPUs, 1)
 	p := Profile{
-		Resource: resourceprofile.ForRAM(in.RAMMB),
-		Economy: resourceprofile.EconomyRAM(in.RAMMB),
+		Resource:         resourceprofile.ForRAM(in.RAMMB),
+		Economy:          resourceprofile.EconomyRAM(in.RAMMB),
 		BufferPoolMB:     clamp(ram/8, 64, 4096),
 		MaxConnections:   clamp(ram/25, 30, 300),
 		TmpTableMB:       clamp(ram/64, 16, 128),
@@ -123,7 +123,9 @@ func (p Profile) DBConf(engine string) (string, error) {
 	fmt.Fprintf(&b, "performance_schema = %s\n", perf)
 	if p.Economy {
 		b.WriteString("key_buffer_size=8M\ntable_open_cache=256\nthread_cache_size=4\n")
-		if engine == "mariadb" { b.WriteString("aria_pagecache_buffer_size=16M\ntable_definition_cache=256\n") }
+		if engine == "mariadb" {
+			b.WriteString("aria_pagecache_buffer_size=16M\ntable_definition_cache=256\n")
+		}
 	}
 	return b.String(), nil
 }
@@ -140,7 +142,9 @@ func (p Profile) PGConf() string {
 	fmt.Fprintf(&b, "shared_buffers = %dMB\n", p.BufferPoolMB)
 	fmt.Fprintf(&b, "effective_cache_size = %dMB\n", p.BufferPoolMB*4)
 	maintenance := clamp(p.BufferPoolMB/2, 32, 512)
-	if p.Economy { maintenance = 16 }
+	if p.Economy {
+		maintenance = 16
+	}
 	fmt.Fprintf(&b, "maintenance_work_mem = %dMB\n", maintenance)
 	fmt.Fprintf(&b, "work_mem = %dMB\n", clamp(p.BufferPoolMB/32, 2, 32))
 	return b.String()
@@ -191,7 +195,8 @@ request_terminate_timeout = %ds
 	if p.Economy {
 		text := strings.Replace(b.String(), "pm.process_idle_timeout = 10s", "pm.process_idle_timeout = 5s", 1)
 		text = strings.Replace(text, "pm.max_requests = 500", "pm.max_requests = 250", 1)
-		b.Reset(); b.WriteString(text)
+		b.Reset()
+		b.WriteString(text)
 	}
 	for _, l := range settings {
 		b.WriteString(l + "\n")
@@ -214,16 +219,19 @@ func (p Profile) OpcacheINIFor(v string) string {
 	return s
 }
 
-
 // BrowserPool reduces the database browser's on-demand pool on 512 MiB hosts.
 func (p Profile) BrowserPool(conf string) string {
-    if !p.Economy { return conf }
-    return strings.NewReplacer("pm.max_children = 3", "pm.max_children = 1", "pm.process_idle_timeout = 20s", "pm.process_idle_timeout = 5s", "memory_limit] = 192M", "memory_limit] = 128M").Replace(conf)
+	if !p.Economy {
+		return conf
+	}
+	return strings.NewReplacer("pm.max_children = 3", "pm.max_children = 1", "pm.process_idle_timeout = 20s", "pm.process_idle_timeout = 5s", "memory_limit] = 192M", "memory_limit] = 128M").Replace(conf)
 }
 
 // RuntimeMemoryDefault preserves explicit site limits; only the standard
 // default for a new Node/Python/Go runtime is reduced on economy hosts.
 func (p Profile) RuntimeMemoryDefault(mb int) int {
-    if p.Economy && mb == 256 { return 128 }
-    return mb
+	if p.Economy && mb == 256 {
+		return 128
+	}
+	return mb
 }

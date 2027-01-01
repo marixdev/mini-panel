@@ -9,7 +9,7 @@ import (
 )
 
 // AlpineAppService is a root-managed OpenRC service name, not an arbitrary init path.
-func AlpineAppService(s site.Site) string { return "mpn-app-" + s.Name }
+func AlpineAppService(s site.Site) string  { return "mpn-app-" + s.Name }
 func alpineAppLauncher(s site.Site) string { return "/usr/local/libexec/mpn-app-launchers/" + s.Name }
 
 func alpineAppScript(s site.Site, o Options) string {
@@ -24,16 +24,22 @@ func alpineAppScript(s site.Site, o Options) string {
 	switch s.Kind {
 	case site.Node:
 		setup += "export NODE_ENV=production\n"
-		if mem > 0 { setup += fmt.Sprintf("export NODE_OPTIONS=--max-old-space-size=%d\n", mem) }
+		if mem > 0 {
+			setup += fmt.Sprintf("export NODE_OPTIONS=--max-old-space-size=%d\n", mem)
+		}
 		setup += alpineNodeSelect(s.NodeVersion)
 		command = "\"$nodebin\" ./" + s.Entry
 	case site.Python:
 		setup += "export PYTHONUNBUFFERED=1\n"
 		entry := s.Entry
-		if entry[0] != '-' { entry = "./" + entry }
+		if entry[0] != '-' {
+			entry = "./" + entry
+		}
 		command = site.VenvDir(s.User) + "/bin/python " + entry
 	case site.Go:
-		if mem > 0 { setup += fmt.Sprintf("export GOMEMLIMIT=%dMiB\n", mem) }
+		if mem > 0 {
+			setup += fmt.Sprintf("export GOMEMLIMIT=%dMiB\n", mem)
+		}
 	}
 	return "#!/bin/sh\nset -eu\n[ \"$(id -un)\" = " + s.User + " ] && [ \"$(id -u)\" -ne 0 ] || exit 1\nexport HOME=/home/" + s.User + "\nexport HOST=127.0.0.1 PORT=" + port + "\ncd " + s.Root + "\n" + setup + "grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status || exit 1\nexec " + command + "\n"
 }
@@ -76,7 +82,11 @@ fi`, "mpn-go-start", s.User, s.Root+"/"+s.Entry, service))
 	}
 	if requireReady || s.Kind != site.Go {
 		args := []string{"curl", "--noproxy", "*", "--silent", "--show-error", "--output", "/dev/null", "--max-time", "2", "--write-out", "%{http_code}"}
-		if s.UsesSocket() { args = append(args, "--unix-socket", site.AppSocket(s.Name), "http://localhost/") } else { args = append(args, fmt.Sprintf("http://127.0.0.1:%d/", s.NodePort)) }
+		if s.UsesSocket() {
+			args = append(args, "--unix-socket", site.AppSocket(s.Name), "http://localhost/")
+		} else {
+			args = append(args, fmt.Sprintf("http://127.0.0.1:%d/", s.NodePort))
+		}
 		check := []string{"sh", "-ec", `service=$1; shift
 for i in $(seq 1 15); do
   if rc-service "$service" status >/dev/null 2>&1 && code=$("$@"); then

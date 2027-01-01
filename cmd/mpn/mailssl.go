@@ -9,11 +9,11 @@ import (
 
 	"mpn/internal/acme"
 	"mpn/internal/certs"
-	"mpn/internal/dnscheck"
 	"mpn/internal/distro"
-	"mpn/internal/provision"
+	"mpn/internal/dnscheck"
 	"mpn/internal/installer"
 	"mpn/internal/mail"
+	"mpn/internal/provision"
 	"mpn/internal/store"
 )
 
@@ -43,7 +43,9 @@ func currentMailCert(st *store.Store, host string) mailCertInfo {
 // installMailCert writes the certificate where Postfix and Dovecot read it and makes them read it again. postfix check runs first,
 // and a failure puts the old files back (the executor does that).
 func installMailCert(chain, key []byte) error {
- if distro.HostFamily()==distro.Alpine {return runPlanQuiet(mail.AlpineMailCertificatePlan(chain,key))}
+	if distro.HostFamily() == distro.Alpine {
+		return runPlanQuiet(mail.AlpineMailCertificatePlan(chain, key))
+	}
 	return runPlanQuiet(installer.Plan{{Name: "certificate of the mail host", Actions: []installer.Action{
 		installer.Run("install", "-d", "-m", "0750", "-o", "root", "-g", "root", mail.CertDir),
 		installer.WriteFile(mail.CertFile, string(chain), 0o644),
@@ -57,11 +59,13 @@ func installMailCert(chain, key []byte) error {
 // the check that the name leads here asks that block for a file. When it was not there before and the attempt fails, it is removed.
 func issueMailCert(cfg acme.Config, host string, checkDNS bool) error {
 	dir, path, reload := "/etc/nginx/conf.d", mail.ACMEConf, installer.ReloadNginx()
- if distro.HostFamily()==distro.Alpine {
-  if !provision.AlpinePublicEnabled() {return errors.New("publish Alpine websites before requesting a public mail certificate")}
-  dir, path, reload = "/etc/nginx/http.d", mail.AlpineMailACMEConf, installer.Run("rc-service","nginx","reload")
- }
- if !fileExists(dir) {
+	if distro.HostFamily() == distro.Alpine {
+		if !provision.AlpinePublicEnabled() {
+			return errors.New("publish Alpine websites before requesting a public mail certificate")
+		}
+		dir, path, reload = "/etc/nginx/http.d", mail.AlpineMailACMEConf, installer.Run("rc-service", "nginx", "reload")
+	}
+	if !fileExists(dir) {
 		return errors.New("mail-nonginx: nginx is not installed, and Let's Encrypt needs it on port 80 to check the name")
 	}
 	existed := fileExists(path)
@@ -115,7 +119,9 @@ func mailSSL(st *store.Store, email string, staging, apply bool) {
 	requireLinuxRoot()
 	fail(issueMailCert(acmeConfig(email, staging), host, true))
 	fail(st.SetSetting(mail.SettingSSL, mail.SSLLetsEncrypt))
-	if distro.HostFamily()!=distro.Alpine {fail(syncFront(st))}
+	if distro.HostFamily() != distro.Alpine {
+		fail(syncFront(st))
+	}
 	fmt.Printf("the mail host %s now has a Let's Encrypt certificate; mpn renews it\n", host)
 }
 

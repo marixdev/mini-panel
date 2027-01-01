@@ -19,7 +19,9 @@ func TestSQLiteBrowserEnforcesDelegatedSiteAndFlag(t *testing.T) {
 	h, s, f := delegatedPanel(t, []webauth.User{manage, off, viewer, other}, []string{"shop", "blog"})
 	calls := 0
 	s.Call = func(req ctl.Request) (ctl.Response, error) {
-		if req.Op == "services.status" { return okAnswer(`[{"key":"sqlite","installed":true}]`)(req) }
+		if req.Op == "services.status" {
+			return okAnswer(`[{"key":"sqlite","installed":true}]`)(req)
+		}
 		if req.Op == "db.sqlite.browse" {
 			calls++
 			if req.Site != "shop" || req.Name != "data" || req.SQLiteTable != "items" {

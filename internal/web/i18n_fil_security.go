@@ -21,7 +21,7 @@ func init() {
 		"sec.waf.crs":         "OWASP CRS %s",
 		"sec.waf.where":       "Nilo-log ang mga natukoy na request sa /var/log/mpn/modsec_audit.log (itinatago nang 7 araw). Lumalabas din ang mga hinarang na request sa /var/log/mpn/sites/<website>/error.log.",
 		"sec.f2b.title":       "fail2ban",
-		"sec.f2b.alpine": "Sa Alpine, ang Fail2ban ay para lamang sa pag-sign in sa panel (isang oras ang pag-block). Hindi pinagana ang mga jail ng SSH at OWASP.",
+		"sec.f2b.alpine":      "Sa Alpine, ang Fail2ban ay para lamang sa pag-sign in sa panel (isang oras ang pag-block). Hindi pinagana ang mga jail ng SSH at OWASP.",
 		"sec.f2b.sub":         "Awtomatikong i-ban ang mga IP address pagkatapos ng paulit-ulit na pagkabigong mag-sign in sa SSH o panel, o paulit-ulit na pagharang ng OWASP. Tumatagal ang ban nang 1 oras.",
 		"sec.f2b.on":          "Naka-enable",
 		"sec.f2b.off":         "Naka-disable",

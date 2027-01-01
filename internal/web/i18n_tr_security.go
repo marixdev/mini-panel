@@ -21,7 +21,7 @@ func init() {
 		"sec.waf.crs":         "OWASP CRS %s",
 		"sec.waf.where":       "Algılanan istekler /var/log/mpn/modsec_audit.log dosyasına kaydedilir (7 gün saklanır). Engellenen istekler ayrıca /var/log/mpn/sites/<website>/error.log dosyasında görünür.",
 		"sec.f2b.title":       "fail2ban",
-		"sec.f2b.alpine": "Alpine üzerinde Fail2ban yalnızca panel oturum açmayı korur (bir saat engelleme). SSH ve OWASP jail’leri etkin değildir.",
+		"sec.f2b.alpine":      "Alpine üzerinde Fail2ban yalnızca panel oturum açmayı korur (bir saat engelleme). SSH ve OWASP jail’leri etkin değildir.",
 		"sec.f2b.sub":         "Tekrarlanan başarısız SSH veya panel girişlerinden ya da tekrarlanan OWASP engellemelerinden sonra IP adreslerini otomatik olarak yasaklar. Yasaklar 1 saat sürer.",
 		"sec.f2b.on":          "Etkin",
 		"sec.f2b.off":         "Devre dışı",

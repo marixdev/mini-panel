@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"os/user"
@@ -15,8 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
- "time"
- "net"
+	"time"
 
 	"mpn/internal/distro"
 	"mpn/internal/localdns"
@@ -31,7 +31,7 @@ type platform struct {
 	account, dir, cache, pidFile string
 	install                      []string
 	restoreLabels                bool
- openRC bool
+	openRC                       bool
 }
 
 func dnsPlatform(el bool) platform {
@@ -49,12 +49,15 @@ func dnsPlatform(el bool) platform {
 }
 
 func dnsHost() platform {
- if distro.HostFamily()==distro.Alpine {return platform{account:"named",dir:"/etc/bind/mpn-dns-agent",cache:"/var/cache",install:[]string{"apk","add","--no-cache","bind","bind-tools","bind-openrc"},openRC:true}}
- return dnsPlatform(distro.IsEL())
+	if distro.HostFamily() == distro.Alpine {
+		return platform{account: "named", dir: "/etc/bind/mpn-dns-agent", cache: "/var/cache", install: []string{"apk", "add", "--no-cache", "bind", "bind-tools", "bind-openrc"}, openRC: true}
+	}
+	return dnsPlatform(distro.IsEL())
 }
 
 func (p platform) unit() string {
- if p.openRC {return `#!/sbin/openrc-run
+	if p.openRC {
+		return `#!/sbin/openrc-run
 description="Mini Panel DNS secondary agent"
 command="/usr/sbin/named"
 command_args="-g -n 1 -U 1 -u named -c /etc/bind/mpn-dns-agent/named.conf"
@@ -64,7 +67,8 @@ command_background=true
 pidfile="/run/mpn-dns-agent.pid"
 depend() { need net; }
 start_pre() { named-checkconf /etc/bind/mpn-dns-agent/named.conf; }
-` }
+`
+	}
 	serviceType := "Type=notify"
 	command := "/usr/sbin/named -f -u " + p.account
 	if p.pidFile != "" {
@@ -105,7 +109,9 @@ func systemctl(action, unit string) bool {
 var foreignUnits = []string{"named.service", "bind9.service", "named-chroot.service", "mpn-local-dns.service"}
 
 func (p platform) ensureBIND() (result error) {
- if p.openRC {return p.ensureOpenRC()}
+	if p.openRC {
+		return p.ensureOpenRC()
+	}
 	for _, unit := range foreignUnits {
 		if systemctl("is-active", unit) || systemctl("is-enabled", unit) {
 			return fmt.Errorf("%s is active or enabled; migrate the existing DNS service before joining", unit)
@@ -245,8 +251,10 @@ func (p platform) join(e localdns.Enrollment) error {
 		return err
 	}
 	unit, mode := unitPath, os.FileMode(0644)
- if p.openRC {unit,mode="/etc/init.d/mpn-dns-agent",0755}
- if err := replaceFile(unit, []byte(p.unit()), mode, 0); err != nil {
+	if p.openRC {
+		unit, mode = "/etc/init.d/mpn-dns-agent", 0755
+	}
+	if err := replaceFile(unit, []byte(p.unit()), mode, 0); err != nil {
 		return err
 	}
 	wasEnabled := p.enabled()
@@ -255,7 +263,12 @@ func (p platform) join(e localdns.Enrollment) error {
 		return err
 	}
 	apply := func() error {
-  if p.openRC {if err:=command("rc-update","-u");err!=nil{return err};return p.setOpenRC(true,true)}
+		if p.openRC {
+			if err := command("rc-update", "-u"); err != nil {
+				return err
+			}
+			return p.setOpenRC(true, true)
+		}
 		if err := command("systemctl", "daemon-reload"); err != nil {
 			return err
 		}
@@ -274,7 +287,9 @@ func (p platform) join(e localdns.Enrollment) error {
 		} else {
 			rollback = os.Remove(final)
 		}
-		if p.openRC {return errors.Join(err,rollback,p.setOpenRC(wasEnabled,wasRunning && rollback==nil))}
+		if p.openRC {
+			return errors.Join(err, rollback, p.setOpenRC(wasEnabled, wasRunning && rollback == nil))
+		}
 		action := "stop"
 		if wasRunning && rollback == nil {
 			action = "restart"
@@ -334,7 +349,10 @@ func run(args []string) error {
 		}
 		fmt.Printf("DNS agent started for catalog %s at %s\n", e.Catalog, e.Primary)
 	case "stop":
-  p:=dnsHost();if p.openRC {return p.setOpenRC(false,false)}
+		p := dnsHost()
+		if p.openRC {
+			return p.setOpenRC(false, false)
+		}
 		return command("systemctl", "disable", "--now", service)
 	default:
 		return fmt.Errorf("usage: mpn-dns-agent join|status|stop|version")
@@ -350,46 +368,86 @@ func main() {
 }
 
 func openRCEnabled(name string) bool {
- data,err:=exec.Command("rc-update","show","-v").Output()
- if err!=nil{return false}
- for _,line:=range strings.Split(string(data),"\n"){
-  parts:=strings.SplitN(line,"|",2)
-  if len(parts)==2 && strings.TrimSpace(parts[0])==name && strings.TrimSpace(parts[1])!="" {return true}
- }
- return false
+	data, err := exec.Command("rc-update", "show", "-v").Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		parts := strings.SplitN(line, "|", 2)
+		if len(parts) == 2 && strings.TrimSpace(parts[0]) == name && strings.TrimSpace(parts[1]) != "" {
+			return true
+		}
+	}
+	return false
 }
 func (p platform) running() bool {
- if p.openRC {return exec.Command("rc-service","mpn-dns-agent","status").Run()==nil}
- return systemctl("is-active",service)
+	if p.openRC {
+		return exec.Command("rc-service", "mpn-dns-agent", "status").Run() == nil
+	}
+	return systemctl("is-active", service)
 }
 func (p platform) enabled() bool {
- if p.openRC {return openRCEnabled("mpn-dns-agent")}
- return systemctl("is-enabled",service)
+	if p.openRC {
+		return openRCEnabled("mpn-dns-agent")
+	}
+	return systemctl("is-enabled", service)
 }
+
 // Refuse to replace the primary or a pre-existing DNS service. Package
 // installation on Alpine does not enable the distribution's default service.
 func (p platform) ensureOpenRC() error {
- for _,name:=range []string{"named","bind","bind9","mpn-local-dns"} {
-  if exec.Command("rc-service",name,"status").Run()==nil || openRCEnabled(name){return fmt.Errorf("%s is active or enabled; free port 53 before joining",name)}
- }
- if !p.running() {
-  l,err:=net.Listen("tcp4",":53");if err!=nil{return fmt.Errorf("TCP port 53 unavailable: %w",err)};defer l.Close()
-  udp,err:=net.ListenPacket("udp4",":53");if err!=nil{return fmt.Errorf("UDP port 53 unavailable: %w",err)};defer udp.Close()
- }
- if err:=command(p.install[0],p.install[1:]...);err!=nil{return err}
- if _,err:=exec.LookPath("named-checkconf");err!=nil{return err}
- if _,err:=os.Stat("/usr/sbin/named");err!=nil{return err}
- return nil
+	for _, name := range []string{"named", "bind", "bind9", "mpn-local-dns"} {
+		if exec.Command("rc-service", name, "status").Run() == nil || openRCEnabled(name) {
+			return fmt.Errorf("%s is active or enabled; free port 53 before joining", name)
+		}
+	}
+	if !p.running() {
+		l, err := net.Listen("tcp4", ":53")
+		if err != nil {
+			return fmt.Errorf("TCP port 53 unavailable: %w", err)
+		}
+		defer l.Close()
+		udp, err := net.ListenPacket("udp4", ":53")
+		if err != nil {
+			return fmt.Errorf("UDP port 53 unavailable: %w", err)
+		}
+		defer udp.Close()
+	}
+	if err := command(p.install[0], p.install[1:]...); err != nil {
+		return err
+	}
+	if _, err := exec.LookPath("named-checkconf"); err != nil {
+		return err
+	}
+	if _, err := os.Stat("/usr/sbin/named"); err != nil {
+		return err
+	}
+	return nil
 }
-func (p platform) setOpenRC(enabled,running bool) error {
- const name="mpn-dns-agent"
- if running {
-  action:="start";if p.running(){action="restart"}
-  if err:=command("rc-service",name,action);err!=nil{return err}
-  time.Sleep(time.Second)
-  if !p.running(){return fmt.Errorf("secondary named did not stay running; see /var/log/mpn-dns-agent.log")}
- } else if p.running(){if err:=command("rc-service",name,"stop");err!=nil{return err}}
- if enabled && !p.enabled(){return command("rc-update","add",name,"default")}
- if !enabled && p.enabled(){return command("rc-update","del",name,"default")}
- return nil
+func (p platform) setOpenRC(enabled, running bool) error {
+	const name = "mpn-dns-agent"
+	if running {
+		action := "start"
+		if p.running() {
+			action = "restart"
+		}
+		if err := command("rc-service", name, action); err != nil {
+			return err
+		}
+		time.Sleep(time.Second)
+		if !p.running() {
+			return fmt.Errorf("secondary named did not stay running; see /var/log/mpn-dns-agent.log")
+		}
+	} else if p.running() {
+		if err := command("rc-service", name, "stop"); err != nil {
+			return err
+		}
+	}
+	if enabled && !p.enabled() {
+		return command("rc-update", "add", name, "default")
+	}
+	if !enabled && p.enabled() {
+		return command("rc-update", "del", name, "default")
+	}
+	return nil
 }

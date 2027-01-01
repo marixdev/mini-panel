@@ -14,7 +14,7 @@ const Python = "python"
 func AlpineRuntimeStatus(node, managed []string, python string, sites []site.Site) []Item {
 	var items []Item
 	for _, v := range slices.Backward(site.NodeVersions) {
-		it := Item{Key: NodeKey(v), Label: "Node.js "+v, Group: GroupNode}
+		it := Item{Key: NodeKey(v), Label: "Node.js " + v, Group: GroupNode}
 		if slices.Contains(node, v) {
 			it.Installed = true
 			it.Removable = slices.Contains(managed, v)

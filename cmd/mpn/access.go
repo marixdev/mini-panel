@@ -11,8 +11,8 @@ import (
 	"mpn/internal/access"
 	"mpn/internal/dbadmin"
 	"mpn/internal/distro"
-	"mpn/internal/provision"
 	"mpn/internal/panelkey"
+	"mpn/internal/provision"
 	"mpn/internal/site"
 )
 

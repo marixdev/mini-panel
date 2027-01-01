@@ -54,15 +54,15 @@ func Dir(name, stamp string) string { return SiteDir(name) + "/" + stamp }
 type Manifest struct {
 	PHPBackend string
 
-	Site   string
-	Stamp  string
-	Files  bool
-	Htdocs bool
-	DBs    []string
-	SQLiteIDs []string // private database IDs belonging to the site's Unix account
-	PGDBs  []string          // the databases of DBs that are on PostgreSQL (pg_dump), the others are on MariaDB or MySQL
-	Sums   map[string]string // file name to SHA-256, in hex
-	Signed bool              // the mac line was there and is right for this server's key (set by ParseManifest)
+	Site      string
+	Stamp     string
+	Files     bool
+	Htdocs    bool
+	DBs       []string
+	SQLiteIDs []string          // private database IDs belonging to the site's Unix account
+	PGDBs     []string          // the databases of DBs that are on PostgreSQL (pg_dump), the others are on MariaDB or MySQL
+	Sums      map[string]string // file name to SHA-256, in hex
+	Signed    bool              // the mac line was there and is right for this server's key (set by ParseManifest)
 }
 
 const header = "mpn backup 1"
@@ -399,15 +399,27 @@ func LoadKey(path string) ([]byte, error) {
 		return nil, err
 	}
 	f, err := os.CreateTemp(filepath.Dir(path), ".backup-key-*")
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	tmp := f.Name()
 	defer os.Remove(tmp)
-	if _, err := f.WriteString(hex.EncodeToString(k) + "\n"); err != nil { f.Close(); return nil, err }
-	if err := f.Sync(); err != nil { f.Close(); return nil, err }
-	if err := f.Close(); err != nil { return nil, err }
+	if _, err := f.WriteString(hex.EncodeToString(k) + "\n"); err != nil {
+		f.Close()
+		return nil, err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return nil, err
+	}
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
 	// Publish only a fully written key, without replacing a concurrent winner.
 	if err := os.Link(tmp, path); err != nil {
-		if os.IsExist(err) { return LoadKey(path) }
+		if os.IsExist(err) {
+			return LoadKey(path)
+		}
 		return nil, err
 	}
 	return k, nil
@@ -554,27 +566,53 @@ func contains(l []string, s string) bool {
 // VerifyLocal authenticates the requested payloads before any restore writes.
 func VerifyLocal(dir, name, stamp string, files bool, dbs []string, key []byte, allowLegacy bool) (Manifest, error) {
 	bad := func(err error) (Manifest, error) { return Manifest{}, err }
-	if !site.ValidName(name) || !ValidStamp(stamp) { return bad(fmt.Errorf("invalid backup identity")) }
+	if !site.ValidName(name) || !ValidStamp(stamp) {
+		return bad(fmt.Errorf("invalid backup identity"))
+	}
 	info, err := os.Lstat(dir)
-	if err != nil { return bad(err) }
-	if !info.IsDir() { return bad(fmt.Errorf("backup is not a directory")) }
+	if err != nil {
+		return bad(err)
+	}
+	if !info.IsDir() {
+		return bad(fmt.Errorf("backup is not a directory"))
+	}
 	path := filepath.Join(dir, "MANIFEST")
 	info, err = os.Lstat(path)
-	if err != nil { return bad(err) }
-	if !info.Mode().IsRegular() { return bad(fmt.Errorf("backup manifest is not a regular file")) }
+	if err != nil {
+		return bad(err)
+	}
+	if !info.Mode().IsRegular() {
+		return bad(fmt.Errorf("backup manifest is not a regular file"))
+	}
 	raw, err := os.ReadFile(path)
-	if err != nil { return bad(err) }
+	if err != nil {
+		return bad(err)
+	}
 	m, err := ParseManifest(string(raw), key)
-	if err != nil { return bad(err) }
-	if m.Site != name || m.Stamp != stamp { return bad(fmt.Errorf("backup identity mismatch")) }
+	if err != nil {
+		return bad(err)
+	}
+	if m.Site != name || m.Stamp != stamp {
+		return bad(fmt.Errorf("backup identity mismatch"))
+	}
 	legacy := allowLegacy && len(m.SQLiteIDs) == 0 && len(m.Sums) == 0 && !strings.Contains("\n"+string(raw), "\nmac=")
-	if !m.Signed && !legacy { return bad(fmt.Errorf("backup authentication failed")) }
-	if files && !m.Files { return bad(fmt.Errorf("backup has no files")) }
-	if err := checkDBs(name, dbs); err != nil { return bad(err) }
+	if !m.Signed && !legacy {
+		return bad(fmt.Errorf("backup authentication failed"))
+	}
+	if files && !m.Files {
+		return bad(fmt.Errorf("backup has no files"))
+	}
+	if err := checkDBs(name, dbs); err != nil {
+		return bad(err)
+	}
 	var paths []string
-	if files { paths = append(paths, "files.tar.gz") }
+	if files {
+		paths = append(paths, "files.tar.gz")
+	}
 	for _, d := range dbs {
-		if !contains(m.DBs, d) { return bad(fmt.Errorf("database %q missing from backup", d)) }
+		if !contains(m.DBs, d) {
+			return bad(fmt.Errorf("database %q missing from backup", d))
+		}
 		paths = append(paths, d+".sql.gz")
 	}
 	// SQLite payloads are authenticated even during a selective restore:
@@ -582,24 +620,36 @@ func VerifyLocal(dir, name, stamp string, files bool, dbs []string, key []byte, 
 	for _, id := range m.SQLiteIDs {
 		paths = append(paths, SQLiteFile(id))
 	}
-	if len(paths) == 0 { return bad(fmt.Errorf("nothing selected for restore")) }
+	if len(paths) == 0 {
+		return bad(fmt.Errorf("nothing selected for restore"))
+	}
 	for _, p := range paths {
 		path := filepath.Join(dir, p)
 		info, err := os.Lstat(path)
-		if err != nil { return bad(err) }
-		if !info.Mode().IsRegular() { return bad(fmt.Errorf("backup %s is not a regular file", p)) }
+		if err != nil {
+			return bad(err)
+		}
+		if !info.Mode().IsRegular() {
+			return bad(fmt.Errorf("backup %s is not a regular file", p))
+		}
 		if !legacy {
-			if err := CheckFileSum(m, path); err != nil { return bad(fmt.Errorf("backup %s: %w", p, err)) }
+			if err := CheckFileSum(m, path); err != nil {
+				return bad(fmt.Errorf("backup %s: %w", p, err))
+			}
 		}
 		f, err := os.Open(path)
-		if err != nil { return bad(err) }
+		if err != nil {
+			return bad(err)
+		}
 		z, err := gzip.NewReader(f)
 		if err == nil {
 			_, err = io.Copy(io.Discard, z)
 			z.Close()
 		}
 		f.Close()
-		if err != nil { return bad(fmt.Errorf("backup %s: invalid gzip: %w", p, err)) }
+		if err != nil {
+			return bad(fmt.Errorf("backup %s: invalid gzip: %w", p, err))
+		}
 	}
 	return m, nil
 }

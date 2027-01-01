@@ -87,9 +87,19 @@ jobs:
           printf 'preview-ok\n' >/home/preview/htdocs/probe.txt
           chown preview:preview /home/preview/htdocs/probe.txt
           chmod 0644 /home/preview/htdocs/probe.txt
-          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
           hostip="$(hostname -i | awk '{print $1}')"
-          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' "http://$hostip/probe.txt" | grep -Fx preview-ok
+          ready=0
+          for i in $(seq 1 30); do
+            if curl --noproxy '*' -fsS --max-time 2 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok &&
+               curl --noproxy '*' -fsS --max-time 2 -H 'Host: preview.example.test' "http://$hostip/probe.txt" | grep -Fx preview-ok; then
+              ready=$((ready+1))
+            else
+              ready=0
+            fi
+            if [ "$ready" = 3 ]; then break; fi
+            sleep 1
+          done
+          test "$ready" = 3
           if test "$PHP" = 8.2; then
             test -x /etc/periodic/daily/mpn-backup
             rc-service crond status

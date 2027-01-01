@@ -7,18 +7,18 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
- osuser "os/user"
- "strconv"
+	osuser "os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	"golang.org/x/sys/unix"
 	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/malware"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/store"
- "mpn/internal/resourceprofile"
- "golang.org/x/sys/unix"
 )
 
 const settingMalwareScan = "malware_scan"
@@ -100,18 +100,18 @@ func scanPackages() []string {
 }
 
 func scanEnablePlan() installer.Plan {
- if distro.HostFamily()==distro.Alpine {
-  return installer.Plan{{Name:"Alpine YARA and daily scan",Actions:[]installer.Action{
-   installer.Run("apk","add","--no-cache","yara","busybox-openrc","runuser"),
-   installer.Run("install","-d","-m","0755",malware.Dir),
-   installer.Run("install","-d","-m","0700",malware.StateDir),
-   installer.WriteFile(malware.RuleFile,malware.Rules(),0644),
-   installer.Run("yara","-w",malware.RuleFile,"/dev/null"),
-   installer.Run("sh","-ec","grep -Eq '^[^#].*run-parts[[:space:]]+/etc/periodic/daily([[:space:]]|$)' /etc/crontabs/root"),
-   installer.WriteFile("/etc/periodic/daily/mpn-scan", "#!/bin/sh\nexec nice -n 19 /usr/local/bin/mpn scan run -all -apply\n",0755),
-   installer.Run("rc-update","add","crond","default"), installer.Run("rc-service","crond","start"),
-  }}}
- }
+	if distro.HostFamily() == distro.Alpine {
+		return installer.Plan{{Name: "Alpine YARA and daily scan", Actions: []installer.Action{
+			installer.Run("apk", "add", "--no-cache", "yara", "busybox-openrc", "runuser"),
+			installer.Run("install", "-d", "-m", "0755", malware.Dir),
+			installer.Run("install", "-d", "-m", "0700", malware.StateDir),
+			installer.WriteFile(malware.RuleFile, malware.Rules(), 0644),
+			installer.Run("yara", "-w", malware.RuleFile, "/dev/null"),
+			installer.Run("sh", "-ec", "grep -Eq '^[^#].*run-parts[[:space:]]+/etc/periodic/daily([[:space:]]|$)' /etc/crontabs/root"),
+			installer.WriteFile("/etc/periodic/daily/mpn-scan", "#!/bin/sh\nexec nice -n 19 /usr/local/bin/mpn scan run -all -apply\n", 0755),
+			installer.Run("rc-update", "add", "crond", "default"), installer.Run("rc-service", "crond", "start"),
+		}}}
+	}
 
 	return installer.Plan{
 		{Name: "yara", Actions: []installer.Action{
@@ -132,7 +132,9 @@ func scanEnablePlan() installer.Plan {
 }
 
 func scanDisablePlan() installer.Plan {
- if distro.HostFamily()==distro.Alpine { return installer.Plan{{Name:"Disable Alpine daily scan",Actions:[]installer.Action{installer.Run("rm","-f","/etc/periodic/daily/mpn-scan")}}} }
+	if distro.HostFamily() == distro.Alpine {
+		return installer.Plan{{Name: "Disable Alpine daily scan", Actions: []installer.Action{installer.Run("rm", "-f", "/etc/periodic/daily/mpn-scan")}}}
+	}
 	return installer.Plan{{Name: "turn the malware scan off", Actions: []installer.Action{
 		installer.Run("sh", "-c", "systemctl disable --now "+scanTimer+" 2>/dev/null || true"),
 	}}}
@@ -174,8 +176,15 @@ func runScan(args []string) {
 	full := fs.Bool("full", false, "run: read every file again, not only those that are new or changed")
 	apply := fs.Bool("apply", false, "change this machine (Linux, root); otherwise only check")
 	_ = fs.Parse(args[1:])
-	if distro.HostFamily()==distro.Alpine && *apply && sub!="disable" && sub!="status" && resourceprofile.Detect().Limited() { fail(fmt.Errorf("malware scan requires the full memory profile")) }
-	if distro.HostFamily()==distro.Alpine && *apply && sub!="status" { requireLinuxRoot(); lock,err:=alpineScanLock(); fail(err); defer lock.Close() }
+	if distro.HostFamily() == distro.Alpine && *apply && sub != "disable" && sub != "status" && resourceprofile.Detect().Limited() {
+		fail(fmt.Errorf("malware scan requires the full memory profile"))
+	}
+	if distro.HostFamily() == distro.Alpine && *apply && sub != "status" {
+		requireLinuxRoot()
+		lock, err := alpineScanLock()
+		fail(err)
+		defer lock.Close()
+	}
 	st := openStore(*db)
 	defer st.Close()
 
@@ -228,7 +237,9 @@ func runScan(args []string) {
 				state.Files = map[string]malware.Entry{}
 			}
 			runner := yaraRunner
-			if distro.HostFamily()==distro.Alpine { runner=alpineYaraRunner(x.User) }
+			if distro.HostFamily() == distro.Alpine {
+				runner = alpineYaraRunner(x.User)
+			}
 			read, err := malware.Scan(filepath.Clean(x.Root), &state, runner, time.Now().Unix())
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", n, err)
@@ -262,34 +273,67 @@ func runScan(args []string) {
 	}
 }
 
-func alpineScanLock() (*os.File,error) {
- fd,err:=unix.Open("/run/mpn-scan.lock",unix.O_CREAT|unix.O_RDWR|unix.O_CLOEXEC|unix.O_NOFOLLOW,0600)
- if err!=nil{return nil,err}
- f:=os.NewFile(uintptr(fd),"mpn-scan.lock")
- if err=unix.Flock(fd,unix.LOCK_EX|unix.LOCK_NB);err!=nil{f.Close();return nil,fmt.Errorf("another malware scan or configuration change is in progress")}
- return f,nil
+func alpineScanLock() (*os.File, error) {
+	fd, err := unix.Open("/run/mpn-scan.lock", unix.O_CREAT|unix.O_RDWR|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0600)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), "mpn-scan.lock")
+	if err = unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("another malware scan or configuration change is in progress")
+	}
+	return f, nil
 }
 
 // Run the parser as the site's Unix account, not root, and limit it to one
 // thread. A site can rename files during scanning, but cannot make YARA read
 // root-only files. Root-owned group-readable temporary input files avoid shell parsing and user modification.
 func alpineYaraRunner(user string) malware.Runner {
- return func(paths []string)(map[string][]string,error) {
-  account,err:=osuser.Lookup(user);if err!=nil{return nil,err}
-  uid,err:=strconv.Atoi(account.Uid);if err!=nil || uid<=0{return nil,fmt.Errorf("invalid site scan account")}
-  gid,err:=strconv.Atoi(account.Gid);if err!=nil || gid<=0{return nil,fmt.Errorf("invalid site scan group")}
-  dir,err:=os.MkdirTemp("/run","mpn-yara-");if err!=nil{return nil,err};defer os.RemoveAll(dir)
-  if err=os.Chown(dir,0,gid);err!=nil{return nil,err}
-  if err=os.Chmod(dir,0750);err!=nil{return nil,err}
-  list, rules:=filepath.Join(dir,"files"), filepath.Join(dir,"rules.yar")
-  for path,content:=range map[string]string{list:strings.Join(paths,"\n")+"\n",rules:malware.Rules()} {
-   if err=os.WriteFile(path,[]byte(content),0640);err!=nil{return nil,err}
-   if err=os.Chown(path,0,gid);err!=nil{return nil,err}
-  }
-  ctx,cancel:=context.WithTimeout(context.Background(),2*time.Minute);defer cancel()
-  cmd:=exec.CommandContext(ctx,"runuser","-u",user,"--","nice","-n","19","yara","-w","-f","-p","1","-a","60","--scan-list",rules,list)
-  out,err:=cmd.Output()
-  if err!=nil{var ee *exec.ExitError;if errors.As(err,&ee){return nil,fmt.Errorf("site YARA scan: %s",strings.TrimSpace(string(ee.Stderr)))};return nil,fmt.Errorf("site YARA scan: %w",err)}
-  return malware.ParseOutput(string(out)),nil
- }
+	return func(paths []string) (map[string][]string, error) {
+		account, err := osuser.Lookup(user)
+		if err != nil {
+			return nil, err
+		}
+		uid, err := strconv.Atoi(account.Uid)
+		if err != nil || uid <= 0 {
+			return nil, fmt.Errorf("invalid site scan account")
+		}
+		gid, err := strconv.Atoi(account.Gid)
+		if err != nil || gid <= 0 {
+			return nil, fmt.Errorf("invalid site scan group")
+		}
+		dir, err := os.MkdirTemp("/run", "mpn-yara-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(dir)
+		if err = os.Chown(dir, 0, gid); err != nil {
+			return nil, err
+		}
+		if err = os.Chmod(dir, 0750); err != nil {
+			return nil, err
+		}
+		list, rules := filepath.Join(dir, "files"), filepath.Join(dir, "rules.yar")
+		for path, content := range map[string]string{list: strings.Join(paths, "\n") + "\n", rules: malware.Rules()} {
+			if err = os.WriteFile(path, []byte(content), 0640); err != nil {
+				return nil, err
+			}
+			if err = os.Chown(path, 0, gid); err != nil {
+				return nil, err
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "runuser", "-u", user, "--", "nice", "-n", "19", "yara", "-w", "-f", "-p", "1", "-a", "60", "--scan-list", rules, list)
+		out, err := cmd.Output()
+		if err != nil {
+			var ee *exec.ExitError
+			if errors.As(err, &ee) {
+				return nil, fmt.Errorf("site YARA scan: %s", strings.TrimSpace(string(ee.Stderr)))
+			}
+			return nil, fmt.Errorf("site YARA scan: %w", err)
+		}
+		return malware.ParseOutput(string(out)), nil
+	}
 }

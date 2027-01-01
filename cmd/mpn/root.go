@@ -81,4 +81,3 @@ func alpineRootOperation(op string) bool {
 	}
 	return false
 }
-

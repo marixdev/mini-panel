@@ -185,8 +185,12 @@ func syncAlpineBrowserFiles(apply bool) error {
 		return nil
 	}
 	slices.SortStableFunc(acts, func(a, b installer.Action) int {
-		if a.Path < b.Path { return -1 }
-		if a.Path > b.Path { return 1 }
+		if a.Path < b.Path {
+			return -1
+		}
+		if a.Path > b.Path {
+			return 1
+		}
 		return 0
 	})
 	svc := installer.BrowserPHPServiceFor(distro.Alpine)

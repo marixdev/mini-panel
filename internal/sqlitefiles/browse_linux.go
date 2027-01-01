@@ -115,9 +115,13 @@ func (s *Store) Browse(ctx context.Context, id, table string) (Preview, error) {
 		}
 		if len(fields) > 0 {
 			alias, err := rowIDAlias(ctx, tx, table)
-			if err != nil { return p, err }
+			if err != nil {
+				return p, err
+			}
 			row := "''"
-			if alias != "" { row = "CAST("+quoteIdentifier(alias)+" AS TEXT)" }
+			if alias != "" {
+				row = "CAST(" + quoteIdentifier(alias) + " AS TEXT)"
+			}
 			rs, err = tx.QueryContext(ctx, "SELECT "+row+","+strings.Join(fields, ",")+" FROM main."+quoteIdentifier(table)+" LIMIT 20")
 			if err != nil {
 				return p, err

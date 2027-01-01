@@ -21,7 +21,7 @@ func init() {
 		"sec.waf.crs":         "OWASP CRS %s",
 		"sec.waf.where":       "検知されたリクエストは/var/log/mpn/modsec_audit.logに記録されます(7日間保持)。ブロックされたリクエストは/var/log/mpn/sites/<website>/error.logにも記録されます。",
 		"sec.f2b.title":       "fail2ban",
-		"sec.f2b.alpine": "Alpine では Fail2ban はパネルのログインのみを保護します（1 時間の禁止）。SSH と OWASP の jail は有効になりません。",
+		"sec.f2b.alpine":      "Alpine では Fail2ban はパネルのログインのみを保護します（1 時間の禁止）。SSH と OWASP の jail は有効になりません。",
 		"sec.f2b.sub":         "SSHまたはパネルへのサインインの失敗やOWASPによるブロックが繰り返された場合、IPアドレスを自動的に遮断します。遮断期間は1時間です。",
 		"sec.f2b.on":          "有効",
 		"sec.f2b.off":         "無効",

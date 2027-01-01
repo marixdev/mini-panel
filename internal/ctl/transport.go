@@ -42,13 +42,13 @@ const (
 // kernel (SO_PEERCRED), so the caller cannot claim another. Operations that change the machine run one at a time:
 // two of them at once could fight over the package manager, nginx or the mpn database.
 type Server struct {
-	Runner  Runner
-	Allow   func(uid uint32) bool
+	Runner Runner
+	Allow  func(uid uint32) bool
 	// AllowOperation is an optional additional platform-specific restriction.
 	AllowOperation func(op string) bool
-	AllowRequest func(Request) bool
-	Peer    func(net.Conn) (uint32, error)
-	Timeout time.Duration // longest a single operation may run
+	AllowRequest   func(Request) bool
+	Peer           func(net.Conn) (uint32, error)
+	Timeout        time.Duration // longest a single operation may run
 	// Log, when set, is told about every operation that ran: its arguments and whether it succeeded. Requests carry
 	// no passwords, and the output is never passed on, so this is safe to write to the journal.
 	Log func(argv []string, err error)
@@ -115,7 +115,8 @@ func (s *Server) handle(c net.Conn) {
 		return
 	}
 	if s.AllowRequest != nil && !s.AllowRequest(req) {
-		reply(Response{Error: "operation unavailable on this memory profile"}); return
+		reply(Response{Error: "operation unavailable on this memory profile"})
+		return
 	}
 	argv, err := req.Argv()
 	if err != nil {

@@ -36,7 +36,7 @@ func startAlpineCloud(lock *cloudsync.Lock, args ...string) error {
 	defer null.Close()
 	cmd := exec.Command(cloudHelperPath, append([]string{"cloud"}, args...)...)
 	cmd.Dir = "/"
-	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root", "LANG=C", "GOMEMLIMIT=96MiB", "GOGC=40", "GOMAXPROCS=1", cloudInheritedLock+"=3"}
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root", "LANG=C", "GOMEMLIMIT=96MiB", "GOGC=40", "GOMAXPROCS=1", cloudInheritedLock + "=3"}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = null, null, null
 	cmd.ExtraFiles = []*os.File{lock.File()}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

@@ -17,7 +17,10 @@ func TestBrowserNotices(t *testing.T) {
 		}
 		http.Error(w, "bad <script> @BACKURL@", 403)
 	}))
-	for _, tc := range []struct{ path, accept, dest string; themed bool }{
+	for _, tc := range []struct {
+		path, accept, dest string
+		themed             bool
+	}{
 		{"/sites/test", "text/html", "document", true},
 		{"/sites/test", "text/html", "", true},
 		{"/sites/test", "text/html", "empty", false},

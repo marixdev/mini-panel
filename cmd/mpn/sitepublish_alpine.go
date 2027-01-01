@@ -1,52 +1,71 @@
 package main
 
 import (
- "flag"
- "fmt"
- "os"
+	"flag"
+	"fmt"
+	"os"
 
- "mpn/internal/distro"
- "mpn/internal/installer"
- "mpn/internal/provision"
- "mpn/internal/store"
+	"mpn/internal/distro"
+	"mpn/internal/installer"
+	"mpn/internal/provision"
+	"mpn/internal/store"
 )
 
 // siteAlpinePublish is a root-only repair/migration command. It does not publish the
 // control panel, database browsers, SSH, or alter a provider firewall.
 func siteAlpinePublish(args []string) {
- fs := flag.NewFlagSet("site publish", flag.ExitOnError)
- apply := fs.Bool("apply", false, "publish configured Alpine websites on IPv4 and IPv6")
- _ = fs.Parse(args)
- if fs.NArg()!=0 || distro.HostFamily()!=distro.Alpine { fail(fmt.Errorf("site publish is for Alpine only")) }
- st := openStore(defaultDB); defer st.Close()
- publishAlpineSites(st, *apply)
+	fs := flag.NewFlagSet("site publish", flag.ExitOnError)
+	apply := fs.Bool("apply", false, "publish configured Alpine websites on IPv4 and IPv6")
+	_ = fs.Parse(args)
+	if fs.NArg() != 0 || distro.HostFamily() != distro.Alpine {
+		fail(fmt.Errorf("site publish is for Alpine only"))
+	}
+	st := openStore(defaultDB)
+	defer st.Close()
+	publishAlpineSites(st, *apply)
 }
 
 func publishAlpineSites(st *store.Store, apply bool) {
- sites, err := st.ListSites(); fail(err)
- actions := []installer.Action{installer.WriteFile(provision.AlpinePublicDefault, provision.AlpinePublicDefaultText, 0644)}
- for _, s := range sites {
-  path := provision.AlpineVhostPath(s)
-  fi, err := os.Lstat(path)
-  if os.IsNotExist(err) { continue }; fail(err)
-  if !fi.Mode().IsRegular() { fail(fmt.Errorf("refusing non-regular site config %s", path)) }
-  conf, err := provision.AlpineVhostFor(s,true); fail(err)
-  actions=append(actions,installer.WriteFile(path,conf,0644))
- }
- actions=append(actions,installer.Run("nginx","-t"),installer.Run("sh","-ec", alpineNginxRebind))
- plan:=installer.Plan{installer.AlpineRenewalStep(), {Name:"Public website listeners (80/443 only)",Actions:actions}}
- if !apply { fmt.Println(plan.String()); return }
- requireLinuxRoot()
- // A package or third-party default server must not be silently removed.
- if fi, err:=os.Lstat(provision.AlpinePublicDefault); err==nil && (!fi.Mode().IsRegular() || !provision.AlpinePublicEnabled()) { fail(fmt.Errorf("existing unmanaged public default configuration")) } else if err!=nil && !os.IsNotExist(err) { fail(err) }
- if err:=runPlanQuiet(plan);err!=nil {
-  // The executor restores managed configuration files first. A failed restart
-  // must not leave the previous panel/website listener stopped.
-  recovery:=runPlanQuiet(installer.Plan{{Name:"Restore previous nginx listeners",Actions:[]installer.Action{installer.Run("nginx","-t"),installer.Run("sh","-ec", alpineNginxRebind)}}})
-  if recovery!=nil {fail(fmt.Errorf("publish failed: %v; nginx recovery also failed: %w",err,recovery))}
-  fail(err)
- }
- fmt.Println("Alpine websites published; provider and host firewall must allow HTTP/HTTPS.")
+	sites, err := st.ListSites()
+	fail(err)
+	actions := []installer.Action{installer.WriteFile(provision.AlpinePublicDefault, provision.AlpinePublicDefaultText, 0644)}
+	for _, s := range sites {
+		path := provision.AlpineVhostPath(s)
+		fi, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		fail(err)
+		if !fi.Mode().IsRegular() {
+			fail(fmt.Errorf("refusing non-regular site config %s", path))
+		}
+		conf, err := provision.AlpineVhostFor(s, true)
+		fail(err)
+		actions = append(actions, installer.WriteFile(path, conf, 0644))
+	}
+	actions = append(actions, installer.Run("nginx", "-t"), installer.Run("sh", "-ec", alpineNginxRebind))
+	plan := installer.Plan{installer.AlpineRenewalStep(), {Name: "Public website listeners (80/443 only)", Actions: actions}}
+	if !apply {
+		fmt.Println(plan.String())
+		return
+	}
+	requireLinuxRoot()
+	// A package or third-party default server must not be silently removed.
+	if fi, err := os.Lstat(provision.AlpinePublicDefault); err == nil && (!fi.Mode().IsRegular() || !provision.AlpinePublicEnabled()) {
+		fail(fmt.Errorf("existing unmanaged public default configuration"))
+	} else if err != nil && !os.IsNotExist(err) {
+		fail(err)
+	}
+	if err := runPlanQuiet(plan); err != nil {
+		// The executor restores managed configuration files first. A failed restart
+		// must not leave the previous panel/website listener stopped.
+		recovery := runPlanQuiet(installer.Plan{{Name: "Restore previous nginx listeners", Actions: []installer.Action{installer.Run("nginx", "-t"), installer.Run("sh", "-ec", alpineNginxRebind)}}})
+		if recovery != nil {
+			fail(fmt.Errorf("publish failed: %v; nginx recovery also failed: %w", err, recovery))
+		}
+		fail(err)
+	}
+	fmt.Println("Alpine websites published; provider and host firewall must allow HTTP/HTTPS.")
 }
 
 // OpenRC may report nginx stopped while the old master or workers still hold

@@ -9,7 +9,7 @@ import (
 
 func TestIonCubePlatformLimits(t *testing.T) {
 	for _, tc := range []struct {
-		f distro.Family
+		f                   distro.Family
 		arch, version, want string
 	}{
 		{distro.EL, "arm64", "7.2", "ioncube.elarm"},

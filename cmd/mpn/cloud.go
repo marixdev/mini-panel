@@ -20,10 +20,10 @@ import (
 	"mpn/internal/backup"
 	"mpn/internal/cloudprov"
 	"mpn/internal/cloudsync"
-	"mpn/internal/gdrive"
 	"mpn/internal/distro"
-	"mpn/internal/resourceprofile"
+	"mpn/internal/gdrive"
 	"mpn/internal/installer"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/site"
 	"mpn/internal/store"
 )
@@ -31,13 +31,13 @@ import (
 const (
 	// cloudDropIn makes the nightly backup copy to the storage when it is done. A drop-in is used so that servers installed before this
 	// existed get it without their own unit being rewritten. The "-" lets the backup count as done even when the copy fails.
-	cloudDropIn     = "/etc/systemd/system/mpn-backup.service.d/cloud.conf"
-	cloudPeriodic = "/etc/periodic/daily/mpn-cloud"
+	cloudDropIn       = "/etc/systemd/system/mpn-backup.service.d/cloud.conf"
+	cloudPeriodic     = "/etc/periodic/daily/mpn-cloud"
 	cloudPeriodicText = "#!/bin/sh\nexec nice -n 10 /usr/local/bin/mpn cloud sync -all -apply\n"
-	cloudDropInText = "[Service]\nExecStartPost=-" + mpnPath + " cloud sync -all -apply\n"
-	mpnPath         = "/usr/local/bin/mpn"
-	cloudUnit       = "mpn-cloud-sync"
-	defaultKeep     = 7
+	cloudDropInText   = "[Service]\nExecStartPost=-" + mpnPath + " cloud sync -all -apply\n"
+	mpnPath           = "/usr/local/bin/mpn"
+	cloudUnit         = "mpn-cloud-sync"
+	defaultKeep       = 7
 	// cloudLimits keep a copy that runs in the background from starving the websites of a small server.
 	cloudScratch = "/var/lib/mpn/cloud"
 )
@@ -51,19 +51,19 @@ func cloudUsage() {
 
 // cloudStatus is the answer of "mpn cloud status -json".
 type cloudStatus struct {
-	Unavailable bool `json:"unavailable,omitempty"`
-	Connected bool                  `json:"connected"`
-	Kind      string                `json:"kind"`  // "gdrive", or the type of the rclone storage such as "s3"
-	Email     string                `json:"email"` // Google Drive
-	Where     string                `json:"where"` // where the backups go, such as "S3 Cloudflare: bucket/mpn-backups"
-	Shown     map[string]string     `json:"shown,omitempty"`
-	Bucket    string                `json:"bucket,omitempty"`
-	Folder    string                `json:"folder,omitempty"`
-	Pending   *cloudPending         `json:"pending"`
-	Enabled   bool                  `json:"enabled"`
-	State     *cloudsync.State      `json:"state"`
-	Fetch     *cloudsync.FetchState `json:"fetch"`
-	OAuth     *cloudOAuthPending    `json:"oauth_pending,omitempty"`
+	Unavailable bool                  `json:"unavailable,omitempty"`
+	Connected   bool                  `json:"connected"`
+	Kind        string                `json:"kind"`  // "gdrive", or the type of the rclone storage such as "s3"
+	Email       string                `json:"email"` // Google Drive
+	Where       string                `json:"where"` // where the backups go, such as "S3 Cloudflare: bucket/mpn-backups"
+	Shown       map[string]string     `json:"shown,omitempty"`
+	Bucket      string                `json:"bucket,omitempty"`
+	Folder      string                `json:"folder,omitempty"`
+	Pending     *cloudPending         `json:"pending"`
+	Enabled     bool                  `json:"enabled"`
+	State       *cloudsync.State      `json:"state"`
+	Fetch       *cloudsync.FetchState `json:"fetch"`
+	OAuth       *cloudOAuthPending    `json:"oauth_pending,omitempty"`
 }
 
 type cloudPending struct {
@@ -403,11 +403,17 @@ func cloudSyncCmd(st *store.Store, name string, all bool, keep int, detach, appl
 	requireLinuxRoot()
 	if detach && distro.HostFamily() == distro.Alpine {
 		lock, err := cloudTransferLock()
-		if errors.Is(err, cloudsync.ErrBusy) { fail(errors.New("cloud-busy: a copy is already running")) }
+		if errors.Is(err, cloudsync.ErrBusy) {
+			fail(errors.New("cloud-busy: a copy is already running"))
+		}
 		fail(err)
 		defer lock.Release()
 		args := []string{"sync", "-keep", strconv.Itoa(keep), "-apply"}
-		if all { args = append(args, "-all") } else { args = append(args, "-site", name) }
+		if all {
+			args = append(args, "-all")
+		} else {
+			args = append(args, "-site", name)
+		}
 		fail(startAlpineCloud(lock, args...))
 		fmt.Println("the copy has started in the background")
 		return
@@ -490,24 +496,34 @@ func syncAuthenticated(ctx context.Context, r cloudsync.Remote, name string, com
 		return cloudsync.Result{}, err
 	}
 	first := len(complete) - keep
-	if first < 0 { first = 0 }
+	if first < 0 {
+		first = 0
+	}
 	for _, stamp := range complete[first:] {
 		m, err := readManifest(name, stamp)
-		if err != nil { return cloudsync.Result{}, err }
+		if err != nil {
+			return cloudsync.Result{}, err
+		}
 		if _, err := backup.VerifyLocal(dirOf(stamp), name, stamp, m.Files, m.DBs, key, false); err != nil {
 			return cloudsync.Result{}, fmt.Errorf("local backup %s is not verified: %w", stamp, err)
 		}
 	}
 	return cloudsync.SyncSite(ctx, r, name, complete, dirOf, keep, os.Stdout, func(retained []string) error {
-		if err := os.MkdirAll(cloudScratch, 0700); err != nil { return err }
+		if err := os.MkdirAll(cloudScratch, 0700); err != nil {
+			return err
+		}
 		tmp, err := os.MkdirTemp(cloudScratch, "retention-")
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		defer os.RemoveAll(tmp)
 		for _, stamp := range retained {
 			if err := cloudsync.FetchBackup(ctx, r, name, stamp, tmp, freeBytes(cloudScratch), io.Discard, nil, key); err != nil {
 				return fmt.Errorf("remote backup %s could not be authenticated: %w", stamp, err)
 			}
-			if err := os.RemoveAll(filepath.Join(tmp, stamp)); err != nil { return err }
+			if err := os.RemoveAll(filepath.Join(tmp, stamp)); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

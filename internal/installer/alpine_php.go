@@ -31,7 +31,9 @@ func AlpinePHPPlan(v string, p tune.Profile) (Plan, error) {
 // Optional cache clients and extra modules are installed only on the full
 // profile; compact hosts retain the previous small PHP runtime.
 func alpineNativePHPExtensions(p tune.Profile) []string {
- exts:=[]string{"cli","fpm","mysql","pgsql","opcache","sqlite3","curl","mbstring","xml","zip","gd"}
- if !p.Resource.Limited(){exts=append(exts,"bcmath","exif","ftp","intl","soap","sockets","redis","memcached","session")}
- return exts
+	exts := []string{"cli", "fpm", "mysql", "pgsql", "opcache", "sqlite3", "curl", "mbstring", "xml", "zip", "gd"}
+	if !p.Resource.Limited() {
+		exts = append(exts, "bcmath", "exif", "ftp", "intl", "soap", "sockets", "redis", "memcached", "session")
+	}
+	return exts
 }

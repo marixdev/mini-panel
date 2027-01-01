@@ -3,8 +3,8 @@ package web
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"net/url"
+	"strings"
 
 	"mpn/internal/backup"
 	"mpn/internal/services"
@@ -44,7 +44,7 @@ func (s *Server) dbPages(mux routeMux) {
 	// The list of databases is the Databases tab of each website; only the actions have addresses of their own.
 	mux.HandleFunc("POST /databases/add", s.auth(s.addDB))
 	s.sqliteManagerPages(mux)
- mux.HandleFunc("GET /databases/sqlite", s.auth(s.sqliteBrowse))
+	mux.HandleFunc("GET /databases/sqlite", s.auth(s.sqliteBrowse))
 	mux.HandleFunc("GET /databases/sqlite/remove", s.auth(s.sqliteRemoveConfirm))
 	mux.HandleFunc("POST /databases/sqlite/remove", s.auth(s.sqliteRemove))
 	mux.HandleFunc("GET /databases/sqlite/edit", s.auth(s.sqliteEditPage))
@@ -236,15 +236,21 @@ type sqliteBrowser struct {
 
 type sqliteCell struct {
 	Row, Column, Kind, Value, Token string
-	Editable bool
+	Editable                        bool
 }
 
 func (s *Server) sqliteOn() bool {
-	if s.Resource.Limited() { return false }
+	if s.Resource.Limited() {
+		return false
+	}
 	var items []services.Item
-	if s.list(ctl.Request{Op: "services.status"}, &items) != "" { return false }
+	if s.list(ctl.Request{Op: "services.status"}, &items) != "" {
+		return false
+	}
 	for _, it := range items {
-		if it.Key == services.SQLite && it.Installed { return true }
+		if it.Key == services.SQLite && it.Installed {
+			return true
+		}
 	}
 	return false
 }
@@ -342,4 +348,3 @@ func (s *Server) sqliteBrowse(w http.ResponseWriter, r *http.Request, ss webauth
 	v.Table, v.Tables, v.Columns, v.Rows, v.RowIDs = preview.Table, preview.Tables, preview.Columns, preview.Rows, preview.RowIDs
 	s.show(w, http.StatusOK, ss, view{Page: "sqlitebrowse", SQLiteBrowser: v})
 }
-

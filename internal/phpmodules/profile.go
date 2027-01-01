@@ -26,7 +26,7 @@ type File struct {
 var optional = map[string]bool{
 	"bcmath": true, "curl": true, "exif": true, "ftp": true, "gd": true,
 	"intl": true, "soap": true, "sockets": true, "sqlite3": true,
-	"pdo_sqlite": true, "zip": true, "ioncube": true, "redis":true, "memcached":true,
+	"pdo_sqlite": true, "zip": true, "ioncube": true, "redis": true, "memcached": true,
 }
 
 func ValidID(id string) bool { return site.ValidPHPExtension(id) }

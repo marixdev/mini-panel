@@ -2,8 +2,8 @@ package installer
 
 import (
 	"fmt"
-	"path/filepath"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -216,7 +216,9 @@ func AlpinePanelPublic() bool {
 		return false
 	}
 	for _, p := range AlpinePublicHTTPSPorts(string(b)) {
-		if p == 2610 { return true }
+		if p == 2610 {
+			return true
+		}
 	}
 	return false
 }

@@ -1,9 +1,9 @@
 package main
 
 import (
-	"mpn/internal/resourceprofile"
 	"flag"
 	"fmt"
+	"mpn/internal/resourceprofile"
 	"os"
 	"strings"
 
@@ -39,7 +39,14 @@ func runPlan(args []string) {
 	t, err := osinfo.Parse(string(raw))
 	fail(err)
 	mode := resourceprofile.ForRAM(*ram)
-	if mode.Limited() { *engine = "none"; *nodeList = ""; *pma = false; if mode == resourceprofile.Tiny { *phpList = "" } }
+	if mode.Limited() {
+		*engine = "none"
+		*nodeList = ""
+		*pma = false
+		if mode == resourceprofile.Tiny {
+			*phpList = ""
+		}
+	}
 	eng := *engine
 	if eng == "none" {
 		eng = ""
