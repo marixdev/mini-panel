@@ -146,8 +146,16 @@ func appInstall(args []string) {
 	fmt.Printf("# installing %s in %s\n", recipe.Label, s.Name)
 	fail(runPlanQuiet(prep)) // tools and an empty web root; nothing here changes what a person put in the web root
 	created := false
+    guarded := false
 	cleanup := func() {
 		_ = runPlanQuiet(apps.CleanupPlan(p))
+        if guarded {
+            if restore, restoreErr := provision.AlpineVhostPlan(s); restoreErr == nil {
+                if restoreErr = runPlanQuiet(restore); restoreErr != nil {
+                    fmt.Fprintf(os.Stderr, "restoring original vhost failed: %v\n", restoreErr)
+                }
+            }
+        }
 		if created {
 			_ = adm.Drop(p.DBName)
 			_ = st.DeleteDatabase(p.DBName)
@@ -161,7 +169,18 @@ func appInstall(args []string) {
 		}
 		created = true
 	}
-	if err := runPlanQuiet(install); err != nil {
+    if alpine && recipe.ID == apps.PHPBBID {
+        guard, guardErr := provision.AlpinePHPBBGuardPlan(s)
+        if guardErr == nil {
+            guarded = true
+            guardErr = runPlanQuiet(guard)
+        }
+        if guardErr != nil {
+            cleanup()
+            fail(fmt.Errorf("could not activate phpBB credential protection: %w", guardErr))
+        }
+    }
+    if err := runPlanQuiet(install); err != nil {
 		cleanup()
 		fail(fmt.Errorf("the installation of %s failed and was undone: %w", recipe.Label, err))
 	}

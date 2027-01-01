@@ -67,11 +67,15 @@ if [ "$TEST_APP" = phpbb ]; then
   rc-service mpn-phpbb-check status
   for i in $(seq 1 20); do
     code="$(probe -L -o /tmp/body -w '%{http_code}' "$url/install/" || true)"
-    [ "$code" = 200 ] && break
+    [ "$code" = 200 ] && grep -qi phpbb /tmp/body && break
     sleep 1
   done
+  echo "phpBB installer HTTP status: $code"
   test "$code" = 200
-  test "$(probe -o /dev/null -w '%{http_code}' "$url/config.php")" = 403
+  grep -qi phpbb /tmp/body
+  denied="$(probe -o /dev/null -w '%{http_code}' "$url/config.php")"
+  echo "phpBB config HTTP status: $denied"
+  test "$denied" = 403
   # Exercise the Panel's post-install closeout using an isolated fixture.
   # The browser-driven phpBB setup is not automated by this fixture.
   mariadb -e 'CREATE TABLE lab.phpbb_users (user_type int); INSERT INTO lab.phpbb_users VALUES (3);'

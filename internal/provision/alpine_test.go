@@ -220,3 +220,23 @@ func TestAlpineApplicationRootsAndPHPBB(t *testing.T) {
   if _,err:=AlpineVhostFor(s,true);err==nil { t.Fatal("unexpected root accepted") }
  }
 }
+
+
+func TestAlpinePHPBBGuardBeforeInstall(t *testing.T) {
+    for _, backend := range []string{"nginx", "apache"} {
+        s := site.Site{Name: "lab", User: "lab", Kind: site.PHP, PHPVersion: "8.4", Root: "/home/lab/htdocs", Hostnames: []string{"lab.example.test"}, PHPBackend: backend}
+        plan, err := AlpinePHPBBGuardPlan(s)
+        if err != nil { t.Fatal(err) }
+        if len(plan) != 2 || plan[1].Name != "Wait for phpBB credential protection" {
+            t.Fatalf("%s: missing reload verification", backend)
+        }
+        var text string
+        for _, step := range plan {
+            for _, a := range step.Actions { text += a.Content + "\n" + strings.Join(a.Args, " ") + "\n" }
+        }
+        for _, want := range []string{"config\\.php", "rc-service nginx reload", "--resolve", "127.0.0.1", "403", "/config.php"} {
+            if !strings.Contains(text, want) { t.Errorf("%s missing %s", backend, want) }
+        }
+        if s.App != "" { t.Fatal("guard mutated the original site") }
+    }
+}
