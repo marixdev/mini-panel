@@ -8,9 +8,10 @@ import (
  "mpn/internal/distro"
  "mpn/internal/installer"
  "mpn/internal/provision"
+ "mpn/internal/store"
 )
 
-// siteAlpinePublish is an explicit root-only opt-in. It does not publish the
+// siteAlpinePublish is a root-only repair/migration command. It does not publish the
 // control panel, database browsers, SSH, or alter a provider firewall.
 func siteAlpinePublish(args []string) {
  fs := flag.NewFlagSet("site publish", flag.ExitOnError)
@@ -18,6 +19,10 @@ func siteAlpinePublish(args []string) {
  _ = fs.Parse(args)
  if fs.NArg()!=0 || distro.HostFamily()!=distro.Alpine { fail(fmt.Errorf("site publish is for Alpine only")) }
  st := openStore(defaultDB); defer st.Close()
+ publishAlpineSites(st, *apply)
+}
+
+func publishAlpineSites(st *store.Store, apply bool) {
  sites, err := st.ListSites(); fail(err)
  actions := []installer.Action{installer.WriteFile(provision.AlpinePublicDefault, provision.AlpinePublicDefaultText, 0644)}
  for _, s := range sites {
@@ -29,13 +34,8 @@ func siteAlpinePublish(args []string) {
   actions=append(actions,installer.WriteFile(path,conf,0644))
  }
  actions=append(actions,installer.Run("nginx","-t"),installer.Run("sh","-ec", alpineNginxRebind))
- plan:=installer.Plan{{Name:"Daily certificate renewal",Actions:[]installer.Action{
-  installer.Run("apk","add","--no-cache","busybox-openrc"),
-  installer.Run("sh","-ec", "grep -Eq '^[^#].*run-parts[[:space:]]+/etc/periodic/daily([[:space:]]|$)' /etc/crontabs/root"),
-  installer.WriteFile("/etc/periodic/daily/mpn-ssl-renew", "#!/bin/sh\nexec nice -n 10 /usr/local/bin/mpn site ssl-renew -apply\n",0755),
-  installer.Run("rc-update","add","crond","default"),installer.Run("rc-service","crond","start"),
- }},{Name:"Public website listeners (80/443 only)",Actions:actions}}
- if !*apply { fmt.Println(plan.String()); return }
+ plan:=installer.Plan{installer.AlpineRenewalStep(), {Name:"Public website listeners (80/443 only)",Actions:actions}}
+ if !apply { fmt.Println(plan.String()); return }
  requireLinuxRoot()
  // A package or third-party default server must not be silently removed.
  if fi, err:=os.Lstat(provision.AlpinePublicDefault); err==nil && (!fi.Mode().IsRegular() || !provision.AlpinePublicEnabled()) { fail(fmt.Errorf("existing unmanaged public default configuration")) } else if err!=nil && !os.IsNotExist(err) { fail(err) }

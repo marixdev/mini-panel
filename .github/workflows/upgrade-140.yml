@@ -1,11 +1,13 @@
 name: Upgrade v1.4.x and backup restore compatibility
 on:
   push:
-    branches: [test/alpine-compatibility]
+    branches: [main, test/alpine-compatibility]
     paths:
       - 'docs/experimental/rc-gate-request.txt'
       - '.github/workflows/upgrade-140.yml'
       - 'scripts/ci/upgrade-140.sh'
+      - 'internal/resourceprofile/**'
+      - 'cmd/mpn/panelmigrate.go'
       - 'internal/store/**'
       - 'internal/site/**'
       - 'internal/backup/**'

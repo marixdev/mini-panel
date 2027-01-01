@@ -9,14 +9,15 @@ Bản gốc tiếng Anh: [CHANGELOG.md](../CHANGELOG.md). Ngôn ngữ khác: [En
 ## [1.5.0] - 2027-01-01
 
 - RAM tối thiểu 256 MiB; khuyến nghị 512 MiB. Ở 256 MiB có website tĩnh, reverse proxy, PHP và CLI SQLite; quản lý cơ sở dữ liệu, dịch vụ nặng và ứng dụng nền bị ẩn. 128 MiB chỉ cố gắng hoạt động, không hỗ trợ chính thức.
-- Alpine Linux 3.25 (amd64/arm64) dùng OpenRC và gói musl gốc. Panel HTTPS cố định cổng 2610; công khai website (80/443) là tùy chọn riêng, SSH/SFTP độc lập. Alpine chưa có MySQL và PageSpeed; MariaDB, PostgreSQL và Valkey (giao thức Redis) có trên cấu hình đầy đủ.
+- Alpine Linux 3.25 (amd64/arm64) dùng OpenRC và gói musl gốc. Panel HTTPS cố định cổng 2610; website mặc định công khai (80/443), SSH/SFTP độc lập. Alpine chưa có MySQL và PageSpeed; MariaDB, PostgreSQL và Valkey (giao thức Redis) có trên cấu hình đầy đủ.
+- Sửa nhận diện RAM trên systemd: giới hạn bộ nhớ của tiến trình Panel không còn làm ẩn tính năng trên VPS đủ RAM.
 - Nginx 1.30.9 trên mọi họ hệ điều hành. PageSpeed có trên Debian/Ubuntu và EL; ModSecurity là tùy chọn. Giữ SELinux ở chế độ enforcing.
 - PHP 5.6, 7.0–7.4, 8.0–8.5 và Node.js 18/20/22/24/26; bản cũ chỉ để tương thích. Tổng quan website → Tiện ích PHP cho bật/tắt theo website; ionCube được chuẩn bị khi tương thích, mặc định không tải cho tới khi bật. Module tích hợp sẵn hoặc không khả dụng không thể bật/tắt.
 - SQLite là tùy chọn và không cần daemon. Cài SQLite tại Dịch vụ; trên cấu hình đầy đủ, Website → Cơ sở dữ liệu cho tạo, xóa và quản lý tệp riêng ngoài web root. Trình quản lý HTML sửa bản ghi/bảng, nhập/xuất JSON, CSV và SQL INSERT giá trị trực tiếp (100 bản ghi / 64 KiB mỗi lần nhập; xuất theo trang). Không chạy SQL tùy ý hoặc khôi phục dump toàn bộ. Dùng sao lưu có chữ ký để phục hồi đầy đủ.
 - Cài đặt tài khoản cho phép dùng TOTP chỉ đăng nhập hoặc bảo vệ các thao tác nhạy cảm được chọn, có thể thay đổi về sau. Quyền được cấp không áp dụng lại khi tạo lại website. Cấu hình nginx thô chỉ dành cho quản trị viên toàn cục. Vé trình quản lý DB giới hạn phạm vi và thời hạn.
 - Sao lưu bao gồm snapshot SQLite nhất quán với WAL; khôi phục được kiểm tra và không ghi đè ID SQLite đã có. Trên Alpine, DNS Agent chạy OpenRC riêng; DNS có thẩm quyền cần TCP và UDP 53.
 
-- Alpine 3.25: nếu thiếu curl, chạy `apk add curl`. Để công khai website trên 80/443, chạy `mpn site publish -apply` với quyền root và mở cổng tương ứng trên tường lửa nhà cung cấp. Panel cố định cổng 2610. Sao lưu trước khi nâng cấp; phục hồi chương trình không phải phục hồi toàn bộ dữ liệu. Chưa hỗ trợ gỡ cài đặt tự động trên Alpine.
+- Alpine 3.25: nếu thiếu curl, chạy `apk add curl`. Website mặc định công khai qua IPv4 và IPv6 (80/443); mở các cổng tương ứng trên tường lửa nhà cung cấp. Panel cố định cổng 2610. Sao lưu trước khi nâng cấp; phục hồi chương trình không phải phục hồi toàn bộ dữ liệu. Chưa hỗ trợ gỡ cài đặt tự động trên Alpine.
 - Dịch vụ nền systemd, vhost tùy chỉnh thô và hướng dẫn log systemd áp dụng cho Debian/Ubuntu và EL, không áp dụng cho Alpine. Trên Alpine dùng log website hiện có. Chỉnh sửa vhost thô trên hệ hỗ trợ chỉ dành cho quản trị viên toàn cục.
 - Trên Alpine, trình cài WordPress tích hợp hỗ trợ PHP gốc 8.3–8.5. Các trình cài ứng dụng khác và trình quản lý WordPress chưa được hỗ trợ trên Alpine 1.5.0. SSH/SFTP được bật riêng theo website.
 

@@ -1,6 +1,6 @@
 # Low memory profiles (1.5.0)
 
-Mini Panel detects the guest's total physical RAM and cgroup limits, not available memory or swap. Reserved kernel memory means a nominal 512 MiB VPS can report less than 512 MiB; the current cutoffs are 192 and 448 guest-visible MiB. An unreadable limit is handled conservatively.
+Mini Panel detects the guest's total physical RAM and guest/container cgroup limits, not available memory or swap. Individual systemd service limits (such as the web and root helper MemoryMax settings) are not host RAM limits. Reserved kernel memory means a nominal 512 MiB VPS can report less than 512 MiB; the current cutoffs are 192 and 448 guest-visible MiB. An unreadable limit is handled conservatively.
 
 | Nominal VPS | Web stack | Optional services |
 | --- | --- | --- |

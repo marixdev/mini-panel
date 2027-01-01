@@ -21,10 +21,11 @@ func TestAlpinePreviewPlan(t *testing.T) {
 	body := out.String()
 	remove := strings.Index(body, "rm -f /etc/nginx/http.d/default.conf")
 	start := strings.Index(body, "rc-service nginx start")
-	if remove < 0 || start < 0 || remove >= start {
+	public := strings.Index(body, AlpinePublicDefault)
+	if remove < 0 || start < 0 || remove >= start || public < 0 || public >= start {
 		t.Fatal("package default vhost must be removed before starting nginx")
 	}
-	for _, want := range []string{"listen 0.0.0.0:2610 ssl", "listen [::]:2610 ssl", "proxy_pass http://unix:/run/mpn-web/web.sock:", "ListenAddress 127.0.0.1", "access_log off", "/opt/mpn/php/8.2/", "https://127.0.0.1:2610/", "rc-service mpn-root status"} {
+	for _, want := range []string{"listen 0.0.0.0:2610 ssl", "listen [::]:2610 ssl", "proxy_pass http://unix:/run/mpn-web/web.sock:", "ListenAddress 127.0.0.1", "access_log off", "/opt/mpn/php/8.2/", "https://127.0.0.1:2610/", "rc-service mpn-root status", AlpinePublicDefault, "listen 80 default_server;", "listen [::]:80 default_server;", "ssl_reject_handshake on;", "/etc/periodic/daily/mpn-ssl-renew"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)
 		}

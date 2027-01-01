@@ -52,30 +52,17 @@ func AlpinePHPSocket(s site.Site) string {
 
 func AlpineVhostPath(s site.Site) string { return "/etc/nginx/http.d/mpn-site-" + s.Name + ".conf" }
 
-// AlpinePublicDefault is the managed default server and explicit opt-in marker.
-const AlpinePublicDefault = "/etc/nginx/http.d/00-mpn-public-default.conf"
-const AlpinePublicDefaultText = `# Managed by Mini Panel; public website listeners only.
-server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
-    server_name _;
-    return 444;
-}
-server {
-    listen 443 ssl default_server;
-    listen [::]:443 ssl default_server;
-    server_name _;
-    ssl_reject_handshake on;
-    return 444;
-}
-`
+// Aliases keep the repair command and provisioner on the installer defaults.
+const AlpinePublicDefault = installer.AlpinePublicDefault
+const AlpinePublicDefaultText = installer.AlpinePublicDefaultText
 
 func AlpinePublicEnabled() bool {
     b, err := os.ReadFile(AlpinePublicDefault)
     return err == nil && string(b) == AlpinePublicDefaultText
 }
 
-// AlpineVhost preserves loopback mode until the administrator opts in.
+// AlpineVhost uses the public defaults installed by the production installer.
+// Isolated laboratory plans retain their private listeners.
 func AlpineVhost(s site.Site) (string, error) {
     return AlpineVhostFor(s, AlpinePublicEnabled())
 }

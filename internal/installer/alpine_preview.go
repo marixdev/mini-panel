@@ -3,8 +3,8 @@ package installer
 import "mpn/internal/tune"
 
 // BuildAlpinePreview combines the tested base and OpenRC panel plans for
-// a fresh installation. The HTTPS panel is reachable remotely by default;
-// publishing website ports remains a separate explicit operation.
+// a fresh installation. The HTTPS panel and websites are reachable remotely
+// by default; the provider firewall remains under the administrator's control.
 func BuildAlpinePreview(osRelease, self, php, engine string, p tune.Profile) (Plan, error) {
 	return BuildAlpinePreviewWithPanelAccess(osRelease, self, php, engine, p, false)
 }
@@ -22,15 +22,13 @@ func BuildAlpinePreviewWithPanelAccess(osRelease, self, php, engine string, p tu
 	}
 	// The caller has already required a fresh host with no existing nginx.
 	// Drop the package's public default vhost before nginx is started.
-	base[0].Actions = append(base[0].Actions, Run("rm", "-f", "/etc/nginx/http.d/default.conf"))
+	base[0].Actions = append(base[0].Actions, Run("rm", "-f", "/etc/nginx/http.d/default.conf"), WriteFile(AlpinePublicDefault, AlpinePublicDefaultText, 0644))
 	plan := append(base, panel...)
+	plan = append(plan, AlpineRenewalStep())
 	if !p.Resource.Limited() {
 		plan = append(plan, Step{Name: "Nightly local backup on Alpine", Actions: []Action{
-			Run("apk", "add", "--no-cache", "busybox-openrc"),
 			Run("sh", "-ec", "grep -Eq '^[^#].*run-parts[[:space:]]+/etc/periodic/daily([[:space:]]|$)' /etc/crontabs/root"),
 			WriteFile("/etc/periodic/daily/mpn-backup", alpineNightlyBackup, 0755),
-			Run("rc-update", "add", "crond", "default"),
-			Run("rc-service", "crond", "start"),
 		}})
 	}
 	return append(plan, Step{Name: "Verify HTTPS panel", Actions: []Action{

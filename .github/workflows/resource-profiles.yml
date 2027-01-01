@@ -1,7 +1,7 @@
 name: Low memory resource profiles
 on:
   push:
-    branches: [test/alpine-compatibility]
+    branches: [main, test/alpine-compatibility]
     paths:
       - '**.go'
       - 'internal/web/templates/**'
@@ -16,3 +16,11 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test ./internal/resourceprofile ./internal/tune ./internal/ctl ./internal/web ./internal/installer ./cmd/mpn
+      - name: Actual systemd service memory limits
+        run: |
+          go test -c -o "$RUNNER_TEMP/resourceprofile.test" ./internal/resourceprofile
+          for service in web root; do
+            limit=96M
+            if [ "$service" = root ]; then limit=64M; fi
+            sudo systemd-run --unit=mpn-profile-$service-test --wait --pipe --collect --property=MemoryMax=$limit --setenv=MPN_PROFILE_SERVICE_TEST=1 "$RUNNER_TEMP/resourceprofile.test" -test.run '^TestLiveServiceHostRAM$' -test.v
+          done

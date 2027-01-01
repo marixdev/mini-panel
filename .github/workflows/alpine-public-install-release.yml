@@ -1,7 +1,7 @@
 name: Alpine public installer release gate
 on:
   push:
-    branches: [test/alpine-step2-candidate]
+    branches: [main, test/alpine-step2-candidate]
     paths:
       - 'docs/experimental/rc-gate-request.txt'
       - '.github/workflows/alpine-public-install-release.yml'
@@ -21,7 +21,7 @@ permissions:
   contents: read
 jobs:
   preview:
-    if: github.ref == 'refs/heads/test/alpine-step2-candidate'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test/alpine-step2-candidate'
     name: Fresh preview / ${{ matrix.arch }} / ${{ matrix.ram }} MiB
     strategy:
       fail-fast: false
@@ -74,8 +74,10 @@ jobs:
           test -S /run/mpn/root.sock
           test -S /run/mpn-web/web.sock
           curl --noproxy '*' -kfsS --max-time 15 -o /dev/null https://127.0.0.1:2610/
-          # The stable entry point exposes the HTTPS panel only.
+          # The stable entry point exposes the HTTPS panel and websites by default.
           nginx -T 2>&1 | grep -F 'listen 0.0.0.0:2610 ssl'
+          test -f /etc/nginx/http.d/00-mpn-public-default.conf
+          test -x /etc/periodic/daily/mpn-ssl-renew
           # The real Linode root session used a restrictive umask.
           umask 077
           mpn site add -name preview -kind static -host preview.example.test -user preview
@@ -86,6 +88,8 @@ jobs:
           chown preview:preview /home/preview/htdocs/probe.txt
           chmod 0644 /home/preview/htdocs/probe.txt
           curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' http://127.0.0.1/probe.txt | grep -Fx preview-ok
+          hostip="$(hostname -i | awk '{print $1}')"
+          curl --noproxy '*' -fsS --max-time 15 -H 'Host: preview.example.test' "http://$hostip/probe.txt" | grep -Fx preview-ok
           if test "$PHP" = 8.2; then
             test -x /etc/periodic/daily/mpn-backup
             rc-service crond status

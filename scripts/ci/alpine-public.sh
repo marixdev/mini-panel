@@ -73,7 +73,7 @@ mpn site ssl-off -name public -apply
 echo 'PASS: IPv4/IPv6 websites, unknown host rejection, ACME challenge routing, custom TLS and renewal scheduling'
 ALPINE
 
-# A fresh CLI installation now publishes only the panel TLS frontend by default.
+# A fresh CLI installation publishes the panel and websites by default.
 # Run independently of the isolated laboratory installer above.
 docker run --rm --init -i --memory=512m --memory-swap=512m --cpus=1 \
   -v "$RUNNER_TEMP/panel-lab:/opt/test:ro" alpine:3.25 sh -es <<'FRESH'
@@ -102,9 +102,20 @@ token="${link##*?t=}"
 test "${#token}" = 43
 curl --noproxy '*' -kfsS --max-time 10 -o /dev/null "https://$hostip:2610/setup?t=$token"
 unset link token
-test ! -e /etc/nginx/http.d/00-mpn-public-default.conf
+test -f /etc/nginx/http.d/00-mpn-public-default.conf
+test -x /etc/periodic/daily/mpn-ssl-renew
+mpn site add -name fresh -user fresh -kind static -host fresh.example.test
+mpn site apply -name fresh -apply
+printf 'fresh-public-fixture\n' >/home/fresh/htdocs/index.html
+for i in $(seq 1 20); do
+ if curl --noproxy '*' -fsS --max-time 2 -H 'Host: fresh.example.test' "http://$hostip/" | grep -Fq fresh-public-fixture; then break; fi
+ sleep 1
+done
+curl --noproxy '*' -fsS -H 'Host: fresh.example.test' "http://$hostip/" | grep -Fq fresh-public-fixture
+curl --noproxy '*' -gfsS -H 'Host: fresh.example.test' 'http://[::1]/' | grep -Fq fresh-public-fixture
+if curl --noproxy '*' -fsS --max-time 2 -H 'Host: unknown.example.test' "http://$hostip/"; then exit 1; fi
 test "$(curl --noproxy '*' -ksS -o /dev/null -w '%{http_code}' "https://$hostip:2610/_adminer/")" = 404
 grep -Fx 'ListenAddress 127.0.0.1' /etc/ssh/mpn-lab.conf
 test -S /run/mpn-web/web.sock
-echo 'PASS: fresh Alpine public IPv4/IPv6 HTTPS panel, setup link, strict Host guard, isolated backend and private website/SSH defaults'
+echo 'PASS: fresh Alpine public IPv4/IPv6 HTTPS panel, setup link, strict Host guard, isolated backend and public websites and private SSH defaults'
 FRESH

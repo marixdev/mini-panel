@@ -18,7 +18,7 @@ const alpinePreviewMarker = "/etc/mpn-alpine-preview"
 
 // runAlpinePreview installs only on a fresh Alpine 3.25 machine. It never
 // changes the stable installer, opens the firewall, or tries to replace an
-// existing installation. Only the HTTPS panel frontend is public by default.
+// existing installation. The HTTPS panel and website frontends are public by default.
 // A failed install is marked
 // and cannot be blindly repeated on the same partially modified host.
 func runAlpinePreview(args []string) {

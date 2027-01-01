@@ -56,14 +56,29 @@ func memoryMiB(read func(string) ([]byte,error)) int {
             break
         }
     }
-    paths := []string{"/sys/fs/cgroup/memory.max","/sys/fs/cgroup/memory/memory.limit_in_bytes"}
+    // The cgroup of the web/root service caps that individual Go process, not
+    // the VPS. Do not use systemd service/session limits for host features.
+    // Still respect a container's root or delegated cgroup and its ancestors,
+    // including on cgroup v1 hosts (for example EL9).
+    paths := []string{"/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"}
     cg, _ := read("/proc/self/cgroup")
     for _, line := range strings.Split(string(cg), "\n") {
-        p := strings.SplitN(line,":",3)
-        if len(p)!=3 { continue }
-        if strings.Contains(p[2],"..") { continue }
-        if p[1]=="" { paths=append(paths,"/sys/fs/cgroup"+strings.TrimRight(p[2],"/")+"/memory.max") }
-        if strings.Contains(","+p[1]+",",",memory,") { paths=append(paths,"/sys/fs/cgroup/memory"+strings.TrimRight(p[2],"/")+"/memory.limit_in_bytes") }
+        p := strings.SplitN(line, ":", 3)
+        if len(p) != 3 || !strings.HasPrefix(p[2], "/") || strings.Contains(p[2], "..") { continue }
+        base, file := "", ""
+        if p[1] == "" { base, file = "/sys/fs/cgroup", "/memory.max" }
+        if strings.Contains(","+p[1]+",", ",memory,") { base, file = "/sys/fs/cgroup/memory", "/memory.limit_in_bytes" }
+        if base == "" { continue }
+        path := base
+        for _, part := range strings.Split(strings.Trim(p[2], "/"), "/") {
+            if part == "" { continue }
+            path += "/" + part
+            // A native systemd slice or a login session is not a VPS limit.
+            // Container scopes (docker, libpod, machine, etc.) can be.
+            if strings.HasSuffix(part, ".service") || strings.HasPrefix(part, "session-") && strings.HasSuffix(part, ".scope") { break }
+            if strings.HasSuffix(part, ".slice") { continue }
+            paths = append(paths, path+file)
+        }
     }
     for _, path := range paths {
         b, _ := read(path)
