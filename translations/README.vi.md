@@ -43,7 +43,7 @@ Tùy chọn: `MPN_VERSION=1.0.2` để cài một bản cố định, `MPN_PANEL
 
 - Alpine 3.25: nếu thiếu curl, chạy `apk add curl`. Website mặc định công khai qua IPv4 và IPv6 (80/443); mở các cổng tương ứng trên tường lửa nhà cung cấp. Panel cố định cổng 2610. Sao lưu trước khi nâng cấp; phục hồi chương trình không phải phục hồi toàn bộ dữ liệu. Alpine hỗ trợ gỡ Mini Panel từ trang Cập nhật hoặc bằng lệnh `mpn uninstall`, có tùy chọn sao lưu website trước. Hãy xuất dữ liệu email và DNS riêng trước khi gỡ.
 - Dịch vụ nền systemd, vhost tùy chỉnh thô và hướng dẫn log systemd áp dụng cho Debian/Ubuntu và EL, không áp dụng cho Alpine. Trên Alpine dùng log website hiện có. Chỉnh sửa vhost thô trên hệ hỗ trợ chỉ dành cho quản trị viên toàn cục.
-- Trên Alpine, cấu hình đầy đủ (từ 512 MiB RAM danh định) hỗ trợ trình quản lý WordPress và cài đặt ứng dụng PHP một lần nhấp (WordPress, Laravel, CodeIgniter, CakePHP, Yii, phpBB) với PHP gốc 8.3–8.5 và Nginx. Khuyến nghị 1 GiB cho ứng dụng dùng Composer. Các trình cài này không hỗ trợ PHP cũ biên dịch từ mã nguồn hoặc Apache hybrid trên Alpine. SSH/SFTP bật riêng theo website.
+- Trên Alpine, cấu hình đầy đủ (từ 512 MiB RAM danh định) hỗ trợ trình quản lý WordPress và cài ứng dụng PHP một lần nhấp trên Nginx hoặc Apache Hybrid, dùng PHP gốc hoặc biên dịch từ nguồn theo yêu cầu tối thiểu của từng ứng dụng (WordPress ≥7.4; Laravel/Yii ≥8.2; CodeIgniter/CakePHP ≥8.1; phpBB ≥7.2). PHP 8.1/8.2 dùng mô-đun intl đã xác minh khi cần. Khuyến nghị 1 GiB RAM cho ứng dụng Composer. PHP cũ chỉ dành cho tương thích; trình cài không bỏ qua kiểm tra bảo mật dependency. SSH/SFTP bật riêng theo website.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

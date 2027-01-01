@@ -43,7 +43,7 @@ Optionen: `MPN_VERSION=1.0.2` installiert eine feste Version, `MPN_PANEL_PORT=26
 
 - Alpine 3.25: bei Bedarf `apk add curl` ausführen. Websites sind standardmäßig über IPv4 und IPv6 (80/443) öffentlich; diese Ports in der Provider-Firewall freigeben. Panel-Port 2610 ist fest. Vor Updates sichern; ein Binär-Rollback stellt nicht alle Daten wieder her. Alpine unterstützt die Deinstallation über die Update-Seite oder `mpn uninstall` mit optionaler Website-Sicherung. E-Mail und DNS vorher separat exportieren.
 - Systemd-Hintergrunddienste, rohe vHosts und systemd-Protokollanweisungen gelten für Debian/Ubuntu und EL, nicht Alpine. Unter Alpine verfügbare Website-Protokolle nutzen. Rohe vHosts dürfen nur globale Administratoren bearbeiten.
-- Unter Alpine unterstützt das volle Speicherprofil (nominell ab 512 MiB) den WordPress-Manager und Ein-Klick-PHP-Apps (WordPress, Laravel, CodeIgniter, CakePHP, Yii, phpBB) mit nativem PHP 8.3–8.5 und Nginx. Für Composer-Anwendungen wird 1 GiB empfohlen. Älteres, selbst kompiliertes PHP und Apache-Hybrid werden von diesen Installern nicht unterstützt. SSH/SFTP wird pro Website separat aktiviert.
+- Das volle Alpine-Speicherprofil (nominell ab 512 MiB) unterstützt den WordPress-Manager und Ein-Klick-PHP-Apps mit Nginx oder Apache-Hybrid sowie nativem oder selbst kompiliertem PHP gemäß Mindestversion (WordPress ≥7.4; Laravel/Yii ≥8.2; CodeIgniter/CakePHP ≥8.1; phpBB ≥7.2). PHP 8.1/8.2 nutzen bei Bedarf ein geprüftes intl-Modul. Für Composer-Apps wird 1 GiB RAM empfohlen. Altes PHP dient nur der Kompatibilität; Sicherheitsprüfungen der Abhängigkeiten bleiben aktiv. SSH/SFTP wird pro Website aktiviert.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

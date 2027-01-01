@@ -159,6 +159,10 @@ func AlpinePool(s site.Site, o Options) string {
 	text := PHPPool(s, o)
 	text = strings.Replace(text, "listen = "+s.NginxPHPSocket(), "listen = "+AlpinePHPSocket(s), 1)
 	text = strings.Replace(text, "["+s.Name+"]", "[mpn-site-"+s.Name+"]", 1)
+    if distro.AlpineSourcePHP(s.PHPVersion) && s.App == "phpbb" {
+        // Source PHP is not compiled with Alpine MariaDB\'s default Unix socket.
+        text += "\nphp_admin_value[mysqli.default_socket] = /run/mysqld/mysqld.sock\nphp_admin_value[pdo_mysql.default_socket] = /run/mysqld/mysqld.sock\n"
+    }
 	if s.Apache() {
 		return strings.Replace(text, "listen = "+site.ApachePHPSocket(s.Name), "listen = "+AlpinePHPSocket(s), 1)
 	}

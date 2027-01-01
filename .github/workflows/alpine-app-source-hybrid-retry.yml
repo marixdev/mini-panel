@@ -12,10 +12,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        target:
-          - {app: codeigniter, php: '8.4', backend: apache}
-          - {app: yii, php: '8.2', backend: nginx}
+        include:
+          - {runner: ubuntu-24.04, target: {app: codeigniter, php: '8.1', backend: apache}}
+          - {runner: ubuntu-24.04-arm, target: {app: codeigniter, php: '8.2', backend: nginx}}
+          - {runner: ubuntu-24.04, target: {app: cakephp, php: '8.2', backend: nginx}}
+          - {runner: ubuntu-24.04-arm, target: {app: cakephp, php: '8.1', backend: apache}}
+          - {runner: ubuntu-24.04, target: {app: phpbb, php: '7.2', backend: apache}}
+          - {runner: ubuntu-24.04-arm, target: {app: phpbb, php: '8.4', backend: apache}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

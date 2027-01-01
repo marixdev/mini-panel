@@ -185,11 +185,18 @@ func appInstall(args []string) {
 			err = runPlanQuiet(plan)
 		}
 		if err != nil {
-			cleanup()
-			fail(err)
-		}
-	} else {
-		plan, err = provision.ChangePlan(s, cur, opts)
+            cleanup()
+            // Restore the original empty site's root, pool and isolated
+            // Apache configuration if provisioning the application failed.
+            if restore, restoreErr := provision.AlpinePlan(s, opts); restoreErr == nil {
+                if restoreErr = runPlanQuiet(restore); restoreErr != nil {
+                    fmt.Fprintf(os.Stderr, "restoring original site failed: %v\n", restoreErr)
+                }
+            }
+            fail(err)
+        }
+    } else {
+        plan, err = provision.ChangePlan(s, cur, opts)
 		fail(err)
 		fail(runPlanQuiet(plan))
 	}

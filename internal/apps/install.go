@@ -293,7 +293,16 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 			installer.Run(distro.Alpine.InstallCommand(pkgs...)...),
 		}})
 	}
-	if p.Alpine {
+	if p.Alpine && distro.AlpineSourcePHP(p.Site.PHPVersion) {
+        for _, extension := range p.Recipe.Needs {
+            if extension == "intl" {
+                step, err := installer.AlpineSourceIntlStep(p.Site.PHPVersion)
+                if err != nil { return nil, nil, err }
+                prep = append(prep, step)
+            }
+        }
+    }
+    if p.Alpine {
         // Verify extensions with the exact site's CLI, before touching the document root.
         needs := append([]string{"openssl", "curl", "mbstring", "xml", "dom", "zip", "phar"}, p.Recipe.Needs...)
         if p.Recipe.NeedsDB() { needs = append(needs, "mysqli", "pdo_mysql") }

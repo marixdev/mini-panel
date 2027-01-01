@@ -72,6 +72,20 @@ if [ "$TEST_APP" = phpbb ]; then
   done
   test "$code" = 200
   test "$(probe -o /dev/null -w '%{http_code}' "$url/config.php")" = 403
+  # Exercise the Panel's post-install closeout using an isolated fixture.
+  # The browser-driven phpBB setup is not automated by this fixture.
+  mariadb -e 'CREATE TABLE lab.phpbb_users (user_type int); INSERT INTO lab.phpbb_users VALUES (3);'
+  runuser -u lab -- sh -c 'cat > /home/lab/htdocs/config.php' <<'PHPBB'
+<?php
+$dbname = 'lab';
+$table_prefix = 'phpbb_';
+define('PHPBB_INSTALLED', true);
+PHPBB
+  runuser -u lab -- rm -f "$root/store/install_config.php"
+  mpn app phpbb-check -apply
+  test ! -e "$root/install"
+  test "$(probe -o /dev/null -w '%{http_code}' "$url/install/")" = 404
+  test "$(probe -o /dev/null -w '%{http_code}' "$url/config.php")" = 403
 else
   for i in $(seq 1 20); do
     code="$(probe -L -o /tmp/body -w '%{http_code}' "$url/" || true)"
