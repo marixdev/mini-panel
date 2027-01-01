@@ -18,7 +18,7 @@ jobs:
       NEW_IP: '139.162.63.76'
       HOST_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAivortCq+Y3Q5IhOyN0nlCkVTpoSDyCT08k4R7TVLHI'
       DOMAIN: rc2-lab.mpanel.org
-      RC_SHA: fdf0175f09989aa6adde990b9ff6ff21b202a70c
+      RC_SHA: ba5bd0d4fe185a167cf0e0284b0c52c0ac042205
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 90); do
-            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53019443387 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53065636177 --jq '[.head_sha,.status,.conclusion] | @tsv')"
             read -r sha status conclusion <<< "$state"
             test "$sha" = "$RC_SHA"
             if [ "$status" = completed ]; then test "$conclusion" = success; exit 0; fi
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 150); do
-            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53019443396 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53065636252 --jq '[.head_sha,.status,.conclusion] | @tsv')"
             read -r sha status conclusion <<< "$state"
             test "$sha" = "$RC_SHA"
             if [ "$status" = completed ]; then test "$conclusion" = success; exit 0; fi
@@ -51,9 +51,9 @@ jobs:
           exit 1
       - uses: actions/download-artifact@v4
         with:
-          name: unsigned-mpn-candidate-fdf0175f09989aa6adde990b9ff6ff21b202a70c
+          name: unsigned-mpn-candidate-ba5bd0d4fe185a167cf0e0284b0c52c0ac042205
           path: ${{ runner.temp }}/rc-package
-          run-id: 53019443387
+          run-id: 53065636177
           github-token: ${{ github.token }}
       - name: Wait for Alpine database browser compatibility
         env:
@@ -61,13 +61,23 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 120); do
-            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53019443457 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+            state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53065636225 --jq '[.head_sha,.status,.conclusion] | @tsv')"
             read -r sha status conclusion <<< "$state"
             test "$sha" = "$RC_SHA"
             if [ "$status" = completed ]; then test "$conclusion" = success; exit 0; fi
             sleep 10
           done
           exit 1
+      - name: Verify all supported OS matrix on unchanged manager backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          state="$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53024202074 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+          read -r sha status conclusion <<< "$state"
+          test "$sha" = "8ca74368e430688590e81c67df8b7e965c5b70f5"
+          test "$status" = completed
+          test "$conclusion" = success
       - name: Verify exact lab identity and artifact
         env:
           LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
@@ -90,19 +100,19 @@ jobs:
           D="$RUNNER_TEMP/rc2-cutover"
           opts=(-i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10)
           P="$RUNNER_TEMP/rc-package"
-          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/sqlite-check-fdf0175'
+          ssh "${opts[@]}" "root@$NEW_IP" 'umask 077; mkdir -p /root/mpn-rc2/sqlite-check-ba5bd0d'
           for b in mpn mpn-cloud mpn-dns-agent; do
             expected=$(sha256sum "$P/${b}_linux_amd64" | cut -d' ' -f1)
-            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/sqlite-check-fdf0175/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
-              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-fdf0175/$b.new"
+            if ! ssh "${opts[@]}" "root@$NEW_IP" "test \"\$(sha256sum /root/mpn-rc2/sqlite-check-ba5bd0d/$b.new 2>/dev/null | cut -d' ' -f1)\" = \"$expected\""; then
+              scp "${opts[@]}" "$P/${b}_linux_amd64" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-ba5bd0d/$b.new"
             fi
           done
           (cd "$P"; for b in mpn mpn-cloud mpn-dns-agent; do printf '%s  %s.new\n' "$(sha256sum "${b}_linux_amd64" | cut -d' ' -f1)" "$b"; done) > "$D/remote-sums"
-          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-fdf0175/SHA256SUMS"
+          scp "${opts[@]}" "$D/remote-sums" "root@$NEW_IP:/root/mpn-rc2/sqlite-check-ba5bd0d/SHA256SUMS"
           ssh "${opts[@]}" "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
           umask 077
-          cd /root/mpn-rc2/sqlite-check-fdf0175
+          cd /root/mpn-rc2/sqlite-check-ba5bd0d
           sha256sum -c SHA256SUMS
           test "$(cat /etc/mpn-alpine-preview)" = installed
           test "$(mpn version)" = 1.5.0-rc2
@@ -177,6 +187,32 @@ jobs:
           printf '%s' "$now" | jq -e '.rows[0].values.value.text=="after"' >/dev/null
           printf '%s' "$now" | jq -c '{Command:"DeleteRows",Params:{TableName:"items",Keys:[.rows[].key]}}' | mpn sqlite manager-write -site "$site" -id "$id" -apply | jq -e '.rowsAffected==2' >/dev/null
           read_data | jq -e '.rows|length==0' >/dev/null
+          read_manager(){ mpn sqlite manager-read -site "$site" -id "$id"; }
+          write_manager(){ mpn sqlite manager-write -site "$site" -id "$id" -apply; }
+          get_table(){ jq -nc --arg t "$1" '{Command:"GetTable",Params:{TableName:$t,Limit:20}}' | read_manager; }
+          schema_key(){ get_table "$1" | jq -er '.tableInfo.schemaKey'; }
+          dbkey="$(printf '%s' '{"Command":"ListTables","Params":{}}' | read_manager | jq -er '.schemaKey')"
+          jq -nc --arg k "$dbkey" '{Command:"CreateTable",Params:{TableName:"advanced_items",SchemaKey:$k,Definitions:[{Name:"id",Type:"INTEGER",Primary:true},{Name:"n",Type:"INTEGER"},{Name:"value",Type:"TEXT"},{Name:"bin",Type:"BLOB"}]}}' | write_manager | jq -e '.status=="ok"' >/dev/null
+          key="$(schema_key advanced_items)"
+          jq -nc --arg k "$key" '{Command:"InsertRows",Params:{TableName:"advanced_items",SchemaKey:$k,Records:[[{column:"id",kind:"integer",text:"1"},{column:"n",kind:"integer",text:"9007199254740993"},{column:"value",kind:"text",text:"hello"},{column:"bin",kind:"blob",text:"00ff"}]]}}' | write_manager | jq -e '.rowsAffected==1' >/dev/null
+          get_table advanced_items | jq -e '.rows[0].values.n.text=="9007199254740993"' >/dev/null
+          exported="$(printf '%s' '{"Command":"ExportRows","Params":{"TableName":"advanced_items","Limit":20}}' | read_manager)"
+          printf '%s' "$exported" | jq -e '.format=="mpn-sqlite-v1" and (.rows|length==1) and (.rows[0]|any(.column=="bin" and .kind=="blob" and (.text|ascii_downcase)=="00ff"))' >/dev/null
+          dbkey="$(printf '%s' '{"Command":"ListTables","Params":{}}' | read_manager | jq -er '.schemaKey')"
+          jq -nc --arg k "$dbkey" '{Command:"CreateTable",Params:{TableName:"restored",SchemaKey:$k,Definitions:[{Name:"id",Type:"INTEGER",Primary:true},{Name:"n",Type:"INTEGER"},{Name:"value",Type:"TEXT"},{Name:"bin",Type:"BLOB"}]}}' | write_manager | jq -e '.status=="ok"' >/dev/null
+          key="$(schema_key restored)"
+          printf '%s' "$exported" | jq -c --arg k "$key" '{Command:"InsertRows",Params:{TableName:"restored",SchemaKey:$k,Records:.rows}}' | write_manager | jq -e '.rowsAffected==1' >/dev/null
+          key="$(schema_key restored)"
+          jq -nc --arg k "$key" '{Command:"AddColumn",Params:{TableName:"restored",SchemaKey:$k,Definitions:[{Name:"extra",Type:"TEXT"}]}}' | write_manager | jq -e '.status=="ok"' >/dev/null
+          key="$(schema_key restored)"
+          jq -nc --arg k "$key" '{Command:"RenameColumn",Params:{TableName:"restored",SchemaKey:$k,ColumnName:"extra",NewName:"renamed"}}' | write_manager | jq -e '.status=="ok"' >/dev/null
+          key="$(schema_key restored)"
+          jq -nc --arg k "$key" '{Command:"DropColumn",Params:{TableName:"restored",SchemaKey:$k,ColumnName:"renamed",Confirm:"renamed"}}' | write_manager | jq -e '.status=="ok"' >/dev/null
+          key="$(schema_key restored)"
+          jq -nc --arg k "$key" '{Command:"RenameTable",Params:{TableName:"restored",SchemaKey:$k,NewName:"renamed"}}' | write_manager | jq -e '.status=="ok"' >/dev/null
+          key="$(schema_key renamed)"
+          jq -nc --arg k "$key" '{Command:"DropTable",Params:{TableName:"renamed",SchemaKey:$k,Confirm:"renamed"}}' | write_manager | jq -e '.status=="ok"' >/dev/null
+          echo 'PASS real Alpine advanced schema and typed transfer'
           cleanup
           trap - EXIT
           after="$(mpn sqlite list -site "$site" | jq -c '[.[].ID]|sort')"
@@ -202,7 +238,7 @@ jobs:
           if ! test -f "$D/key" || ! test -f "$D/known_hosts"; then exit 0; fi
           ssh -i "$D/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o UserKnownHostsFile="$D/known_hosts" -o ConnectTimeout=10 "root@$NEW_IP" 'sh -s' <<'REMOTE'
           set -eu
-          cd /root/mpn-rc2/sqlite-check-fdf0175 2>/dev/null || exit 0
+          cd /root/mpn-rc2/sqlite-check-ba5bd0d 2>/dev/null || exit 0
           test -f mpn.before || exit 0
           for b in mpn mpn-cloud; do
             if test -f "$b.before"; then install -m 0755 "$b.before" "/usr/local/bin/$b.rollback"; mv -f "/usr/local/bin/$b.rollback" "/usr/local/bin/$b"; fi
