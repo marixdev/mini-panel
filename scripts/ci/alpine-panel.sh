@@ -58,7 +58,7 @@ rpc() {
   printf '%s\n' "$1" | su -s /bin/sh -c 'socat -t 120 - UNIX-CONNECT:/run/mpn/root.sock' mpn-web
 }
 rpc '{"op":"services.status"}' | tee /tmp/rpc-status | grep -q '"ok":true'
-rpc '{"op":"panel.uninstall"}' | grep -q 'operation not supported'
+rpc '{"op":"panel.uninstall"}' | grep -q 'invalid uninstall mode'
 pw="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 printf '%s\n' "$pw" | /usr/local/bin/mpn web passwd -stdin
 wait_web

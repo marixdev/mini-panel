@@ -1,7 +1,7 @@
 name: Alpine native PageSpeed integration
 on:
   push:
-    branches: [fix/alpine-pagespeed-integration]
+    branches: [fix/alpine-pagespeed-integration, fix/alpine-release-parity]
   workflow_dispatch:
 permissions:
   contents: read

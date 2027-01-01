@@ -9,15 +9,15 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 ## [1.5.0] - 2027-01-01
 
 - 最低 RAM 256 MiB，建议 512 MiB。256 MiB 配置提供静态站、反向代理、PHP 和 SQLite CLI；隐藏数据库管理、重型服务及后台应用。128 MiB 不在正式支持范围。
-- Alpine Linux 3.25（amd64/arm64）使用 OpenRC 和原生 musl 软件包。面板 HTTPS 固定 2610；网站默认公开（80/443），SSH/SFTP 独立。Alpine 不提供 MySQL 和 PageSpeed；完整配置可用 MariaDB、PostgreSQL 和 Valkey（Redis 协议）。
+- Alpine Linux 3.25（amd64/arm64）使用 OpenRC 和原生 musl 软件包。面板 HTTPS 固定 2610；网站默认公开（80/443），SSH/SFTP 独立。Alpine 不提供 MySQL；完整配置可用 MariaDB、PostgreSQL 和 Valkey（Redis 协议）。
 - 修复 systemd 内存检测：面板进程的内存限制不再导致功能被错误隐藏。
-- 所有系统系列统一 Nginx 1.30.9。Debian/Ubuntu 和 EL 提供 PageSpeed；ModSecurity 可选。保持 SELinux enforcing。
+- 所有系统系列统一 Nginx 1.30.9。Debian/Ubuntu、EL 和完整内存配置的 Alpine amd64/arm64（标称 512 MiB 及以上）提供 PageSpeed；ModSecurity 可选。保持 SELinux enforcing。
 - PHP 5.6、7.0–7.4、8.0–8.5 和 Node.js 18/20/22/24/26；旧版本仅用于兼容。网站概述 → PHP 扩展支持按网站切换；兼容时预备 ionCube，启用前默认不加载。内置或不可用模块不能切换。
 - SQLite 可选，无守护进程。在服务中安装；完整配置下，网站 → 数据库可创建、删除和管理 Web 根目录之外的私有文件。编辑行/表，导入/导出 JSON、CSV 及字面值 SQL INSERT（每次导入 100 行 / 64 KiB，分页导出）。不执行任意 SQL 或还原完整 dump；完整恢复请使用签名备份。
 - 账户设置可选择仅登录 TOTP 或保护指定敏感操作，之后可修改。网站删除重建后不继承委派权限。原始 nginx 配置仅全局管理员可用。数据库浏览器票据有范围和有效期。
 - 备份包含 WAL 一致的 SQLite 快照；恢复不覆盖现有 ID。Alpine 的 DNS Agent 独立运行于 OpenRC；权威 DNS 需要 TCP/UDP 53。
 
-- Alpine 3.25：若没有 curl，请运行 `apk add curl`。网站默认通过 IPv4 和 IPv6 公开（80/443）；请在服务商防火墙中放行这些端口。面板固定使用 2610 端口。升级前请备份；回滚二进制文件不等于恢复全部数据。Alpine 暂不支持自动卸载。
+- Alpine 3.25：若没有 curl，请运行 `apk add curl`。网站默认通过 IPv4 和 IPv6 公开（80/443）；请在服务商防火墙中放行这些端口。面板固定使用 2610 端口。升级前请备份；回滚二进制文件不等于恢复全部数据。Alpine 支持通过更新页面或 `mpn uninstall` 卸载 Mini Panel，可先备份网站。卸载前请单独导出邮件和 DNS 数据。
 - systemd 后台服务、原始 vHost 配置和 systemd 日志说明适用于 Debian/Ubuntu 和 EL，不适用于 Alpine。在 Alpine 上使用可用的网站日志。仅全局管理员可编辑原始 vHost。
 - Alpine 的 WordPress 安装器支持原生 PHP 8.3–8.5；其他应用安装器和 WordPress 管理器在 Alpine 1.5.0 中暂不支持。SSH/SFTP 按网站单独启用。
 

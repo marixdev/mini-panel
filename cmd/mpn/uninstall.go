@@ -7,7 +7,10 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"mpn/internal/distro"
 	"mpn/internal/installer"
@@ -22,13 +25,21 @@ func runUninstall(args []string) {
 	mode := fs.String("mode", "", "backup: back every website up to /root/mpn-backups-<time> first; all: delete everything")
 	confirm := fs.String("confirm", "", "with -apply: the name of this machine (hostname), as a check that it is the right one")
 	apply := fs.Bool("apply", false, "remove it from this machine (Linux, root); otherwise only print what would be done")
-	detach := fs.Bool("detach", false, "run in the background as the systemd unit "+uninstallUnit+", writing to "+installer.UninstallLog)
+	detach := fs.Bool("detach", false, "run in the background, writing to "+installer.UninstallLog)
+	inherited := fs.Bool("alpine-detached-child", false, "internal OpenRC detached worker")
 	_ = fs.Parse(args)
 	if !installer.ValidUninstallMode(*mode) {
 		fail(errors.New("give -mode backup (back up every website first) or -mode all (delete everything)"))
 	}
 	dir := "/root/mpn-backups-" + time.Now().Format("20060102-150405")
-	plan, err := installer.UninstallPlan(*mode, dir, distro.IsEL())
+	alpine := distro.HostFamily() == distro.Alpine
+	var plan installer.Plan
+	var err error
+	if alpine {
+		plan, err = installer.AlpineUninstallPlan(*mode, dir)
+	} else {
+		plan, err = installer.UninstallPlan(*mode, dir, distro.IsEL())
+	}
 	fail(err)
 	if !*apply {
 		fmt.Print(plan)
@@ -36,10 +47,37 @@ func runUninstall(args []string) {
 		return
 	}
 	requireLinuxRoot()
-	if *confirm != hostName() {
+	if *confirm == "" || *confirm != hostName() {
 		fail(fmt.Errorf("-confirm must be the name of this machine, %q", hostName()))
 	}
-	if *detach {
+	if alpine {
+		if *inherited {
+			// FD 3 holds the same exclusive lock acquired by the parent.
+			lock := os.NewFile(3, "mpn-uninstall-lock")
+			if lock == nil { fail(errors.New("missing uninstall lock")) }
+			defer lock.Close()
+			fail(unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB))
+			time.Sleep(3 * time.Second) // let the web response finish
+		} else {
+			lock, err := os.OpenFile("/run/mpn-uninstall.lock", os.O_CREATE|os.O_RDWR|unix.O_NOFOLLOW, 0600)
+			fail(err)
+			defer lock.Close()
+			if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil { fail(errors.New("the uninstall is already running")) }
+			if *detach {
+				log, err := os.OpenFile(installer.UninstallLog, os.O_CREATE|os.O_WRONLY|os.O_APPEND|unix.O_NOFOLLOW, 0600)
+				fail(err)
+				defer log.Close()
+				cmd := exec.Command(mpnPath, "uninstall", "-mode", *mode, "-confirm", *confirm, "-apply", "-alpine-detached-child")
+				cmd.Stdout, cmd.Stderr = log, log
+				cmd.ExtraFiles = []*os.File{lock}
+				cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+				fail(cmd.Start())
+				fail(cmd.Process.Release())
+				fmt.Printf("the uninstall has started in the background; it writes to %s\n", installer.UninstallLog)
+				return
+			}
+		}
+	} else if *detach {
 		a := []string{"--collect", "--quiet", "--unit=" + uninstallUnit, "--description=mpn: uninstall",
 			"-p", "StandardOutput=append:" + installer.UninstallLog, "-p", "StandardError=append:" + installer.UninstallLog,
 			mpnPath, "uninstall", "-mode", *mode, "-confirm", *confirm, "-apply"}

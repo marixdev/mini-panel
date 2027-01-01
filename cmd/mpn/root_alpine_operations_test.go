@@ -29,8 +29,8 @@ func TestAlpineRootUpdateOperations(t *testing.T) {
 			t.Errorf("blocked supported update operation: %s", op)
 		}
 	}
-	if alpineRootOperation("panel.uninstall") {
-		t.Fatal("unported uninstall must remain blocked")
+	if !alpineRootOperation("panel.uninstall") {
+		t.Fatal("ported uninstall must be allowed")
 	}
 }
 

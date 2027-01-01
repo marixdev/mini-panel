@@ -1,0 +1,44 @@
+name: Alpine uninstall lifecycle
+on:
+  push:
+    branches: [fix/alpine-uninstall, fix/alpine-release-parity]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            mode: all
+            ram: 512
+          - runner: ubuntu-24.04
+            mode: backup
+            ram: 512
+          - runner: ubuntu-24.04-arm
+            mode: backup
+            ram: 512
+          - runner: ubuntu-24.04
+            mode: backup
+            ram: 256
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and test
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go test ./cmd/mpn ./internal/installer ./internal/ctl -run 'TestAlpineUninstall|TestAlpineRootUpdate|TestUninstall'
+          mkdir -p "$RUNNER_TEMP/panel-lab"
+          go build -trimpath -o "$RUNNER_TEMP/panel-lab/mpn" ./cmd/mpn
+      - name: Test actual uninstall in disposable Alpine container
+        env:
+          UNINSTALL_MODE: ${{ matrix.mode }}
+          TEST_RAM: ${{ matrix.ram }}
+        run: bash scripts/ci/alpine-uninstall.sh

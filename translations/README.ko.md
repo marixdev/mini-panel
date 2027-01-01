@@ -21,7 +21,7 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 
 설치 프로그램은 SHA256SUMS의 minisign 서명 및 체크섬을 확인합니다. PHP, Node.js 및 DB는 선택 사항입니다.
 
-모든 계열에서 Nginx 1.30.9. PageSpeed는 Debian/Ubuntu 및 EL에서 제공, ModSecurity는 선택. SELinux enforcing 유지.
+모든 계열에서 Nginx 1.30.9. PageSpeed는 Debian/Ubuntu, EL 및 전체 메모리 프로필(명목 512 MiB 이상)의 Alpine amd64/arm64에서 제공, ModSecurity는 선택. SELinux enforcing 유지.
 
 설치가 끝나면 출력되는 설정 링크 (`https://<IP>:2610/setup?t=…`)를 열어 관리자 계정을 만듭니다. 이 링크에는 일회용 키가 포함되어 있으며, 계정이 만들어질 때까지 유효합니다. `mpn web setup-link`를 실행하면 다시 확인할 수 있습니다.
 
@@ -33,15 +33,15 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 ## 1.5.0 지원 및 제한
 
 - 최소 RAM 256 MiB, 512 MiB 권장. 256 MiB에서는 정적 사이트, 리버스 프록시, PHP, SQLite CLI를 제공하며 DB 관리, 무거운 서비스와 백그라운드 앱은 숨깁니다. 128 MiB는 공식 지원하지 않습니다.
-- Alpine Linux 3.25(amd64/arm64)는 OpenRC 및 musl 네이티브 패키지를 사용합니다. 패널 HTTPS 2610 고정, 웹 공개(80/443)는 기본 활성화, SSH/SFTP는 별도입니다. Alpine에는 MySQL과 PageSpeed가 없으며 전체 프로필에서 MariaDB, PostgreSQL, Valkey(Redis 프로토콜)를 제공합니다.
+- Alpine Linux 3.25(amd64/arm64)는 OpenRC 및 musl 네이티브 패키지를 사용합니다. 패널 HTTPS 2610 고정, 웹 공개(80/443)는 기본 활성화, SSH/SFTP는 별도입니다. Alpine에는 MySQL이 없으며 전체 프로필에서 MariaDB, PostgreSQL, Valkey(Redis 프로토콜)를 제공합니다.
 - systemd RAM 감지 오류를 수정하여 개별 프로세스 제한 때문에 기능이 숨겨지지 않도록 했습니다.
-- 모든 계열에서 Nginx 1.30.9. PageSpeed는 Debian/Ubuntu 및 EL에서 제공, ModSecurity는 선택. SELinux enforcing 유지.
+- 모든 계열에서 Nginx 1.30.9. PageSpeed는 Debian/Ubuntu, EL 및 전체 메모리 프로필(명목 512 MiB 이상)의 Alpine amd64/arm64에서 제공, ModSecurity는 선택. SELinux enforcing 유지.
 - PHP 5.6, 7.0–7.4, 8.0–8.5 및 Node.js 18/20/22/24/26. 구버전은 호환성 전용. 사이트 개요 → PHP 확장에서 사이트별 전환. 호환되는 ionCube는 준비되며 활성화 전까지 꺼져 있습니다. 내장 또는 미지원 모듈은 전환할 수 없습니다.
 - SQLite는 선택 사항이며 데몬이 없습니다. 서비스에서 설치한 뒤 전체 프로필의 사이트 → 데이터베이스에서 웹 루트 외부의 전용 파일 생성·삭제·관리. 행/테이블 편집 및 JSON, CSV, 리터럴 SQL INSERT 가져오기/내보내기(가져오기당 100행 / 64 KiB, 페이지별 내보내기). 임의 SQL·전체 덤프 복원 불가; 전체 복구에는 서명 백업 사용.
 - 계정 설정에서 로그인만 TOTP 또는 선택한 민감 작업 보호를 설정·변경합니다. 사이트 재생성 시 위임 권한은 승계되지 않습니다. raw nginx 설정은 전역 관리자 전용이며 DB 브라우저 티켓에는 범위와 만료 시간이 있습니다.
 - 백업에 WAL 일관성 SQLite 스냅샷이 포함되며 기존 ID를 덮어쓰지 않고 복원합니다. Alpine DNS Agent는 별도 OpenRC 서비스로 실행; 권한 DNS는 TCP/UDP 53 필요.
 
-- Alpine 3.25: curl이 없으면 `apk add curl`을 실행하세요. 웹사이트는 기본적으로 IPv4 및 IPv6(80/443)에 공개됩니다. 공급자 방화벽에서 해당 포트를 허용하세요. 패널 포트는 2610으로 고정됩니다. 업데이트 전 백업하세요. 바이너리 롤백은 전체 데이터 복원이 아닙니다. Alpine 자동 제거는 지원되지 않습니다.
+- Alpine 3.25: curl이 없으면 `apk add curl`을 실행하세요. 웹사이트는 기본적으로 IPv4 및 IPv6(80/443)에 공개됩니다. 공급자 방화벽에서 해당 포트를 허용하세요. 패널 포트는 2610으로 고정됩니다. 업데이트 전 백업하세요. 바이너리 롤백은 전체 데이터 복원이 아닙니다. Alpine에서도 업데이트 페이지 또는 `mpn uninstall`로 Mini Panel을 제거할 수 있으며, 웹사이트를 먼저 백업할 수 있습니다. 제거 전에 이메일과 DNS는 별도로 내보내세요.
 - systemd 백그라운드 서비스, 원시 vHost 및 systemd 로그 안내는 Debian/Ubuntu 및 EL용이며 Alpine에는 적용되지 않습니다. Alpine에서 제공되는 웹사이트 로그를 사용하세요. 원시 vHost 편집은 전역 관리자만 가능합니다.
 - Alpine WordPress 설치기는 네이티브 PHP 8.3–8.5를 지원합니다. 다른 앱 설치기 및 WordPress 관리자는 Alpine 1.5.0에서 지원되지 않습니다. SSH/SFTP는 사이트별로 별도 활성화합니다.
 
