@@ -27,9 +27,11 @@ site=http://127.0.0.1/index.html
 query='?q=%3Cscript%3Ealert(1)%3C/script%3E'
 code() { curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -H 'Host: preview.example.test' "$site$1"; }
 expect() {
-  for i in $(seq 1 20); do
-    got="$(code "$1")"
-    if [ "$got" = "$2" ]; then return 0; fi
+  ready=0
+  for i in $(seq 1 30); do
+    got="$(code "$1" || true)"
+    if [ "$got" = "$2" ]; then ready=$((ready+1)); else ready=0; fi
+    if [ "$ready" = 3 ]; then return 0; fi
     sleep 1
   done
   echo "unexpected HTTP $got (wanted $2)" >&2
