@@ -11,7 +11,7 @@ Mini Panel 的所有重要变更都记录在这里。版本号遵循[语义化�
 - 最低 RAM 256 MiB，建议 512 MiB。256 MiB 配置提供静态站、反向代理、PHP 和 SQLite CLI；隐藏数据库管理、重型服务及后台应用。128 MiB 不在正式支持范围。
 - Alpine Linux 3.25（amd64/arm64）使用 OpenRC 和原生 musl 软件包。面板 HTTPS 固定 2610；网站默认公开（80/443），SSH/SFTP 独立。Alpine 不提供 MySQL；完整配置可用 MariaDB、PostgreSQL 和 Valkey（Redis 协议）。
 - 修复 systemd 内存检测：面板进程的内存限制不再导致功能被错误隐藏。
-- 所有系统系列统一 Nginx 1.30.9。Debian/Ubuntu、EL 和完整内存配置的 Alpine amd64/arm64（标称 512 MiB 及以上）提供 PageSpeed；ModSecurity 可选。保持 SELinux enforcing。
+- 所有系统系列统一 Nginx 1.30.9。Debian/Ubuntu、EL 和完整内存配置的 Alpine amd64/arm64（标称 512 MiB 及以上）提供 PageSpeed；三个系统系列均支持 ModSecurity 和 OWASP CRS；Alpine 完整内存配置下启用时自动安装，关闭时不加载模块。保持 SELinux enforcing。
 - PHP 5.6、7.0–7.4、8.0–8.5 和 Node.js 18/20/22/24/26；旧版本仅用于兼容。网站概述 → PHP 扩展支持按网站切换；兼容时预备 ionCube，启用前默认不加载。内置或不可用模块不能切换。
 - SQLite 可选，无守护进程。在服务中安装；完整配置下，网站 → 数据库可创建、删除和管理 Web 根目录之外的私有文件。编辑行/表，导入/导出 JSON、CSV 及字面值 SQL INSERT（每次导入 100 行 / 64 KiB，分页导出）。不执行任意 SQL 或还原完整 dump；完整恢复请使用签名备份。
 - 账户设置可选择仅登录 TOTP 或保护指定敏感操作，之后可修改。网站删除重建后不继承委派权限。原始 nginx 配置仅全局管理员可用。数据库浏览器票据有范围和有效期。

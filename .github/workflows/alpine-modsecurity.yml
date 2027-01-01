@@ -1,0 +1,41 @@
+name: Alpine ModSecurity automatic lifecycle
+on:
+  push:
+    branches: [main, fix/alpine-modsecurity-release]
+    paths:
+      - 'cmd/mpn/security*.go'
+      - 'internal/installer/alpine_modsecurity*.go'
+      - 'internal/web/templates/security.html'
+      - 'scripts/ci/alpine-waf-auto.sh'
+      - '.github/workflows/alpine-modsecurity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, ram: 512}
+          - {runner: ubuntu-24.04-arm, ram: 512}
+          - {runner: ubuntu-24.04, ram: 256}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and verify
+        run: |
+          go test ./cmd/mpn ./internal/installer ./internal/web ./internal/ctl -run 'TestAlpineWAF|TestTheSecurityPage|TestSecurity'
+          mkdir -p "$RUNNER_TEMP/panel-lab"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/panel-lab/mpn" ./cmd/mpn
+      - name: Real fresh install, detection, blocking, off and rollback
+        env:
+          TEST_RAM: ${{ matrix.ram }}
+        run: |
+          set -euo pipefail
+          docker run --rm --init --memory="${TEST_RAM}m" --memory-swap="${TEST_RAM}m" --cpus=1 -e TEST_RAM \
+            -v "$RUNNER_TEMP/panel-lab:/opt/test:ro" -v "$PWD/scripts/ci/alpine-waf-auto.sh:/test.sh:ro" alpine:3.25 sh /test.sh

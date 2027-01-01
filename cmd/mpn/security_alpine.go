@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 
@@ -32,7 +33,7 @@ const (
 	alpineWAFInclude = "include " + security.Dir + "/alpine-load.conf;"
 	alpineWAFLoad    = security.Dir + "/alpine-load.conf"
 	alpineWAFAudit   = "/var/log/mpn-modsec/audit.log"
-	alpineCRSSum     = "a3ecf5d5b0f8001e2eaf2006448fc8e22d6b645d7fc1c71268be5b99a7395a2d"
+	alpineCRSSum     = installer.AlpineWAFCRSSHA256
 )
 
 // Staging is root-only. No URL or local path can be chosen over the panel
@@ -145,6 +146,11 @@ func stageAlpineWAF(module, digest, crs string) error {
 		return err
 	}
 	defer lock.Close()
+	return stageAlpineWAFLocked(module, digest, crs)
+}
+
+// Caller holds the same exclusive WAF lock throughout download, staging and activation.
+func stageAlpineWAFLocked(module, digest, crs string) error {
 	if resourceprofile.Detect().Limited() {
 		return errors.New("WAF unavailable on the minimum resource profile")
 	}
@@ -269,7 +275,24 @@ func setAlpineWAF(st *store.Store, mode string) error {
 			return st.SetSetting(settingWAF, mode)
 		}
 		if mode != security.ModeOff {
-			return errors.New("native ModSecurity module and CRS must be staged by root first")
+			if _, err := os.Lstat(alpineWAFDir); !os.IsNotExist(err) {
+				return errors.New("native WAF staging directory exists but is invalid")
+			}
+			tmp, err := os.MkdirTemp("", "mpn-alpine-waf-")
+			if err != nil {
+				return err
+			}
+			defer os.RemoveAll(tmp)
+			plan, digest, err := installer.AlpineWAFDownloadPlan(runtime.GOARCH, tmp)
+			if err != nil {
+				return err
+			}
+			if err := runPlanQuiet(plan); err != nil {
+				return err
+			}
+			if err := stageAlpineWAFLocked(tmp+"/module.so", digest, tmp+"/crs.tgz"); err != nil {
+				return err
+			}
 		}
 	}
 	if mode != security.ModeOff {
