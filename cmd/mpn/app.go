@@ -92,9 +92,11 @@ func appInstall(args []string) {
 	if alpine {
 		fail(provision.AlpineValidate(s))
 		if !distro.AlpinePHP(s.PHPVersion) {
-            fail(errors.New("Alpine applications require a supported PHP runtime"))
-        }
-		if *apply && resourceprofile.Detect().Limited() { fail(errors.New("application installer unavailable on the minimum memory profile")) }
+			fail(errors.New("Alpine applications require a supported PHP runtime"))
+		}
+		if *apply && resourceprofile.Detect().Limited() {
+			fail(errors.New("application installer unavailable on the minimum memory profile"))
+		}
 	}
 	if len(s.PHPExtensions) != 0 {
 		fail(errors.New("reset the PHP extension profile before installing an application"))
@@ -146,25 +148,25 @@ func appInstall(args []string) {
 	fmt.Printf("# installing %s in %s\n", recipe.Label, s.Name)
 	fail(runPlanQuiet(prep)) // tools and an empty web root; nothing here changes what a person put in the web root
 	created := false
-    guarded := false
+	guarded := false
 	cleanup := func() bool {
-        cleanupErr := runPlanQuiet(apps.CleanupPlan(p))
-        if cleanupErr != nil {
-            fmt.Fprintf(os.Stderr, "application cleanup failed: %v\n", cleanupErr)
-        }
-        // Keep phpBB protections active if partially extracted files remain.
-        if guarded && cleanupErr == nil {
-            if restore, restoreErr := provision.AlpineVhostPlan(s); restoreErr == nil {
-                if restoreErr = runPlanQuiet(restore); restoreErr != nil {
-                    fmt.Fprintf(os.Stderr, "restoring original vhost failed: %v\n", restoreErr)
-                }
-            }
-        }
+		cleanupErr := runPlanQuiet(apps.CleanupPlan(p))
+		if cleanupErr != nil {
+			fmt.Fprintf(os.Stderr, "application cleanup failed: %v\n", cleanupErr)
+		}
+		// Keep phpBB protections active if partially extracted files remain.
+		if guarded && cleanupErr == nil {
+			if restore, restoreErr := provision.AlpineVhostPlan(s); restoreErr == nil {
+				if restoreErr = runPlanQuiet(restore); restoreErr != nil {
+					fmt.Fprintf(os.Stderr, "restoring original vhost failed: %v\n", restoreErr)
+				}
+			}
+		}
 		if created {
 			_ = adm.Drop(p.DBName)
 			_ = st.DeleteDatabase(p.DBName)
 		}
-        return cleanupErr == nil
+		return cleanupErr == nil
 	}
 	if recipe.NeedsDB() {
 		fail(st.AddDatabase(s.Name, p.DBName))
@@ -174,18 +176,18 @@ func appInstall(args []string) {
 		}
 		created = true
 	}
-    if alpine && recipe.ID == apps.PHPBBID {
-        guard, guardErr := provision.AlpinePHPBBGuardPlan(s)
-        if guardErr == nil {
-            guarded = true
-            guardErr = runPlanQuiet(guard)
-        }
-        if guardErr != nil {
-            cleanup()
-            fail(fmt.Errorf("could not activate phpBB credential protection: %w", guardErr))
-        }
-    }
-    if err := runPlanQuiet(install); err != nil {
+	if alpine && recipe.ID == apps.PHPBBID {
+		guard, guardErr := provision.AlpinePHPBBGuardPlan(s)
+		if guardErr == nil {
+			guarded = true
+			guardErr = runPlanQuiet(guard)
+		}
+		if guardErr != nil {
+			cleanup()
+			fail(fmt.Errorf("could not activate phpBB credential protection: %w", guardErr))
+		}
+	}
+	if err := runPlanQuiet(install); err != nil {
 		cleanup()
 		fail(fmt.Errorf("the installation of %s failed and was undone: %w", recipe.Label, err))
 	}
@@ -200,7 +202,9 @@ func appInstall(args []string) {
 		fail(err)
 	}
 	ram := *ramFlag
-	if alpine { ram = resourceprofile.RAMMiB() }
+	if alpine {
+		ram = resourceprofile.RAMMiB()
+	}
 	opts := provision.Options{Profile: tune.New(tune.Input{RAMMB: ram, CPUs: 1}), NodeMemMB: 256}
 	var plan installer.Plan
 	if alpine {
@@ -209,18 +213,18 @@ func appInstall(args []string) {
 			err = runPlanQuiet(plan)
 		}
 		if err != nil {
-            if cleaned := cleanup(); cleaned || !guarded {
-                // Restore the original empty site only when cleanup completed.
-                if restore, restoreErr := provision.AlpinePlan(s, opts); restoreErr == nil {
-                    if restoreErr = runPlanQuiet(restore); restoreErr != nil {
-                        fmt.Fprintf(os.Stderr, "restoring original site failed: %v\n", restoreErr)
-                    }
-                }
-            }
-            fail(err)
-        }
-    } else {
-        plan, err = provision.ChangePlan(s, cur, opts)
+			if cleaned := cleanup(); cleaned || !guarded {
+				// Restore the original empty site only when cleanup completed.
+				if restore, restoreErr := provision.AlpinePlan(s, opts); restoreErr == nil {
+					if restoreErr = runPlanQuiet(restore); restoreErr != nil {
+						fmt.Fprintf(os.Stderr, "restoring original site failed: %v\n", restoreErr)
+					}
+				}
+			}
+			fail(err)
+		}
+	} else {
+		plan, err = provision.ChangePlan(s, cur, opts)
 		fail(err)
 		fail(runPlanQuiet(plan))
 	}
@@ -282,7 +286,9 @@ func phpbbCheck(args []string) {
 	db := fs.String("db", defaultDB, "database path")
 	apply := fs.Bool("apply", false, "close the installers that are done (Linux, root); otherwise only report")
 	_ = fs.Parse(args)
-	if *apply { requireLinuxRoot() }
+	if *apply {
+		requireLinuxRoot()
+	}
 	st := openStore(*db)
 	defer st.Close()
 	sites, err := st.ListSites()
@@ -306,7 +312,11 @@ func phpbbCheck(args []string) {
 		cur.AppReady = true
 		var plan installer.Plan
 		var err error
-		if distro.HostFamily() == distro.Alpine { plan, err = provision.AlpineVhostPlan(cur) } else { plan, err = provision.VhostPlan(cur, "") }
+		if distro.HostFamily() == distro.Alpine {
+			plan, err = provision.AlpineVhostPlan(cur)
+		} else {
+			plan, err = provision.VhostPlan(cur, "")
+		}
 		if err == nil {
 			err = runPlanQuiet(append(plan, apps.PHPBBFinishPlan(cur)...))
 		}
@@ -330,7 +340,11 @@ func phpbbDone(s site.Site, apply bool) (bool, string) {
 	var b []byte
 	var err error
 	file := filepath.Join(site.HtdocsOf(s.User), "config.php")
-	if apply { b, err = exec.Command("runuser", "-u", s.User, "--", "head", "-c", "65536", file).Output() } else { b, err = os.ReadFile(file) }
+	if apply {
+		b, err = exec.Command("runuser", "-u", s.User, "--", "head", "-c", "65536", file).Output()
+	} else {
+		b, err = os.ReadFile(file)
+	}
 	if err != nil {
 		return false, "no config.php"
 	}

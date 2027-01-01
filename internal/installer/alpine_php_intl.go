@@ -1,14 +1,14 @@
 package installer
 
 import (
-    "fmt"
-    "runtime"
+	"fmt"
+	"runtime"
 )
 
 // The ABI-matched intl add-ons are independently hashed. They are installed
 // into existing source runtimes without replacing the PHP binary or its config.
 var alpineSourceIntlPins = map[string]string{
-    	"8.1/amd64": "a97af88d2df119a35e91359e2282f27248acc6f85b73fdd02d607ed5515a285c",
+	"8.1/amd64": "a97af88d2df119a35e91359e2282f27248acc6f85b73fdd02d607ed5515a285c",
 	"8.1/arm64": "0bd762450241a8acbe4a94beb18d7ea091b4dac014fe024a339d4f17a932efa5",
 	"8.2/amd64": "83132943d920188ea7d8a395049a32e848da58545681a5af9cbab42b2c0f4e03",
 	"8.2/arm64": "12fdfe49aaf12f4b8326195eea98239752867eb3b79dee9f945f3e97140e9058",
@@ -17,16 +17,16 @@ var alpineSourceIntlPins = map[string]string{
 const alpineSourceIntlURL = "https://github.com/marixdev/mpn-packages/releases/download/alpine-php-intl-3.25-rc1/"
 
 func AlpineSourceIntlStep(v string) (Step, error) {
-    key := v + "/" + runtime.GOARCH
-    pin, ok := alpinePHPSourcePins[key]
-    sum := alpineSourceIntlPins[key]
-    if !ok || sum == "" {
-        return Step{}, fmt.Errorf("Alpine source PHP %s has no verified intl add-on for %s", v, runtime.GOARCH)
-    }
-    url := alpineSourceIntlURL + "php-" + pin.version + "-alpine3.25-" + runtime.GOARCH + "-intl.so"
-    return Step{Name: "Install verified PHP intl add-on", Actions: []Action{
-        Run("sh", "-ec", alpineSourceIntlInstall, "mpn-alpine-intl", v, pin.version, url, sum),
-    }}, nil
+	key := v + "/" + runtime.GOARCH
+	pin, ok := alpinePHPSourcePins[key]
+	sum := alpineSourceIntlPins[key]
+	if !ok || sum == "" {
+		return Step{}, fmt.Errorf("Alpine source PHP %s has no verified intl add-on for %s", v, runtime.GOARCH)
+	}
+	url := alpineSourceIntlURL + "php-" + pin.version + "-alpine3.25-" + runtime.GOARCH + "-intl.so"
+	return Step{Name: "Install verified PHP intl add-on", Actions: []Action{
+		Run("sh", "-ec", alpineSourceIntlInstall, "mpn-alpine-intl", v, pin.version, url, sum),
+	}}, nil
 }
 
 const alpineSourceIntlInstall = `set -eu

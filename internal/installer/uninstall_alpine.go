@@ -65,7 +65,9 @@ func AlpineUninstallPlan(mode, backupDir string) (Plan, error) {
 		// Reuse precisely the same fail-closed website backup step, including
 		// signed manifests, SQLite snapshots and saving the signing key.
 		shared, err := UninstallPlan(mode, backupDir, false)
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+		}
 		plan = append(plan, shared[0])
 	}
 	plan = append(plan,

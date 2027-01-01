@@ -96,19 +96,23 @@ func ValidApp(id string) bool { return slices.Contains(Apps, id) }
 
 // AppDocumentRoot is the public directory of a managed PHP application.
 func AppDocumentRoot(id string) string {
- switch id {
- case "laravel", "codeigniter": return "public"
- case "cakephp": return "webroot"
- case "yii": return "web"
- default: return ""
- }
+	switch id {
+	case "laravel", "codeigniter":
+		return "public"
+	case "cakephp":
+		return "webroot"
+	case "yii":
+		return "web"
+	default:
+		return ""
+	}
 }
 
 // AppPHPCompatible enforces the installer minimum when changing a managed
 // site runtime, without importing the application installer into site.
 func AppPHPCompatible(id, version string) bool {
-    min := map[string]string{"wordpress":"7.4", "laravel":"8.2", "codeigniter":"8.2", "cakephp":"8.2", "yii":"8.2", "phpbb":"7.2"}[id]
-    return min != "" && version >= min
+	min := map[string]string{"wordpress": "7.4", "laravel": "8.2", "codeigniter": "8.2", "cakephp": "8.2", "yii": "8.2", "phpbb": "7.2"}[id]
+	return min != "" && version >= min
 }
 
 // reservedUsers are accounts that exist on a stock Debian or Ubuntu server or that the software installed by mpn runs

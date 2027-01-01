@@ -161,7 +161,13 @@ func asUser(p Params, mem string, args ...string) installer.Action {
 	// processes of their own, which fails with "Permission denied" when the working directory is not readable.
 	a := []string{"runuser", "-u", p.Site.User, "--", "env", "--chdir=" + HtdocsOf(p), "HOME=" + home, "COMPOSER_HOME=" + home + "/.composer", "COMPOSER_NO_INTERACTION=1",
 		"COMPOSER_MEMORY_LIMIT=-1", phpBin(p), "-d", "memory_limit=" + mem}
-	if p.Alpine { for i, v := range a { if v == "COMPOSER_MEMORY_LIMIT=-1" { a[i] = "COMPOSER_MEMORY_LIMIT="+mem } } }
+	if p.Alpine {
+		for i, v := range a {
+			if v == "COMPOSER_MEMORY_LIMIT=-1" {
+				a[i] = "COMPOSER_MEMORY_LIMIT=" + mem
+			}
+		}
+	}
 	return installer.Run(append(a, args...)...)
 }
 
@@ -177,7 +183,9 @@ func WPArgv(s site.Site, args ...string) []string {
 
 func composer(p Params, args ...string) installer.Action {
 	mem := fmt.Sprintf("%dM", composerMemoryMB)
-	if p.Alpine { mem = "256M" }
+	if p.Alpine {
+		mem = "256M"
+	}
 	return asUser(p, mem, append([]string{ComposerPath}, args...)...)
 }
 
@@ -294,24 +302,28 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 		}})
 	}
 	if p.Alpine && distro.AlpineSourcePHP(p.Site.PHPVersion) {
-        for _, extension := range p.Recipe.Needs {
-            if extension == "intl" {
-                step, err := installer.AlpineSourceIntlStep(p.Site.PHPVersion)
-                if err != nil { return nil, nil, err }
-                prep = append(prep, step)
-            }
-        }
-    }
-    if p.Alpine {
-        // Verify extensions with the exact site's CLI, before touching the document root.
-        needs := append([]string{"openssl", "curl", "mbstring", "xml", "dom", "zip", "phar"}, p.Recipe.Needs...)
-        if p.Recipe.NeedsDB() { needs = append(needs, "mysqli", "pdo_mysql") }
-        script := "foreach (array_slice($argv, 1) as $m) { if (!extension_loaded($m)) { fwrite(STDERR, 'Missing PHP extension: '.$m.PHP_EOL); exit(1); } }"
-        prep = append(prep, installer.Step{Name: "Verify application PHP modules", Actions: []installer.Action{
-            asUser(p, "64M", append([]string{"-r", script, "--"}, needs...)...),
-        }})
-    }
-    prep = append(prep, ToolsStep(p.Recipe))
+		for _, extension := range p.Recipe.Needs {
+			if extension == "intl" {
+				step, err := installer.AlpineSourceIntlStep(p.Site.PHPVersion)
+				if err != nil {
+					return nil, nil, err
+				}
+				prep = append(prep, step)
+			}
+		}
+	}
+	if p.Alpine {
+		// Verify extensions with the exact site's CLI, before touching the document root.
+		needs := append([]string{"openssl", "curl", "mbstring", "xml", "dom", "zip", "phar"}, p.Recipe.Needs...)
+		if p.Recipe.NeedsDB() {
+			needs = append(needs, "mysqli", "pdo_mysql")
+		}
+		script := "foreach (array_slice($argv, 1) as $m) { if (!extension_loaded($m)) { fwrite(STDERR, 'Missing PHP extension: '.$m.PHP_EOL); exit(1); } }"
+		prep = append(prep, installer.Step{Name: "Verify application PHP modules", Actions: []installer.Action{
+			asUser(p, "64M", append([]string{"-r", script, "--"}, needs...)...),
+		}})
+	}
+	prep = append(prep, ToolsStep(p.Recipe))
 	if ext, ok := ExtensionsStep(p); ok && !p.Alpine {
 		prep = append(prep, ext)
 	}
@@ -325,16 +337,16 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 		install, err = composerSteps(p)
 	}
 	if err != nil {
-        return nil, nil, err
-    }
-    if p.Alpine && p.Recipe.ID == "codeigniter" {
-        // Use SymLinksIfOwnerMatch from the isolated Apache configuration,
-        // not the bundled unrestricted FollowSymLinks option.
-        install = append(install, installer.Step{Name: "Safe bundled Apache rewrite options", Actions: []installer.Action{
-            inRoot(p, "if [ -f public/.htaccess ]; then sed -i -E '/^[[:space:]]*Options[[:space:]]+\\+[Ff]ollow[Ss]ym[Ll]inks[[:space:]]*$/d' public/.htaccess; fi"),
-        }})
-    }
-    return prep, install, nil
+		return nil, nil, err
+	}
+	if p.Alpine && p.Recipe.ID == "codeigniter" {
+		// Use SymLinksIfOwnerMatch from the isolated Apache configuration,
+		// not the bundled unrestricted FollowSymLinks option.
+		install = append(install, installer.Step{Name: "Safe bundled Apache rewrite options", Actions: []installer.Action{
+			inRoot(p, "if [ -f public/.htaccess ]; then sed -i -E '/^[[:space:]]*Options[[:space:]]+\\+[Ff]ollow[Ss]ym[Ll]inks[[:space:]]*$/d' public/.htaccess; fi"),
+		}})
+	}
+	return prep, install, nil
 }
 
 func wordpressSteps(p Params) (installer.Plan, error) {
@@ -393,14 +405,14 @@ tar xzf "$1" --strip-components=1 --no-same-owner --no-same-permissions -C %[5]s
 
 // envBlock is what goes at the end of the .env file of a framework: the address, production mode and the database.
 func envBlock(p Params) string {
- if p.Alpine {
-  switch p.Recipe.ID {
-  case "laravel":
-   return fmt.Sprintf("\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_URL=%s\nDB_CONNECTION=mysql\nDB_HOST=localhost\nDB_PORT=3306\nDB_SOCKET=%s\nDB_DATABASE=%s\nDB_USERNAME=%s\nDB_PASSWORD=%s\n", p.URL(), p.DBSocket, p.DBName, p.DBUser, p.DBPass)
-  case "codeigniter":
-   return fmt.Sprintf("\nCI_ENVIRONMENT = production\napp.baseURL = '%s/'\ndatabase.default.hostname = %s\ndatabase.default.database = %s\ndatabase.default.username = %s\ndatabase.default.password = %s\ndatabase.default.DBDriver = MySQLi\n", p.URL(), p.DBSocket, p.DBName, p.DBUser, p.DBPass)
-  }
- }
+	if p.Alpine {
+		switch p.Recipe.ID {
+		case "laravel":
+			return fmt.Sprintf("\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_URL=%s\nDB_CONNECTION=mysql\nDB_HOST=localhost\nDB_PORT=3306\nDB_SOCKET=%s\nDB_DATABASE=%s\nDB_USERNAME=%s\nDB_PASSWORD=%s\n", p.URL(), p.DBSocket, p.DBName, p.DBUser, p.DBPass)
+		case "codeigniter":
+			return fmt.Sprintf("\nCI_ENVIRONMENT = production\napp.baseURL = '%s/'\ndatabase.default.hostname = %s\ndatabase.default.database = %s\ndatabase.default.username = %s\ndatabase.default.password = %s\ndatabase.default.DBDriver = MySQLi\n", p.URL(), p.DBSocket, p.DBName, p.DBUser, p.DBPass)
+		}
+	}
 	switch p.Recipe.ID {
 	case "laravel":
 		// localhost, as WordPress and CodeIgniter already have it: the user is made for 'name'@'localhost', and with localhost
@@ -421,7 +433,9 @@ func inRoot(p Params, line string) installer.Action {
 }
 
 func composerSteps(p Params) (installer.Plan, error) {
-	secret := func(name, content string) installer.Action { return installer.WriteFile(path.Join(stageDir(p), name), content, 0600) }
+	secret := func(name, content string) installer.Action {
+		return installer.WriteFile(path.Join(stageDir(p), name), content, 0600)
+	}
 	drop := func(name string) installer.Action { return installer.Run("rm", "-f", path.Join(stageDir(p), name)) }
 	root := HtdocsOf(p)
 	plan := installer.Plan{{Name: "download " + p.Recipe.Label, Actions: []installer.Action{

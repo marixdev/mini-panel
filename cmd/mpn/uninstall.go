@@ -54,7 +54,9 @@ func runUninstall(args []string) {
 		if *inherited {
 			// FD 3 holds the same exclusive lock acquired by the parent.
 			lock := os.NewFile(3, "mpn-uninstall-lock")
-			if lock == nil { fail(errors.New("missing uninstall lock")) }
+			if lock == nil {
+				fail(errors.New("missing uninstall lock"))
+			}
 			defer lock.Close()
 			fail(unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB))
 			time.Sleep(3 * time.Second) // let the web response finish
@@ -62,7 +64,9 @@ func runUninstall(args []string) {
 			lock, err := os.OpenFile("/run/mpn-uninstall.lock", os.O_CREATE|os.O_RDWR|unix.O_NOFOLLOW, 0600)
 			fail(err)
 			defer lock.Close()
-			if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil { fail(errors.New("the uninstall is already running")) }
+			if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+				fail(errors.New("the uninstall is already running"))
+			}
 			if *detach {
 				log, err := os.OpenFile(installer.UninstallLog, os.O_CREATE|os.O_WRONLY|os.O_APPEND|unix.O_NOFOLLOW, 0600)
 				fail(err)

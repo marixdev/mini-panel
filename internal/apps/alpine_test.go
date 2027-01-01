@@ -43,19 +43,35 @@ func TestAlpineWordPressPlan(t *testing.T) {
 }
 
 func TestAlpinePHPApplicationPlans(t *testing.T) {
- for _, rec := range All() {
-  p := Params{Site: site.Site{Name:"lab", User:"lab", Kind:site.PHP, PHPVersion:"8.4", Root:"/home/lab/htdocs", Hostnames:[]string{"lab.example.test"}}, Recipe:rec, Alpine:true, DBSocket:"/run/mysqld/mysqld.sock", DBName:"lab", DBUser:"lab", DBPass:"testPassword123", Title:"Lab", AdminUser:"labadmin", AdminEmail:"lab@example.test", AdminPass:"adminPassword123", Locale:"en_US"}
-  prep, install, err := Plan(p)
-  if err != nil { t.Fatalf("%s: %v",rec.ID,err) }
-  var argv string
-  for _, step := range append(prep,install...) { for _, a := range step.Actions { argv += strings.Join(a.Args," ")+"\n" } }
-  if strings.Contains(argv,"systemctl") || strings.Contains(argv,p.DBPass) { t.Fatalf("%s unsafe command",rec.ID) }
-  if rec.DocRoot != site.AppDocumentRoot(rec.ID) { t.Fatal("application public root mismatch") }
-  p.Site.PHPVersion="8.2"
-  if _,_,err := Plan(p); err != nil { t.Fatalf("%s source PHP: %v",rec.ID,err) }
-  p.Site.PHPBackend = "apache"
-  if _,_,err := Plan(p); err != nil { t.Fatalf("%s hybrid: %v",rec.ID,err) }
-  p.Site.PHPVersion = "5.6"
-  if _,_,err := Plan(p); err == nil { t.Fatalf("%s incompatible PHP accepted",rec.ID) }
- }
+	for _, rec := range All() {
+		p := Params{Site: site.Site{Name: "lab", User: "lab", Kind: site.PHP, PHPVersion: "8.4", Root: "/home/lab/htdocs", Hostnames: []string{"lab.example.test"}}, Recipe: rec, Alpine: true, DBSocket: "/run/mysqld/mysqld.sock", DBName: "lab", DBUser: "lab", DBPass: "testPassword123", Title: "Lab", AdminUser: "labadmin", AdminEmail: "lab@example.test", AdminPass: "adminPassword123", Locale: "en_US"}
+		prep, install, err := Plan(p)
+		if err != nil {
+			t.Fatalf("%s: %v", rec.ID, err)
+		}
+		var argv string
+		for _, step := range append(prep, install...) {
+			for _, a := range step.Actions {
+				argv += strings.Join(a.Args, " ") + "\n"
+			}
+		}
+		if strings.Contains(argv, "systemctl") || strings.Contains(argv, p.DBPass) {
+			t.Fatalf("%s unsafe command", rec.ID)
+		}
+		if rec.DocRoot != site.AppDocumentRoot(rec.ID) {
+			t.Fatal("application public root mismatch")
+		}
+		p.Site.PHPVersion = "8.2"
+		if _, _, err := Plan(p); err != nil {
+			t.Fatalf("%s source PHP: %v", rec.ID, err)
+		}
+		p.Site.PHPBackend = "apache"
+		if _, _, err := Plan(p); err != nil {
+			t.Fatalf("%s hybrid: %v", rec.ID, err)
+		}
+		p.Site.PHPVersion = "5.6"
+		if _, _, err := Plan(p); err == nil {
+			t.Fatalf("%s incompatible PHP accepted", rec.ID)
+		}
+	}
 }

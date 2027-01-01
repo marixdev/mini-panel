@@ -189,54 +189,83 @@ func TestAlpinePublicVhost(t *testing.T) {
 }
 
 func TestAlpinePageSpeedVhost(t *testing.T) {
- s := site.Site{Name: "speed", User: "speed", Kind: site.Static, Root: "/home/speed/htdocs", Hostnames: []string{"speed.example.test"}}
- off, err := AlpineVhostFor(s, true)
- if err != nil { t.Fatal(err) }
- if strings.Contains(off, "pagespeed ") { t.Fatal("PageSpeed enabled by default") }
- s.Speed = true
- on, err := AlpineVhostFor(s, true)
- if err != nil { t.Fatal(err) }
- if !strings.Contains(on, "pagespeed on;") { t.Fatal("missing PageSpeed directive") }
+	s := site.Site{Name: "speed", User: "speed", Kind: site.Static, Root: "/home/speed/htdocs", Hostnames: []string{"speed.example.test"}}
+	off, err := AlpineVhostFor(s, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(off, "pagespeed ") {
+		t.Fatal("PageSpeed enabled by default")
+	}
+	s.Speed = true
+	on, err := AlpineVhostFor(s, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(on, "pagespeed on;") {
+		t.Fatal("missing PageSpeed directive")
+	}
 }
 
 func TestAlpineApplicationRootsAndPHPBB(t *testing.T) {
- for _, app := range site.Apps {
-  s := site.Site{Name:"lab", User:"lab", Kind:site.PHP, PHPVersion:"8.4", App:app, Root:site.RootFor("lab",site.AppDocumentRoot(app)), Hostnames:[]string{"lab.example.test"}}
-  conf,err := AlpineVhostFor(s,true)
-  if err != nil { t.Fatalf("%s: %v",app,err) }
-  if !strings.Contains(conf,"root "+s.Root+";") { t.Fatal("wrong root") }
-  if app=="phpbb" {
-   if !strings.Contains(conf,"index app.php;") || !strings.Contains(conf,"rewrite ^/install/(.*)$ /install/app.php/$1 last;") || !strings.Contains(conf,"fastcgi_param PATH_INFO") { t.Fatal("missing installer") }
-   s.AppReady=true
-   conf,err=AlpineVhostFor(s,true)
-   if err!=nil || !strings.Contains(conf,"location ^~ /install/ { return 404; }") { t.Fatal("installer still exposed") }
-  }
-  s.PHPBackend="apache"
-  s.PHPVersion="8.2"
-  conf,err=AlpineVhostFor(s,true)
-  if err!=nil || !strings.Contains(conf,"proxy_pass http://unix:") { t.Fatalf("%s source PHP hybrid: %v",app,err) }
-  if app=="phpbb" && !strings.Contains(conf,"location ^~ /install/ { return 404; }") { t.Fatal("Apache installer still exposed") }
-  s.Root="/home/lab/htdocs/other"
-  if _,err:=AlpineVhostFor(s,true);err==nil { t.Fatal("unexpected root accepted") }
- }
+	for _, app := range site.Apps {
+		s := site.Site{Name: "lab", User: "lab", Kind: site.PHP, PHPVersion: "8.4", App: app, Root: site.RootFor("lab", site.AppDocumentRoot(app)), Hostnames: []string{"lab.example.test"}}
+		conf, err := AlpineVhostFor(s, true)
+		if err != nil {
+			t.Fatalf("%s: %v", app, err)
+		}
+		if !strings.Contains(conf, "root "+s.Root+";") {
+			t.Fatal("wrong root")
+		}
+		if app == "phpbb" {
+			if !strings.Contains(conf, "index app.php;") || !strings.Contains(conf, "rewrite ^/install/(.*)$ /install/app.php/$1 last;") || !strings.Contains(conf, "fastcgi_param PATH_INFO") {
+				t.Fatal("missing installer")
+			}
+			s.AppReady = true
+			conf, err = AlpineVhostFor(s, true)
+			if err != nil || !strings.Contains(conf, "location ^~ /install/ { return 404; }") {
+				t.Fatal("installer still exposed")
+			}
+		}
+		s.PHPBackend = "apache"
+		s.PHPVersion = "8.2"
+		conf, err = AlpineVhostFor(s, true)
+		if err != nil || !strings.Contains(conf, "proxy_pass http://unix:") {
+			t.Fatalf("%s source PHP hybrid: %v", app, err)
+		}
+		if app == "phpbb" && !strings.Contains(conf, "location ^~ /install/ { return 404; }") {
+			t.Fatal("Apache installer still exposed")
+		}
+		s.Root = "/home/lab/htdocs/other"
+		if _, err := AlpineVhostFor(s, true); err == nil {
+			t.Fatal("unexpected root accepted")
+		}
+	}
 }
 
-
 func TestAlpinePHPBBGuardBeforeInstall(t *testing.T) {
-    for _, backend := range []string{"nginx", "apache"} {
-        s := site.Site{Name: "lab", User: "lab", Kind: site.PHP, PHPVersion: "8.4", Root: "/home/lab/htdocs", Hostnames: []string{"lab.example.test"}, PHPBackend: backend}
-        plan, err := AlpinePHPBBGuardPlan(s)
-        if err != nil { t.Fatal(err) }
-        if len(plan) != 2 || plan[1].Name != "Wait for phpBB credential protection" {
-            t.Fatalf("%s: missing reload verification", backend)
-        }
-        var text string
-        for _, step := range plan {
-            for _, a := range step.Actions { text += a.Content + "\n" + strings.Join(a.Args, " ") + "\n" }
-        }
-        for _, want := range []string{"config\\.php", "rc-service nginx reload", "--resolve", "127.0.0.1", "403", "/config.php"} {
-            if !strings.Contains(text, want) { t.Errorf("%s missing %s", backend, want) }
-        }
-        if s.App != "" { t.Fatal("guard mutated the original site") }
-    }
+	for _, backend := range []string{"nginx", "apache"} {
+		s := site.Site{Name: "lab", User: "lab", Kind: site.PHP, PHPVersion: "8.4", Root: "/home/lab/htdocs", Hostnames: []string{"lab.example.test"}, PHPBackend: backend}
+		plan, err := AlpinePHPBBGuardPlan(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(plan) != 2 || plan[1].Name != "Wait for phpBB credential protection" {
+			t.Fatalf("%s: missing reload verification", backend)
+		}
+		var text string
+		for _, step := range plan {
+			for _, a := range step.Actions {
+				text += a.Content + "\n" + strings.Join(a.Args, " ") + "\n"
+			}
+		}
+		for _, want := range []string{"config\\.php", "rc-service nginx reload", "--resolve", "127.0.0.1", "403", "/config.php"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s missing %s", backend, want)
+			}
+		}
+		if s.App != "" {
+			t.Fatal("guard mutated the original site")
+		}
+	}
 }

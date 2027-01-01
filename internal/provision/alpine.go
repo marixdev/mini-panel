@@ -22,9 +22,9 @@ func AlpineValidate(s site.Site) error {
 		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
 	}
 	if s.App != "" && !site.AppPHPCompatible(s.App, s.PHPVersion) {
-        return fmt.Errorf("PHP %s is incompatible with %s", s.PHPVersion, s.App)
-    }
-    if s.Kind == site.PHP && !distro.AlpinePHP(s.PHPVersion) {
+		return fmt.Errorf("PHP %s is incompatible with %s", s.PHPVersion, s.App)
+	}
+	if s.Kind == site.PHP && !distro.AlpinePHP(s.PHPVersion) {
 		return fmt.Errorf("Alpine PHP requires a listed PHP version")
 	}
 	if appKind(s.Kind) && s.MemMB != 0 {
@@ -115,7 +115,9 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 	// Block credentials and uploads that contain executable PHP even before an app is marked installed.
 	head += "    location ~* ^/wp-config\\.php(?:/|$) { deny all; }\n    location ~* ^/wp-content/uploads/.*\\.php(?:/|$) { deny all; }\n"
 	if s.Apache() {
-		if s.App == "phpbb" { head += alpinePHPBBProtection(s) }
+		if s.App == "phpbb" {
+			head += alpinePHPBBProtection(s)
+		}
 		return head + fmt.Sprintf(`    client_max_body_size %s;
     location ~* \.(?:php[0-9]+|phtml|phar|inc)(?:[./]|$) { return 404; }
     location / {
@@ -131,7 +133,9 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 }
 `, s.BodyLimit(), site.ApacheSocket(s.Name), s.RequestSeconds()), nil
 	}
-	if s.App == "phpbb" { return alpinePHPBBVhost(s, head), nil }
+	if s.App == "phpbb" {
+		return alpinePHPBBVhost(s, head), nil
+	}
 	return head + fmt.Sprintf(`    index index.php index.html;
     client_max_body_size %s;
     location / { try_files $uri $uri/ /index.php?$query_string; }
@@ -159,10 +163,10 @@ func AlpinePool(s site.Site, o Options) string {
 	text := PHPPool(s, o)
 	text = strings.Replace(text, "listen = "+s.NginxPHPSocket(), "listen = "+AlpinePHPSocket(s), 1)
 	text = strings.Replace(text, "["+s.Name+"]", "[mpn-site-"+s.Name+"]", 1)
-    if distro.AlpineSourcePHP(s.PHPVersion) && s.App == "phpbb" {
-        // Source PHP is not compiled with Alpine MariaDB\'s default Unix socket.
-        text += "\nphp_admin_value[mysqli.default_socket] = /run/mysqld/mysqld.sock\nphp_admin_value[pdo_mysql.default_socket] = /run/mysqld/mysqld.sock\n"
-    }
+	if distro.AlpineSourcePHP(s.PHPVersion) && s.App == "phpbb" {
+		// Source PHP is not compiled with Alpine MariaDB\'s default Unix socket.
+		text += "\nphp_admin_value[mysqli.default_socket] = /run/mysqld/mysqld.sock\nphp_admin_value[pdo_mysql.default_socket] = /run/mysqld/mysqld.sock\n"
+	}
 	if s.Apache() {
 		return strings.Replace(text, "listen = "+site.ApachePHPSocket(s.Name), "listen = "+AlpinePHPSocket(s), 1)
 	}

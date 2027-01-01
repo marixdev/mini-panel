@@ -35,5 +35,7 @@ func TestAlpineRootUpdateOperations(t *testing.T) {
 }
 
 func TestAlpineRootPageSpeedOperation(t *testing.T) {
- if !alpineRootOperation("site.speed") { t.Fatal("PageSpeed blocked") }
+	if !alpineRootOperation("site.speed") {
+		t.Fatal("PageSpeed blocked")
+	}
 }
