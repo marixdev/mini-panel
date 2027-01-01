@@ -2,7 +2,7 @@ name: Alpine compatibility (experimental)
 
 on:
   push:
-    branches: [test/alpine-compatibility]
+    branches: [test/alpine-compatibility, fix/alpine-native-modules]
   workflow_dispatch:
 
 permissions:

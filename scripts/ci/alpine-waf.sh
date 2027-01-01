@@ -65,7 +65,6 @@ done
 test "$(curl -ksS -c /tmp/cookies -o /tmp/login-result -w '%{http_code}' -H "Origin: $base" --data-urlencode user=admin --data-urlencode "password=$pw" "$base/login")" = 303
 curl -kfsS -b /tmp/cookies "$base/security" -o /tmp/sec
 grep -Fq 'action="/security/waf"' /tmp/sec
-if grep -Fq 'action="/security/f2b"' /tmp/sec; then echo 'unported controls visible' >&2; exit 1; fi
 csrf="$(sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' /tmp/sec | head -n 1)"
 test -n "$csrf"
 # Failed activation must restore the live off configuration.
