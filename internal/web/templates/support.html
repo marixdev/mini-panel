@@ -1,0 +1,18 @@
+{{define "content"}}
+<div class="mb-6"><h1 class="h-page">{{T "page.support"}}</h1></div>
+{{if .Error}}<div role="alert" class="alert-error mb-4">{{.Error}}</div>{{end}}
+{{$v := .Support}}
+{{if not $v.Active}}<div class="card p-5"><p>{{T "support.activate"}}</p><a href="/activation" class="btn btn-primary">{{T "page.activation"}}</a></div>
+{{else if $v.Ticket}}
+  <a href="/support" class="text-primary">← {{T "page.support"}}</a>
+  <section class="card p-5 mt-4 space-y-4">
+    <h2 class="h-section">#{{$v.Ticket.TID}} — {{$v.Ticket.Title}}</h2><span class="badge-gray">{{$v.Ticket.Status}}</span>
+    {{range $v.Ticket.Posts}}<div class="border-b border-border pb-4"><p class="font-medium">{{if .BySupport}}{{T "support.staff"}}{{else}}{{T "support.you"}}{{end}}</p><p class="whitespace-pre-wrap break-words">{{.Content}}</p></div>{{end}}
+    <div class="flex gap-4">{{if $v.HasPrev}}<a href="/support/{{$v.Ticket.TID}}?page={{$v.Prev}}">←</a>{{end}}{{if $v.HasNext}}<a href="/support/{{$v.Ticket.TID}}?page={{$v.Next}}">→</a>{{end}}</div>
+    {{if not $v.Ticket.Locked}}<form method="post" action="/support/{{$v.Ticket.TID}}/reply" class="space-y-3"><input type="hidden" name="csrf" value="{{.CSRF}}"><label class="label" for="reply">{{T "support.reply"}}</label><textarea id="reply" name="content" class="field" rows="5" maxlength="8000" required>{{$v.Content}}</textarea><p class="hint">{{T "support.privacy"}}</p><button class="btn btn-primary">{{T "support.send"}}</button></form>{{end}}
+  </section>
+{{else}}
+  {{if $v.RequestID}}<section class="card p-5 space-y-4 mb-5"><h2 class="h-section">{{T "support.new"}}</h2><form method="post" action="/support/create" class="space-y-3"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="request_id" value="{{$v.RequestID}}"><label class="label" for="title">{{T "support.subject"}}</label><input id="title" name="title" class="field" maxlength="160" value="{{$v.Title}}" required><label for="content" class="label">{{T "support.message"}}</label><textarea id="content" name="content" class="field" maxlength="8000" rows="6" required>{{$v.Content}}</textarea><p class="hint">{{T "support.privacy"}}</p><button class="btn btn-primary">{{T "support.send"}}</button></form></section>{{end}}
+  <section class="card p-5 space-y-3"><h2 class="h-section">{{T "support.tickets"}}</h2>{{range $v.Tickets}}<a class="flex items-center justify-between border-b border-border py-3 gap-3" href="/support/{{.TID}}"><span>#{{.TID}} — {{.Title}}</span><span class="badge-gray">{{.Status}}</span></a>{{else}}<p class="hint">{{T "support.empty"}}</p>{{end}}<div class="flex gap-4">{{if $v.HasPrev}}<a href="/support?page={{$v.Prev}}">←</a>{{end}}{{if $v.HasNext}}<a href="/support?page={{$v.Next}}">→</a>{{end}}</div></section>
+{{end}}
+{{end}}

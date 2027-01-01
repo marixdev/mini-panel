@@ -124,6 +124,7 @@ func (s *Server) routes(mux routeMux) {
 	mux.HandleFunc("GET /language/{language}", s.changeLanguage)
 	s.setupPages(mux)
 	s.activationPages(mux)
+	s.supportPages(mux)
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
 		if s.firstRun() {
 			http.Redirect(w, r, "/setup", http.StatusSeeOther)
@@ -457,6 +458,7 @@ type view struct {
 	SM                                         *siteMailView
 	CommunityEnabled                           bool
 	Activation                                 *community.Status
+	Support                                    *supportView
 	Settings                                   *settingsView
 	Action2FA                                  *actionChallengeView
 	Users                                      *usersView
