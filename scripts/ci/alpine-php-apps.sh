@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ram=1024
+TEST_PHP="${TEST_PHP:-8.4}"
+TEST_BACKEND="${TEST_BACKEND:-nginx}"
 [ "$TEST_APP" != wordpress ] || ram=512
-docker run --rm --init -i --memory="${ram}m" --memory-swap="${ram}m" --cpus=1 -e TEST_APP \
+docker run --rm --init -i --memory="${ram}m" --memory-swap="${ram}m" --cpus=1 -e TEST_APP -e TEST_PHP -e TEST_BACKEND \
+  --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
   -v "$RUNNER_TEMP/panel-lab:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
 set -eu
 apk add --no-cache openrc curl socat jq
@@ -18,8 +21,8 @@ chmod +x /etc/init.d/container-net
 rc-update add container-net default
 rc-service container-net start
 trap 'cat /var/log/nginx/error.log /var/log/mpn/sites/lab/error.log 2>/dev/null || true' EXIT
-/opt/test/mpn alpine-preview -php 8.4 -engine mariadb -apply
-mpn site add -name lab -user lab -kind php -php 8.4 -host lab.example.test
+/opt/test/mpn alpine-preview -php "$TEST_PHP" -engine mariadb -apply
+mpn site add -name lab -user lab -kind php -php "$TEST_PHP" -host lab.example.test -php-backend "$TEST_BACKEND"
 mpn site apply -name lab -apply
 umask 077
 rpc() { printf '%s\n' "$1" | su -s /bin/sh -c 'socat -t 900 - UNIX-CONNECT:/run/mpn/root.sock' mpn-web; }
@@ -40,6 +43,11 @@ esac
 root=/home/lab/htdocs
 [ -z "$sub" ] || root="$root/$sub"
 test -f "$root/index.php"
+if [ "$TEST_BACKEND" = apache ]; then
+  rc-service mpn-apache-lab status
+  grep -Fq "DocumentRoot \"$root\"" /etc/mpn-apache/lab.conf
+  test "$(stat -c '%u:%G:%a' /run/mpn-apache-front/lab.sock)" = "0:nginx:660"
+fi
 grep -Fq "root $root;" /etc/nginx/http.d/mpn-site-lab.conf
 test "$(stat -c %U "$root/index.php")" = lab
 url=http://lab.example.test
@@ -79,7 +87,8 @@ if [ -n "$sub" ]; then
   test "$code" = 403
   ! grep -q DB_PASSWORD /tmp/secret
 fi
-rc-service php-fpm84 restart
+case "$TEST_PHP" in 8.[345]) service=php-fpm${TEST_PHP%.*}${TEST_PHP#*.};; *) service=mpn-php${TEST_PHP%.*}${TEST_PHP#*.}-fpm;; esac
+rc-service "$service" restart
 rc-service nginx restart
 mpn site apply -name lab -apply
 nginx -t

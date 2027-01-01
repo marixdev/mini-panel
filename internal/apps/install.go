@@ -281,8 +281,8 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 			return nil, nil, err
 		}
 	}
-	if p.Alpine && (!distro.AlpineNativePHP(p.Site.PHPVersion) || p.Site.Apache() || (p.Recipe.NeedsDB() && !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(p.DBSocket))) {
-		return nil, nil, fmt.Errorf("Alpine application installation requires nginx, native PHP 8.3–8.5 and a local MariaDB socket for database-backed apps")
+	if p.Alpine && (!distro.AlpinePHP(p.Site.PHPVersion) || (p.Recipe.NeedsDB() && !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(p.DBSocket))) {
+		return nil, nil, fmt.Errorf("Alpine application installation requires a supported PHP runtime and a local MariaDB socket for database-backed apps")
 	}
 	prep = installer.Plan{{Name: "stage", Actions: []installer.Action{installer.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", stageDir(p))}}}
 	if p.Alpine {
@@ -293,7 +293,16 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 			installer.Run(distro.Alpine.InstallCommand(pkgs...)...),
 		}})
 	}
-	prep = append(prep, ToolsStep(p.Recipe))
+	if p.Alpine {
+        // Verify extensions with the exact site's CLI, before touching the document root.
+        needs := append([]string{"openssl", "curl", "mbstring", "xml", "dom", "zip", "phar"}, p.Recipe.Needs...)
+        if p.Recipe.NeedsDB() { needs = append(needs, "mysqli", "pdo_mysql") }
+        script := "foreach (array_slice($argv, 1) as $m) { if (!extension_loaded($m)) { fwrite(STDERR, 'Missing PHP extension: '.$m.PHP_EOL); exit(1); } }"
+        prep = append(prep, installer.Step{Name: "Verify application PHP modules", Actions: []installer.Action{
+            asUser(p, "64M", append([]string{"-r", script, "--"}, needs...)...),
+        }})
+    }
+    prep = append(prep, ToolsStep(p.Recipe))
 	if ext, ok := ExtensionsStep(p); ok && !p.Alpine {
 		prep = append(prep, ext)
 	}
@@ -307,9 +316,16 @@ func Plan(p Params) (prep, install installer.Plan, err error) {
 		install, err = composerSteps(p)
 	}
 	if err != nil {
-		return nil, nil, err
-	}
-	return prep, install, nil
+        return nil, nil, err
+    }
+    if p.Alpine && p.Recipe.ID == "codeigniter" {
+        // Use SymLinksIfOwnerMatch from the isolated Apache configuration,
+        // not the bundled unrestricted FollowSymLinks option.
+        install = append(install, installer.Step{Name: "Safe bundled Apache rewrite options", Actions: []installer.Action{
+            inRoot(p, "if [ -f public/.htaccess ]; then sed -i -E '/^[[:space:]]*Options[[:space:]]+\\+FollowSymLinks[[:space:]]*$/Id' public/.htaccess; fi"),
+        }})
+    }
+    return prep, install, nil
 }
 
 func wordpressSteps(p Params) (installer.Plan, error) {

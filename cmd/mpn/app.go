@@ -91,9 +91,9 @@ func appInstall(args []string) {
 	alpine := distro.HostFamily() == distro.Alpine
 	if alpine {
 		fail(provision.AlpineValidate(s))
-		if !distro.AlpineNativePHP(s.PHPVersion) || s.Apache() {
-			fail(errors.New("Alpine applications require nginx and native PHP 8.3–8.5"))
-		}
+		if !distro.AlpinePHP(s.PHPVersion) {
+            fail(errors.New("Alpine applications require a supported PHP runtime"))
+        }
 		if *apply && resourceprofile.Detect().Limited() { fail(errors.New("application installer unavailable on the minimum memory profile")) }
 	}
 	if len(s.PHPExtensions) != 0 {

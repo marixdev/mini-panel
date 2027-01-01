@@ -52,6 +52,10 @@ func TestAlpinePHPApplicationPlans(t *testing.T) {
   if strings.Contains(argv,"systemctl") || strings.Contains(argv,p.DBPass) { t.Fatalf("%s unsafe command",rec.ID) }
   if rec.DocRoot != site.AppDocumentRoot(rec.ID) { t.Fatal("application public root mismatch") }
   p.Site.PHPVersion="8.2"
-  if _,_,err := Plan(p); err == nil { t.Fatalf("%s legacy PHP accepted",rec.ID) }
+  if _,_,err := Plan(p); err != nil { t.Fatalf("%s source PHP: %v",rec.ID,err) }
+  p.Site.PHPBackend = "apache"
+  if _,_,err := Plan(p); err != nil { t.Fatalf("%s hybrid: %v",rec.ID,err) }
+  p.Site.PHPVersion = "5.6"
+  if _,_,err := Plan(p); err == nil { t.Fatalf("%s incompatible PHP accepted",rec.ID) }
  }
 }

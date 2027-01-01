@@ -25,3 +25,13 @@ head += `    location ~* ^/(?:config\.php|common\.php|composer\.(?:json|lock)|ca
 ` + fcgi + "    }\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ @rewriteapp; }\n    location @rewriteapp { rewrite ^(.*)$ /app.php/$1 last; }\n}\n"
 return head
 }
+
+
+// Protect phpBB's internal files before forwarding to the isolated Apache backend.
+func alpinePHPBBProtection(s site.Site) string {
+    text := "    location ~* ^/(?:config\\.php|common\\.php|composer\\.(?:json|lock)|cache|files|images/avatars/upload|includes|phpbb|store|vendor|vendor-ext)(?:/|$) { deny all; }\n"
+    if s.AppReady {
+        text += "    location = /install { return 404; }\n    location ^~ /install/ { return 404; }\n"
+    }
+    return text
+}

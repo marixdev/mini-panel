@@ -211,6 +211,11 @@ func TestAlpineApplicationRootsAndPHPBB(t *testing.T) {
    conf,err=AlpineVhostFor(s,true)
    if err!=nil || !strings.Contains(conf,"location ^~ /install/ { return 404; }") { t.Fatal("installer still exposed") }
   }
+  s.PHPBackend="apache"
+  s.PHPVersion="8.2"
+  conf,err=AlpineVhostFor(s,true)
+  if err!=nil || !strings.Contains(conf,"proxy_pass http://unix:") { t.Fatalf("%s source PHP hybrid: %v",app,err) }
+  if app=="phpbb" && !strings.Contains(conf,"location ^~ /install/ { return 404; }") { t.Fatal("Apache installer still exposed") }
   s.Root="/home/lab/htdocs/other"
   if _,err:=AlpineVhostFor(s,true);err==nil { t.Fatal("unexpected root accepted") }
  }

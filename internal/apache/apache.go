@@ -122,6 +122,17 @@ RemoteIPInternalProxy 127.0.0.1
 </VirtualHost>
 `, s.User, s.RequestSeconds(), s.Primary(), strings.Join(s.Hostnames, " "), s.Root, phpSocket, listen)
 	result := b.String()
+    if family == distro.Alpine && s.App != "" {
+        result = strings.Replace(result, "        AllowOverride None\n        AllowOverrideList", "        AllowOverride Options=Indexes,MultiViews\n        AllowOverrideList", 1)
+        if s.App != "phpbb" {
+            result = strings.Replace(result, "        AcceptPathInfo On", "        FallbackResource /index.php\n        AcceptPathInfo On", 1)
+        } else {
+            result = strings.Replace(result, "        AcceptPathInfo On", "        FallbackResource /app.php\n        AcceptPathInfo On", 1)
+            if !s.AppReady {
+                result = strings.Replace(result, "    <FilesMatch", fmt.Sprintf("    <Directory %q>\n        DirectoryIndex app.php\n        FallbackResource /install/app.php\n    </Directory>\n    <FilesMatch", s.Root+"/install"), 1)
+            }
+        }
+    }
 	if family == distro.Alpine {
 		result = strings.ReplaceAll(result, "/run/mpn-apache-"+s.Name+"/", "/run/mpn-apache-"+s.Name+"/runtime/")
 		result = strings.Replace(result, "DefaultRuntimeDir /run/mpn-apache-"+s.Name+"\n", "DefaultRuntimeDir /run/mpn-apache-"+s.Name+"/runtime\n", 1)

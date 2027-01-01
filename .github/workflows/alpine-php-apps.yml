@@ -1,9 +1,11 @@
 name: Alpine PHP app lifecycle
 on:
   push:
-    branches: [main, fix/alpine-php-apps]
+    branches: [main, fix/alpine-php-apps, fix/alpine-app-source-hybrid]
     paths:
       - 'internal/apps/**'
+      - 'internal/apache/**'
+      - 'internal/installer/**'
       - 'internal/provision/**'
       - 'internal/web/**'
       - 'internal/site/**'
@@ -25,6 +27,17 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         app: [wordpress, laravel, codeigniter, cakephp, yii, phpbb]
+        php: ['8.4']
+        backend: [apache]
+        include:
+          - {runner: ubuntu-24.04, app: wordpress, php: '7.4', backend: nginx}
+          - {runner: ubuntu-24.04-arm, app: wordpress, php: '7.4', backend: apache}
+          - {runner: ubuntu-24.04, app: phpbb, php: '7.2', backend: apache}
+          - {runner: ubuntu-24.04-arm, app: yii, php: '7.4', backend: nginx}
+          - {runner: ubuntu-24.04, app: laravel, php: '8.2', backend: apache}
+          - {runner: ubuntu-24.04-arm, app: laravel, php: '8.2', backend: nginx}
+          - {runner: ubuntu-24.04, app: wordpress, php: '8.3', backend: nginx}
+          - {runner: ubuntu-24.04-arm, app: wordpress, php: '8.5', backend: nginx}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -40,4 +53,6 @@ jobs:
       - name: Native application install
         env:
           TEST_APP: ${{ matrix.app }}
+          TEST_PHP: ${{ matrix.php }}
+          TEST_BACKEND: ${{ matrix.backend }}
         run: bash scripts/ci/alpine-php-apps.sh

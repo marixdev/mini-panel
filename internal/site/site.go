@@ -104,6 +104,13 @@ func AppDocumentRoot(id string) string {
  }
 }
 
+// AppPHPCompatible enforces the installer minimum when changing a managed
+// site runtime, without importing the application installer into site.
+func AppPHPCompatible(id, version string) bool {
+    min := map[string]string{"wordpress":"7.4", "laravel":"8.2", "codeigniter":"8.1", "cakephp":"8.1", "yii":"7.4", "phpbb":"7.2"}[id]
+    return min != "" && version >= min
+}
+
 // reservedUsers are accounts that exist on a stock Debian or Ubuntu server or that the software installed by mpn runs
 // as. A site's account must be created for it, never one of these. Any other existing account is refused when the site
 // is applied, because it does not carry the mark mpn puts on the accounts it creates.

@@ -21,11 +21,11 @@ func AlpineValidate(s site.Site) error {
 	if !site.ValidName(s.User) || strings.HasPrefix(s.User, "mpn-") || s.Root != wantRoot {
 		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
 	}
-	if s.Kind == site.PHP && !distro.AlpinePHP(s.PHPVersion) {
+	if s.App != "" && !site.AppPHPCompatible(s.App, s.PHPVersion) {
+        return fmt.Errorf("PHP %s is incompatible with %s", s.PHPVersion, s.App)
+    }
+    if s.Kind == site.PHP && !distro.AlpinePHP(s.PHPVersion) {
 		return fmt.Errorf("Alpine PHP requires a listed PHP version")
-	}
-	if s.Apache() && s.App != "" {
-		return fmt.Errorf("Alpine Apache candidate requires an ordinary PHP site")
 	}
 	if appKind(s.Kind) && s.MemMB != 0 {
 		return fmt.Errorf("custom hard application memory limits are not yet supported on Alpine")
@@ -40,7 +40,7 @@ func AlpineValidate(s site.Site) error {
 			}
 		}
 	}
-	if (s.TLS && s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) || s.CustomVhost != "" || s.Webmail || (s.App != "" && (!site.ValidApp(s.App) || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
+	if (s.TLS && s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) || s.CustomVhost != "" || s.Webmail || (s.App != "" && (!site.ValidApp(s.App) || s.Kind != site.PHP || !distro.AlpinePHP(s.PHPVersion))) || s.WWW != "" {
 		return fmt.Errorf("custom vhosts, aliases, webmail or the requested application/runtime are unavailable on Alpine")
 	}
 	return nil
@@ -113,8 +113,9 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 		return head + fmt.Sprintf("    location / {\n        proxy_pass %s;\n        proxy_http_version 1.1;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $remote_addr;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n}\n", s.ProxyTarget()), nil
 	}
 	// Block credentials and uploads that contain executable PHP even before an app is marked installed.
-	head += "    location = /wp-config.php { deny all; }\n    location ~* ^/wp-content/uploads/.*\\.php(?:/|$) { deny all; }\n"
+	head += "    location ~* ^/wp-config\\.php(?:/|$) { deny all; }\n    location ~* ^/wp-content/uploads/.*\\.php(?:/|$) { deny all; }\n"
 	if s.Apache() {
+		if s.App == "phpbb" { head += alpinePHPBBProtection(s) }
 		return head + fmt.Sprintf(`    client_max_body_size %s;
     location ~* \.(?:php[0-9]+|phtml|phar|inc)(?:[./]|$) { return 404; }
     location / {
