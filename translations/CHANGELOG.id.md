@@ -19,7 +19,7 @@ Diterjemahkan dari [CHANGELOG.md](../CHANGELOG.md) (bahasa Inggris). Bahasa lain
 
 - Alpine 3.25: jalankan `apk add curl` jika belum ada curl. Situs tersedia secara publik melalui IPv4 dan IPv6 (80/443) secara bawaan; izinkan port tersebut di firewall penyedia. Port panel tetap 2610. Cadangkan sebelum memperbarui; rollback biner bukan pemulihan semua data. Alpine mendukung penghapusan Mini Panel melalui halaman pembaruan atau `mpn uninstall` dengan opsi mencadangkan situs terlebih dahulu. Ekspor email dan DNS secara terpisah sebelum menghapus.
 - Layanan latar belakang systemd, vHost mentah, dan petunjuk log systemd berlaku untuk Debian/Ubuntu dan EL, bukan Alpine. Gunakan log situs yang tersedia di Alpine. Hanya administrator global yang boleh mengedit vHost mentah.
-- Pada Alpine, penginstal WordPress mendukung PHP native 8.3–8.5. Penginstal aplikasi lain dan pengelola WordPress belum didukung pada Alpine 1.5.0. SSH/SFTP diaktifkan terpisah per situs.
+- Pada Alpine, profil memori penuh (nominal 512 MiB atau lebih) mendukung pengelola WordPress dan aplikasi PHP sekali klik (WordPress, Laravel, CodeIgniter, CakePHP, Yii, phpBB) dengan PHP native 8.3–8.5 dan Nginx. Disarankan 1 GiB untuk aplikasi berbasis Composer. Penginstal ini tidak mendukung PHP lama yang dikompilasi dari sumber atau Apache hybrid. SSH/SFTP diaktifkan terpisah per situs.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

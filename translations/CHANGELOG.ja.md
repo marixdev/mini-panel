@@ -19,7 +19,7 @@ Mini Panel のすべての重要な変更はここに記録します。バージ
 
 - Alpine 3.25：curl がなければ `apk add curl` を実行します。サイトは既定で IPv4 と IPv6（80/443）に公開されます。プロバイダーのファイアウォールでこれらのポートを許可してください。パネルは 2610 固定です。更新前にバックアップしてください。バイナリの巻き戻しはデータ全体の復元ではありません。Alpine では更新ページまたは `mpn uninstall` から Mini Panel をアンインストールでき、事前にサイトをバックアップするオプションがあります。メールと DNS は別途エクスポートしてください。
 - systemd バックグラウンドサービス、nginx の生 vHost 設定、systemd ログ手順は Debian/Ubuntu と EL 向けで、Alpine には適用されません。Alpine では利用可能なサイトログを使います。生 vHost の編集は全体管理者専用です。
-- Alpine の WordPress インストーラーはネイティブ PHP 8.3–8.5 に対応します。その他のアプリインストーラーと WordPress マネージャーは Alpine 1.5.0 では未対応です。SSH/SFTP はサイト単位で別途有効化します。
+- Alpine のフルメモリプロファイル（公称 512 MiB 以上）は、ネイティブ PHP 8.3–8.5 と Nginx で WordPress マネージャーとワンクリック PHP アプリ（WordPress, Laravel, CodeIgniter, CakePHP, Yii, phpBB）をサポートします。Composer を使うアプリには 1 GiB を推奨します。これらのインストーラーはソースからビルドした旧 PHP と Apache ハイブリッドには対応しません。SSH/SFTP はサイト単位で別途有効化します。
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

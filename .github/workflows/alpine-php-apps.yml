@@ -1,7 +1,18 @@
 name: Alpine PHP app lifecycle
 on:
   push:
-    branches: [fix/alpine-php-apps]
+    branches: [main, fix/alpine-php-apps]
+    paths:
+      - 'internal/apps/**'
+      - 'internal/provision/**'
+      - 'internal/web/**'
+      - 'internal/site/**'
+      - 'internal/ctl/**'
+      - 'cmd/mpn/**'
+      - 'scripts/ci/alpine-php-apps.sh'
+      - '.github/workflows/alpine-php-apps.yml'
+      - 'go.mod'
+      - 'go.sum'
   workflow_dispatch:
 permissions:
   contents: read

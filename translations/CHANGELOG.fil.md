@@ -19,7 +19,7 @@ Isinalin mula sa [CHANGELOG.md](../CHANGELOG.md) (Ingles). Iba pang wika: [Engli
 
 - Alpine 3.25: patakbuhin ang `apk add curl` kung wala ang curl. Public ang mga website sa IPv4 at IPv6 (80/443) bilang default; payagan ang mga port sa firewall ng provider. Fixed ang panel port 2610. Mag-backup bago mag-update; hindi buong data rollback ang binary rollback. Sinusuportahan ng Alpine ang pag-uninstall ng Mini Panel mula sa Update page o `mpn uninstall`, na may opsyong mag-backup muna ng mga website. I-export nang hiwalay ang email at DNS bago mag-uninstall.
 - Ang systemd background services, raw vHost at mga gabay sa systemd logs ay para sa Debian/Ubuntu at EL, hindi Alpine. Gamitin ang available website logs sa Alpine. Global administrator lang ang maaaring mag-edit ng raw vHost.
-- Sa Alpine, native PHP 8.3–8.5 ang suportado ng WordPress installer. Hindi suportado ang ibang app installer at WordPress manager sa Alpine 1.5.0. Hiwalay na i-enable ang SSH/SFTP kada website.
+- Sa Alpine, suportado ng full memory profile (nominal na 512 MiB o higit pa) ang WordPress manager at one-click PHP apps (WordPress, Laravel, CodeIgniter, CakePHP, Yii, phpBB) gamit ang native PHP 8.3–8.5 at Nginx. Inirerekomenda ang 1 GiB para sa Composer apps. Hindi suportado ng mga installer na ito ang lumang PHP na binuo mula sa source o Apache hybrid. Hiwalay na i-enable ang SSH/SFTP kada website.
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

@@ -43,7 +43,7 @@ Nginx 1.30.9 ทุกตระกูล PageSpeed บน Debian/Ubuntu, EL แ�
 
 - Alpine 3.25: หากไม่มี curl ให้รัน `apk add curl` เว็บไซต์เปิดสาธารณะผ่าน IPv4 และ IPv6 (80/443) ตามค่าเริ่มต้น โปรดอนุญาตพอร์ตในไฟร์วอลล์ผู้ให้บริการ พอร์ตแผงควบคุมคงที่ 2610 สำรองข้อมูลก่อนอัปเดต การย้อนกลับไบนารีไม่ใช่การกู้ข้อมูลทั้งหมด Alpine รองรับการถอนการติดตั้ง Mini Panel จากหน้าอัปเดตหรือคำสั่ง `mpn uninstall` พร้อมตัวเลือกสำรองเว็บไซต์ก่อนถอนการติดตั้ง โปรดส่งออกอีเมลและ DNS แยกต่างหากก่อนถอนการติดตั้ง
 - บริการเบื้องหลัง systemd, vHost ดิบ และคำแนะนำ log systemd ใช้กับ Debian/Ubuntu และ EL ไม่ใช่ Alpine ให้ใช้ log เว็บไซต์ที่มีอยู่บน Alpine เฉพาะผู้ดูแลระบบส่วนกลางแก้ไข vHost ดิบได้
-- ตัวติดตั้ง WordPress บน Alpine รองรับ PHP แบบ native 8.3–8.5 ตัวติดตั้งแอปอื่นและตัวจัดการ WordPress ยังไม่รองรับใน Alpine 1.5.0 เปิด SSH/SFTP แยกตามเว็บไซต์
+- โปรไฟล์หน่วยความจำเต็มของ Alpine (512 MiB ขึ้นไปตามค่าที่ระบุ) รองรับตัวจัดการ WordPress และแอป PHP แบบคลิกเดียว (WordPress, Laravel, CodeIgniter, CakePHP, Yii, phpBB) ด้วย PHP native 8.3–8.5 และ Nginx แนะนำ 1 GiB สำหรับแอปที่ใช้ Composer ตัวติดตั้งเหล่านี้ไม่รองรับ PHP รุ่นเก่าที่คอมไพล์จากซอร์สหรือ Apache hybrid เปิด SSH/SFTP แยกตามเว็บไซต์
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 

@@ -43,7 +43,7 @@ curl -fsSL https://mpanel.biz/install.sh | sh
 
 - Alpine 3.25：若没有 curl，请运行 `apk add curl`。网站默认通过 IPv4 和 IPv6 公开（80/443）；请在服务商防火墙中放行这些端口。面板固定使用 2610 端口。升级前请备份；回滚二进制文件不等于恢复全部数据。Alpine 支持通过更新页面或 `mpn uninstall` 卸载 Mini Panel，可先备份网站。卸载前请单独导出邮件和 DNS 数据。
 - systemd 后台服务、原始 vHost 配置和 systemd 日志说明适用于 Debian/Ubuntu 和 EL，不适用于 Alpine。在 Alpine 上使用可用的网站日志。仅全局管理员可编辑原始 vHost。
-- Alpine 的 WordPress 安装器支持原生 PHP 8.3–8.5；其他应用安装器和 WordPress 管理器在 Alpine 1.5.0 中暂不支持。SSH/SFTP 按网站单独启用。
+- Alpine 完整内存配置（标称 512 MiB 或以上）支持 WordPress 管理器及一键 PHP 应用安装（WordPress, Laravel, CodeIgniter, CakePHP, Yii, phpBB），使用原生 PHP 8.3–8.5 和 Nginx。Composer 应用建议使用 1 GiB。这些安装器不支持从源码构建的旧版 PHP 或 Apache 混合模式。SSH/SFTP 按网站单独启用。
 
 [ionCube](https://github.com/marixdev/mini-panel/blob/main/docs/ioncube-compatibility.md)
 
