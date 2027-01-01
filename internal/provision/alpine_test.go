@@ -187,3 +187,14 @@ func TestAlpinePublicVhost(t *testing.T) {
 		t.Fatal("unknown host not rejected")
 	}
 }
+
+func TestAlpinePageSpeedVhost(t *testing.T) {
+ s := site.Site{Name: "speed", User: "speed", Kind: site.Static, Root: "/home/speed/htdocs", Hostnames: []string{"speed.example.test"}}
+ off, err := AlpineVhostFor(s, true)
+ if err != nil { t.Fatal(err) }
+ if strings.Contains(off, "pagespeed ") { t.Fatal("PageSpeed enabled by default") }
+ s.Speed = true
+ on, err := AlpineVhostFor(s, true)
+ if err != nil { t.Fatal(err) }
+ if !strings.Contains(on, "pagespeed on;") { t.Fatal("missing PageSpeed directive") }
+}

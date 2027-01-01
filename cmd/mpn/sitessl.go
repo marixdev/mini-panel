@@ -332,11 +332,15 @@ func siteSpeed(args []string) {
 		return
 	}
 	requireLinuxRoot()
-	plan, err := provision.VhostPlan(s, "")
-	fail(err)
-	fail(runPlanQuiet(plan))
-	fail(st.SetDomain(s))
-	fail(syncFront(st))
+	if distro.HostFamily() == distro.Alpine {
+		fail(setAlpinePageSpeed(st, s))
+	} else {
+		plan, err := provision.VhostPlan(s, "")
+		fail(err)
+		fail(runPlanQuiet(plan))
+		fail(st.SetDomain(s))
+		fail(syncFront(st))
+	}
 	fmt.Printf("site %q: speed is %s\n", s.Name, map[bool]string{true: "on", false: "off"}[*on])
 }
 

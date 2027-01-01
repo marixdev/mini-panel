@@ -39,7 +39,7 @@ func AlpineValidate(s site.Site) error {
 			}
 		}
 	}
-	if (s.TLS && s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) || s.CustomVhost != "" || s.Speed || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
+	if (s.TLS && s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) || s.CustomVhost != "" || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
 		return fmt.Errorf("custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
 	}
 	return nil
@@ -101,6 +101,9 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 	}
 	head += fmt.Sprintf("    server_name %s;\n    root %s;\n    access_log %s/access.log;\n    error_log %s/error.log;\n    disable_symlinks on from=/home;\n    location ~ /\\. { deny all; }\n", names, s.Root, LogDir(s.Name), LogDir(s.Name))
 	head += challenge
+	if s.Speed {
+		head += "    pagespeed on;\n    pagespeed FileCachePath /var/cache/ngx_pagespeed;\n    pagespeed RewriteLevel CoreFilters;\n    pagespeed EnableFilters remove_comments,collapse_whitespace;\n"
+	}
 	head += vhost.MailAutoconfigLocation() + "\n"
 	if s.Kind == site.Static {
 		return head + "    index index.html;\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ =404; }\n}\n", nil

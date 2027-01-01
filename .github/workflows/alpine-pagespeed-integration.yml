@@ -1,0 +1,37 @@
+name: Alpine native PageSpeed integration
+on:
+  push:
+    branches: [fix/alpine-pagespeed-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            ram: 512
+          - runner: ubuntu-24.04-arm
+            ram: 512
+          - runner: ubuntu-24.04
+            ram: 256
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and test
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go test ./cmd/mpn ./internal/installer ./internal/provision ./internal/ctl -run 'TestAlpinePageSpeed|TestAlpineRootPageSpeed|TestResource'
+          mkdir -p "$RUNNER_TEMP/panel-lab"
+          go build -trimpath -o "$RUNNER_TEMP/panel-lab/mpn" ./cmd/mpn
+      - name: Native Alpine lifecycle
+        env:
+          TEST_RAM: ${{ matrix.ram }}
+        run: bash scripts/ci/alpine-pagespeed-integration.sh
