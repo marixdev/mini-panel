@@ -72,7 +72,11 @@ if [ "$TEST_APP" = phpbb ]; then
   done
   echo "phpBB installer HTTP status: $code"
   test "$code" = 200
-  grep -qi phpbb /tmp/body
+  if ! grep -qi phpbb /tmp/body; then
+    echo "Unexpected installer response: $(wc -c < /tmp/body) bytes"
+    head -c 1200 /tmp/body >&2
+    exit 1
+  fi
   denied="$(probe -o /dev/null -w '%{http_code}' "$url/config.php")"
   echo "phpBB config HTTP status: $denied"
   test "$denied" = 403

@@ -19,11 +19,11 @@ fcgi := fmt.Sprintf(`        fastcgi_split_path_info ^(.+?\.php)(/.*)$;
 `, AlpinePHPSocket(s), s.RequestSeconds())
 head += fmt.Sprintf("    index index.php index.html;\n    client_max_body_size %s;\n", s.BodyLimit())
 if s.AppReady { head += "    location = /install { return 404; }\n    location ^~ /install/ { return 404; }\n" } else {
-head += "    location ^~ /install/ {\n        try_files $uri $uri/ @rewrite_installapp;\n        location ~ \\.php(/|$) {\n" + fcgi + "        }\n    }\n    location @rewrite_installapp { rewrite ^(.*)$ /install/app.php/$1 last; }\n"
+head += "    location = /install { return 301 /install/; }\n    location ^~ /install/ {\n        index app.php;\n        try_files $uri $uri/ @rewrite_installapp;\n        location ~ \\.php(/|$) {\n" + fcgi + "        }\n    }\n    location @rewrite_installapp { rewrite ^/install/(.*)$ /install/app.php/$1 last; }\n"
 }
 head += `    location ~* ^/(?:config\.php|common\.php|composer\.(?:json|lock)|cache|files|images/avatars/upload|includes|phpbb|store|vendor|vendor-ext)(?:/|$) { deny all; }
     location ~ \.php(/|$) {
-` + fcgi + "    }\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ @rewriteapp; }\n    location @rewriteapp { rewrite ^(.*)$ /app.php/$1 last; }\n}\n"
+` + fcgi + "    }\n    location ~* \\.(?:php[0-9]*|phtml|phar|inc)(?:[./]|$) { return 404; }\n    location / { try_files $uri $uri/ @rewriteapp; }\n    location @rewriteapp { rewrite ^/(.*)$ /app.php/$1 last; }\n}\n"
 return head
 }
 

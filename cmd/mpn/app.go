@@ -147,9 +147,13 @@ func appInstall(args []string) {
 	fail(runPlanQuiet(prep)) // tools and an empty web root; nothing here changes what a person put in the web root
 	created := false
     guarded := false
-	cleanup := func() {
-		_ = runPlanQuiet(apps.CleanupPlan(p))
-        if guarded {
+	cleanup := func() bool {
+        cleanupErr := runPlanQuiet(apps.CleanupPlan(p))
+        if cleanupErr != nil {
+            fmt.Fprintf(os.Stderr, "application cleanup failed: %v\n", cleanupErr)
+        }
+        // Keep phpBB protections active if partially extracted files remain.
+        if guarded && cleanupErr == nil {
             if restore, restoreErr := provision.AlpineVhostPlan(s); restoreErr == nil {
                 if restoreErr = runPlanQuiet(restore); restoreErr != nil {
                     fmt.Fprintf(os.Stderr, "restoring original vhost failed: %v\n", restoreErr)
@@ -160,6 +164,7 @@ func appInstall(args []string) {
 			_ = adm.Drop(p.DBName)
 			_ = st.DeleteDatabase(p.DBName)
 		}
+        return cleanupErr == nil
 	}
 	if recipe.NeedsDB() {
 		fail(st.AddDatabase(s.Name, p.DBName))
@@ -204,12 +209,12 @@ func appInstall(args []string) {
 			err = runPlanQuiet(plan)
 		}
 		if err != nil {
-            cleanup()
-            // Restore the original empty site's root, pool and isolated
-            // Apache configuration if provisioning the application failed.
-            if restore, restoreErr := provision.AlpinePlan(s, opts); restoreErr == nil {
-                if restoreErr = runPlanQuiet(restore); restoreErr != nil {
-                    fmt.Fprintf(os.Stderr, "restoring original site failed: %v\n", restoreErr)
+            if cleaned := cleanup(); cleaned || !guarded {
+                // Restore the original empty site only when cleanup completed.
+                if restore, restoreErr := provision.AlpinePlan(s, opts); restoreErr == nil {
+                    if restoreErr = runPlanQuiet(restore); restoreErr != nil {
+                        fmt.Fprintf(os.Stderr, "restoring original site failed: %v\n", restoreErr)
+                    }
                 }
             }
             fail(err)

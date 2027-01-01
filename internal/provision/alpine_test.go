@@ -206,7 +206,7 @@ func TestAlpineApplicationRootsAndPHPBB(t *testing.T) {
   if err != nil { t.Fatalf("%s: %v",app,err) }
   if !strings.Contains(conf,"root "+s.Root+";") { t.Fatal("wrong root") }
   if app=="phpbb" {
-   if !strings.Contains(conf,"@rewrite_installapp") || !strings.Contains(conf,"fastcgi_param PATH_INFO") { t.Fatal("missing installer") }
+   if !strings.Contains(conf,"index app.php;") || !strings.Contains(conf,"rewrite ^/install/(.*)$ /install/app.php/$1 last;") || !strings.Contains(conf,"fastcgi_param PATH_INFO") { t.Fatal("missing installer") }
    s.AppReady=true
    conf,err=AlpineVhostFor(s,true)
    if err!=nil || !strings.Contains(conf,"location ^~ /install/ { return 404; }") { t.Fatal("installer still exposed") }
