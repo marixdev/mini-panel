@@ -249,7 +249,7 @@
     submitWrite("DeleteRows",{tableName:state.table,keys:[...state.selected]},"/databases/sqlite/delete-rows");
   }
   function field(parent,label,control) {
-    const wrapper=element("label",undefined,"sq-advanced-field");wrapper.append(element("span",label,"sq-label"),control);parent.append(wrapper);return control;
+    const wrapper=element("label",undefined,"sq-advanced-field");control.setAttribute("aria-label",label);wrapper.append(element("span",label,"sq-label"),control);parent.append(wrapper);return control;
   }
   function textInput(value="",max=128) {
     const input=element("input",undefined,"sq-field");input.type="text";input.value=value;input.maxLength=max;return input;
@@ -300,7 +300,7 @@
     const mode=field(host,t("changeSchema"),pick([["RenameTable",t("renameTable")],["AddColumn",t("addColumn")],["RenameColumn",t("renameColumn")],["DropColumn",t("dropColumn")],["DropTable",t("dropTable")]]));
     const detail=element("div",undefined,"sq-advanced-columns");host.append(detail);
     function render(){
-      detail.replaceChildren();const c=mode.value;id("advanced-submit").textContent=t(c.startsWith("Drop")?"delete":"save");id("advanced-note").textContent=c.startsWith("Drop")?t("schemaWarning"):"";
+      detail.replaceChildren();const c=mode.value;id("advanced-submit").textContent=t(c==="DropTable"?"dropTable":c==="DropColumn"?"dropColumn":"save");id("advanced-note").textContent=c.startsWith("Drop")?t("schemaWarning"):"";
       if(c==="AddColumn"){const read=definition(detail,true);build=()=>({command:c,params:{definitions:[read()]}});return;}
       const column=c==="RenameColumn"||c==="DropColumn"?field(detail,t("column"),pick(cols.map(v=>[v.name,v.name]))):null;
       if(c.startsWith("Rename")){const name=field(detail,t("newName"),textInput());name.required=true;build=()=>({command:c,params:{columnName:column?.value||"",newName:name.value}});}
