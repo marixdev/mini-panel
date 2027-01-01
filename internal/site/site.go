@@ -94,6 +94,16 @@ var Apps = []string{"wordpress", "laravel", "codeigniter", "cakephp", "yii", "ph
 // ValidApp reports whether id names an application of Apps.
 func ValidApp(id string) bool { return slices.Contains(Apps, id) }
 
+// AppDocumentRoot is the public directory of a managed PHP application.
+func AppDocumentRoot(id string) string {
+ switch id {
+ case "laravel", "codeigniter": return "public"
+ case "cakephp": return "webroot"
+ case "yii": return "web"
+ default: return ""
+ }
+}
+
 // reservedUsers are accounts that exist on a stock Debian or Ubuntu server or that the software installed by mpn runs
 // as. A site's account must be created for it, never one of these. Any other existing account is refused when the site
 // is applied, because it does not carry the mark mpn puts on the accounts it creates.

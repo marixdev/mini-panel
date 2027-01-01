@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ram=1024
+[ "$TEST_APP" != wordpress ] || ram=512
+docker run --rm --init -i --memory="${ram}m" --memory-swap="${ram}m" --cpus=1 -e TEST_APP \
+  -v "$RUNNER_TEMP/panel-lab:/opt/test:ro" alpine:3.25 sh -es <<'ALPINE'
+set -eu
+apk add --no-cache openrc curl socat jq
+printf '\nrc_sys="docker"\n' >> /etc/rc.conf
+mkdir -p /run/openrc
+printf 'default\n' > /run/openrc/softlevel
+cat >/etc/init.d/container-net <<'SERVICE'
+#!/sbin/openrc-run
+depend() { provide net; }
+start() { ip route >/dev/null; }
+SERVICE
+chmod +x /etc/init.d/container-net
+rc-update add container-net default
+rc-service container-net start
+trap 'cat /var/log/nginx/error.log /var/log/mpn/sites/lab/error.log 2>/dev/null || true' EXIT
+/opt/test/mpn alpine-preview -php 8.4 -engine mariadb -apply
+mpn site add -name lab -user lab -kind php -php 8.4 -host lab.example.test
+mpn site apply -name lab -apply
+umask 077
+if ! mpn app install -site lab -app "$TEST_APP" -title Lab -admin labadmin -email lab@example.test -locale en_US -apply > /tmp/app.log 2>&1; then
+  # Redact secrets typed into the result page (test credentials are disposable).
+  sed -E '/password:|DB_PASSWORD|DBPass/d' /tmp/app.log >&2
+  exit 1
+fi
+echo "Installed $TEST_APP"
+nginx -t
+case "$TEST_APP" in
+  laravel|codeigniter) sub=public;;
+  cakephp) sub=webroot;;
+  yii) sub=web;;
+  *) sub=;;
+esac
+root=/home/lab/htdocs
+[ -z "$sub" ] || root="$root/$sub"
+test -f "$root/index.php"
+grep -Fq "root $root;" /etc/nginx/http.d/mpn-site-lab.conf
+test "$(stat -c %U "$root/index.php")" = lab
+rpc() { printf '%s\n' "$1" | su -s /bin/sh -c 'socat -t 180 - UNIX-CONNECT:/run/mpn/root.sock' mpn-web; }
+url=http://lab.example.test
+probe() { curl --noproxy '*' --resolve lab.example.test:80:127.0.0.1 -sS --max-time 25 "$@"; }
+if [ "$TEST_APP" = wordpress ]; then
+  rpc '{"op":"wp.status","site":"lab"}' | jq -e '.ok and (.output|fromjson|.version != "")'
+  rpc '{"op":"wp.search","site":"lab","wp_kind":"plugin","wp_term":"classic editor"}' >/tmp/wp-search
+  jq -e '.ok' /tmp/wp-search
+  test "$(probe -o /dev/null -w '%{http_code}' "$url/wp-config.php")" = 403
+fi
+if [ "$TEST_APP" = phpbb ]; then
+  test -f "$root/install/app.php"
+  rc-service mpn-phpbb-check status
+  for i in $(seq 1 20); do
+    code="$(probe -L -o /tmp/body -w '%{http_code}' "$url/install/" || true)"
+    [ "$code" = 200 ] && break
+    sleep 1
+  done
+  test "$code" = 200
+  test "$(probe -o /dev/null -w '%{http_code}' "$url/config.php")" = 403
+else
+  for i in $(seq 1 20); do
+    code="$(probe -L -o /tmp/body -w '%{http_code}' "$url/" || true)"
+    [ "$code" = 200 ] && break
+    sleep 1
+  done
+  test "$code" = 200
+  test -s /tmp/body
+fi
+if [ -n "$sub" ]; then
+  # Never serve project configuration or vendor files from the nonpublic root.
+  code="$(probe -o /tmp/secret -w '%{http_code}' "$url/.env")"
+  test "$code" = 403
+  ! grep -q DB_PASSWORD /tmp/secret
+fi
+rc-service php-fpm84 restart
+rc-service nginx restart
+mpn site apply -name lab -apply
+nginx -t
+echo "PASS: $TEST_APP installation, document root, HTTP and reapply"
+ALPINE

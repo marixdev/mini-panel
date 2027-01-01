@@ -20,9 +20,7 @@ type appOption struct {
 func appOptions() []appOption {
 	var out []appOption
 	for _, r := range apps.All() {
-		if distro.HostFamily() == distro.Alpine && r.ID != apps.WordPressID {
-			continue
-		}
+		if distro.HostFamily() == distro.Alpine { r.MinPHP = "8.3" }
 		out = append(out, appOption{ID: r.ID, Label: r.Label, MinPHP: r.MinPHP, DB: r.NeedsDB()})
 	}
 	return out
@@ -58,8 +56,10 @@ func (f appForm) checkText(T translator, phpVersion string) string {
 	}
 	rec, ok := apps.Get(f.App)
 	switch {
-	case !ok || (distro.HostFamily() == distro.Alpine && f.App != apps.WordPressID):
+	case !ok:
 		return T("app.err.unknown")
+	case distro.HostFamily() == distro.Alpine && !distro.AlpineNativePHP(phpVersion):
+		return T("app.err.php", rec.Label, "8.3", phpVersion)
 	case !apps.PHPAtLeast(phpVersion, rec.MinPHP):
 		return T("app.err.php", rec.Label, rec.MinPHP, phpVersion)
 	case rec.ID != apps.WordPressID:

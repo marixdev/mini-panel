@@ -16,6 +16,7 @@ import (
 	"mpn/internal/distro"
 	"mpn/internal/installer"
 	"mpn/internal/provision"
+	"mpn/internal/resourceprofile"
 	"mpn/internal/site"
 	"mpn/internal/store"
 	"mpn/internal/tune"
@@ -89,9 +90,10 @@ func appInstall(args []string) {
 	alpine := distro.HostFamily() == distro.Alpine
 	if alpine {
 		fail(provision.AlpineValidate(s))
-		if recipe.ID != apps.WordPressID {
-			fail(errors.New("only WordPress is ported on Alpine"))
+		if !distro.AlpineNativePHP(s.PHPVersion) || s.Apache() {
+			fail(errors.New("Alpine applications require nginx and native PHP 8.3–8.5"))
 		}
+		if *apply && resourceprofile.Detect().Limited() { fail(errors.New("application installer unavailable on the minimum memory profile")) }
 	}
 	if len(s.PHPExtensions) != 0 {
 		fail(errors.New("reset the PHP extension profile before installing an application"))
@@ -225,6 +227,12 @@ const (
 
 // phpbbTimerPlan starts the check that closes the installer; it stops itself once no phpBB site waits.
 func phpbbTimerPlan() installer.Plan {
+	if distro.HostFamily() == distro.Alpine {
+		return installer.Plan{{Name: "phpBB OpenRC check", Actions: []installer.Action{
+			installer.WriteFile("/etc/init.d/mpn-phpbb-check", "#!/sbin/openrc-run\ncommand=/bin/sh\ncommand_args=\"-c 'while :; do /usr/local/bin/mpn app phpbb-check -apply; sleep 60; done'\"\nsupervisor=supervise-daemon\nrespawn_delay=5\ndepend() { need mariadb; after nginx; }\n", 0755),
+			installer.Run("rc-update", "-u"), installer.Run("rc-update", "add", "mpn-phpbb-check", "default"), installer.Run("rc-service", "mpn-phpbb-check", "start"),
+		}}}
+	}
 	return installer.Plan{{Name: "phpBB check", Actions: []installer.Action{
 		installer.WriteFile("/etc/systemd/system/mpn-phpbb-check.service", phpbbService, 0o644),
 		installer.WriteFile("/etc/systemd/system/"+phpbbTimerName, phpbbTimer, 0o644),
@@ -261,7 +269,9 @@ func phpbbCheck(args []string) {
 		}
 		cur := s
 		cur.AppReady = true
-		plan, err := provision.VhostPlan(cur, "")
+		var plan installer.Plan
+		var err error
+		if distro.HostFamily() == distro.Alpine { plan, err = provision.AlpineVhostPlan(cur) } else { plan, err = provision.VhostPlan(cur, "") }
 		if err == nil {
 			err = runPlanQuiet(append(plan, apps.PHPBBFinishPlan(cur)...))
 		}
@@ -275,7 +285,7 @@ func phpbbCheck(args []string) {
 		}
 		fmt.Printf("%s: installed; the installer is closed and install/ removed\n", s.Name)
 	}
-	if waiting == 0 && *apply {
+	if waiting == 0 && *apply && distro.HostFamily() != distro.Alpine {
 		_ = runPlanQuiet(installer.Plan{{Name: "phpBB check", Actions: []installer.Action{installer.Run("sh", "-c", "systemctl disable --now "+phpbbTimerName+" 2>/dev/null || true")}}})
 	}
 }

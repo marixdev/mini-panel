@@ -17,7 +17,8 @@ func AlpineValidate(s site.Site) error {
 	if err := s.Validate(); err != nil {
 		return err
 	}
-	if !site.ValidName(s.User) || strings.HasPrefix(s.User, "mpn-") || s.Root != site.HtdocsOf(s.User) {
+	wantRoot := site.RootFor(s.User, site.AppDocumentRoot(s.App))
+	if !site.ValidName(s.User) || strings.HasPrefix(s.User, "mpn-") || s.Root != wantRoot {
 		return fmt.Errorf("Alpine sites require a dedicated non-system account and its htdocs root")
 	}
 	if s.Kind == site.PHP && !distro.AlpinePHP(s.PHPVersion) {
@@ -39,8 +40,8 @@ func AlpineValidate(s site.Site) error {
 			}
 		}
 	}
-	if (s.TLS && s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) || s.CustomVhost != "" || s.Webmail || (s.App != "" && (s.App != "wordpress" || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
-		return fmt.Errorf("custom vhosts, non-WordPress applications, aliases and webmail are not yet ported on Alpine")
+	if (s.TLS && s.SSLMode != site.SSLCustom && s.SSLMode != site.SSLLetsEncrypt) || s.CustomVhost != "" || s.Webmail || (s.App != "" && (!site.ValidApp(s.App) || s.Kind != site.PHP || !distro.AlpineNativePHP(s.PHPVersion))) || s.WWW != "" {
+		return fmt.Errorf("custom vhosts, aliases, webmail or the requested application/runtime are unavailable on Alpine")
 	}
 	return nil
 }
@@ -129,6 +130,7 @@ func AlpineVhostFor(s site.Site, public bool) (string, error) {
 }
 `, s.BodyLimit(), site.ApacheSocket(s.Name), s.RequestSeconds()), nil
 	}
+	if s.App == "phpbb" { return alpinePHPBBVhost(s, head), nil }
 	return head + fmt.Sprintf(`    index index.php index.html;
     client_max_body_size %s;
     location / { try_files $uri $uri/ /index.php?$query_string; }

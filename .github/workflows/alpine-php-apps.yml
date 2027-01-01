@@ -1,0 +1,32 @@
+name: Alpine PHP app lifecycle
+on:
+  push:
+    branches: [fix/alpine-php-apps]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apps:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        app: [wordpress, laravel, codeigniter, cakephp, yii, phpbb]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and unit tests
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go test ./internal/apps ./internal/provision ./internal/ctl ./internal/web ./cmd/mpn -run 'TestAlpine(WordPress|PHPApplication|ApplicationRoots|Root)|TestApp'
+          mkdir -p "$RUNNER_TEMP/panel-lab"
+          go build -trimpath -o "$RUNNER_TEMP/panel-lab/mpn" ./cmd/mpn
+      - name: Native application install
+        env:
+          TEST_APP: ${{ matrix.app }}
+        run: bash scripts/ci/alpine-php-apps.sh

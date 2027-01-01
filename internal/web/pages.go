@@ -340,7 +340,7 @@ func (s *Server) addSite(w http.ResponseWriter, r *http.Request, ss webauth.Sess
 	}
 	if distro.HostFamily() == distro.Alpine {
 		kind := r.PostFormValue("kind")
-		if (!slices.Contains(siteKinds, kind) || (kind == "php" && !distro.AlpinePHP(r.PostFormValue("php")))) || (r.PostFormValue("app") != "" && (kind != "php" || r.PostFormValue("app") != apps.WordPressID || !distro.AlpineNativePHP(r.PostFormValue("php")))) {
+		if (!slices.Contains(siteKinds, kind) || (kind == "php" && !distro.AlpinePHP(r.PostFormValue("php")))) || (r.PostFormValue("app") != "" && (kind != "php" || !distro.AlpineNativePHP(r.PostFormValue("php")))) {
 			nothing(T("alpine.website.unsupported"))
 			return
 		}
