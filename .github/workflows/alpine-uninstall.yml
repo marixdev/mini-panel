@@ -15,10 +15,16 @@ jobs:
         include:
           - runner: ubuntu-24.04
             mode: all
+            ram: 512
           - runner: ubuntu-24.04
             mode: backup
+            ram: 512
           - runner: ubuntu-24.04-arm
             mode: backup
+            ram: 512
+          - runner: ubuntu-24.04
+            mode: backup
+            ram: 256
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -34,4 +40,5 @@ jobs:
       - name: Test actual uninstall in disposable Alpine container
         env:
           UNINSTALL_MODE: ${{ matrix.mode }}
+          TEST_RAM: ${{ matrix.ram }}
         run: bash scripts/ci/alpine-uninstall.sh
