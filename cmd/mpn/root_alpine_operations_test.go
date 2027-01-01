@@ -16,3 +16,10 @@ func TestAlpineRootMailOperations(t *testing.T) {
   if !alpineRootOperation(op) { t.Errorf("blocked supported mail operation: %s",op) }
  }
 }
+
+func TestAlpineRootUpdateOperations(t *testing.T) {
+ for _, op := range []string{"panel.update", "panel.updatecheck"} {
+  if !alpineRootOperation(op) { t.Errorf("blocked supported update operation: %s", op) }
+ }
+ if alpineRootOperation("panel.uninstall") { t.Fatal("unported uninstall must remain blocked") }
+}

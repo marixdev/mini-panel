@@ -7,6 +7,8 @@ on:
       - '.github/workflows/alpine-public-install-release.yml'
       - 'cmd/mpn/alpinepreview.go'
       - 'cmd/mpn/update.go'
+      - 'cmd/mpn/root.go'
+      - 'cmd/mpn/root_alpine_operations_test.go'
       - 'cmd/mpn/main.go'
       - 'cmd/mpn/update_openrc_test.go'
       - 'internal/installer/alpine_preview*.go'
@@ -41,7 +43,7 @@ jobs:
       - name: Build preview binary
         run: |
           go test ./internal/installer -run '^TestAlpinePreviewPlan$' -v
-          go test ./cmd/mpn -run '^TestUpdate(RestartCommands|StreamCopy)$' -v
+          go test ./cmd/mpn -run '^Test(Update(RestartCommands|StreamCopy)|AlpineRootUpdateOperations)$' -v
           mkdir -p "$RUNNER_TEMP/preview"
           CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/preview/mpn" ./cmd/mpn
       - name: Install on clean Alpine and reject accidental reinstallation

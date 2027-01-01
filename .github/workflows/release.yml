@@ -43,6 +43,9 @@ jobs:
           go vet ./...
           go vet -tags cloud ./cmd/mpn
 
+      - name: Test
+        run: go test ./...
+
       # The web mail the panel installs is pinned by URL and SHA-256 in internal/mail/webmail.go. A release whose pin
       # does not match the published mpn-mail binary would fail on every machine, so the release stops here instead.
       - name: Check the pinned web mail
@@ -124,7 +127,6 @@ jobs:
       # The same notes go to the Releases topic of the Telegram group (t.me/minipanelbiz). The topic is closed, so members only
       # read it; the bot is an admin and may still post. A failure here does not undo the release, which is already published.
       - name: Post to Telegram
-        if: github.ref_type == 'tag'
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -135,7 +137,6 @@ jobs:
             "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.version.outputs.tag }}"
 
       - name: Synchronize release with Mini Panel forum
-        if: github.ref_type == 'tag'
         continue-on-error: true
         env:
           NODEBB_RELEASE_TOKEN: ${{ secrets.NODEBB_RELEASE_TOKEN }}
