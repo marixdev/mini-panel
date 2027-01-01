@@ -11,7 +11,13 @@ func TestAlpineWAFDownloadPlan(t *testing.T) {
 		if err != nil || len(digest) != 64 {
 			t.Fatalf("%s: %s %v", arch, digest, err)
 		}
-		out := p.String()
+		var args []string
+		for _, step := range p {
+			for _, action := range step.Actions {
+				args = append(args, action.Args...)
+			}
+		}
+		out := strings.Join(args, "\n")
 		for _, want := range []string{AlpineWAFBase, digest, AlpineWAFCRSSHA256, "nginx=1.30.9-r0", "sha256sum", "coreruleset-4.25.2.tar.gz"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s missing %s", arch, want)
