@@ -41,16 +41,22 @@ jobs:
         run: |
           set -euo pipefail
           baseline='1bcd485b6c37fccdf98951aade78f352db90a70a'
-          docs='18d347a2ebf99a7fa1f0a369e20f04a555f90d9f'
+          docs='990de0be5e387272dcb16ddec80825046ed1407a'
           expected='[53071052793,53071052648,53071052631,53071052675,53071052622,53071052708,53071052656,53071052677,53071052645,53071052650,53071052837,53071052659,53071052798,53071052838]'
+          candidate='5136acb78199872de69e29045db9cb0518e275f6'
           required='["CI","Action protection security tests","Low memory resource profiles","Alpine public website and TLS candidate","Alpine public installer release gate","Upgrade v1.4.x and backup restore compatibility"]'
           # Keep the original candidate evidence and require corrected-source checks
-          # on the exact SHA being released, from main (not a release-branch run).
+          # on the exact tested source, from main (not a release-branch run).
+          # Only this release-gate workflow may differ from that source.
+          git fetch origin "$candidate"
+          if git diff --name-only "$candidate" "$GITHUB_SHA" | grep -vFx '.github/workflows/release.yml'; then
+            echo '::error::Release source differs from tested candidate'; exit 1
+          fi
           original=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$baseline&event=push&per_page=100")
           jq -e --argjson ids "$expected" '.workflow_runs | [.[] | select(.id as $id | ($ids | index($id)) != null) | select(.status=="completed" and .conclusion=="success")] | length==($ids|length)' <<<"$original" >/dev/null
           for attempt in $(seq 1 60); do
-            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&branch=main&per_page=100")
-            web=$(curl -fsSL 'https://api.github.com/repos/marixdev/mpn-web/actions/runs/53099982891')
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$candidate&event=push&branch=main&per_page=100")
+            web=$(curl -fsSL 'https://api.github.com/repos/marixdev/mpn-web/actions/runs/53100296058')
             if jq -e --argjson names "$required" '.workflow_runs | any(.name as $n | ($names | index($n)) != null and .status=="completed" and .conclusion!="success")' <<<"$runs" >/dev/null || jq -e '.status=="completed" and .conclusion!="success"' <<<"$web" >/dev/null; then
               echo "::error::Corrected candidate or website documentation checks failed"; exit 1
             fi
