@@ -1,0 +1,157 @@
+name: Recover activation lab installer diagnostics
+on:
+  push:
+    branches: [test/activation-vps-151]
+    paths: ['.github/workflows/activation-vps-recover-log.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mpn-151-activation-lab-provision
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/test/activation-vps-151'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+    steps:
+      - name: Read failed install log using a temporary recovery disk on the same lab
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          ssh-keygen -q -t ed25519 -N '' -f "$d/key" -C "mpn-log-recovery"
+          python3 - "$d" <<'PY'
+          import json, os, pathlib, subprocess, sys, time, urllib.request, urllib.error
+          d=pathlib.Path(sys.argv[1])
+          token=os.environ["LINODE_TOKEN"]
+          path="/linode/instances/115542702"
+          label="mpn-151-recovery-" + os.environ["GITHUB_RUN_ID"]
+          def api(p, method="GET", data=None):
+              req=urllib.request.Request("https://api.linode.com/v4"+p,headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},data=json.dumps(data).encode() if data is not None else None,method=method)
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as response:
+                      raw=response.read()
+                      return json.loads(raw) if raw else {}
+              except urllib.error.HTTPError as exc:
+                  raise RuntimeError(f"Linode API {method} {p}: HTTP {exc.code}") from None
+          def vm():
+              v=api(path)
+              if v.get("id")!=115542702 or v.get("label")!="mpn-151-activation-lab" or "mpn-activation-test" not in v.get("tags",[]) or v.get("type")!="g6-nanode-1" or v.get("region")!="ap-south":
+                  raise RuntimeError("Lab identity mismatch")
+              return v
+          def wait_for(label, fn, count=120):
+              for _ in range(count):
+                  z=fn()
+                  if z: return z
+                  time.sleep(5)
+              raise RuntimeError(label+" timed out")
+          def shutdown():
+              v=vm()
+              if v["status"]=="running": api(path+"/shutdown","POST",{})
+              wait_for("offline",lambda: vm()["status"]=="offline")
+          def boot(cid):
+              api(path+"/boot","POST",{"config_id":cid})
+              wait_for("running",lambda: vm()["status"]=="running")
+          def disk(id): return api(path+"/disks/"+str(id))
+          def configs(): return api(path+"/configs")["data"]
+          v=vm()
+          if v["status"] not in ("running","offline") or v.get("backups",{}).get("enabled"):
+              raise RuntimeError("Unexpected test VM state")
+          if v.get("interface_generation")=="linode":
+              raise RuntimeError("Recovery configuration requires legacy profile")
+          ip=v["ipv4"][0]
+          existing=configs()
+          if len(existing)!=1 or existing[0].get("root_device")!="/dev/sda":
+              raise RuntimeError("Unexpected existing boot profile")
+          original=existing[0]
+          rootid=original["devices"]["sda"]["disk_id"]
+          old=disk(rootid)
+          total=old["size"]
+          if old.get("filesystem")!="ext4" or total<16000:
+              raise RuntimeError("Unexpected original disk; no changes")
+          old_disks=api(path+"/disks")["data"]
+          ids={x["id"] for x in old_disks}
+          if len(ids)>2 or any(x["id"]!=rootid and x.get("filesystem")!="swap" for x in old_disks):
+              raise RuntimeError("Unexpected attached disk; no changes")
+          storage=v["specs"]["disk"]
+          need=4096
+          free=storage-sum(x["size"] for x in old_disks)
+          shrink=max(0,need-free)
+          if total-shrink<16000: raise RuntimeError("Insufficient safe disk space")
+          recid=None; cfgid=None; shrunk=False; stopped=False
+          opts=["ssh","-i",str(d/"key"),"-o","BatchMode=yes","-o","IdentitiesOnly=yes","-o","ConnectTimeout=5","-o","StrictHostKeyChecking=accept-new","-o","UserKnownHostsFile="+str(d/"known_hosts"),"-o","LogLevel=ERROR","root@"+ip]
+          try:
+              shutdown(); stopped=True
+              if shrink:
+                  api(path+"/disks/"+str(rootid)+"/resize","POST",{"size":total-shrink})
+                  wait_for("original disk resize",lambda: disk(rootid).get("status")=="ready" and disk(rootid)["size"]==total-shrink)
+                  shrunk=True
+              print("ORIGINAL_DISK_PRESERVED",flush=True)
+              new=api(path+"/disks","POST",{"label":label,"size":need,"image":"linode/debian13","authorized_keys":[(d/"key.pub").read_text().strip()]})
+              recid=new["id"]
+              if recid in ids: raise RuntimeError("Unexpected recovery disk ID")
+              wait_for("recovery disk",lambda: disk(recid).get("status")=="ready")
+              cfg=api(path+"/configs","POST",{"label":label,"kernel":original["kernel"],"root_device":"/dev/sda","devices":{"sda":{"disk_id":recid},"sdb":{"disk_id":rootid}}})
+              cfgid=cfg["id"]
+              if cfgid==original["id"]: raise RuntimeError("Unexpected recovery config")
+              boot(cfgid)
+              if vm()["ipv4"][0]!=ip: raise RuntimeError("Lab IP changed")
+              def ready():
+                  r=subprocess.run(opts+["true"],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=12)
+                  if b"REMOTE HOST IDENTIFICATION HAS CHANGED" in r.stderr: raise RuntimeError("Host key changed")
+                  return r.returncode==0
+              wait_for("recovery SSH",ready,60)
+              print("RECOVERY_SSH_OK",flush=True)
+              # Mount the original disk read-only without journal replay. Only print safe step names and errors.
+              script=r"""
+          set -eu
+          test "$(findmnt -n -o SOURCE /)" != /dev/sdb
+          mkdir -p /mnt/mpn-old
+          mount -o ro,noload /dev/sdb /mnt/mpn-old
+          trap 'umount /mnt/mpn-old' EXIT
+          test -f /mnt/mpn-old/root/mpn-install-lab.log
+          python3 - <<'LOG'
+          import re, pathlib
+          path=pathlib.Path('/mnt/mpn-old/root/mpn-install-lab.log')
+          lines=path.read_text(errors='replace').splitlines()
+          print('INSTALL_LOG_LINES',len(lines))
+          for line in lines:
+              if re.match(r'^\[\d+/\d+\] [a-zA-Z0-9 ._+-]+$',line): print(line)
+              elif re.match(r'^step "[a-zA-Z0-9 ._+-]+" failed:',line):
+                  print(re.sub(r'(?<=failed: ).*',lambda m: m.group() if re.fullmatch(r'exit status \d+|signal: [a-zA-Z ]+',m.group()) else '[details redacted]',line))
+              elif re.search(r'^(?:E:|W:|Err:|curl:|dpkg: error|nginx: \[emerg\]|systemctl:|Failed to|Error:|ERROR:)',line,re.I):
+                  if re.search(r'password|secret|token|authorization|credential|private key|setup.link|https?://[^ ]+\?',line,re.I): continue
+                  line=re.sub(r'\b(?:\d{1,3}\.){3}\d{1,3}\b','[IP]',line)
+                  line=re.sub(r'https?://[^\s]+', '[URL]', line)
+                  line=re.sub(r'\b[A-Za-z0-9_+/=-]{24,}\b','[redacted]',line)
+                  print(line[:240])
+          LOG
+          """
+              r=subprocess.run(opts+["bash","-s"],input=script,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=60)
+              print(r.stdout,flush=True)
+              if r.returncode: raise RuntimeError("Could not read original install log")
+              print("INSTALL_LOG_RECOVERED",flush=True)
+          finally:
+              # Restore original boot configuration and free only our own newly created recovery disk.
+              if stopped:
+                  try:
+                      shutdown()
+                      if cfgid is not None and cfgid!=original["id"]:
+                          c=api(path+"/configs/"+str(cfgid))
+                          if c.get("label")==label: api(path+"/configs/"+str(cfgid),"DELETE")
+                      if recid is not None and recid not in ids:
+                          c=disk(recid)
+                          if c.get("label")==label: api(path+"/disks/"+str(recid),"DELETE")
+                      if shrunk:
+                          api(path+"/disks/"+str(rootid)+"/resize","POST",{"size":total})
+                          wait_for("restore original allocation",lambda: disk(rootid).get("status")=="ready" and disk(rootid)["size"]==total)
+                      if v["status"]=="running": boot(original["id"])
+                      print("ORIGINAL_LAB_RESTORED",flush=True)
+                  except Exception as e:
+                      print("RECOVERY_CLEANUP_NEEDS_REVIEW:",str(e),flush=True)
+                      raise
+          PY
