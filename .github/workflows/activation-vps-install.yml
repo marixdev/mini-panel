@@ -55,21 +55,45 @@ jobs:
               if vm.get("id") != id or vm.get("label") != "mpn-151-activation-lab" or "mpn-activation-test" not in vm.get("tags",[]) or vm.get("type") != "g6-nanode-1" or vm.get("region") != "ap-south":
                   sys.exit("Lab identity mismatch; no changes")
           vm = api(path); verify(vm)
-          if vm.get("status") != "running" or vm.get("backups",{}).get("enabled") or vm.get("image") != "linode/debian13":
+          if vm.get("status") not in ("running","offline") or vm.get("backups",{}).get("enabled") or vm.get("image") != "linode/debian13":
               sys.exit("Unexpected lab state; no rebuild")
           ip = vm["ipv4"][0]
-          # Provisioning workflow verified this exact lab had no Mini Panel/data.
-          # Its one-time key was removed: rebuild blank lab, preserve its IP.
-          api(path+"/rebuild","POST",{"image":"linode/debian13","authorized_keys":[(d/"key.pub").read_text().strip()],"booted":True})
+          (d/"ip").write_text(ip)
+          def disks(): return api(path+"/disks").get("data",[])
+          old_ids = {x["id"] for x in disks()}
+          if not old_ids: sys.exit("Cannot verify existing lab disks")
+          print("Existing lab disk count:", len(old_ids), flush=True)
+          # This dedicated lab never passed SSH in the previous attempt; no user data.
+          if vm["status"] == "running":
+              api(path+"/shutdown","POST",{})
+          for _ in range(90):
+              vm=api(path); verify(vm)
+              if vm.get("status") == "offline": break
+              time.sleep(5)
+          else: sys.exit("Lab shutdown timed out")
+          print("LAB_OFFLINE", flush=True)
+          api(path+"/rebuild","POST",{"image":"linode/debian13","authorized_keys":[(d/"key.pub").read_text().strip()],"booted":False})
+          for _ in range(120):
+              vm=api(path); verify(vm)
+              current=disks()
+              new_ids={x["id"] for x in current}
+              if vm.get("status") == "offline" and new_ids and not (new_ids & old_ids) and all(x.get("status") == "ready" for x in current):
+                  print("LAB_NEW_DISKS_READY", flush=True)
+                  break
+              time.sleep(5)
+          else: sys.exit("Rebuild did not produce verified new ready disks; no SSH attempted")
+          configs=api(path+"/configs").get("data",[])
+          if len(configs) != 1: sys.exit("Unexpected lab boot configuration")
+          api(path+"/boot","POST",{"config_id":configs[0]["id"]})
           for _ in range(90):
               vm=api(path); verify(vm)
               if vm.get("status") == "running" and vm.get("ipv4"):
                   if vm["ipv4"][0] != ip: sys.exit("IP changed; installation stopped")
-                  (d/"ip").write_text(ip)
                   print("LAB_REENROLLED_SAME_IP", flush=True)
                   break
               time.sleep(5)
           else: sys.exit("Lab did not become ready")
+          time.sleep(15)
           PY
       - name: Install Mini Panel using its real installer and check the setup page
         run: |
@@ -78,12 +102,30 @@ jobs:
           ip="$(cat "$d/ip")"
           opts=(-i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts" -o LogLevel=ERROR)
           ready=0
-          for i in $(seq 1 45); do
-            if ssh -n "${opts[@]}" "root@$ip" 'set -eu; . /etc/os-release; test "$ID" = debian; test "$VERSION_ID" = 13; test ! -e /usr/local/bin/mpn' >/dev/null 2>&1; then ready=1; break; fi
+          for i in $(seq 1 60); do
+            if ssh -n "${opts[@]}" "root@$ip" 'printf "SSH_OK\\n"' > "$d/ssh.out" 2>"$d/ssh.err"; then
+              ready=1; break
+            fi
+            if grep -q 'REMOTE HOST IDENTIFICATION HAS CHANGED' "$d/ssh.err"; then
+              echo SSH_HOST_KEY_CHANGED_STOP; exit 1
+            fi
+            if (( i == 1 || i % 10 == 0 )); then
+              if grep -qi 'permission denied' "$d/ssh.err"; then reason=AUTHENTICATION_DENIED
+              elif grep -qi 'connection refused' "$d/ssh.err"; then reason=CONNECTION_REFUSED
+              elif grep -qi 'timed out' "$d/ssh.err"; then reason=TIMEOUT
+              elif grep -qi 'host key verification' "$d/ssh.err"; then reason=HOST_KEY_VERIFICATION
+              elif grep -qi 'connection reset' "$d/ssh.err"; then reason=CONNECTION_RESET
+              else reason=OTHER_TRANSPORT_ERROR; fi
+              echo "SSH attempt $i: $reason"
+            fi
             sleep 5
           done
-          test "$ready" = 1
-          scp "${opts[@]}" "$RUNNER_TEMP/mpn-activation" "root@$ip:/root/mpn-activation" >/dev/null 2>&1
+          if [ "$ready" != 1 ]; then echo SSH_READINESS_FAILED; exit 1; fi
+          echo LAB_SSH_AUTHENTICATED
+          if ! ssh -n "${opts[@]}" "root@$ip" 'set -eu; . /etc/os-release; test "$ID" = debian; test "$VERSION_ID" = 13; test ! -e /usr/local/bin/mpn'; then echo LAB_GUEST_CHECK_FAILED; exit 1; fi
+          echo LAB_GUEST_VERIFIED
+          if ! scp "${opts[@]}" "$RUNNER_TEMP/mpn-activation" "root@$ip:/root/mpn-activation" > "$d/scp.out" 2>"$d/scp.err"; then echo BINARY_UPLOAD_FAILED; exit 1; fi
+          echo BINARY_UPLOADED
           ssh "${opts[@]}" "root@$ip" 'bash -s' <<'REMOTE'
           set -euo pipefail
           chmod 700 /root/mpn-activation
@@ -91,10 +133,13 @@ jobs:
           # Real production installer path, minimal services for activation lab.
           if ! /root/mpn-activation plan -apply -engine none -panel -pma=false > /root/mpn-install-lab.log 2>&1; then
             echo PANEL_INSTALL_FAILED
+            # Only fixed categories, never print secrets or raw installer logs.
+            grep -Eo '([1-9][0-9]*/[1-9][0-9]*\\] [[:alnum:] _.-]+|E: Unable to locate package [[:alnum:].+-]+|Temporary failure resolving|No space left on device|Could not get lock|Failed to start|Unable to install|permission denied)' /root/mpn-install-lab.log | tail -20 || true
             exit 1
           fi
-          test "$(mpn version)" = 1.5.1
-          systemctl is-active --quiet nginx
+          if [ "$(mpn version)" != 1.5.1 ]; then echo INSTALLED_VERSION_MISMATCH; exit 1; fi
+          if ! systemctl is-active --quiet nginx; then echo NGINX_INACTIVE; exit 1; fi
+          echo PANEL_INSTALLER_COMPLETED
           for i in $(seq 1 30); do
             code=$(curl -ksS --connect-timeout 3 -o /root/mpn-lab-setup.html -w '%{http_code}' https://127.0.0.1:2610/ || true)
             if [ "$code" = 200 ] || [ "$code" = 303 ] || [ "$code" = 302 ]; then
