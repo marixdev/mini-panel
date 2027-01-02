@@ -27,6 +27,8 @@ jobs:
         run: |
           set -euo pipefail
           test "${#PUBLIC_KEY}" = 43
+          go test ./internal/installer -run TestNginxOrgKeyringReadableWithRestrictiveUmask -count=1
+          echo NGINX_KEYRING_REGRESSION_OK
           CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=1.5.1 -X mpn/internal/community.PublicKey=$PUBLIC_KEY -X mpn/internal/community.Origin=https://preview.mpanel.biz" -o "$RUNNER_TEMP/mpn-activation" ./cmd/mpn
           test "$("$RUNNER_TEMP/mpn-activation" version)" = 1.5.1
           echo PREVIEW_BINARY_BUILT
@@ -63,7 +65,8 @@ jobs:
           old_ids = {x["id"] for x in disks()}
           if not old_ids: sys.exit("Cannot verify existing lab disks")
           print("Existing lab disk count:", len(old_ids), flush=True)
-          # This dedicated lab never passed SSH in the previous attempt; no user data.
+          # The dedicated lab failed at the nginx install step; its log was recovered.
+          # Rebuild the lab only to verify the corrected source on a clean OS, same IP.
           if vm["status"] == "running":
               api(path+"/shutdown","POST",{})
           for _ in range(90):
@@ -129,16 +132,26 @@ jobs:
           ssh "${opts[@]}" "root@$ip" 'bash -s' <<'REMOTE'
           set -euo pipefail
           chmod 700 /root/mpn-activation
-          umask 077
+          # Keep logs private, but give the production installer its normal umask.
+          install -m 0600 /dev/null /root/mpn-install-lab.log
+          umask 022
           # Real production installer path, minimal services for activation lab.
           if ! /root/mpn-activation plan -apply -engine none -panel -pma=false > /root/mpn-install-lab.log 2>&1; then
             echo PANEL_INSTALL_FAILED
             # Only fixed categories, never print secrets or raw installer logs.
-            grep -Eo '([1-9][0-9]*/[1-9][0-9]*\\] [[:alnum:] _.-]+|E: Unable to locate package [[:alnum:].+-]+|Temporary failure resolving|No space left on device|Could not get lock|Failed to start|Unable to install|permission denied)' /root/mpn-install-lab.log | tail -20 || true
+            awk '/^\[[0-9]+\/[0-9]+\] [a-zA-Z0-9 ._+-]+$/ || /^step "[a-zA-Z0-9 ._+-]+" failed: exit status [0-9]+$/ {print}' /root/mpn-install-lab.log
+            if grep -qi 'failed to parse keyring' /root/mpn-install-lab.log; then echo APT_KEYRING_READ_FAILURE; fi
+            if grep -qi 'permission denied' /root/mpn-install-lab.log; then echo INSTALL_PERMISSION_DENIED; fi
+            if grep -qi 'repository .* not signed' /root/mpn-install-lab.log; then echo APT_SIGNATURE_FAILURE; fi
+            if grep -qi 'nginx-module-checksum' /root/mpn-install-lab.log; then echo MODULE_CHECKSUM_FAILURE; fi
+            if grep -qi 'nginx-module-download' /root/mpn-install-lab.log; then echo MODULE_DOWNLOAD_FAILURE; fi
             exit 1
           fi
           if [ "$(mpn version)" != 1.5.1 ]; then echo INSTALLED_VERSION_MISMATCH; exit 1; fi
           if ! systemctl is-active --quiet nginx; then echo NGINX_INACTIVE; exit 1; fi
+          runuser -u _apt -- test -r /usr/share/keyrings/nginx-archive-keyring.gpg
+          test "$(stat -c %a /usr/share/keyrings/nginx-archive-keyring.gpg)" = 644
+          echo APT_KEYRING_READABLE
           echo PANEL_INSTALLER_COMPLETED
           for i in $(seq 1 30); do
             code=$(curl -ksS --connect-timeout 3 -o /root/mpn-lab-setup.html -w '%{http_code}' https://127.0.0.1:2610/ || true)
