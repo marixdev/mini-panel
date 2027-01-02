@@ -1,0 +1,118 @@
+name: Provision 1.5.1 activation test VM
+on:
+  push:
+    branches: [test/activation-vps-151]
+    paths: ['.github/workflows/activation-vps-provision.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mpn-151-activation-lab-provision
+  cancel-in-progress: false
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/test/activation-vps-151'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+    steps:
+      - name: Check live pricing and provision only a dedicated Debian 13 lab
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/activation-vps"
+          mkdir -p "$d"
+          ssh-keygen -q -t ed25519 -N '' -f "$d/key" -C "mpn-activation-lab-$GITHUB_RUN_ID"
+          python3 - "$d" <<'PY'
+          import json, os, pathlib, sys, time, urllib.error, urllib.request
+          d = pathlib.Path(sys.argv[1])
+          token = os.environ.get("LINODE_TOKEN", "")
+          if not token:
+              sys.exit("LINODE_TOKEN is not configured")
+          base = "https://api.linode.com/v4"
+          label = "mpn-151-activation-lab"
+          tag = "mpn-activation-test"
+          def api(path, method="GET", data=None, extra=None):
+              headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json", **(extra or {})}
+              req = urllib.request.Request(base + path, headers=headers, data=json.dumps(data).encode() if data is not None else None, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as exc:
+                  # Never print credentials, headers or full provider bodies.
+                  reason = " ".join(str(item.get("reason", "")) for item in json.load(exc).get("errors", []))[:200]
+                  print(f"Linode API {method} {path} returned {exc.code}: {reason}", file=sys.stderr)
+                  raise SystemExit(1)
+          existing = api("/linode/instances", extra={"X-Filter": json.dumps({"label":label})})
+          if existing.get("data"):
+              for item in existing["data"]:
+                  if item.get("label") == label:
+                      print(f"Existing dedicated label found: ID={item['id']} status={item['status']}; not creating a duplicate.")
+              sys.exit("Provisioning stopped: matching label already exists")
+          plan = api("/linode/types/g6-nanode-1")
+          if plan.get("memory") != 1024 or plan.get("vcpus") != 1:
+              sys.exit("Unexpected plan configuration; no VM created")
+          image = api("/images/linode/debian13")
+          if image.get("status") != "available" or image.get("deprecated"):
+              sys.exit("Debian 13 image unavailable; no VM created")
+          selected = None
+          for region_id in ("ap-south", "us-east"):
+              region = api("/regions/" + region_id)
+              if region.get("status") != "ok" or "Linodes" not in region.get("capabilities", []):
+                  continue
+              price = next((p for p in plan.get("region_prices", []) if p.get("id") == region_id), plan["price"])
+              if 0 < price["monthly"] <= 5 and 0 < price["hourly"] <= 0.009:
+                  selected = (region_id, price)
+                  break
+          if not selected:
+              sys.exit("No approved 1GB region within $5/mo and $0.009/hour; no VM created")
+          region_id, price = selected
+          print(f"Approved plan: {region_id}, Debian 13, 1 vCPU, 1024 MiB; USD {price['hourly']}/hr, {price['monthly']}/mo", flush=True)
+          vm = api("/linode/instances", "POST", {"label":label,"type":plan["id"],"region":region_id,"image":image["id"],"authorized_keys":[(d/"key.pub").read_text().strip()],"tags":[tag],"backups_enabled":False,"booted":True})
+          vm_id = int(vm["id"])
+          if vm.get("label") != label or vm.get("region") != region_id:
+              sys.exit("Unexpected API response; do not proceed")
+          (d/"id").write_text(str(vm_id))
+          print(f"CREATED ID={vm_id}; label={label}; region={region_id}", flush=True)
+          for _ in range(75):
+              vm = api(f"/linode/instances/{vm_id}")
+              if vm["label"] != label or tag not in vm.get("tags", []):
+                  sys.exit("Lab identity mismatch")
+              if vm["status"] == "running" and vm.get("ipv4"):
+                  ip = vm["ipv4"][0]
+                  (d/"ip").write_text(ip)
+                  print(f"RUNNING ID={vm_id}; masked_ip={ip.split('.')[0]}.***.***.{ip.split('.')[-1]}", flush=True)
+                  break
+              time.sleep(5)
+          else:
+              sys.exit("VM created, but did not reach running before timeout")
+          PY
+      - name: Verify fresh Debian guest via one-time SSH key
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/activation-vps"
+          ip="$(cat "$d/ip")"
+          opts=(-i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts" -o LogLevel=ERROR)
+          for i in $(seq 1 40); do
+            if ssh -n "${opts[@]}" "root@$ip" 'set -eu; . /etc/os-release; test "$ID" = debian; test "$VERSION_ID" = 13; test "$(uname -m)" = x86_64; test ! -e /usr/local/bin/mpn; awk '\''/^MemTotal:/ {if ($2<700000 || $2>1300000) exit 1; ok=1} END {if(!ok) exit 1}'\'' /proc/meminfo; echo "DEBIAN_13_FRESH_GUEST_OK"' 2>/dev/null; then
+              echo "Verified clean test VPS; Mini Panel installation pending staging activation configuration."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "VPS exists but SSH guest verification failed" >&2
+          exit 1
+      - name: Remove temporary runner access key
+        if: always()
+        shell: bash
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/activation-vps"
+          if [ -f "$d/ip" ] && [ -f "$d/key" ] && [ -f "$d/known_hosts" ]; then
+            ip="$(cat "$d/ip")"
+            marker="mpn-activation-lab-$GITHUB_RUN_ID"
+            ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o LogLevel=ERROR "root@$ip" "sed -i '/ $marker\$/d' /root/.ssh/authorized_keys" || echo "Runner key cleanup could not be verified; runner private key is discarded."
+          fi
+          rm -f "$d/key" "$d/key.pub"
