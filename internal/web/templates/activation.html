@@ -5,7 +5,8 @@
   {{if .Activation.Active}}
     <p class="badge-teal">{{T "activation.active"}}</p><p class="font-mono break-all">{{.Activation.CDKey}}</p>
     <a class="btn btn-primary" target="_blank" rel="noreferrer noopener" href="{{.Activation.Origin}}/my-servers">{{T "activation.servers"}}</a>
-  {{else if .Activation.Code}}
+  {{end}}
+  {{if .Activation.Code}}
     <p class="hint">{{T "activation.instructions"}}</p><p class="font-mono break-all">{{.Activation.Code}}</p><p>{{.Activation.Masked}}</p>
     <a class="btn btn-primary" href="{{.Activation.Origin}}/activate" target="_blank" rel="noreferrer noopener">{{T "activation.link"}}</a>
     <form method="post" action="/activation/poll"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn btn-primary">{{T "activation.poll"}}</button></form>

@@ -63,6 +63,24 @@ func TestActivation(t *testing.T) {
 	if err := c.Poll(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	// Reconnecting preserves the valid receipt until the new approval is ready.
+	ready = false
+	if err := c.Begin(context.Background(), "Alpine Linux"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := c.Status(); !v.Active || v.Code == "" {
+		t.Fatalf("reconnect lost active receipt or pending code: %+v", v)
+	}
+	if err := c.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ready = true
+	if err := c.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := c.Status(); !v.Active || v.Code != "" {
+		t.Fatalf("reconnect did not finish: %+v", v)
+	}
 	server.Close()
 	if v, _ := c.Status(); !v.Active || v.CDKey == "" {
 		t.Fatalf("offline verification failed: %+v", v)

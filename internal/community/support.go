@@ -31,7 +31,7 @@ type SupportPost struct {
 func (c *Client) support(ctx context.Context, method, endpoint string, input, output any) error {
 	c.mu.Lock()
 	v, err := c.read()
-	_, active := c.verified(v.Receipt, v.Pending)
+	_, active := c.verified(v.Receipt, v.receiptProof())
 	var token string
 	if active {
 		token = v.Receipt.Token

@@ -83,7 +83,7 @@ func (s *Server) pollActivation(w http.ResponseWriter, r *http.Request, ss webau
 		s.activationView(w, r, ss, err)
 		return
 	}
-	if v, err := s.Activation.Status(); err == nil && v.Active {
+	if v, err := s.Activation.Status(); err == nil && v.Active && v.Code == "" {
 		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 		return
 	}

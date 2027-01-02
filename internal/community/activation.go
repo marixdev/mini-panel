@@ -63,6 +63,16 @@ type state struct {
 	Required bool     `json:"required"`
 	Pending  *pending `json:"pending,omitempty"`
 	Receipt  *receipt `json:"receipt,omitempty"`
+
+	// ReceiptPending retains the proof of a valid receipt during an explicit reconnect.
+	ReceiptPending *pending `json:"receiptPending,omitempty"`
+}
+
+func (v state) receiptProof() *pending {
+	if v.ReceiptPending != nil {
+		return v.ReceiptPending
+	}
+	return v.Pending
 }
 
 type Status struct {
@@ -183,12 +193,11 @@ func (c *Client) Status() (Status, error) {
 
 func (c *Client) status(v state) Status {
 	out := Status{Required: v.Required, Origin: c.origin}
-	if l, ok := c.verified(v.Receipt, v.Pending); ok {
+	if l, ok := c.verified(v.Receipt, v.receiptProof()); ok {
 		out.Active = true
 		out.CDKey = l.CDKey
-		return out
 	}
-	if p := v.Pending; p != nil && p.Expiry > time.Now().UnixMilli() {
+	if p := v.Pending; p != nil && p.Expiry > time.Now().UnixMilli() && (!out.Active || v.ReceiptPending != nil) {
 		out.Code = p.Code
 		out.Masked = p.Masked
 	}
@@ -233,9 +242,7 @@ func (c *Client) Begin(ctx context.Context, osName string) error {
 	if err != nil {
 		return err
 	}
-	if c.status(v).Active {
-		return nil
-	}
+	active := c.status(v).Active
 	secret := make([]byte, 32)
 	if _, err = rand.Read(secret); err != nil {
 		return err
@@ -249,8 +256,13 @@ func (c *Client) Begin(ctx context.Context, osName string) error {
 	if !hex32.MatchString(p.Code) || p.Expiry <= time.Now().UnixMilli() || p.Expiry > time.Now().Add(16*time.Minute).UnixMilli() || len(p.Masked) > 80 {
 		return ErrUnavailable
 	}
+	if active {
+		v.ReceiptPending = v.receiptProof()
+	} else {
+		v.Receipt = nil
+		v.ReceiptPending = nil
+	}
 	v.Pending = &p
-	v.Receipt = nil
 	return c.write(v)
 }
 
@@ -261,7 +273,7 @@ func (c *Client) Poll(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if c.status(v).Active {
+	if c.status(v).Active && v.ReceiptPending == nil {
 		return nil
 	}
 	if v.Pending == nil || v.Pending.Expiry <= time.Now().UnixMilli() {
@@ -281,5 +293,6 @@ func (c *Client) Poll(ctx context.Context) error {
 		return ErrUnavailable
 	}
 	v.Receipt = &response.receipt
+	v.ReceiptPending = nil
 	return c.write(v)
 }
