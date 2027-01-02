@@ -78,3 +78,28 @@ func TestActivation(t *testing.T) {
 		t.Fatal("forged receipt accepted")
 	}
 }
+
+func TestCommunityOrigin(t *testing.T) {
+	oldOrigin, oldKey := Origin, PublicKey
+	defer func() { Origin, PublicKey = oldOrigin, oldKey }()
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	PublicKey = base64.RawURLEncoding.EncodeToString(pub)
+	for _, origin := range []string{"https://mpanel.biz", previewOrigin} {
+		Origin = origin
+		c := New(filepath.Join(t.TempDir(), "activation.json"))
+		if c == nil {
+			t.Fatalf("valid origin rejected: %s", origin)
+		}
+		status, err := c.Status()
+		if err != nil || status.Origin != origin {
+			t.Fatalf("unexpected origin: %+v, %v", status, err)
+		}
+	}
+	Origin = "https://example.org"
+	if New(filepath.Join(t.TempDir(), "activation.json")) != nil {
+		t.Fatal("untrusted origin accepted")
+	}
+}

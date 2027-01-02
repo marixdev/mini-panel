@@ -21,7 +21,10 @@ import (
 	"time"
 )
 
-const Origin = "https://mpanel.biz"
+// Origin is set at build time. Preview builds must never send device credentials to production.
+var Origin = "https://mpanel.biz"
+
+const previewOrigin = "https://preview.mpanel.biz"
 const path = "/api/mpn/v1/activation/"
 
 // PublicKey is injected at release build time, as unpadded base64url of the
@@ -65,6 +68,7 @@ type state struct {
 type Status struct {
 	Required, Active    bool
 	Code, Masked, CDKey string
+	Origin              string
 }
 
 type Client struct {
@@ -77,7 +81,7 @@ type Client struct {
 
 func New(file string) *Client {
 	key, err := base64.RawURLEncoding.DecodeString(PublicKey)
-	if err != nil || len(key) != ed25519.PublicKeySize {
+	if err != nil || len(key) != ed25519.PublicKeySize || (Origin != "https://mpanel.biz" && Origin != previewOrigin) {
 		return nil
 	}
 	return &Client{file: file, key: key, origin: Origin, http: &http.Client{
@@ -178,7 +182,7 @@ func (c *Client) Status() (Status, error) {
 }
 
 func (c *Client) status(v state) Status {
-	out := Status{Required: v.Required}
+	out := Status{Required: v.Required, Origin: c.origin}
 	if l, ok := c.verified(v.Receipt, v.Pending); ok {
 		out.Active = true
 		out.CDKey = l.CDKey
