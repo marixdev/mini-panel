@@ -107,12 +107,25 @@ jobs:
               cfgid=cfg["id"]
               if cfgid==original["id"]: raise RuntimeError("Unexpected recovery config")
               boot(cfgid)
+              print('RECOVERY_PROFILE_BOOTED',flush=True)
+              time.sleep(20)
               if vm()["ipv4"][0]!=ip: raise RuntimeError("Lab IP changed")
+              tries=0
               def ready():
-                  r=subprocess.run(opts+["true"],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=12)
-                  if b"REMOTE HOST IDENTIFICATION HAS CHANGED" in r.stderr: raise RuntimeError("Host key changed")
+                  global tries
+                  tries+=1
+                  try:
+                      r=subprocess.run(opts+["true"],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=12)
+                  except subprocess.TimeoutExpired:
+                      if tries==1 or tries%10==0: print('RECOVERY_SSH_TIMEOUT',flush=True)
+                      return False
+                  msg=r.stderr.lower()
+                  if b"remote host identification has changed" in msg: raise RuntimeError("Host key changed")
+                  if r.returncode and (tries==1 or tries%10==0):
+                      reason='AUTH_DENIED' if b'permission denied' in msg else 'CONNECTION_REFUSED' if b'connection refused' in msg else 'TIMEOUT' if b'timed out' in msg else 'RESET' if b'connection reset' in msg else 'TRANSPORT_ERROR'
+                      print('RECOVERY_SSH_'+reason,flush=True)
                   return r.returncode==0
-              wait_for("recovery SSH",ready,60)
+              wait_for("recovery SSH",ready,40)
               print("RECOVERY_SSH_OK",flush=True)
               # Add exactly one lab-only key. Restrict and expire it automatically.
               public="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILX2ci0F9ZgbelpMLINhUhji/xekvorvzwQ2OagtDNLM mpn-activation-e2e-115542702"
