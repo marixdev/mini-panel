@@ -67,6 +67,18 @@ elif mode=="reconnect":
     check(req("/activation/begin",{"csrf":csrf(req("/activation")[2])})[0]==303,"reconnect begin failed")
     s=status();check(s.get("receipt") and s.get("receiptPending"),"prior receipt not preserved")
     print(json.dumps({"code":s["pending"]["code"],"masked":s["pending"]["masked"]}))
+elif mode=="fresh":
+    check(status().get("receipt"),"missing receipt for fresh-state test")
+    backup=d/"before-fresh.json";check(not backup.exists(),"fresh-state test already started")
+    backup.write_bytes(state.read_bytes())
+    previous=json.loads(backup.read_text()); oldhash=__import__("hashlib").sha256(previous["receipt"]["token"].encode()).hexdigest()
+    st=state.stat()
+    tmp=state.with_name(".activation-lab-fresh.json")
+    tmp.write_text(json.dumps({"required":True}));os.chmod(tmp,0o600);os.chown(tmp,st.st_uid,st.st_gid);os.replace(tmp,state)
+    check(req("/dashboard")[:2]==(303,"/activation"),"dashboard not gated without receipt")
+    check(req("/activation/begin",{"csrf":csrf(req("/activation")[2])})[0]==303,"fresh state begin failed")
+    s=status();check(s["required"] and not s.get("receipt"),"fresh state has receipt")
+    print(json.dumps({"code":s["pending"]["code"],"masked":s["pending"]["masked"],"oldTokenHash":oldhash}))
 elif mode=="cleanup":
     f=pathlib.Path("/root/.ssh/authorized_keys")
     lines=f.read_text().splitlines()
@@ -112,8 +124,10 @@ def main():
         print("NODEBB_ACCOUNT_APPROVAL_OK",flush=True)
     mode=sys.argv[1] if len(sys.argv)>1 else "begin"
     if mode=="cleanup": print(remote("cleanup"));return
-    p=remote("begin" if mode=="begin" else "reconnect")
+    check(mode in ("begin","reconnect","fresh"),"unknown test mode")
+    p=remote(mode)
     if mode=="begin":print("LOCAL_ADMIN_SETUP_GATE_CSRF_AND_PENDING_OK",flush=True)
+    elif mode=="fresh":print("NO_LOCAL_RECEIPT_GATE_ENFORCED_OK",flush=True)
     approve(p)
     receipt=remote("poll")
     print("ED25519_RECEIPT_DASHBOARD_ACCESS_AND_PRIVATE_FILE_OK",flush=True)
@@ -126,6 +140,9 @@ def main():
         check(old["cdKey"]==receipt["cdKey"] and old["id"]==receipt["id"] and old["uid"]==receipt["uid"],"CD key changed for same IP and account")
         check(old["tokenHash"]!=receipt["tokenHash"],"device token did not rotate")
         print("SAME_ACCOUNT_AND_IP_REUSE_CD_KEY_ROTATE_DEVICE_TOKEN_OK",flush=True)
+        if mode=="fresh":
+            check(p["oldTokenHash"]!=receipt["tokenHash"],"latest device token was reused")
+            print("FRESH_LOCAL_ACTIVATION_STATE_REUSES_CD_KEY_OK",flush=True)
 if __name__=="__main__":
     try:main()
     except Exception as e:
