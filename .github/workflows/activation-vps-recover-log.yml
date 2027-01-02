@@ -56,7 +56,12 @@ jobs:
           def boot(cid):
               api(path+"/boot","POST",{"config_id":cid})
               wait_for("running",lambda: vm()["status"]=="running")
-          def disk(id): return api(path+"/disks/"+str(id))
+          def disk(id):
+              # Deployment can temporarily return 404 for a newly allocated ID.
+              return next((x for x in api(path+"/disks").get("data",[]) if x["id"]==id), {})
+          def ready_disk(id):
+              x=disk(id)
+              return x if x.get("status")=="ready" else None
           def configs(): return api(path+"/configs")["data"]
           v=vm()
           if v["status"] not in ("running","offline") or v.get("backups",{}).get("enabled"):
@@ -70,14 +75,24 @@ jobs:
           original=existing[0]
           rootid=original["devices"]["sda"]["disk_id"]
           old=disk(rootid)
+          if not old: raise RuntimeError("Original disk missing; stop")
           total=old["size"]
           if old.get("filesystem")!="ext4" or total<16000:
               raise RuntimeError("Unexpected original disk; no changes")
           old_disks=api(path+"/disks")["data"]
+          # Clean up only the exact temporary disk left by our failed recovery attempt.
+          prior=[x for x in old_disks if x.get("id")==214747871 and x.get("label")=="mpn-151-recovery-53273773536"]
+          if prior:
+              shutdown()
+              api(path+"/disks/214747871","DELETE")
+              wait_for("old recovery disk deletion",lambda: not disk(214747871))
+              old_disks=api(path+"/disks")["data"]
           ids={x["id"] for x in old_disks}
           if len(ids)>2 or any(x["id"]!=rootid and x.get("filesystem")!="swap" for x in old_disks):
               raise RuntimeError("Unexpected attached disk; no changes")
           storage=v["specs"]["disk"]
+          # Restore the full original allocation after the interrupted prior recovery.
+          restore_size=storage-sum(x["size"] for x in old_disks if x["id"]!=rootid)
           need=4096
           free=storage-sum(x["size"] for x in old_disks)
           shrink=max(0,need-free)
@@ -94,7 +109,7 @@ jobs:
               new=api(path+"/disks","POST",{"label":label,"size":need,"image":"linode/debian13","authorized_keys":[(d/"key.pub").read_text().strip()]})
               recid=new["id"]
               if recid in ids: raise RuntimeError("Unexpected recovery disk ID")
-              wait_for("recovery disk",lambda: disk(recid).get("status")=="ready")
+              wait_for("recovery disk",lambda: ready_disk(recid))
               cfg=api(path+"/configs","POST",{"label":label,"kernel":original["kernel"],"root_device":"/dev/sda","devices":{"sda":{"disk_id":recid},"sdb":{"disk_id":rootid}}})
               cfgid=cfg["id"]
               if cfgid==original["id"]: raise RuntimeError("Unexpected recovery config")
@@ -145,11 +160,14 @@ jobs:
                           if c.get("label")==label: api(path+"/configs/"+str(cfgid),"DELETE")
                       if recid is not None and recid not in ids:
                           c=disk(recid)
-                          if c.get("label")==label: api(path+"/disks/"+str(recid),"DELETE")
-                      if shrunk:
-                          api(path+"/disks/"+str(rootid)+"/resize","POST",{"size":total})
-                          wait_for("restore original allocation",lambda: disk(rootid).get("status")=="ready" and disk(rootid)["size"]==total)
-                      if v["status"]=="running": boot(original["id"])
+                          if c.get("label")==label:
+                              api(path+"/disks/"+str(recid),"DELETE")
+                              wait_for("temporary disk deletion",lambda: not disk(recid))
+                          elif c: raise RuntimeError("Recovery disk label mismatch; not deleting")
+                      if disk(rootid).get("size",0)<restore_size:
+                          api(path+"/disks/"+str(rootid)+"/resize","POST",{"size":restore_size})
+                          wait_for("restore original allocation",lambda: disk(rootid).get("status")=="ready" and disk(rootid)["size"]==restore_size)
+                      boot(original["id"])
                       print("ORIGINAL_LAB_RESTORED",flush=True)
                   except Exception as e:
                       print("RECOVERY_CLEANUP_NEEDS_REVIEW:",str(e),flush=True)
