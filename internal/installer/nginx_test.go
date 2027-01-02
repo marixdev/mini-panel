@@ -1,6 +1,9 @@
 package installer
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -40,5 +43,41 @@ func TestNginxStepClosesUnknownHosts(t *testing.T) {
 	}
 	if !strings.Contains(defaultPage, "<title>") || strings.Contains(defaultPage, "src=\"http") {
 		t.Error("the default page must be a complete page that loads nothing")
+	}
+}
+
+func TestNginxOrgKeyringReadableWithRestrictiveUmask(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("requires POSIX shell")
+	}
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	if err := os.Mkdir(bin, 0755); err != nil {
+		t.Fatal(err)
+	}
+	fakeCurl := "#!/bin/sh\nwhile [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = -o ]; then printf 'test-public-key' > \"$2\"; exit; fi\n  shift\ndone\nexit 1\n"
+	fakeGPG := "#!/bin/sh\ncase \"$*\" in\n  *--show-keys*) printf 'fpr:::::::::" + nginxSigningFPR + ":\\n' ;;\n  *--dearmor*) cat ;;\n  *) exit 1 ;;\nesac\n"
+	for name, body := range map[string]string{"curl": fakeCurl, "gpg": fakeGPG} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := filepath.Join(dir, "nginx.gpg")
+	script := strings.ReplaceAll(nginxOrgKeyScript, nginxKeyring, key)
+	cmd := exec.Command("sh", "-c", "umask 077\n"+script)
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("script: %v: %s", err, out)
+	}
+	fi, err := os.Stat(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode().Perm() != 0644 {
+		t.Fatalf("keyring permission = %04o, want 0644", fi.Mode().Perm())
+	}
+	data, err := os.ReadFile(key)
+	if err != nil || string(data) != "test-public-key" {
+		t.Fatalf("keyring: %q, %v", data, err)
 	}
 }
