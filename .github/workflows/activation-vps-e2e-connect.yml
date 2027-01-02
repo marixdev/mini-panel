@@ -1,0 +1,50 @@
+name: Read activation lab connection securely
+on:
+  push:
+    branches: ['test/activation-vps-151']
+    paths: ['.github/workflows/activation-vps-e2e-connect.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mpn-151-activation-lab-provision
+  cancel-in-progress: false
+jobs:
+  connect:
+    if: github.ref == 'refs/heads/test/activation-vps-151'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+    steps:
+      - name: Read verified lab IP and scan SSH public host key without changing VPS
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          python3 - "$d" <<'PY'
+          import json,os,pathlib,sys,urllib.request
+          d=pathlib.Path(sys.argv[1])
+          req=urllib.request.Request('https://api.linode.com/v4/linode/instances/115542702',headers={'Authorization':'Bearer '+os.environ['LINODE_TOKEN']})
+          v=json.load(urllib.request.urlopen(req,timeout=20))
+          assert v['id']==115542702 and v['label']=='mpn-151-activation-lab' and 'mpn-activation-test' in v['tags'] and v['status']=='running'
+          (d/'ip').write_text(v['ipv4'][0])
+          print('LAB_ID_AND_RUNNING_STATE_VERIFIED')
+          PY
+          ip="$(cat "$d/ip")"
+          for i in $(seq 1 15); do
+            if ssh-keyscan -T 6 -t ed25519 "$ip" 2>/dev/null | awk '$2=="ssh-ed25519" {print $2" "$3}' >"$d/host.pub" && test -s "$d/host.pub"; then break; fi
+            sleep 5
+          done
+          test -s "$d/host.pub"
+          node - "$d" <<'JS'
+          const c=require('node:crypto'),fs=require('node:fs'),d=process.argv[2];
+          const ip=fs.readFileSync(d+'/ip','utf8').trim();
+          const host=fs.readFileSync(d+'/host.pub','utf8').trim().split('\n')[0];
+          if(!host.startsWith('ssh-ed25519 ')) throw Error('Unexpected host key');
+          const target=c.createPublicKey({key:Buffer.from('MCowBQYDK2VuAyEAlGtjw+UP3t6sUlDXGLZeTOUjcg0fH78iicV+Vys4hA0=','base64'),format:'der',type:'spki'});
+          const pair=c.generateKeyPairSync('x25519'),key=c.createHash('sha256').update(c.diffieHellman({privateKey:pair.privateKey,publicKey:target})).digest();
+          const iv=c.randomBytes(12),enc=c.createCipheriv('aes-256-gcm',key,iv);
+          const ct=Buffer.concat([enc.update(JSON.stringify({ip,host})),enc.final()]);
+          console.log('LAB_ENCRYPTED_CONNECTION='+Buffer.from(JSON.stringify({pub:pair.publicKey.export({format:'der',type:'spki'}).toString('base64'),iv:iv.toString('base64'),tag:enc.getAuthTag().toString('base64'),ct:ct.toString('base64')})).toString('base64'));
+          JS
