@@ -73,6 +73,7 @@ curl -fsSL --proto '=https' https://packages.modpagespeed.com/pubkey.gpg -o "$tm
 got=$(gpg --batch --with-colons --show-keys "$tmp" | awk -F: '$1=="fpr"{print $10}' | sort -u)
 [ "$got" = "$want" ] || { echo "modpagespeed signing key has an unexpected fingerprint: $got" >&2; exit 1; }
 gpg --dearmor < "$tmp" > "$keyring.tmp"
+chmod 0644 "$keyring.tmp"
 mv "$keyring.tmp" "$keyring"
 . /etc/os-release
 echo "deb [arch=$(dpkg --print-architecture) signed-by=$keyring] https://packages.modpagespeed.com/apt $VERSION_CODENAME main" > /etc/apt/sources.list.d/modpagespeed.list`
