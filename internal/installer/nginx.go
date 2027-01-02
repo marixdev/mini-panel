@@ -134,6 +134,8 @@ curl -fsSL --retry 3 --proto '=https' https://nginx.org/keys/nginx_signing.key -
 gpg --batch --with-colons --show-keys "$t" | awk -F: '$1=="fpr"{print $10}' | grep -qx ` + nginxSigningFPR + ` \
   || { echo "the nginx.org signing key is not the one this installer expects" >&2; exit 1; }
 gpg --batch --dearmor < "$t" > ` + nginxKeyring + `.tmp
+# APT verifies this public key as _apt; the caller may have umask 077.
+chmod 0644 ` + nginxKeyring + `.tmp
 mv ` + nginxKeyring + `.tmp ` + nginxKeyring
 
 // nginxOrgSources are the apt files that make apt take nginx 1.30.9 from nginx.org and no other version. The pin has a priority above
