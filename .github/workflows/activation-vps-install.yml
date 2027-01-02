@@ -1,0 +1,119 @@
+name: Install 1.5.1 activation lab
+on:
+  push:
+    branches: [test/activation-vps-151]
+    paths: ['.github/workflows/activation-vps-install.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mpn-151-activation-lab-provision
+  cancel-in-progress: false
+jobs:
+  install:
+    if: github.ref == 'refs/heads/test/activation-vps-151'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
+      LAB_ID: '115542702'
+      PUBLIC_KEY: 'MGiz6MEb9XxQ2euVkiB1nFVZkQk8op3eOHWT94Hc5jE'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build isolated preview binary
+        run: |
+          set -euo pipefail
+          test "${#PUBLIC_KEY}" = 43
+          CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=1.5.1 -X mpn/internal/community.PublicKey=$PUBLIC_KEY -X mpn/internal/community.Origin=https://preview.mpanel.biz" -o "$RUNNER_TEMP/mpn-activation" ./cmd/mpn
+          test "$("$RUNNER_TEMP/mpn-activation" version)" = 1.5.1
+          echo PREVIEW_BINARY_BUILT
+      - name: Re-enroll exclusively the verified blank lab VM with an ephemeral key
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/activation-vps"
+          mkdir -p "$d"
+          ssh-keygen -q -t ed25519 -N '' -f "$d/key" -C "mpn-install-lab-$GITHUB_RUN_ID"
+          python3 - "$d" <<'PY'
+          import json, os, pathlib, sys, time, urllib.request, urllib.error
+          d = pathlib.Path(sys.argv[1])
+          token = os.environ["LINODE_TOKEN"]
+          if not token: sys.exit("Missing API secret")
+          id = int(os.environ["LAB_ID"])
+          if id != 115542702: sys.exit("Wrong lab ID")
+          base = "https://api.linode.com/v4"
+          def api(path, method="GET", data=None):
+              req = urllib.request.Request(base + path, headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"}, data=json.dumps(data).encode() if data is not None else None, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response: return json.load(response)
+              except urllib.error.HTTPError as exc: sys.exit(f"Linode API {method} failed: HTTP {exc.code}")
+          path = f"/linode/instances/{id}"
+          def verify(vm):
+              if vm.get("id") != id or vm.get("label") != "mpn-151-activation-lab" or "mpn-activation-test" not in vm.get("tags",[]) or vm.get("type") != "g6-nanode-1" or vm.get("region") != "ap-south":
+                  sys.exit("Lab identity mismatch; no changes")
+          vm = api(path); verify(vm)
+          if vm.get("status") != "running" or vm.get("backups",{}).get("enabled") or vm.get("image") != "linode/debian13":
+              sys.exit("Unexpected lab state; no rebuild")
+          ip = vm["ipv4"][0]
+          # Provisioning workflow verified this exact lab had no Mini Panel/data.
+          # Its one-time key was removed: rebuild blank lab, preserve its IP.
+          api(path+"/rebuild","POST",{"image":"linode/debian13","authorized_keys":[(d/"key.pub").read_text().strip()],"booted":True})
+          for _ in range(90):
+              vm=api(path); verify(vm)
+              if vm.get("status") == "running" and vm.get("ipv4"):
+                  if vm["ipv4"][0] != ip: sys.exit("IP changed; installation stopped")
+                  (d/"ip").write_text(ip)
+                  print("LAB_REENROLLED_SAME_IP", flush=True)
+                  break
+              time.sleep(5)
+          else: sys.exit("Lab did not become ready")
+          PY
+      - name: Install Mini Panel using its real installer and check the setup page
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/activation-vps"
+          ip="$(cat "$d/ip")"
+          opts=(-i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$d/known_hosts" -o LogLevel=ERROR)
+          ready=0
+          for i in $(seq 1 45); do
+            if ssh -n "${opts[@]}" "root@$ip" 'set -eu; . /etc/os-release; test "$ID" = debian; test "$VERSION_ID" = 13; test ! -e /usr/local/bin/mpn' >/dev/null 2>&1; then ready=1; break; fi
+            sleep 5
+          done
+          test "$ready" = 1
+          scp "${opts[@]}" "$RUNNER_TEMP/mpn-activation" "root@$ip:/root/mpn-activation" >/dev/null 2>&1
+          ssh "${opts[@]}" "root@$ip" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          chmod 700 /root/mpn-activation
+          umask 077
+          # Real production installer path, minimal services for activation lab.
+          if ! /root/mpn-activation plan -apply -engine none -panel -pma=false > /root/mpn-install-lab.log 2>&1; then
+            echo PANEL_INSTALL_FAILED
+            exit 1
+          fi
+          test "$(mpn version)" = 1.5.1
+          systemctl is-active --quiet nginx
+          for i in $(seq 1 30); do
+            code=$(curl -ksS --connect-timeout 3 -o /root/mpn-lab-setup.html -w '%{http_code}' https://127.0.0.1:2610/ || true)
+            if [ "$code" = 200 ] || [ "$code" = 303 ] || [ "$code" = 302 ]; then
+              echo PANEL_151_INSTALLED_AND_HTTP_READY
+              exit 0
+            fi
+            sleep 3
+          done
+          echo PANEL_HTTP_NOT_READY
+          exit 1
+          REMOTE
+      - name: Remove ephemeral access
+        if: always()
+        run: |
+          set -eu
+          d="$RUNNER_TEMP/activation-vps"
+          if [ -f "$d/ip" ] && [ -f "$d/key" ] && [ -f "$d/known_hosts" ]; then
+            ip="$(cat "$d/ip")"
+            marker="mpn-install-lab-$GITHUB_RUN_ID"
+            ssh -n -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -o LogLevel=ERROR "root@$ip" "sed -i '/ $marker\$/d' /root/.ssh/authorized_keys" >/dev/null 2>&1 || echo "Key cleanup not verified; ephemeral runner private key discarded"
+          fi
+          rm -f "$d/key" "$d/key.pub"
